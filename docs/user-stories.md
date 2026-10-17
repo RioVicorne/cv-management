@@ -124,7 +124,7 @@ AC:
 - [ ] Trang chi tiết việc làm (`/jobs/[id]`) tối ưu bố cục 2 cột trên desktop (`lg:grid-cols-12`): cột trái hiển thị JD đầy đủ, cột phải ghim cố định (sticky sidebar) hiển thị fit score, phân tích kỹ năng, nút tạo CV và checklist lộ trình học `Roadmap.tsx` (lưu tiến độ vào localStorage).
 - [ ] Dashboard (`/dashboard`) hiển thị thẻ hồ sơ mặc định, 4 card chỉ số KPI dạng số mono khổ lớn, bộ lọc linh hoạt và thẻ việc làm phù hợp kèm điểm fit tương phản cao.
 - [ ] Quản lý CV (`/profiles`) tinh gọn, nổi bật trạng thái CV chính; xem và in CV (`/cv/[id]`) giữ nguyên chuẩn in ấn A4.
-- [ ] Menu responsive: desktop có menu `CV của tôi`, hiển thị tài khoản đã đăng nhập và `UserNav` dạng avatar dropdown; mobile dùng `MobileNav` dạng sheet drawer.
+- [ ] Menu responsive: desktop hiển thị inline các liên kết Home/việc làm/dashboard/CV của tôi ở giữa header, không nằm trong card nhóm; desktop và mobile/tablet dùng pill nền tương phản cho trang hiện tại; mobile/tablet đặt các liên kết trong thanh cố định dưới màn hình, chừa safe area và khoảng trống cho nội dung, đồng thời dành `MobileNav` dạng sheet drawer cho tải CV, thông tin tài khoản, icon đăng xuất màu đỏ và xác nhận trước khi thoát; desktop có nút đổi giao diện và dropdown tài khoản hiển thị tên/email, tải CV và đăng xuất.
 
 ## US-15 — Onboarding: điền hồ sơ thủ công khi tạo tài khoản (FDD 1.5)
 **Là** người tìm việc mới đăng ký, **tôi muốn** được hướng dẫn điền form thông tin cá nhân và nghề nghiệp (họ tên, ngày sinh, địa chỉ, GitHub, kinh nghiệm, kỹ năng...) ngay sau khi tạo tài khoản, **để** hệ thống có hồ sơ chạy matching/gợi ý lộ trình/tối ưu CV mà tôi không cần có sẵn file CV.

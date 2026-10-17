@@ -176,11 +176,8 @@ const PLATFORMS = [
         <!-- Window Body -->
         <div class="grid gap-6 p-5 sm:p-7 md:grid-cols-[minmax(14rem,0.78fr)_1.8fr] md:gap-8">
           
-          <!-- Left: Fit Score Card (Deep Gradient, Neon Cyan/Emerald Glowing Counter) -->
-          <div class="relative flex flex-col justify-between overflow-hidden rounded-xl border border-indigo-500/30 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-6 text-white shadow-xl shadow-indigo-950/40">
-            <!-- Subtle decorative internal glows -->
-            <div class="pointer-events-none absolute -right-8 -top-8 size-32 rounded-full bg-cyan-500/20 blur-2xl"></div>
-            <div class="pointer-events-none absolute -bottom-8 -left-8 size-32 rounded-full bg-indigo-500/20 blur-2xl"></div>
+          <!-- Left: Fit Score Card (flat dark surface) -->
+          <div class="relative flex flex-col justify-between overflow-hidden rounded-xl border border-indigo-500/30 bg-slate-950 p-6 text-white shadow-xl shadow-indigo-950/40">
 
             <div class="relative z-10">
               <div class="flex items-center justify-between">
@@ -189,13 +186,13 @@ const PLATFORMS = [
               </div>
 
               <div class="mt-5 flex items-baseline gap-2">
-                <span class="font-mono text-6xl font-black leading-none tracking-tight bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 bg-clip-text text-transparent drop-shadow-sm">92</span>
+                <span class="font-mono text-6xl font-black leading-none tracking-tight text-emerald-400">92</span>
                 <span class="font-mono text-sm font-semibold text-slate-400">/ 100</span>
               </div>
 
-              <!-- Colorful Gradient Progress Bar -->
+              <!-- Solid Progress Bar -->
               <div role="progressbar" aria-label="Mức độ tương thích" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92" class="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-800/80 p-0.5">
-                <div class="h-full w-[92%] rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 shadow-sm shadow-emerald-400/50"></div>
+                <div class="h-full w-[92%] rounded-full bg-emerald-400"></div>
               </div>
             </div>
 

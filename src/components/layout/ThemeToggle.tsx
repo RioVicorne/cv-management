@@ -4,48 +4,22 @@ import { Button } from '@/components/ui/button';
 
 export default function ThemeToggle() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     const isDark = document.documentElement.classList.contains('dark') ||
-      (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches) ||
+      (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches) ||
       localStorage.getItem('theme') === 'dark';
 
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-      setTheme('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      setTheme('light');
-    }
+    document.documentElement.classList.toggle('dark', isDark);
+    setTheme(isDark ? 'dark' : 'light');
   }, []);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.classList.toggle('dark', next === 'dark');
+    localStorage.setItem('theme', next);
     setTheme(next);
-    if (next === 'dark') {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
   };
-
-  // Tránh hydrations mismatch trên button icon
-  if (!mounted) {
-    return (
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-8.5 rounded-lg border border-border/60 bg-muted/30 text-muted-foreground"
-        aria-label="Đổi giao diện"
-      >
-        <SunIcon className="size-4" />
-      </Button>
-    );
-  }
 
   return (
     <Button

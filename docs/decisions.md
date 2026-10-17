@@ -259,3 +259,111 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** Chỉ hiển thị lối vào hồ sơ ở cụm hành động hoặc chỉ để email bên trong dropdown.
 
 **Hệ quả:** Người dùng desktop thấy được menu hồ sơ và account đang đăng nhập; mobile tiếp tục dùng drawer hiện có.
+
+---
+
+## ADR-019 — 2026-10-17 — accepted — Hiển thị hồ sơ và đăng xuất trực tiếp trên header desktop
+
+**Bối cảnh:** Header desktop có hiển thị tên/email nhưng avatar menu tương tác không xuất hiện ổn định, khiến người dùng không tìm thấy thao tác đăng xuất.
+
+**Quyết định:** Render liên kết hồ sơ có avatar/initials, tên và email trực tiếp từ SSR; đặt form đăng xuất POST `/api/auth/logout` cạnh đó. Không phụ thuộc dropdown client-side cho hai thao tác cơ bản này.
+
+**Phương án đã loại:** Chỉ để hồ sơ và đăng xuất bên trong `UserNav` dropdown.
+
+**Hệ quả:** Danh tính account, lối vào hồ sơ và nút đăng xuất hiển thị ngay khi trang tải; `MobileNav` vẫn giữ drawer của nó.
+
+---
+
+## ADR-020 — 2026-10-17 — accepted — Xác nhận trước khi đăng xuất
+
+**Bối cảnh:** Nút đăng xuất trong drawer mobile nằm cạnh thông tin tài khoản và dễ bị chạm nhầm.
+
+**Quyết định:** Đổi icon đăng xuất trong mobile drawer sang màu destructive và yêu cầu xác nhận bằng hộp thoại trình duyệt trước khi gửi POST `/api/auth/logout`; áp dụng xác nhận cho cả nút đăng xuất desktop.
+
+**Phương án đã loại:** Đăng xuất ngay khi chạm nút hoặc thêm dependency chỉ để hiển thị confirmation dialog.
+
+**Hệ quả:** Người dùng có thể hủy thao tác thoát; dùng `window.confirm` gốc, không thêm thư viện.
+
+---
+
+## ADR-021 — 2026-10-17 — accepted — Gom header desktop vào menu điều hướng và tài khoản (supersedes ADR-019)
+
+**Bối cảnh:** Header desktop hiển thị đồng thời nhiều tab và hành động, làm thanh điều hướng dày và thiếu phân nhóm.
+
+**Quyết định:** Gom `Việc làm`, `Dashboard` và đổi giao diện vào dropdown `Điều hướng`; giữ avatar cùng tên/email trên trigger dropdown tài khoản, đưa `CV của tôi`, tải CV và đăng xuất vào bên trong. Drawer mobile không đổi.
+
+**Phương án đã loại:** Giữ các liên kết và hành động dàn ngang trên header desktop.
+
+**Hệ quả:** Header desktop gọn còn thương hiệu, menu điều hướng và danh tính tài khoản; các hành động vẫn truy cập qua dropdown shadcn.
+
+---
+
+## ADR-022 — 2026-10-17 — accepted — Giữ điều hướng trang inline trên desktop (supersedes ADR-021)
+
+**Bối cảnh:** Dropdown điều hướng làm các trang chính khó nhìn thấy ngay trên header; người dùng muốn giữ menu trang như bố cục trước đó nhưng vẫn giữ dropdown tài khoản.
+
+**Quyết định:** Hiển thị `Việc làm`, `Dashboard` và `CV của tôi` thành các liên kết inline trên desktop, để `ThemeToggle` riêng và giữ thông tin tài khoản trong dropdown `UserNav`. Dùng `MobileNav` dạng drawer dưới breakpoint desktop để tránh header bị tràn ở tablet.
+
+**Phương án đã loại:** Gom các liên kết trang vào dropdown `Điều hướng` trên desktop.
+
+**Hệ quả:** Các trang chính truy cập trực tiếp được trên desktop; danh tính và hành động tài khoản vẫn nằm gọn trong dropdown, còn tablet/mobile tiếp tục dùng drawer.
+
+---
+
+## ADR-023 — 2026-10-17 — accepted — Căn điều hướng trang ở giữa header desktop (supersedes ADR-022)
+
+**Bối cảnh:** Menu trang vẫn đang nằm trong một segmented card và lệch về phía cụm tài khoản, trong khi người dùng muốn các liên kết đứng riêng và được căn giữa header.
+
+**Quyết định:** Bỏ nền/viền card khỏi điều hướng desktop và căn giữa các liên kết `Việc làm`, `Dashboard`, `CV của tôi`; giữ `ThemeToggle` và dropdown tài khoản ở phía phải. Tablet/mobile tiếp tục dùng `MobileNav`.
+
+**Phương án đã loại:** Giữ các liên kết trong segmented card hoặc gom vào dropdown điều hướng.
+
+**Hệ quả:** Điều hướng trang dễ quét và cân đối hơn; khu vực profile không thay đổi.
+
+---
+
+## ADR-024 — 2026-10-17 — accepted — Đưa điều hướng chính mobile xuống hàng thứ hai của header
+
+**Bối cảnh:** Trên mobile, các trang chính chỉ truy cập được sau khi mở drawer, làm giảm khả năng tìm thấy và thêm thao tác chuyển trang.
+
+**Quyết định:** Hiển thị `Việc làm`, `Dashboard` và `CV của tôi` thành các liên kết trực tiếp trong hàng thứ hai của header trên mobile/tablet. Giữ drawer cho tải CV và thao tác tài khoản/đăng xuất; desktop giữ hàng điều hướng căn giữa như ADR-023.
+
+**Phương án đã loại:** Để toàn bộ liên kết trang chính chỉ trong drawer mobile hoặc nhân đôi các liên kết ở cả header và drawer.
+
+**Hệ quả:** Trang chính dễ truy cập hơn trên thiết bị cảm ứng; header tăng thêm khoảng 48 px chiều cao trên mobile/tablet.
+
+---
+
+## ADR-025 — 2026-10-17 — accepted — Thêm Home và trạng thái trang hiện tại vào điều hướng mobile
+
+**Bối cảnh:** Thanh điều hướng mobile chưa có lối về trang chủ và trạng thái trang đang mở chưa đủ nổi bật.
+
+**Quyết định:** Thêm mục `Home` vào hàng điều hướng mobile; bọc mục đang hoạt động trong pill nền tương phản theo theme để nhận diện nhanh trang hiện tại.
+
+**Phương án đã loại:** Chỉ dùng màu chữ/đường gạch chân để phân biệt trang hiện tại hoặc đưa Home vào drawer.
+
+**Hệ quả:** Người dùng có thể về trang chủ trực tiếp và nhận biết rõ mục đang chọn mà không tăng thêm chiều cao header.
+
+---
+
+## ADR-026 — 2026-10-17 — accepted — Hiển thị Home trên cả desktop và mobile (supersedes ADR-025)
+
+**Bối cảnh:** Lối về trang chủ chỉ xuất hiện trong điều hướng mobile, trong khi người dùng muốn truy cập Home trực tiếp cả trên desktop.
+
+**Quyết định:** Thêm `Home` vào điều hướng căn giữa trên desktop; giữ mục này trong hàng điều hướng mobile. Cả hai kích thước dùng cùng trạng thái active dạng pill tương phản, với route `/` chỉ active trên trang chủ.
+
+**Phương án đã loại:** Chỉ hiển thị Home trên mobile hoặc coi mọi route là Home do kiểm tra tiền tố `/`.
+
+**Hệ quả:** Điều hướng Home nhất quán giữa desktop và mobile, trạng thái trang hiện tại nổi bật ở cả hai.
+
+---
+
+## ADR-027 — 2026-10-17 — accepted — Đặt thanh điều hướng mobile cố định ở đáy màn hình (supersedes vị trí trong ADR-024)
+
+**Bối cảnh:** Người dùng muốn chuyển hàng điều hướng mobile khỏi header để giải phóng phần đầu trang và đưa các lối vào chính gần với thao tác ngón tay hơn.
+
+**Quyết định:** Giữ bốn liên kết Home, Việc làm, Dashboard và CV của tôi cùng trạng thái active, nhưng hiển thị chúng trong thanh cố định ở đáy viewport trên mobile/tablet. Header chỉ còn một hàng; nội dung trang chừa khoảng trống dưới thanh, bao gồm safe area.
+
+**Phương án đã loại:** Giữ thanh ở hàng thứ hai của header như ADR-024.
+
+**Hệ quả:** Điều hướng luôn dễ truy cập khi cuộn; màn hình nhỏ có thêm thanh cố định ở dưới cùng.

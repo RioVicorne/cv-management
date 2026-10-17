@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { LayoutDashboardIcon, FileTextIcon, UploadIcon, LogOutIcon, BriefcaseIcon, ChevronDownIcon } from 'lucide-react';
+import { FileTextIcon, UploadIcon, LogOutIcon, ChevronDownIcon } from 'lucide-react';
 
 interface UserNavProps {
   user: {
@@ -27,9 +27,8 @@ export default function UserNav({ user }: UserNavProps) {
     .map((s) => s[0].toUpperCase())
     .join('');
 
-  const firstName = user.name?.split(' ')[0] ?? user.email.split('@')[0];
-
   const handleLogout = () => {
+    if (!window.confirm('Bạn có chắc chắn muốn đăng xuất?')) return;
     const form = document.createElement('form');
     form.method = 'POST';
     form.action = '/api/auth/logout';
@@ -41,14 +40,18 @@ export default function UserNav({ user }: UserNavProps) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="ghost"
-          className="group relative h-8.5 gap-2 rounded-full border border-border/70 bg-background/60 py-1 pr-2.5 pl-1.5 text-xs font-semibold shadow-2xs transition-all hover:border-border hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          variant="outline"
+          aria-label={`Tài khoản ${user.email}`}
+          className="group h-10 max-w-60 gap-2 rounded-xl border-border/70 bg-background px-2 shadow-2xs hover:bg-muted"
         >
-          <Avatar className="size-6.5 ring-1 ring-border/80">
+          <Avatar className="size-8 shrink-0 ring-1 ring-border/80">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name ?? user.email} referrerPolicy="no-referrer" />}
             <AvatarFallback className="bg-muted text-foreground border border-border text-[11px] font-bold">{initials || 'U'}</AvatarFallback>
           </Avatar>
-          <span className="sr-only">{firstName}</span>
+          <span className="flex min-w-0 flex-col text-left leading-tight">
+            <span className="max-w-32 truncate text-xs font-semibold">{user.name ?? 'Người dùng'}</span>
+            <span className="max-w-36 truncate font-mono text-[10px] font-normal text-muted-foreground">{user.email}</span>
+          </span>
           <ChevronDownIcon className="size-3 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
         </Button>
       </DropdownMenuTrigger>
@@ -62,12 +65,6 @@ export default function UserNav({ user }: UserNavProps) {
         <DropdownMenuSeparator />
         <DropdownMenuGroup className="space-y-0.5">
           <DropdownMenuItem asChild>
-            <a href="/dashboard" className="flex w-full cursor-pointer items-center gap-2.5">
-              <LayoutDashboardIcon className="size-4 opacity-75" />
-              <span>Dashboard</span>
-            </a>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
             <a href="/profiles" className="flex w-full cursor-pointer items-center gap-2.5">
               <FileTextIcon className="size-4 opacity-75" />
               <span>CV của tôi</span>
@@ -77,12 +74,6 @@ export default function UserNav({ user }: UserNavProps) {
             <a href="/upload" className="flex w-full cursor-pointer items-center gap-2.5">
               <UploadIcon className="size-4 opacity-75" />
               <span>Tải CV mới</span>
-            </a>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <a href="/jobs" className="flex w-full cursor-pointer items-center gap-2.5">
-              <BriefcaseIcon className="size-4 opacity-75" />
-              <span>Việc làm freelance</span>
             </a>
           </DropdownMenuItem>
         </DropdownMenuGroup>

@@ -1,8 +1,5 @@
 import {
   MenuIcon,
-  LayoutDashboardIcon,
-  BriefcaseIcon,
-  FileTextIcon,
   LogOutIcon,
   LogInIcon,
   UploadIcon,
@@ -19,7 +16,6 @@ import {
 } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ThemeToggle from '@/components/layout/ThemeToggle';
-import { cn } from '@/lib/utils';
 
 export interface NavUser {
   name?: string | null;
@@ -29,21 +25,9 @@ export interface NavUser {
 
 interface MobileNavProps {
   user: NavUser | null;
-  currentPath: string;
 }
 
-const NAV_ITEMS = [
-  { href: '/jobs', label: 'Việc làm freelance', icon: BriefcaseIcon },
-  { href: '/dashboard', label: 'Dashboard matching', icon: LayoutDashboardIcon },
-  { href: '/profiles', label: 'CV của tôi', icon: FileTextIcon },
-  { href: '/upload', label: 'Tải CV lên', icon: UploadIcon },
-];
-
-function isActive(currentPath: string, href: string): boolean {
-  return href === '/' ? currentPath === '/' : currentPath.startsWith(href);
-}
-
-export default function MobileNav({ user, currentPath }: MobileNavProps) {
+export default function MobileNav({ user }: MobileNavProps) {
   const initials = (user?.name || user?.email || 'U')
     .split(' ')
     .filter(Boolean)
@@ -52,7 +36,7 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
     .join('');
 
   return (
-    <div className="flex items-center gap-1.5 md:hidden">
+    <div className="flex items-center gap-1.5">
       <ThemeToggle />
       <Sheet>
         <SheetTrigger asChild>
@@ -76,38 +60,21 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
             </SheetDescription>
           </SheetHeader>
 
-          <nav className="flex-1 overflow-y-auto p-3" aria-label="Điều hướng chính">
-            <p className="px-3 pb-2 pt-1 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70">
-              Điều hướng
-            </p>
-            <div className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) => {
-                const active = isActive(currentPath, item.href);
-                return (
-                  <SheetClose asChild key={item.href}>
-                    <a
-                      href={item.href}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'flex min-h-11 items-center gap-3 rounded-lg border px-3 text-sm font-medium transition-colors',
-                        active
-                          ? 'border-border/70 bg-muted font-semibold text-foreground shadow-2xs'
-                          : 'border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                      )}
-                    >
-                      <item.icon
-                        className={cn('size-4 shrink-0', active ? 'text-foreground' : 'text-muted-foreground')}
-                      />
-                      <span>{item.label}</span>
-                      {active && (
-                        <span className="ml-auto size-1.5 rounded-full bg-foreground" aria-hidden="true" />
-                      )}
-                    </a>
-                  </SheetClose>
-                );
-              })}
-            </div>
-          </nav>
+          <div className="flex-1 p-3">
+            {user && (
+              <div className="flex flex-col gap-1">
+                <p className="px-3 pb-2 pt-1 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70">
+                  Thao tác
+                </p>
+                <SheetClose asChild>
+                  <a href="/upload" className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground">
+                    <UploadIcon className="size-4 shrink-0" />
+                    <span>Tải CV lên</span>
+                  </a>
+                </SheetClose>
+              </div>
+            )}
+          </div>
 
           <div className="border-t border-border/70 p-3">
             {user ? (
@@ -125,14 +92,14 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
                     <p className="truncate text-sm font-medium text-foreground">{user.name ?? user.email}</p>
                     <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                   </div>
-                  <form method="post" action="/api/auth/logout">
+                  <form method="post" action="/api/auth/logout" data-confirm-logout>
                     <Button
                       type="submit"
                       variant="ghost"
                       size="icon"
                       aria-label="Đăng xuất"
                       title="Đăng xuất"
-                      className="size-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
                       <LogOutIcon className="size-4" />
                     </Button>

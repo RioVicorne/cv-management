@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -778,11 +778,11 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
         )}
       </CardContent>
 
-      <CardFooter className="flex-col gap-3 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <CardFooter className="flex-row justify-between gap-2 border-t border-border/60 pt-4 sm:pt-4">
         <Button
           type="button"
           variant="outline"
-          className="w-full gap-2 sm:w-auto"
+          className="min-h-11 w-auto shrink-0 gap-2"
           disabled={step === 0 || submitting || skipping}
           onClick={() => {
             setStepError(null);
@@ -794,12 +794,12 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
         </Button>
 
         {step < STEPS.length - 1 ? (
-          <Button type="button" onClick={nextStep} className="w-full gap-2 shadow-xs sm:w-auto">
+          <Button type="button" onClick={nextStep} className="min-h-11 w-auto shrink-0 gap-2 shadow-xs">
             <span>Tiếp tục</span>
             <ArrowRightIcon className="size-4" />
           </Button>
         ) : (
-          <Button type="button" onClick={complete} disabled={submitting || skipping} size="default" className="w-full gap-2 font-semibold shadow-xs sm:w-auto">
+          <Button type="button" onClick={complete} disabled={submitting || skipping} size="default" className="min-h-11 w-auto shrink-0 gap-2 font-semibold shadow-xs">
             {submitting ? (
               <>
                 <Spinner className="size-4" />
@@ -808,7 +808,8 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
             ) : (
               <>
                 <SparklesIcon className="size-4" />
-                <span>Hoàn tất &amp; chạy matching</span>
+                <span className="sm:hidden">Hoàn tất</span>
+                <span className="hidden sm:inline">Hoàn tất &amp; chạy matching</span>
               </>
             )}
           </Button>
