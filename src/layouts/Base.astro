@@ -6,7 +6,7 @@ import MobileNav from '@/components/layout/MobileNav';
 import UserNav from '@/components/layout/UserNav';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import { cn } from '@/lib/utils';
-import { SparklesIcon, BriefcaseIcon, LayoutDashboardIcon, FileTextIcon, UploadIcon } from 'lucide-react';
+import { BriefcaseIcon, LayoutDashboardIcon, FileTextIcon, UploadIcon } from 'lucide-react';
 
 interface Props {
   title?: string;
@@ -14,8 +14,8 @@ interface Props {
 }
 
 const {
-  title = 'CV-Match — Nền tảng AI Đối chiếu CV & Việc làm Freelance',
-  description = 'CV-Match — đối chiếu CV với việc làm freelance từ Freelancer, vLance, RemoteOK, Remotive; chấm điểm fit 0–100, gợi ý lộ trình học bù kỹ năng và xuất CV tối ưu theo từng vị trí.',
+  title = 'RESUFORGE — Nền tảng Tôi luyện CV & Đối chiếu Việc làm Freelance',
+  description = 'RESUFORGE — Đối chiếu hồ sơ với việc làm freelance từ Freelancer, vLance, RemoteOK, Remotive; chấm điểm fit 0–100, lập lộ trình bù kỹ năng và tôi luyện CV tối ưu chuẩn A4.',
 } = Astro.props;
 
 const user = Astro.locals.user;
@@ -61,12 +61,12 @@ const isActive = (href: string): boolean =>
         <!-- Logo & Navigation -->
         <div class="flex items-center gap-6 lg:gap-8">
           <a href="/" class="group flex items-center gap-2.5 transition-opacity hover:opacity-90">
-            <div class="flex size-8 items-center justify-center rounded-xl bg-foreground text-background shadow-xs ring-1 ring-border/30 transition-transform group-hover:scale-105">
-              <SparklesIcon className="size-4 text-background" />
+            <div class="flex size-8 items-center justify-center rounded-xl bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs ring-1 ring-border/40 transition-transform group-hover:scale-105">
+              RF
             </div>
-            <div class="flex items-center gap-1.5 font-bold tracking-tight text-foreground">
-              <span class="text-base sm:text-lg">CV<span class="text-muted-foreground">·</span>Match</span>
-              <span class="rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground uppercase border border-border/50">AI</span>
+            <div class="flex items-center gap-2">
+              <span class="text-base sm:text-lg font-black tracking-tight text-foreground">RESU<span class="font-light text-muted-foreground">FORGE</span></span>
+              <span class="rounded bg-muted/80 px-1.5 py-0.5 text-[9px] font-mono font-bold text-muted-foreground uppercase border border-border/60">CORE</span>
             </div>
           </a>
 
@@ -148,11 +148,11 @@ const isActive = (href: string): boolean =>
       <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
         <div class="flex flex-col gap-1">
           <div class="flex items-center justify-center gap-2 sm:justify-start">
-            <span class="flex size-4 items-center justify-center rounded bg-foreground text-background text-[10px] font-mono font-bold">
-              CV
+            <span class="flex size-4.5 items-center justify-center rounded bg-foreground text-background text-[10px] font-mono font-black">
+              RF
             </span>
-            <span class="text-xs font-bold tracking-tight text-foreground">CV-MATCH</span>
-            <span class="text-xs text-muted-foreground">— Đối chiếu CV với việc làm freelance</span>
+            <span class="text-xs font-black tracking-wider text-foreground">RESUFORGE</span>
+            <span class="text-xs text-muted-foreground">— Nền tảng tôi luyện & may đo CV theo việc làm freelance</span>
           </div>
           <p class="font-mono text-[11px] text-muted-foreground">
             Cloudflare Workers SSR · SQLite D1 · R2 Storage · Multi-tier LLM Engine

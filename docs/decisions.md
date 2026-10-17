@@ -218,3 +218,20 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** User mới dùng được toàn bộ tính năng ngay sau khi điền form; profile onboarding sống chung với các profile từ CV upload (upload sau không tự đổi active). Hạn chế đã biết: draft form không lưu khi user bỏ dở giữa chừng; upload CV sau không tự kế thừa dateOfBirth/GitHub từ profile onboarding.
 
 
+---
+
+## ADR-016 — 2026-10-17 — accepted — Đổi tên định vị thương hiệu thành RESUFORGE
+
+**Bối cảnh:** Tên cũ "CV-Match" mang tính năng đơn thuần và giao diện trước đây có cảm giác generic AI. Sau khi tái thiết kế toàn bộ hệ thống sang phong cách kỹ thuật cao cấp, monochrome đơn sắc trắng/đen và bố cục tối ưu, người dùng mong muốn một thương hiệu sắc bén, uy lực và chuyên nghiệp hơn.
+
+**Quyết định:**
+- Đổi tên ứng dụng chính thức thành **RESUFORGE** (từ ghép của Resume + Forge — tôi luyện và may đo CV theo từng vị trí tuyển dụng).
+- Bộ nhận diện: Monogram `RF` trong khung tương phản cao, tag kỹ thuật `CORE`, khẩu hiệu: "Nền tảng tôi luyện & may đo CV theo việc làm freelance".
+- Cập nhật favicon (`public/favicon.svg`), layout header/footer, mobile drawer nav, các thẻ `<title>`, metadata và nhãn mô phỏng hệ thống (`resuforge // inspect --match-preview`).
+- Giữ nguyên các định danh mã nguồn nội bộ (biến môi trường, database bindings, D1 migrations) để đảm bảo tính ổn định và tương thích ngược.
+
+**Phương án đã loại:**
+- Giữ tên "CV-Match" (ít tính nhận diện và cá tính thương hiệu).
+- Các phương án khác: VECTOCV, FORGECV, SKILLCRUCIBLE.
+
+**Hệ quả:** Nhận diện thương hiệu nhất quán với ngôn ngữ thiết kế monochrome kỹ thuật cao; trải nghiệm người dùng hiện đại, sắc sảo và rõ ràng định vị sản phẩm.

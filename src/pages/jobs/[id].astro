@@ -114,13 +114,13 @@ const job = await env.DB
 
 if (!job) {
   return new Response(
-    `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>404 — CV-Match</title></head>
-     <body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;color:#334155;background:#f8fafc">
+    `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>404 — RESUFORGE</title></head>
+     <body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;color:#0a0a0a;background:#fafafa">
        <div style="text-align:center;padding:2rem">
-         <p style="font-size:4rem;font-weight:800;margin:0;color:#4f46e5">404</p>
-         <h1 style="font-size:1.25rem;font-weight:600;margin-top:0.5rem">Không tìm thấy việc làm này</h1>
-         <p style="color:#64748b;font-size:0.875rem">Tin tuyển dụng có thể đã bị xóa hoặc đường dẫn không đúng.</p>
-         <p style="margin-top:1.5rem"><a href="/jobs" style="color:#4f46e5;font-weight:500;text-decoration:none">← Về danh sách việc làm</a></p>
+         <p style="font-size:4rem;font-weight:900;margin:0;color:#0a0a0a;letter-spacing:-0.05em">404</p>
+         <h1 style="font-size:1.25rem;font-weight:700;margin-top:0.5rem">Không tìm thấy việc làm này</h1>
+         <p style="color:#737373;font-size:0.875rem">Tin tuyển dụng có thể đã bị xóa hoặc đường dẫn không đúng.</p>
+         <p style="margin-top:1.5rem"><a href="/jobs" style="color:#0a0a0a;font-weight:600;text-decoration:underline">← Về danh sách việc làm</a></p>
        </div>
      </body></html>`,
     { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
@@ -170,7 +170,7 @@ function scoreLabel(score: number): string {
 }
 ---
 
-<Base title={`${job.title} — CV-Match`}>
+<Base title={`${job.title} — RESUFORGE`}>
   <div class="flex flex-col gap-5">
     <!-- Breadcrumb -->
     <nav class="flex items-center gap-1.5 text-xs text-muted-foreground" aria-label="Breadcrumb">

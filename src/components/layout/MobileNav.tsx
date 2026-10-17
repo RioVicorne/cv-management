@@ -6,7 +6,6 @@ import {
   LogOutIcon,
   LogInIcon,
   UploadIcon,
-  SparklesIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -66,14 +65,16 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
           <div>
             <SheetHeader className="border-b border-border/70 p-4 text-left">
               <SheetTitle className="flex items-center gap-2 text-sm font-bold tracking-tight">
-                <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background shadow-xs">
-                  <SparklesIcon className="size-3.5 text-background" />
+                <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs">
+                  RF
                 </div>
-                <span>CV·Match</span>
-                <span className="rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground uppercase border border-border/50">AI</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-black tracking-tight text-foreground">RESU<span class="font-light text-muted-foreground">FORGE</span></span>
+                  <span className="rounded bg-muted/80 px-1.5 py-0.5 text-[9px] font-mono font-bold text-muted-foreground uppercase border border-border/50">CORE</span>
+                </div>
               </SheetTitle>
               <SheetDescription className="text-xs text-muted-foreground">
-                Hệ thống đối chiếu CV & Việc làm freelance
+                Hệ thống tôi luyện & may đo CV theo việc làm freelance
               </SheetDescription>
             </SheetHeader>
 
