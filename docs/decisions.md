@@ -155,3 +155,26 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** thêm secrets tuỳ chọn `BULK_LLM_*` (local `.dev.vars`; deploy `wrangler secret put ... --env`); nếu chỉ cấu hình riêng nó, toàn bộ lưu lượng bulk dồn về 1 endpoint — chấp nhận vì SQL prefilter + cap job + cache của ADR-007 vẫn hạn chế số lần gọi; log `[llm]` hiện `bulk-custom/<model>` để debug.
 
+---
+
+## ADR-012 — 2026-10-17 — accepted — Tối ưu hóa layout toàn diện và loại bỏ phong cách AI Slop sang theme Đen Trắng kỹ thuật
+
+**Bối cảnh:** Giao diện trước đây mang nhiều yếu tố "AI Slop" (gradient tím/indigo, khối cầu phát sáng mờ radial blur, animation ping lặp đi lặp lại, emoji và badge trang trí rườm rà). Ngoài ra, bố cục một cột ở trang chi tiết việc làm (`/jobs/[id]`) và dashboard gây lãng phí không gian màn hình, buộc người dùng phải cuộn dài qua toàn bộ JD mới xem được điểm số và nút hành động.
+
+**Quyết định:**
+1. **Thiết kế đơn sắc đen trắng kỹ thuật (Monochrome Technical Precision):**
+   - Loại bỏ toàn bộ gradient chuyển màu tím/indigo/violet, radial blur blobs và các hiệu ứng ping/sparkle thừa thãi.
+   - Chuẩn hóa token đen/trắng độ tương phản cao ở cả 2 chế độ: Light mode (nền trắng, chữ đen sắc nét), Dark mode (nền đen sâu, chữ trắng, viền sắc nét 1px).
+   - Ô điểm fit score: điểm cao dùng badge đảo màu đen/trắng nổi bật, điểm trung bình dùng viền đặc, điểm thấp dùng viền nét đứt.
+   - Thẻ kỹ năng: hiển thị icon dấu kiểm `✓` cho kỹ năng khớp và dấu `+` cho kỹ năng cần bổ sung với font monospaced rõ ràng, dứt khoát.
+2. **Tối ưu hóa bố cục (Layout Optimization):**
+   - **Trang chủ (`/`):** Tái cấu trúc thành bảng điều khiển kỹ thuật cao cấp; thay thế mockup hoạt hình bằng mô phỏng giao diện Terminal/Inspector trực quan thể hiện luồng CV -> Điểm số -> Kỹ năng so sánh; lưới 4 bước rõ ràng và bảng trạng thái kết nối nguồn dữ liệu.
+   - **Trang chi tiết việc làm (`/jobs/[id]`):** Tối ưu thành bố cục 2 cột trên desktop (`lg:grid-cols-12`). Cột trái chứa thông tin chi tiết và mô tả JD; Cột phải ghim cố định (sticky sidebar) hiển thị điểm số fit score, phân tích kỹ năng, nút "Tạo CV tối ưu" và checklist lộ trình học Roadmap. Người dùng có thể đối chiếu năng lực ngay trong tầm mắt mà không cần cuộn trang.
+   - **Dashboard (`/dashboard`):** Chuẩn hóa thẻ Profile mặc định, hàng 4 chỉ số KPI dạng số mono khổ lớn, thanh công cụ lọc gọn gàng và danh sách thẻ việc làm mật độ thông tin cao.
+   - **Quản lý CV (`/profiles`):** Thẻ danh sách hồ sơ tinh gọn, làm nổi bật trạng thái profile mặc định bằng nhãn tương phản cao.
+
+**Phương án đã loại:** Giữ lại gradient AI và màu sắc pastel; giữ nguyên bố cục 1 cột cuộn dài.
+
+**Hệ quả:** Giao diện chuyên nghiệp, gọn gàng, tải nhanh, tối ưu mật độ thông tin và loại bỏ hoàn toàn cảm giác "AI Slop", nâng cao hiệu quả làm việc của ứng viên khi tìm và đối chiếu việc làm.
+
+

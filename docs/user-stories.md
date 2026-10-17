@@ -113,15 +113,16 @@ AC:
 - [ ] Merge main → deploy `--env staging` + apply D1 migrations staging.
 - [ ] Production deploy cần duyệt tay (environment protection).
 
-## US-14 — Redesign UI/UX toàn diện bằng shadcn/ui & Theme Dark/Light (FDD 6.6)
-**Là** người tìm việc, **tôi muốn** giao diện hiện đại, chuyên nghiệp, phản hồi nhanh và hỗ trợ Dark mode, **để** trải nghiệm tìm việc và tối ưu CV trực quan, thoải mái nhất.
+## US-14 — Redesign UI/UX toàn diện: Theme Đen Trắng kỹ thuật & Tối ưu hóa layout (FDD 6.6)
+**Là** người tìm việc, **tôi muốn** giao diện hiện đại, chuyên nghiệp, phong cách đơn sắc đen/trắng kỹ thuật, loại bỏ AI Slop và tối ưu hóa bố cục, **để** tìm kiếm việc làm và theo dõi lộ trình kỹ năng tập trung, tiện lợi nhất.
 
 AC:
-- [ ] Bộ token OKLCH đơn sắc trắng/đen, typography Geist, component atomic chuẩn shadcn/ui (`Button`, `Card`, `Badge`, `Alert`, `Empty`, `DropdownMenu`, `Avatar`, `Tabs`, `Progress`, `Checkbox`, `Sheet`, `Sonner`).
+- [ ] Bộ token OKLCH đơn sắc đen/trắng độ tương phản cao, typography Geist, dứt điểm loại bỏ mọi gradient chuyển màu tím/indigo, radial blur, ping animation thừa thãi.
 - [ ] Nút `ThemeToggle` chuyển đổi Dark/Light mode tức thì, lưu `localStorage` và chống giật nhấp nháy trên SSR.
-- [ ] Landing page (`/`) có hero bắt mắt, Live AI Matching Mockup trực quan hóa giá trị sản phẩm.
-- [ ] Dashboard (`/dashboard`) hiển thị thẻ hồ sơ kích hoạt, 4 card chỉ số, bộ lọc linh hoạt và thẻ việc làm phù hợp kèm điểm fit rõ ràng.
-- [ ] Trang việc làm (`/jobs`) có ô tìm kiếm, lọc sàn tuyển dụng, hiển thị lương & kỹ năng nổi bật.
-- [ ] Chi tiết việc làm (`/jobs/[id]`) tích hợp checklist lộ trình học `Roadmap.tsx` (lưu tiến độ vào localStorage) và nút tạo CV tối ưu.
+- [ ] Landing page (`/`) thiết kế theo phong cách technical precision, có bảng mô phỏng Terminal/Inspector luồng đối chiếu và ma trận sàn dữ liệu thời gian thực.
+- [ ] Trang việc làm (`/jobs`) có thanh tìm kiếm, bộ lọc sàn tuyển dụng, hiển thị lương & kỹ năng tối ưu không gian.
+- [ ] Trang chi tiết việc làm (`/jobs/[id]`) tối ưu bố cục 2 cột trên desktop (`lg:grid-cols-12`): cột trái hiển thị JD đầy đủ, cột phải ghim cố định (sticky sidebar) hiển thị fit score, phân tích kỹ năng, nút tạo CV và checklist lộ trình học `Roadmap.tsx` (lưu tiến độ vào localStorage).
+- [ ] Dashboard (`/dashboard`) hiển thị thẻ hồ sơ mặc định, 4 card chỉ số KPI dạng số mono khổ lớn, bộ lọc linh hoạt và thẻ việc làm phù hợp kèm điểm fit tương phản cao.
+- [ ] Quản lý CV (`/profiles`) tinh gọn, nổi bật trạng thái CV chính; xem và in CV (`/cv/[id]`) giữ nguyên chuẩn in ấn A4.
 - [ ] Menu responsive: `UserNav` dạng avatar dropdown trên desktop, `MobileNav` dạng sheet drawer mượt mà trên điện thoại.
 
