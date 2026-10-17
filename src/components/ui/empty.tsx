@@ -3,16 +3,14 @@ import { cn } from "cn"
 
 function Empty({
   className,
-  class: rawClass,
   ...props
-}: React.ComponentProps<"div"> & { class?: string }) {
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="empty"
       className={cn(
         "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl border-dashed p-6 text-center text-balance",
-        className,
-        rawClass
+        className
       )}
       {...props}
     />
@@ -21,13 +19,12 @@ function Empty({
 
 function EmptyHeader({
   className,
-  class: rawClass,
   ...props
-}: React.ComponentProps<"div"> & { class?: string }) {
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="empty-header"
-      className={cn("flex max-w-sm flex-col items-center gap-2", className, rawClass)}
+      className={cn("flex max-w-sm flex-col items-center gap-2", className)}
       {...props}
     />
   )
@@ -50,15 +47,14 @@ const emptyMediaVariants = cva(
 
 function EmptyMedia({
   className,
-  class: rawClass,
   variant = "default",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof emptyMediaVariants> & { class?: string }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof emptyMediaVariants>) {
   return (
     <div
       data-slot="empty-icon"
       data-variant={variant}
-      className={cn(emptyMediaVariants({ variant, className }), rawClass)}
+      className={cn(emptyMediaVariants({ variant, className }))}
       {...props}
     />
   )
@@ -66,16 +62,14 @@ function EmptyMedia({
 
 function EmptyTitle({
   className,
-  class: rawClass,
   ...props
-}: React.ComponentProps<"div"> & { class?: string }) {
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="empty-title"
       className={cn(
         "font-heading text-sm font-medium tracking-tight",
-        className,
-        rawClass
+        className
       )}
       {...props}
     />
@@ -84,16 +78,14 @@ function EmptyTitle({
 
 function EmptyDescription({
   className,
-  class: rawClass,
   ...props
-}: React.ComponentProps<"p"> & { class?: string }) {
+}: React.ComponentProps<"p">) {
   return (
     <div
       data-slot="empty-description"
       className={cn(
         "text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
-        className,
-        rawClass
+        className
       )}
       {...props}
     />
@@ -102,16 +94,14 @@ function EmptyDescription({
 
 function EmptyContent({
   className,
-  class: rawClass,
   ...props
-}: React.ComponentProps<"div"> & { class?: string }) {
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="empty-content"
       className={cn(
         "flex w-full max-w-sm min-w-0 flex-col items-center gap-2.5 text-sm text-balance",
-        className,
-        rawClass
+        className
       )}
       {...props}
     />

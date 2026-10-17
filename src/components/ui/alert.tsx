@@ -20,15 +20,14 @@ const alertVariants = cva(
 
 function Alert({
   className,
-  class: rawClass,
   variant,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants> & { class?: string }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
   return (
     <div
       data-slot="alert"
       role="alert"
-      className={cn(alertVariants({ variant }), className, rawClass)}
+      className={cn(alertVariants({ variant }), className)}
       {...props}
     />
   )
@@ -36,13 +35,12 @@ function Alert({
 
 function AlertTitle({
   className,
-  class: rawClass,
   ...props
-}: React.ComponentProps<"div"> & { class?: string }) {
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-title"
-      className={cn("mb-1 font-semibold leading-none tracking-tight", className, rawClass)}
+      className={cn("mb-1 font-semibold leading-none tracking-tight", className)}
       {...props}
     />
   )
@@ -50,13 +48,12 @@ function AlertTitle({
 
 function AlertDescription({
   className,
-  class: rawClass,
   ...props
-}: React.ComponentProps<"div"> & { class?: string }) {
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-description"
-      className={cn("text-xs leading-relaxed text-muted-foreground", className, rawClass)}
+      className={cn("text-xs leading-relaxed text-muted-foreground", className)}
       {...props}
     />
   )

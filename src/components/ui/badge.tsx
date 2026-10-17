@@ -30,12 +30,10 @@ export interface BadgeProps
   extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {
   asChild?: boolean
-  class?: string
 }
 
 function Badge({
   className,
-  class: rawClass,
   variant = "default",
   asChild = false,
   ...props
@@ -46,7 +44,7 @@ function Badge({
     <Comp
       data-slot="badge"
       data-variant={variant}
-      className={cn(badgeVariants({ variant }), className, rawClass)}
+      className={cn(badgeVariants({ variant }), className)}
       {...props}
     />
   )

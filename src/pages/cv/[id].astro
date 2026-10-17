@@ -62,7 +62,7 @@ const languageLine = cv.languages
   <!-- Thanh công cụ: chỉ hiển thị trên màn hình, ẩn khi in -->
   <div class="no-print mb-6 flex flex-col justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-none sm:flex-row sm:items-center">
     <div class="flex flex-wrap items-center gap-2.5">
-      <Button variant="outline" size="sm" href="/dashboard" class="gap-1.5 text-xs">
+      <Button variant="outline" size="sm" href="/dashboard" className="gap-1.5 text-xs">
         <ArrowLeftIcon className="size-3.5" />
         <span>Dashboard</span>
       </Button>
@@ -79,7 +79,7 @@ const languageLine = cv.languages
       <span class="font-mono text-[11px] text-muted-foreground">
         Tạo: {row.created_at} · LLM: {provider ?? 'Chuẩn hóa'}
       </span>
-      <Button id="print-btn" type="button" size="sm" class="gap-2 font-semibold shadow-none">
+      <Button id="print-btn" type="button" size="sm" className="gap-2 font-semibold shadow-none">
         <PrinterIcon className="size-4" />
         <span>In / Xuất PDF (A4)</span>
       </Button>

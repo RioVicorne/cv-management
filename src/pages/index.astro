@@ -67,7 +67,7 @@ const PLATFORMS = [
 <Base title="RESUFORGE — Nền tảng Tôi luyện CV & Đối chiếu Việc làm Freelance">
   {
     errorMessage && (
-      <Alert variant="destructive" class="mb-6">
+      <Alert variant="destructive" className="mb-6">
         <TriangleAlertIcon className="size-4" />
         <AlertTitle>Lỗi đăng nhập</AlertTitle>
         <AlertDescription>{errorMessage}</AlertDescription>
@@ -94,12 +94,12 @@ const PLATFORMS = [
     <div class="flex w-full flex-col items-center justify-center gap-3 pt-2 sm:w-auto sm:flex-row">
       {
         user ? (
-          <Button href="/dashboard" size="lg" class="h-10 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
+          <Button href="/dashboard" size="lg" className="h-10 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
             <span>Mở Dashboard của bạn</span>
             <ArrowRightIcon className="size-4" />
           </Button>
         ) : (
-          <Button href="/api/auth/login" size="lg" class="h-10 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
+          <Button href="/api/auth/login" size="lg" className="h-10 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
             <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" />
             </svg>
@@ -107,7 +107,7 @@ const PLATFORMS = [
           </Button>
         )
       }
-      <Button href="/jobs" size="lg" variant="outline" class="h-10 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
+      <Button href="/jobs" size="lg" variant="outline" className="h-10 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
         <BriefcaseIcon className="size-4 shrink-0" />
         <span>Xem việc làm đang mở</span>
       </Button>
@@ -246,7 +246,7 @@ const PLATFORMS = [
                 </div>
                 <div class="flex flex-wrap gap-2">
                   {['React', 'TypeScript', 'Tailwind CSS', 'REST API'].map((skill) => (
-                    <Badge variant="outline" class="gap-1.5 rounded-lg border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs transition-colors hover:bg-emerald-500/20">
+                    <Badge variant="outline" className="gap-1.5 rounded-lg border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs transition-colors hover:bg-emerald-500/20">
                       <CheckIcon className="size-3 text-emerald-600 dark:text-emerald-400" />
                       {skill}
                     </Badge>
@@ -267,7 +267,7 @@ const PLATFORMS = [
                 </div>
                 <div class="flex flex-wrap gap-2">
                   {['Cloudflare Workers', 'GraphQL'].map((skill) => (
-                    <Badge variant="outline" class="gap-1.5 rounded-lg border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-1 font-semibold text-amber-800 dark:text-amber-300 shadow-2xs transition-colors hover:bg-amber-500/20">
+                    <Badge variant="outline" className="gap-1.5 rounded-lg border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-1 font-semibold text-amber-800 dark:text-amber-300 shadow-2xs transition-colors hover:bg-amber-500/20">
                       <PlusIcon className="size-3 text-amber-600 dark:text-amber-400" />
                       {skill}
                     </Badge>
@@ -368,7 +368,7 @@ const PLATFORMS = [
               Đăng nhập tài khoản Google để tải lên CV, nhận điểm so khớp với hàng trăm việc làm freelance và lộ trình học tập.
             </p>
             <div class="pt-3">
-              <Button href="/api/auth/login" size="lg" class="h-10 gap-2 px-6 text-xs font-semibold">
+              <Button href="/api/auth/login" size="lg" className="h-10 gap-2 px-6 text-xs font-semibold">
                 <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" />
                 </svg>

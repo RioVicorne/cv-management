@@ -44,14 +44,12 @@ export interface ButtonProps
   href?: string
   target?: string
   rel?: string
-  class?: string
 }
 
 const Button = React.forwardRef<any, ButtonProps>(
   (
     {
       className,
-      class: rawClass,
       variant = "default",
       size = "default",
       asChild = false,
@@ -60,8 +58,7 @@ const Button = React.forwardRef<any, ButtonProps>(
     },
     ref
   ) => {
-    // Xóa class thô truyền từ Astro để tránh thuộc tính trùng lặp <tag class="..." class="...">
-    const finalClassName = cn(buttonVariants({ variant, size }), className, rawClass)
+    const finalClassName = cn(buttonVariants({ variant, size }), className)
 
     if (href) {
       return (

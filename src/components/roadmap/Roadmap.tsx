@@ -249,11 +249,11 @@ export default function Roadmap({ matchId }: { matchId: string }) {
                           {PRIORITY_LABELS[step.priority] ?? step.priority}
                         </Badge>
 
-                        <Badge variant="secondary" class="text-[10px]">
+                        <Badge variant="secondary" className="text-[10px]">
                           {RESOURCE_LABELS[step.resourceType] ?? step.resourceType}
                         </Badge>
 
-                        <Badge variant="outline" class="text-[10px]">
+                        <Badge variant="outline" className="text-[10px]">
                           ~{step.estimatedHours}h
                         </Badge>
                       </div>
