@@ -19,7 +19,7 @@ CV-Match is a web app that helps job seekers: log in with Google → upload a CV
 | Database | Cloudflare D1 (SQLite) — binding `DB` |
 | Object storage | Cloudflare R2 — binding `STORAGE` (CV files, exports) |
 | Styling | Tailwind CSS; React islands for interactive parts |
-| LLM | Provider-agnostic adapter in `src/lib/llm/` (GLM/OpenAI-compatible, Anthropic), structured outputs via zod |
+| LLM | Hybrid tiers in `src/lib/llm/` (ADR-007): `bulk` tasks (extract/match/roadmap) → free-tier rotation Gemini → Groq → Mistral/Cerebras (OpenAI-compatible endpoints); `premium` task (CV tailoring) → paid provider via `PREMIUM_LLM_*` secrets, falls back to `bulk`. Structured outputs via zod |
 | Auth | Google OAuth 2.0 via `arctic`, sessions in D1, httpOnly cookie (ADR-006) |
 | IaC | `wrangler.jsonc` (main app) + `wrangler.ingest.jsonc` (cron worker), each with `env.staging` + `env.production` |
 

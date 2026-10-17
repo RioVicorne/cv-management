@@ -11,7 +11,7 @@ User đăng nhập bằng Google → upload CV → hệ thống thu thập job t
 
 ## Quyết định đã chốt
 1. **Nguồn data MVP**: Freelancer.com (API chính thức, OAuth2) + vLance (crawler best-effort, tôn trọng robots.txt) + RemoteOK/Remotive (API public) + import thủ công JSON/CSV. **Upwork bỏ khỏi MVP** (RSS ngừng 8/2024, job-search API khóa sau partner program) — kiến trúc multi-adapter để gắn lại sau.
-2. **Matching/Recommendation**: LLM API provider-agnostic (GLM/OpenAI-compatible, Claude) qua AI SDK, structured output bằng zod.
+2. **Matching/Recommendation** *(cập nhật theo ADR-007)*: adapter LLM trong Worker với 2 tier — `bulk` (extract/matching/roadmap) dùng free tier rotation Gemini → Groq → Mistral/Cerebras (endpoint OpenAI-compatible); `premium` (viết CV) dùng provider trả phí cấu hình riêng `PREMIUM_LLM_*`, thiếu key thì fallback về bulk. Structured output ép bằng zod.
 3. **Stack**: Astro 5 SSR (`@astrojs/cloudflare`) chạy trên **Cloudflare Workers**; **D1** = database; **R2** = lưu file CV gốc + file xuất ra; Tailwind + React islands cho phần tương tác.
 4. **IaC**: `wrangler.jsonc` (app chính) + `wrangler.ingest.jsonc` (cron worker), **mỗi file đều có 2 env: staging + production** (tên worker, D1 database, R2 bucket, cron, secrets riêng).
 5. **Output**: CV tailored theo vị trí, xuất PDF — MVP dùng client-side print (template in chuẩn, font tiếng Việt); nâng cấp Cloudflare Browser Rendering (server-side PDF) khi có Workers Paid.

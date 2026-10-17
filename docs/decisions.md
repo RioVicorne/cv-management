@@ -75,3 +75,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** anonymous session (thất thoát dữ liệu giữa các phiên, user từ chối); email/password tự quản (phải xử lý hash, reset, dễ sai bảo mật); Auth.js/better-auth (nặng hơn cần thiết cho 1 provider).
 
 **Hệ quả:** cần tạo Google OAuth client với redirect URI của cả staging và production; bảng `users` + `sessions` trong D1; mọi bảng dữ liệu user khóa bởi `user_id`.
+
+---
+
+## ADR-007 — 2026-10-17 — accepted — Chiến lược LLM: lai free tier rotation + provider trả phí theo tác vụ
+
+**Bối cảnh:** User hỏi có dùng FreeLLMApi ([tashfeenahmed/freellmapi](https://github.com/tashfeenahmed/freellmapi)) không. Kiểm chứng: FreeLLMApi là router tự host (Node server) gom ~34 free tier — **không chạy được trên Cloudflare Workers**. Free tier thực tế 10/2026: Gemini (AI Studio) ~30 RPM, context 1M, JSON output tốt; Groq nhanh, ~14.400 req/ngày nhưng context/token-per-min thấp; Mistral/Cerebras khả dụng; Workers AI 10.000 Neurons/ngày nhưng yếu tiếng Việt + JSON. User chọn phương án lai: free cho tác vụ hàng loạt, trả phí cho tác vụ chất lượng cao.
+
+**Quyết định:** Nhúng logic rotation + fallback kiểu FreeLLMApi ngay vào adapter LLM trong Worker (các provider đều có endpoint OpenAI-compatible):
+- **Tier `bulk`** (extract profile, matching, roadmap) → free tier rotation: Gemini primary → Groq → Mistral/Cerebras (tuỳ chọn), key set qua secrets.
+- **Tier `premium`** (viết lại CV) → provider trả phí cấu hình riêng qua `PREMIUM_LLM_*`, chưa có key thì fallback về bulk tier.
+- Mapping tác vụ → tier nằm trong `src/lib/llm/`, override được qua vars.
+
+**Phương án đã loại:** tự host FreeLLMApi (phải duy trì server luôn bật, thêm điểm hỏng + độ trễ); chỉ dùng 1 provider trả phí cho mọi tác vụ (bỏ qua nguyện vọng dùng free); Workers AI làm primary (chất lượng tiếng Việt/structured output chưa đạt).
+
+**Hệ quả:** cần secrets `GEMINI_API_KEY`, `GROQ_API_KEY` (+ `MISTRAL_API_KEY`/`CEREBRAS_API_KEY` tuỳ chọn), `PREMIUM_LLM_BASE_URL`/`PREMIUM_LLM_API_KEY`/`PREMIUM_LLM_MODEL`; phải xử lý rate-limit (retry/backoff, chuyển provider khi 429); chất lượng matching phụ thuộc free tier → luôn prefilter + cap số job; ghi log provider nào phục vụ request nào để debug.
