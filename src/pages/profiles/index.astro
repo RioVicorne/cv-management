@@ -3,7 +3,7 @@ import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { cn } from '@/lib/utils';
@@ -12,10 +12,10 @@ import {
   CheckCircle2Icon,
   Trash2Icon,
   PlusIcon,
-  UploadIcon,
   SparklesIcon,
   ClockIcon,
   CheckIcon,
+  BriefcaseIcon,
 } from 'lucide-react';
 
 const user = Astro.locals.user!;
@@ -47,139 +47,126 @@ const profiles = results.map((r) => {
 ---
 
 <Base title="Quản lý CV & Hồ sơ — RESUFORGE">
-  <div class="flex flex-col gap-6 md:gap-8">
-    <!-- Header -->
-    <div class="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
-      <div>
-        <p class="font-mono text-xs uppercase text-muted-foreground">Quản lý hồ sơ</p>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          CV của tôi
-        </h1>
-        <p class="mt-1 text-xs text-muted-foreground sm:text-sm">
-          Quản lý các hồ sơ của bạn. Profile đang được kích hoạt sẽ dùng cho việc matching và tạo CV tối ưu.
+  <div class="space-y-10 sm:space-y-12">
+    <section class="flex flex-col justify-between gap-6 rounded-2xl border border-border bg-muted/20 p-5 sm:p-7 lg:flex-row lg:items-end">
+      <div class="max-w-2xl">
+        <div class="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <span class="size-1.5 rounded-full bg-foreground"></span>
+          Quản lý hồ sơ
+        </div>
+        <h1 class="mt-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">CV của tôi</h1>
+        <p class="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+          Chọn hồ sơ dùng để matching, theo dõi kỹ năng và quản lý các phiên bản CV của bạn.
         </p>
       </div>
+      <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
+        {profiles.length > 0 && <span class="font-mono text-xs text-muted-foreground sm:whitespace-nowrap">{profiles.length} hồ sơ</span>}
+        <Button href="/onboarding" className="h-10 w-full gap-2 px-4 font-semibold sm:w-auto">
+          <PlusIcon className="size-4" />
+          <span>Điền hồ sơ mới</span>
+        </Button>
+      </div>
+    </section>
 
-      <Button href="/onboarding" class="gap-1.5 text-xs font-semibold">
-        <SparklesIcon className="size-3.5" />
-        <span>Điền hồ sơ mới</span>
-      </Button>
-    </div>
-
-    <!-- Profiles List or Empty State -->
     {
       profiles.length === 0 ? (
-        <Card class="border-dashed bg-muted/10 shadow-none">
-          <CardContent class="py-10">
-            <Empty class="border-0">
+        <Card className="border-dashed border-border bg-muted/10 shadow-none">
+          <div class="p-6 sm:p-10">
+            <Empty className="border-0">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <FileTextIcon className="size-6 text-muted-foreground" />
                 </EmptyMedia>
                 <EmptyTitle>Chưa có hồ sơ nào được lưu</EmptyTitle>
                 <EmptyDescription>
-                  Hãy điền form hồ sơ đầu tiên (onboarding) để hệ thống đối chiếu với các công việc freelance.
+                  Tạo hồ sơ đầu tiên để hệ thống đối chiếu kỹ năng và kinh nghiệm với các công việc phù hợp.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button href="/onboarding" class="gap-2">
+                <Button href="/onboarding" className="gap-2">
+                  <PlusIcon className="size-4" />
                   <span>Điền hồ sơ ngay</span>
                 </Button>
               </EmptyContent>
             </Empty>
-          </CardContent>
+          </div>
         </Card>
       ) : (
-        <ul class="flex flex-col gap-3">
+        <ul class="flex flex-col gap-4">
           {profiles.map((p) => (
             <li data-profile-id={p.id}>
-              <Card
-                class={cn(
-                  'shadow-none transition-colors',
-                  p.active
-                    ? 'border-foreground'
-                    : 'border-border hover:border-foreground/40'
-                )}
-              >
-                <CardContent class="p-5">
-                  <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                    <div class="min-w-0 flex-1 space-y-2">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-base font-bold text-foreground">
-                          {p.fullName}
-                        </h2>
-                        {p.active && (
-                          <Badge variant="outline" class="font-mono text-[10px] bg-foreground text-background">
-                            ✓ Mặc định
-                          </Badge>
-                        )}
+              <Card className={cn(
+                'overflow-hidden shadow-none transition-colors',
+                p.active ? 'border-foreground/50 bg-muted/[0.04]' : 'border-border hover:border-foreground/40'
+              )}>
+                <div class="grid min-w-0 gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8">
+                  <div class="flex min-w-0 items-start gap-4">
+                    <div class={cn(
+                      'flex size-12 shrink-0 items-center justify-center rounded-xl',
+                      p.active ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'
+                    )}>
+                      <FileTextIcon className="size-5" />
+                    </div>
+                    <div class="min-w-0 flex-1 space-y-3">
+                      <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <h2 class="break-words text-lg font-bold tracking-tight text-foreground">{p.fullName}</h2>
+                          {p.active && (
+                            <Badge variant="outline" className="gap-1.5 border-foreground bg-foreground font-mono text-[10px] text-background">
+                              <CheckCircle2Icon className="size-3" />CV chính
+                            </Badge>
+                          )}
+                        </div>
+                        {p.headline && <p class="mt-1 text-sm text-muted-foreground">{p.headline}</p>}
                       </div>
 
-                      {p.headline && (
-                        <p class="text-xs font-medium text-muted-foreground">{p.headline}</p>
-                      )}
-
-                      <div class="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
-                        <span class="rounded bg-muted px-2 py-0.5 text-foreground text-[11px]">
+                      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
+                        <span class="max-w-full truncate rounded-md bg-muted px-2.5 py-1 font-mono text-[11px] text-foreground sm:max-w-64">
                           {p.fileName ?? 'Văn bản dán trực tiếp'}
                         </span>
-                        <span>·</span>
-                        <span>{p.experiences} kinh nghiệm</span>
-                        <span>·</span>
+                        <span class="inline-flex items-center gap-1.5"><ClockIcon className="size-3.5" />{p.createdAt}</span>
+                        <span class="inline-flex items-center gap-1.5"><BriefcaseIcon className="size-3.5" />{p.experiences} kinh nghiệm</span>
                         <span>{p.skillsTotal} kỹ năng</span>
-                        <span>·</span>
-                        <span class="flex items-center gap-1">
-                          <ClockIcon className="size-3" />
-                          {p.createdAt}
-                        </span>
                       </div>
 
                       {p.skills.length > 0 && (
-                        <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                          {p.skills.map((s) => (
-                            <Badge variant="outline" class="font-mono text-[11px] font-normal">
-                              {s}
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          {p.skills.map((skill) => (
+                            <Badge variant="outline" className="border-border bg-background font-mono text-[11px] font-normal">
+                              {skill}
                             </Badge>
                           ))}
                           {p.skillsTotal > p.skills.length && (
-                            <span class="font-mono text-[11px] text-muted-foreground">
-                              +{p.skillsTotal - p.skills.length} nữa
-                            </span>
+                            <span class="px-1 font-mono text-[11px] text-muted-foreground">+{p.skillsTotal - p.skills.length} nữa</span>
                           )}
                         </div>
                       )}
                     </div>
+                  </div>
 
-                    <!-- Actions -->
-                    <div class="flex shrink-0 items-center gap-2 border-t border-border pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
-                      {!p.active ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          class="set-active w-full gap-1.5 font-mono text-xs sm:w-auto"
-                          data-id={p.id}
-                        >
-                          <CheckIcon className="size-3.5" />
-                          <span>Đặt làm CV chính</span>
-                        </Button>
-                      ) : (
-                        <span class="hidden font-mono text-xs font-semibold text-foreground sm:inline-block">
-                          [Đang dùng]
-                        </span>
-                      )}
-
+                  <div class="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end lg:border-t-0 lg:pt-0">
+                    {!p.active && (
                       <Button
-                        variant="ghost"
-                        size="sm"
-                        class="delete-profile gap-1 font-mono text-xs text-muted-foreground hover:text-destructive"
+                        variant="outline"
+                        size="default"
+                        className="set-active h-10 w-full gap-2 sm:w-auto"
                         data-id={p.id}
                       >
-                        <Trash2Icon className="size-3.5" />
-                        <span>Xóa</span>
+                        <CheckIcon className="size-4" />
+                        <span>Đặt làm CV chính</span>
                       </Button>
-                    </div>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="default"
+                      className="delete-profile h-10 w-full gap-2 px-3 text-muted-foreground hover:text-destructive sm:w-auto"
+                      data-id={p.id}
+                    >
+                      <Trash2Icon className="size-4" />
+                      <span>Xóa</span>
+                    </Button>
                   </div>
-                </CardContent>
+                </div>
               </Card>
             </li>
           ))}
@@ -187,7 +174,6 @@ const profiles = results.map((r) => {
       )
     }
   </div>
-
   <script>
     import { toast } from 'sonner';
 
