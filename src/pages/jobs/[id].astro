@@ -1,0 +1,510 @@
+---
+// Trang chi tiết việc làm (PUBLIC — không cần đăng nhập, US-09/FDD 4.3).
+// Đã đăng nhập + có match cho job này với profile active → hiển thị khối
+// "Độ phù hợp" + nút "Tạo lộ trình học" + checklist roadmap (tick lưu localStorage).
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+
+const { id } = Astro.params;
+const env = getEnv(Astro.locals);
+const user = Astro.locals.user;
+
+interface JobRow {
+  id: string;
+  source: string;
+  title: string;
+  company: string | null;
+  url: string;
+  description: string;
+  skills_json: string;
+  budget_min: number | null;
+  budget_max: number | null;
+  currency: string | null;
+  location: string | null;
+  remote: number;
+  posted_at: string | null;
+  fetched_at: string;
+}
+
+interface MatchRow {
+  id: string;
+  score: number;
+  matched_skills_json: string;
+  missing_skills_json: string;
+  reasons: string;
+}
+
+function parseStringArray(json: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+// D1 `datetime('now')` trả "YYYY-MM-DD HH:MM:SS" theo UTC — chuẩn hóa về ISO để new Date parse được
+function toDate(value: string): Date {
+  return new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
+}
+
+function formatDate(value: string): string {
+  try {
+    return toDate(value).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric' });
+  } catch {
+    return value;
+  }
+}
+
+// Format khoảng budget theo tiền tệ của job; lỗi mã tiền tệ lạ → fallback "1.234 USD"
+function formatBudget(min: number | null, max: number | null, currency: string | null): string | null {
+  if (min == null && max == null) return null;
+  const cur = currency ?? 'USD';
+  const tryFormat = (value: number): string => {
+    try {
+      return new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: cur,
+        maximumFractionDigits: 0,
+      }).format(value);
+    } catch {
+      return `${new Intl.NumberFormat('vi-VN').format(value)} ${cur}`;
+    }
+  };
+  if (min != null && max != null && min !== max) return `${tryFormat(min)} – ${tryFormat(max)}`;
+  return tryFormat(min ?? max!);
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  freelancer: 'Freelancer.com',
+  vlance: 'vLance',
+  remoteok: 'RemoteOK',
+  remotive: 'Remotive',
+  manual: 'Thủ công',
+};
+
+const job = await env.DB
+  .prepare(
+    `SELECT id, source, title, company, url, description, skills_json, budget_min, budget_max,
+            currency, location, remote, posted_at, fetched_at
+     FROM jobs WHERE id = ?`
+  )
+  .bind(id!)
+  .first<JobRow>();
+
+if (!job) {
+  return new Response(
+    `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>404 — CV-Match</title></head>
+     <body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;color:#334155">
+       <div style="text-align:center">
+         <p style="font-size:56px;font-weight:800;margin:0">404</p>
+         <p>Không tìm thấy việc làm này hoặc tin đã bị xóa.</p>
+         <p><a href="/jobs" style="color:#4f46e5">← Về danh sách việc làm</a></p>
+       </div>
+     </body></html>`,
+    { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+  );
+}
+
+const skills = parseStringArray(job.skills_json);
+const budget = formatBudget(job.budget_min, job.budget_max, job.currency);
+const postedDate = job.posted_at ? formatDate(job.posted_at) : formatDate(job.fetched_at);
+const sourceLabel = SOURCE_LABELS[job.source] ?? job.source;
+
+// Match của user với job này qua profile ACTIVE (nếu đã đăng nhập) — US-07/US-08
+let match: { id: string; score: number; matched: string[]; missing: string[]; reasons: string } | null = null;
+if (user) {
+  const row = await env.DB
+    .prepare(
+      `SELECT m.id, m.score, m.matched_skills_json, m.missing_skills_json, m.reasons
+       FROM matches m
+       JOIN profiles p ON p.id = m.profile_id
+       JOIN users u ON u.active_profile_id = p.id
+       WHERE m.job_id = ? AND u.id = ?
+       ORDER BY m.created_at DESC LIMIT 1`
+    )
+    .bind(job.id, user.id)
+    .first<MatchRow>();
+  if (row) {
+    match = {
+      id: row.id,
+      score: row.score,
+      matched: parseStringArray(row.matched_skills_json),
+      missing: parseStringArray(row.missing_skills_json),
+      reasons: row.reasons,
+    };
+  }
+}
+
+const scoreBadgeClass =
+  match && match.score >= 80
+    ? 'bg-green-100 text-green-800 ring-green-600/20'
+    : match && match.score >= 50
+      ? 'bg-amber-100 text-amber-800 ring-amber-600/20'
+      : 'bg-red-100 text-red-700 ring-red-600/20';
+---
+
+<Base title={`${job.title} — CV-Match`}>
+  <article class="mx-auto max-w-3xl">
+    <a href="/jobs" class="text-sm text-slate-500 hover:text-slate-700">← Về danh sách việc làm</a>
+
+    <!-- Header job -->
+    <header class="mt-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="rounded-full bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 ring-1 ring-indigo-600/20">
+          {sourceLabel}
+        </span>
+        {job.remote === 1 && (
+          <span class="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-600">Remote</span>
+        )}
+      </div>
+      <h1 class="mt-3 text-2xl font-bold tracking-tight">{job.title}</h1>
+      {job.company && <p class="mt-1 text-slate-600">{job.company}</p>}
+
+      <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+        {job.location && <span>{job.location}</span>}
+        {budget && <span><span class="font-medium text-slate-800">{budget}</span></span>}
+        <span>Đăng: {postedDate}</span>
+      </div>
+
+      {skills.length > 0 && (
+        <ul class="mt-4 flex flex-wrap gap-2" aria-label="Kỹ năng yêu cầu">
+          {
+            skills.map((skill) => (
+              <li class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{skill}</li>
+            ))
+          }
+        </ul>
+      )}
+
+      <div class="mt-5">
+        <a
+          href={job.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-100"
+        >
+          Xem nguồn gốc ↗
+        </a>
+      </div>
+    </header>
+
+    <!-- Mô tả công việc -->
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 class="text-lg font-semibold">Mô tả công việc</h2>
+      <p class="mt-3 text-sm leading-relaxed text-slate-700 whitespace-pre-line">{job.description}</p>
+    </section>
+
+    {
+      !user ? (
+        // Chưa đăng nhập: CTA xem độ phù hợp
+        <section class="mt-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-6 text-center">
+          <h2 class="text-lg font-semibold text-indigo-900">Bạn phù hợp với vị trí này bao nhiêu phần trăm?</h2>
+          <p class="mt-2 text-sm text-indigo-800">
+            Đăng nhập để đối chiếu CV của bạn với vị trí này: điểm phù hợp, kỹ năng đã/không đạt và lộ trình học bù gap.
+          </p>
+          <a
+            href={`/api/auth/login?redirect=${encodeURIComponent(`/jobs/${job.id}`)}`}
+            class="mt-4 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700"
+          >
+            Đăng nhập để xem độ phù hợp của bạn với vị trí này
+          </a>
+        </section>
+      ) : match ? (
+        // Đã đăng nhập + có match với profile active
+        <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div class="flex items-center justify-between gap-4">
+            <h2 class="text-lg font-semibold">Độ phù hợp của bạn</h2>
+            <span class={`rounded-full px-3 py-1 text-sm font-bold ring-1 ${scoreBadgeClass}`}>
+              {match.score}/100
+            </span>
+          </div>
+
+          {match.matched.length > 0 && (
+            <div class="mt-4">
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-green-700">Kỹ năng đạt</h3>
+              <ul class="mt-2 flex flex-wrap gap-2">
+                {match.matched.map((skill) => (
+                  <li class="rounded-md bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800 ring-1 ring-green-600/20">
+                    ✓ {skill}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {match.missing.length > 0 && (
+            <div class="mt-4">
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-red-700">Kỹ năng còn thiếu</h3>
+              <ul class="mt-2 flex flex-wrap gap-2">
+                {match.missing.map((skill) => (
+                  <li class="rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-red-600/20">
+                    {skill}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {match.reasons && <p class="mt-4 text-sm leading-relaxed text-slate-600">{match.reasons}</p>}
+
+          {/* Roadmap (US-09): nút sinh + checklist render bằng script bên dưới */}
+          <div id="roadmap-section" data-match-id={match.id} class="mt-6 border-t border-slate-100 pt-5">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-base font-semibold">Lộ trình học bù kỹ năng thiếu</h3>
+              <button
+                type="button"
+                id="roadmap-generate"
+                class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Tạo lộ trình học
+              </button>
+            </div>
+            <p id="roadmap-status" class="mt-2 hidden text-sm text-slate-500" role="status"></p>
+            <div id="roadmap-root" class="mt-3"></div>
+          </div>
+
+          {/* Tailored CV (US-10/11): viết lại CV tối ưu theo JD rồi sang trang preview in PDF */}
+          <div class="mt-6 border-t border-slate-100 pt-5">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-base font-semibold">CV tối ưu cho vị trí này</h3>
+              <button
+                type="button"
+                id="tailor-generate"
+                data-job-id={Astro.params.id}
+                class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Tạo CV tối ưu
+              </button>
+            </div>
+            <p class="mt-2 text-sm text-slate-500">
+              AI sẽ viết lại CV của bạn nhấn mạnh phần phù hợp với JD — chỉ dùng thông tin thật có trong CV.
+            </p>
+          </div>
+        </section>
+      ) : (
+        // Đã đăng nhập nhưng chưa có match cho CV active
+        <section class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+          Chưa có kết quả đối chiếu cho CV đang hoạt động của bạn. Mở
+          <a href="/dashboard" class="font-medium text-indigo-600 hover:text-indigo-700">dashboard</a>
+          để chạy matching.
+        </section>
+      )
+    }
+  </article>
+</Base>
+
+<script>
+  // US-10: nút tạo CV tối ưu → POST /api/tailor (profile active) → điều hướng trang preview
+  const tailorBtn = document.getElementById('tailor-generate') as HTMLButtonElement | null;
+  tailorBtn?.addEventListener('click', async () => {
+    const jobId = tailorBtn.dataset.jobId;
+    if (!jobId) return;
+    tailorBtn.disabled = true;
+    tailorBtn.textContent = 'Đang viết lại CV bằng AI... (có thể mất ~30s)';
+    try {
+      const res = await fetch('/api/tailor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId }),
+      });
+      const body = (await res.json()) as { id?: string; message?: string; error?: string };
+      if (!res.ok || !body.id) {
+        throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
+      }
+      window.location.href = `/cv/${body.id}`;
+    } catch (err) {
+      alert(`Tạo CV thất bại: ${(err as Error).message}`);
+      tailorBtn.disabled = false;
+      tailorBtn.textContent = 'Tạo CV tối ưu';
+    }
+  });
+
+  // US-09: checklist lộ trình học — dữ liệu lấy từ GET/POST /api/roadmap/:matchId,
+  // tick hoàn thành từng bước lưu localStorage theo matchId (không cần đăng nhập server-side).
+  const section = document.getElementById('roadmap-section');
+  const matchId = section?.dataset.matchId;
+  const generateBtn = document.getElementById('roadmap-generate') as HTMLButtonElement | null;
+  const statusEl = document.getElementById('roadmap-status');
+  const rootEl = document.getElementById('roadmap-root');
+
+  // Gán nhãn tiếng Việt cho enum (đồng bộ src/lib/schemas/roadmap.ts)
+  const PRIORITY_LABELS: Record<string, string> = { bat_buoc: 'Bắt buộc', nen_co: 'Nên có' };
+  const RESOURCE_LABELS: Record<string, string> = {
+    khoa_hoc: 'Khóa học',
+    tai_lieu: 'Tài liệu',
+    video: 'Video',
+    sach: 'Sách',
+    thuc_hanh: 'Thực hành',
+  };
+
+  interface RoadmapStep {
+    order: number;
+    skill: string;
+    priority: string;
+    title: string;
+    why: string;
+    resourceType: string;
+    resourceHint: string;
+    estimatedHours: number;
+  }
+  interface Roadmap {
+    summary: string;
+    totalHours: number;
+    steps: RoadmapStep[];
+  }
+
+  function doneKey(): string {
+    return `cvm_roadmap_done_${matchId}`;
+  }
+
+  function getDone(): Set<number> {
+    try {
+      const raw = localStorage.getItem(doneKey());
+      return new Set(raw ? (JSON.parse(raw) as number[]) : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveDone(done: Set<number>): void {
+    try {
+      localStorage.setItem(doneKey(), JSON.stringify([...done]));
+    } catch {
+      // localStorage đầy/bị chặn — bỏ qua, tick chỉ là tiện ích local
+    }
+  }
+
+  // Helper dựng DOM an toàn (dữ liệu LLM chưa sanitize — luôn dùng textContent)
+  function el(tag: string, className?: string, text?: string): HTMLElement {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function updateProgress(roadmap: Roadmap, done: Set<number>, progressEl: HTMLElement, barEl: HTMLElement): void {
+    const total = roadmap.steps.length;
+    const percent = total > 0 ? Math.round((done.size / total) * 100) : 0;
+    progressEl.textContent = `Hoàn thành ${done.size}/${total} bước · tổng ước tính ${roadmap.totalHours} giờ`;
+    barEl.style.width = `${percent}%`;
+  }
+
+  function renderRoadmap(roadmap: Roadmap): void {
+    if (!rootEl) return;
+    rootEl.replaceChildren();
+    const done = getDone();
+
+    if (roadmap.steps.length === 0) {
+      rootEl.append(
+        el('p', 'rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800', roadmap.summary || 'Bạn đã đủ kỹ năng yêu cầu')
+      );
+      return;
+    }
+
+    // Header: summary + progress bar
+    if (roadmap.summary) {
+      rootEl.append(el('p', 'text-sm text-slate-600', roadmap.summary));
+    }
+    const progressText = el('p', 'mt-2 text-xs font-medium text-slate-500');
+    const barTrack = el('div', 'mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100');
+    const barFill = el('div', 'h-full rounded-full bg-indigo-600 transition-all');
+    barTrack.append(barFill);
+    rootEl.append(progressText, barTrack);
+
+    // Checklist các bước
+    const list = el('ol', 'mt-4 space-y-3');
+    for (const step of roadmap.steps) {
+      const row = el('li', 'flex gap-3 rounded-xl border border-slate-200 p-4');
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'mt-1 h-4 w-4 shrink-0 accent-indigo-600';
+      checkbox.checked = done.has(step.order);
+      checkbox.setAttribute('aria-label', `Hoàn thành bước ${step.order}`);
+      checkbox.addEventListener('change', () => {
+        const current = getDone();
+        if (checkbox.checked) current.add(step.order);
+        else current.delete(step.order);
+        saveDone(current);
+        updateProgress(roadmap, current, progressText, barFill);
+      });
+
+      const body = el('div', 'min-w-0 flex-1');
+      const headLine = el('div', 'flex flex-wrap items-center gap-2');
+      headLine.append(el('span', 'text-xs font-bold text-slate-400', `${step.order}.`));
+      headLine.append(el('span', 'font-medium', step.title || step.skill));
+      // priority: bắt buộc = xanh, nên có = vàng
+      const priorityBadge = el(
+        'span',
+        step.priority === 'bat_buoc'
+          ? 'rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-800'
+          : 'rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800',
+        PRIORITY_LABELS[step.priority] ?? step.priority
+      );
+      headLine.append(priorityBadge);
+      headLine.append(
+        el(
+          'span',
+          'rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600',
+          RESOURCE_LABELS[step.resourceType] ?? step.resourceType
+        )
+      );
+      headLine.append(el('span', 'text-[11px] text-slate-400', `~${step.estimatedHours}h`));
+      body.append(headLine);
+
+      if (step.why) body.append(el('p', 'mt-1 text-sm text-slate-600', step.why));
+      if (step.resourceHint) {
+        const hint = el('p', 'mt-1 text-xs text-slate-500');
+        hint.append(el('span', 'font-medium text-slate-600', 'Tài nguyên gợi ý: '));
+        hint.append(document.createTextNode(step.resourceHint));
+        body.append(hint);
+      }
+
+      row.append(checkbox, body);
+      list.append(row);
+    }
+    rootEl.append(list);
+    updateProgress(roadmap, done, progressText, barFill);
+  }
+
+  function showStatus(message: string): void {
+    if (!statusEl) return;
+    statusEl.textContent = message;
+    statusEl.classList.toggle('hidden', message === '');
+  }
+
+  async function loadExistingRoadmap(): Promise<void> {
+    if (!matchId) return;
+    try {
+      const res = await fetch(`/api/roadmap/${matchId}`);
+      if (!res.ok) return; // 404/401 → chưa có roadmap, giữ nguyên nút
+      const data = (await res.json()) as { roadmap: Roadmap };
+      renderRoadmap(data.roadmap);
+      generateBtn?.classList.add('hidden');
+    } catch {
+      // lỗi mạng — để user bấm nút tạo thử
+    }
+  }
+
+  generateBtn?.addEventListener('click', async () => {
+    if (!matchId || !generateBtn) return;
+    generateBtn.disabled = true;
+    showStatus('Đang sinh lộ trình bằng AI — có thể mất đến một phút...');
+    try {
+      const res = await fetch(`/api/roadmap/${matchId}`, { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as { roadmap?: Roadmap; error?: string };
+      if (!res.ok || !data.roadmap) {
+        throw new Error(data.error ?? `Lỗi ${res.status}`);
+      }
+      renderRoadmap(data.roadmap);
+      generateBtn.classList.add('hidden');
+      showStatus('');
+    } catch (err) {
+      showStatus(`Không tạo được lộ trình: ${(err as Error).message}`);
+      generateBtn.disabled = false;
+    }
+  });
+
+  loadExistingRoadmap();
+</script>
