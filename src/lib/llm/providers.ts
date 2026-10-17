@@ -38,8 +38,23 @@ export const BULK_PROVIDERS: LlmProvider[] = [
   },
 ];
 
+/** Provider OpenAI-compatible tuỳ chỉnh cho tier bulk (ADR-010): bật khi đủ 3 biến BULK_LLM_*. */
+function customBulkProvider(env: CloudflareEnv): LlmProvider | null {
+  if (env.BULK_LLM_BASE_URL && env.BULK_LLM_API_KEY && env.BULK_LLM_MODEL) {
+    return {
+      id: 'bulk-custom',
+      baseUrl: env.BULK_LLM_BASE_URL.replace(/\/$/, ''),
+      apiKeyEnv: 'BULK_LLM_API_KEY',
+      defaultModel: env.BULK_LLM_MODEL,
+    };
+  }
+  return null;
+}
+
 /** Danh sách provider sẽ thử (đã lọc theo key có trong env), theo thứ tự ưu tiên. */
 export function resolveProviders(tier: LlmTier, env: CloudflareEnv): LlmProvider[] {
+  const bulk = BULK_PROVIDERS.filter((p) => !!env[p.apiKeyEnv]);
+  const custom = customBulkProvider(env);
   if (tier === 'premium' && env.PREMIUM_LLM_API_KEY && env.PREMIUM_LLM_BASE_URL) {
     const premium: LlmProvider = {
       id: 'premium',
@@ -47,8 +62,8 @@ export function resolveProviders(tier: LlmTier, env: CloudflareEnv): LlmProvider
       apiKeyEnv: 'PREMIUM_LLM_API_KEY',
       defaultModel: env.PREMIUM_LLM_MODEL ?? 'glm-4.6',
     };
-    // premium trước, fallback về bulk nếu premium lỗi
-    return [premium, ...resolveProviders('bulk', env)];
+    // premium trước, fallback về bulk (custom → free tier) nếu premium lỗi
+    return [premium, ...(custom ? [custom] : []), ...bulk];
   }
-  return BULK_PROVIDERS.filter((p) => !!env[p.apiKeyEnv]);
+  return custom ? [custom, ...bulk] : bulk;
 }

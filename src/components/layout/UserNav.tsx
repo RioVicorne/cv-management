@@ -40,44 +40,44 @@ export default function UserNav({ user }: UserNavProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-9 gap-2 rounded-full px-2 py-1 text-sm font-normal hover:bg-accent">
-          <Avatar className="size-7 ring-1 ring-border">
+        <Button variant="ghost" className="relative h-9 gap-2 rounded-full px-2 py-1 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+          <Avatar className="size-7 ring-1 ring-border shadow-2xs">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name ?? user.email} referrerPolicy="no-referrer" />}
             <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials || 'U'}</AvatarFallback>
           </Avatar>
           <span className="hidden max-w-28 truncate font-medium sm:inline-block">{firstName}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-56" align="end" sideOffset={6}>
-        <DropdownMenuLabel className="font-normal">
-          <div className="flex flex-col space-y-1">
-            <p className="truncate text-sm font-medium text-foreground">{user.name ?? 'Người dùng'}</p>
+      <DropdownMenuContent className="w-56 p-1.5 shadow-xl" align="end" sideOffset={6}>
+        <DropdownMenuLabel className="font-normal px-2.5 py-2">
+          <div className="flex flex-col space-y-0.5">
+            <p className="truncate text-sm font-semibold text-foreground">{user.name ?? 'Người dùng'}</p>
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup>
+        <DropdownMenuGroup className="space-y-0.5">
           <DropdownMenuItem asChild>
-            <a href="/dashboard" className="flex cursor-pointer items-center gap-2">
-              <LayoutDashboardIcon className="size-4" />
+            <a href="/dashboard" className="flex w-full cursor-pointer items-center gap-2.5">
+              <LayoutDashboardIcon className="size-4 opacity-75" />
               <span>Dashboard</span>
             </a>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <a href="/profiles" className="flex cursor-pointer items-center gap-2">
-              <FileTextIcon className="size-4" />
+            <a href="/profiles" className="flex w-full cursor-pointer items-center gap-2.5">
+              <FileTextIcon className="size-4 opacity-75" />
               <span>CV của tôi</span>
             </a>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <a href="/upload" className="flex cursor-pointer items-center gap-2">
-              <UploadIcon className="size-4" />
+            <a href="/upload" className="flex w-full cursor-pointer items-center gap-2.5">
+              <UploadIcon className="size-4 opacity-75" />
               <span>Tải CV mới</span>
             </a>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <a href="/jobs" className="flex cursor-pointer items-center gap-2">
-              <BriefcaseIcon className="size-4" />
+            <a href="/jobs" className="flex w-full cursor-pointer items-center gap-2.5">
+              <BriefcaseIcon className="size-4 opacity-75" />
               <span>Việc làm freelance</span>
             </a>
           </DropdownMenuItem>
@@ -86,7 +86,7 @@ export default function UserNav({ user }: UserNavProps) {
         <DropdownMenuItem
           variant="destructive"
           onClick={handleLogout}
-          className="cursor-pointer gap-2"
+          className="cursor-pointer gap-2.5"
         >
           <LogOutIcon className="size-4" />
           <span>Đăng xuất</span>
