@@ -9,11 +9,26 @@ import {
   LanguagesIcon,
   AwardIcon,
   PlusIcon,
+  SaveIcon,
   SparklesIcon,
   Trash2Icon,
   UserRoundIcon,
 } from 'lucide-react';
 import type { CVProfile } from '@/lib/schemas/profile';
+import {
+  buildProfile,
+  emptyCertification,
+  emptyEducation,
+  emptyExperience,
+  emptyLanguage,
+  emptyProject,
+  profileToDraft,
+  type DraftCertification,
+  type DraftEducation,
+  type DraftExperience,
+  type DraftLanguage,
+  type DraftProject,
+} from '@/lib/profile-draft';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -24,39 +39,8 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
-// Draft types: mọi trường đều string để bind thẳng vào Input/Textarea;
-// buildProfile() mới map về đúng kiểu của cvProfileSchema (optional, mảng).
-interface DraftExperience {
-  company: string;
-  title: string;
-  start: string;
-  end: string;
-  current: boolean;
-  description: string;
-  highlights: string; // mỗi dòng một thành tích
-}
-interface DraftEducation {
-  school: string;
-  degree: string;
-  field: string;
-  start: string;
-  end: string;
-}
-interface DraftProject {
-  name: string;
-  description: string;
-  url: string;
-  tech: string; // phân tách bởi dấu phẩy
-}
-interface DraftCertification {
-  name: string;
-  issuer: string;
-  year: string;
-}
-interface DraftLanguage {
-  name: string;
-  level: string;
-}
+// Draft types + empty* factory + buildProfile/profileToDraft đã tách ra
+// src/lib/profile-draft.ts (pure, test được không cần React — US-16/ADR-029).
 
 const STEPS = ['Cá nhân', 'Nghề nghiệp', 'Kinh nghiệm', 'Bổ sung'] as const;
 const STEP_DESCRIPTIONS = [
@@ -66,36 +50,8 @@ const STEP_DESCRIPTIONS = [
   'Dự án, chứng chỉ và ngoại ngữ — tùy chọn nhưng giúp CV tối ưu nổi bật hơn.',
 ] as const;
 
-const emptyExperience = (): DraftExperience => ({
-  company: '',
-  title: '',
-  start: '',
-  end: '',
-  current: false,
-  description: '',
-  highlights: '',
-});
-const emptyEducation = (): DraftEducation => ({ school: '', degree: '', field: '', start: '', end: '' });
-const emptyProject = (): DraftProject => ({ name: '', description: '', url: '', tech: '' });
-const emptyCertification = (): DraftCertification => ({ name: '', issuer: '', year: '' });
-const emptyLanguage = (): DraftLanguage => ({ name: '', level: '' });
-
 function patchItem<T>(list: T[], index: number, patch: Partial<T>): T[] {
   return list.map((item, i) => (i === index ? { ...item, ...patch } : item));
-}
-
-function splitList(value: string): string[] {
-  return value
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-function splitLines(value: string): string[] {
-  return value
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean);
 }
 
 /** Chỉ nhận path nội bộ — chặn protocol-relative URL //evil.com (giống server). */
@@ -107,6 +63,12 @@ interface Props {
   defaultName?: string;
   defaultEmail?: string;
   next?: string;
+  /** 'edit' (US-16): điền sẵn hồ sơ có sẵn, lưu qua PATCH /api/cv/[id]. Mặc định 'create'. */
+  mode?: 'create' | 'edit';
+  /** Edit mode: hồ sơ active để điền sẵn (map qua profileToDraft). */
+  initialProfile?: CVProfile;
+  /** Edit mode: id row profiles cần PATCH. */
+  profileId?: string;
 }
 
 function EntryCard({
@@ -143,34 +105,45 @@ function EntryCard({
   );
 }
 
-export default function OnboardingWizard({ defaultName, defaultEmail, next }: Props) {
+export default function OnboardingWizard({
+  defaultName,
+  defaultEmail,
+  next,
+  mode = 'create',
+  initialProfile,
+  profileId,
+}: Props) {
+  const isEdit = mode === 'edit';
+  // Edit mode: điền sẵn từ hồ sơ active (US-16); create: prefill tên/email Google.
+  const initial = isEdit && initialProfile ? profileToDraft(initialProfile) : null;
+
   const [step, setStep] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [skipping, setSkipping] = useState(false);
 
   // Bước 1 — Cá nhân
-  const [fullName, setFullName] = useState(defaultName ?? '');
-  const [dateOfBirth, setDateOfBirth] = useState('');
-  const [location, setLocation] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState(defaultEmail ?? '');
-  const [githubUrl, setGithubUrl] = useState('');
-  const [website, setWebsite] = useState('');
+  const [fullName, setFullName] = useState(initial?.fullName ?? defaultName ?? '');
+  const [dateOfBirth, setDateOfBirth] = useState(initial?.dateOfBirth ?? '');
+  const [location, setLocation] = useState(initial?.location ?? '');
+  const [phone, setPhone] = useState(initial?.phone ?? '');
+  const [email, setEmail] = useState(initial?.email ?? defaultEmail ?? '');
+  const [githubUrl, setGithubUrl] = useState(initial?.githubUrl ?? '');
+  const [website, setWebsite] = useState(initial?.website ?? '');
 
   // Bước 2 — Nghề nghiệp
-  const [headline, setHeadline] = useState('');
-  const [summary, setSummary] = useState('');
-  const [skills, setSkills] = useState('');
+  const [headline, setHeadline] = useState(initial?.headline ?? '');
+  const [summary, setSummary] = useState(initial?.summary ?? '');
+  const [skills, setSkills] = useState(initial?.skills ?? '');
 
   // Bước 3 — Kinh nghiệm & Học vấn
-  const [experiences, setExperiences] = useState<DraftExperience[]>([]);
-  const [education, setEducation] = useState<DraftEducation[]>([]);
+  const [experiences, setExperiences] = useState<DraftExperience[]>(initial?.experiences ?? []);
+  const [education, setEducation] = useState<DraftEducation[]>(initial?.education ?? []);
 
   // Bước 4 — Dự án, Chứng chỉ, Ngoại ngữ
-  const [projects, setProjects] = useState<DraftProject[]>([]);
-  const [certifications, setCertifications] = useState<DraftCertification[]>([]);
-  const [languages, setLanguages] = useState<DraftLanguage[]>([]);
+  const [projects, setProjects] = useState<DraftProject[]>(initial?.projects ?? []);
+  const [certifications, setCertifications] = useState<DraftCertification[]>(initial?.certifications ?? []);
+  const [languages, setLanguages] = useState<DraftLanguage[]>(initial?.languages ?? []);
 
   const nextStep = () => {
     if (step === 0 && !fullName.trim()) {
@@ -181,56 +154,29 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   };
 
-  const buildProfile = (): CVProfile => ({
-    fullName: fullName.trim(),
-    headline: headline.trim(),
-    email: email.trim() || undefined,
-    phone: phone.trim() || undefined,
-    dateOfBirth: dateOfBirth.trim() || undefined,
-    location: location.trim() || undefined,
-    githubUrl: githubUrl.trim() || undefined,
-    website: website.trim() || undefined,
-    summary: summary.trim(),
-    skills: splitList(skills),
-    experiences: experiences
-      .filter((e) => e.company.trim() || e.title.trim() || e.description.trim())
-      .map((e) => ({
-        company: e.company.trim(),
-        title: e.title.trim(),
-        start: e.start.trim() || undefined,
-        end: e.current ? undefined : e.end.trim() || undefined,
-        current: e.current,
-        description: e.description.trim(),
-        highlights: splitLines(e.highlights),
-      })),
-    education: education
-      .filter((e) => e.school.trim() || e.degree.trim())
-      .map((e) => ({
-        school: e.school.trim(),
-        degree: e.degree.trim(),
-        field: e.field.trim() || undefined,
-        start: e.start.trim() || undefined,
-        end: e.end.trim() || undefined,
-      })),
-    projects: projects
-      .filter((p) => p.name.trim())
-      .map((p) => ({
-        name: p.name.trim(),
-        description: p.description.trim(),
-        url: p.url.trim() || undefined,
-        tech: splitList(p.tech),
-      })),
-    certifications: certifications
-      .filter((c) => c.name.trim())
-      .map((c) => ({
-        name: c.name.trim(),
-        issuer: c.issuer.trim() || undefined,
-        year: c.year.trim() || undefined,
-      })),
-    languages: languages
-      .filter((l) => l.name.trim())
-      .map((l) => ({ name: l.name.trim(), level: l.level.trim() || undefined })),
-  });
+  const goBack = () => {
+    setStepError(null);
+    setStep((s) => Math.max(s - 1, 0));
+  };
+
+  const collectProfile = (): CVProfile =>
+    buildProfile({
+      fullName,
+      dateOfBirth,
+      location,
+      phone,
+      email,
+      githubUrl,
+      website,
+      headline,
+      summary,
+      skills,
+      experiences,
+      education,
+      projects,
+      certifications,
+      languages,
+    });
 
   // [Hoàn tất]: nếu target là /dashboard thì LUÔN gắn ?welcome=1 — dashboard tự chạy
   // matching đầu tiên. Target khác (vd /profiles từ ?next) giữ nguyên.
@@ -248,7 +194,7 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
       const res = await fetch('/api/onboarding', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile: buildProfile() }),
+        body: JSON.stringify({ profile: collectProfile() }),
       });
       const body = (await res.json()) as { id?: string; error?: string; issues?: { message?: string }[] };
       if (!res.ok) {
@@ -282,27 +228,90 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
     }
   };
 
+  // [Lưu thay đổi] — edit mode (US-16/ADR-029): PATCH hồ sơ active, đứng ở bước nào
+  // cũng lưu được; validate họ tên trước (rỗng → nhảy về bước 1 kèm báo lỗi).
+  const save = async () => {
+    if (!fullName.trim()) {
+      setStep(0);
+      setStepError('Vui lòng điền họ tên trước khi lưu.');
+      return;
+    }
+    if (!profileId) {
+      toast.error('Thiếu mã hồ sơ — không thể lưu.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/cv/${profileId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile: collectProfile() }),
+      });
+      const body = (await res.json()) as { error?: string; issues?: { message?: string }[] };
+      if (!res.ok) {
+        const detail = body.issues?.map((i) => i.message).filter(Boolean).join('; ');
+        throw new Error(detail || body.error || `Lỗi ${res.status}`);
+      }
+      toast.success('Đã lưu thay đổi hồ sơ.');
+      window.location.reload(); // về lại view read-only của /profile
+    } catch (err) {
+      toast.error(`Không lưu được thay đổi: ${(err as Error).message}`);
+      setSubmitting(false);
+    }
+  };
+
+  // [Huỷ] — edit mode: bỏ mọi thay đổi, về lại view read-only (chưa lưu gì nên reload là đủ).
+  const cancelEdit = () => {
+    window.location.reload();
+  };
+
   return (
     <Card className="shadow-xs">
       <CardHeader className="pb-4">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-xs text-muted-foreground">
-              Bước {step + 1}/{STEPS.length} — {STEPS[step]}
+              {isEdit ? 'Chỉnh sửa hồ sơ — ' : ''}Bước {step + 1}/{STEPS.length} — {STEPS[step]}
             </span>
-            <button
-              type="button"
-              onClick={skip}
-              disabled={submitting || skipping}
-              className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:opacity-50"
-            >
-              {skipping ? 'Đang bỏ qua…' : 'Bỏ qua, để sau'}
-            </button>
+            {!isEdit && (
+              <button
+                type="button"
+                onClick={skip}
+                disabled={submitting || skipping}
+                className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:opacity-50"
+              >
+                {skipping ? 'Đang bỏ qua…' : 'Bỏ qua, để sau'}
+              </button>
+            )}
           </div>
-          <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
-            {STEPS.map((label, i) => (
-              <div key={label} className={cn('h-1.5 rounded-full transition-colors', i <= step ? 'bg-foreground' : 'bg-border')} />
-            ))}
+          {/* Edit mode (US-16): bấm thẳng vào thanh bước để nhảy tới mục cần sửa.
+              Create mode: chỉ hiển thị tiến độ, giữ luồng tuần tự từng bước. */}
+          <div className="grid grid-cols-4 gap-1.5" aria-hidden={!isEdit}>
+            {STEPS.map((label, i) =>
+              isEdit ? (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    setStepError(null);
+                    setStep(i);
+                  }}
+                  aria-label={`Tới bước ${i + 1}: ${label}`}
+                  aria-current={i === step ? 'step' : undefined}
+                  title={`Tới bước ${i + 1}: ${label}`}
+                  className="group flex h-4 items-center"
+                >
+                  <span
+                    className={cn(
+                      'block h-1.5 w-full rounded-full transition-colors',
+                      i <= step ? 'bg-foreground' : 'bg-border group-hover:bg-foreground/40'
+                    )}
+                  />
+                </button>
+              ) : (
+                <div key={label} className={cn('h-1.5 rounded-full transition-colors', i <= step ? 'bg-foreground' : 'bg-border')} />
+              )
+            )}
           </div>
         </div>
         <CardTitle className="mt-2 text-lg font-bold sm:text-xl">{STEPS[step]}</CardTitle>
@@ -778,28 +787,83 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
         )}
       </CardContent>
 
-      <CardFooter className="flex-row justify-between gap-2 border-t border-border/60 pt-4 sm:pt-4">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 w-auto shrink-0 gap-2"
-          disabled={step === 0 || submitting || skipping}
-          onClick={() => {
-            setStepError(null);
-            setStep((s) => Math.max(s - 1, 0));
-          }}
-        >
-          <ArrowLeftIcon className="size-4" />
-          <span>Quay lại</span>
-        </Button>
-
-        {step < STEPS.length - 1 ? (
-          <Button type="button" onClick={nextStep} className="min-h-11 w-auto shrink-0 gap-2 shadow-xs">
-            <span>Tiếp tục</span>
-            <ArrowRightIcon className="size-4" />
-          </Button>
+      <CardFooter className="flex-row flex-wrap justify-between gap-2 border-t border-border/60 pt-4 sm:pt-4">
+        {isEdit ? (
+          <>
+            {/* US-16: Huỷ + Lưu thay đổi luôn hiển thị ở mọi bước */}
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11 w-auto shrink-0"
+              disabled={submitting}
+              onClick={cancelEdit}
+            >
+              <span>Huỷ</span>
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Quay lại bước trước"
+                className="min-h-11 w-auto shrink-0 gap-2"
+                disabled={step === 0 || submitting}
+                onClick={goBack}
+              >
+                <ArrowLeftIcon className="size-4" />
+                <span className="hidden sm:inline">Quay lại</span>
+              </Button>
+              {step < STEPS.length - 1 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-auto shrink-0 gap-2"
+                  onClick={nextStep}
+                >
+                  <span className="hidden sm:inline">Tiếp tục</span>
+                  <ArrowRightIcon className="size-4" />
+                </Button>
+              )}
+              <Button
+                type="button"
+                onClick={save}
+                disabled={submitting}
+                size="default"
+                className="min-h-11 w-auto shrink-0 gap-2 font-semibold shadow-xs"
+              >
+                {submitting ? (
+                  <>
+                    <Spinner className="size-4" />
+                    <span>Đang lưu…</span>
+                  </>
+                ) : (
+                  <>
+                    <SaveIcon className="size-4" />
+                    <span>Lưu thay đổi</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </>
         ) : (
-          <Button type="button" onClick={complete} disabled={submitting || skipping} size="default" className="min-h-11 w-auto shrink-0 gap-2 font-semibold shadow-xs">
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-auto shrink-0 gap-2"
+              disabled={step === 0 || submitting || skipping}
+              onClick={goBack}
+            >
+              <ArrowLeftIcon className="size-4" />
+              <span>Quay lại</span>
+            </Button>
+
+            {step < STEPS.length - 1 ? (
+              <Button type="button" onClick={nextStep} className="min-h-11 w-auto shrink-0 gap-2 shadow-xs">
+                <span>Tiếp tục</span>
+                <ArrowRightIcon className="size-4" />
+              </Button>
+            ) : (
+              <Button type="button" onClick={complete} disabled={submitting || skipping} size="default" className="min-h-11 w-auto shrink-0 gap-2 font-semibold shadow-xs">
             {submitting ? (
               <>
                 <Spinner className="size-4" />
@@ -813,6 +877,8 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
               </>
             )}
           </Button>
+            )}
+          </>
         )}
       </CardFooter>
     </Card>

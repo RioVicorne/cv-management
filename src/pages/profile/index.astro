@@ -1,0 +1,340 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { parseCVProfile, type CVProfile } from '@/lib/schemas/profile';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import OnboardingWizard from '@/components/onboarding/OnboardingWizard';
+import {
+  BriefcaseBusinessIcon,
+  FolderGit2Icon,
+  GraduationCapIcon,
+  PenLineIcon,
+  SparklesIcon,
+  UserRoundIcon,
+} from 'lucide-react';
+
+// US-16 (ADR-029): trang Thông tin cá nhân — xem + sửa hồ sơ user điền lúc onboarding
+// (row profiles được trỏ bởi users.active_profile_id, dữ liệu trong structured_json).
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+
+const row = await env.DB.prepare(
+  `SELECT p.id, p.structured_json, p.updated_at
+   FROM profiles p JOIN users u ON u.active_profile_id = p.id
+   WHERE u.id = ?`
+)
+  .bind(user.id)
+  .first<{ id: string; structured_json: string; updated_at: string }>();
+
+const profile: CVProfile | null = row ? parseCVProfile(row.structured_json) : null;
+
+// Giá trị trống hiển thị gạch ngang thay vì bỏ trống
+const v = (value?: string | null) => (value && value.trim()) || '—';
+// Link người dùng gõ thiếu https:// (vd "github.com/rio") vẫn mở được ngoài
+const withHttp = (url?: string | null) => {
+  const t = url?.trim();
+  if (!t) return undefined;
+  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+};
+
+const personalRows = profile
+  ? [
+      { label: 'Họ và tên', value: profile.fullName },
+      { label: 'Ngày sinh', value: profile.dateOfBirth },
+      { label: 'Địa chỉ', value: profile.location },
+      { label: 'Số điện thoại', value: profile.phone },
+      { label: 'Email liên hệ', value: profile.email },
+      { label: 'GitHub', value: profile.githubUrl, href: withHttp(profile.githubUrl) },
+      { label: 'Website / Portfolio', value: profile.website, href: withHttp(profile.website) },
+    ]
+  : [];
+
+const period = (start?: string, end?: string) => [start, end].filter(Boolean).join(' – ') || '—';
+---
+
+<Base title="Thông tin cá nhân — RESUFORGE">
+  <div class="flex flex-col gap-6 md:gap-8">
+    <!-- Header -->
+    <div class="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
+      <div>
+        <p class="font-mono text-xs uppercase text-muted-foreground">Hồ sơ cá nhân</p>
+        <h1 class="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Thông tin cá nhân</h1>
+        <p class="mt-1 text-xs text-muted-foreground sm:text-sm">
+          Toàn bộ thông tin bạn điền khi thiết lập tài khoản — dữ liệu này dùng cho matching,
+          gợi ý lộ trình học và CV tối ưu.
+          {row && profile && <span class="font-mono text-[11px]">Cập nhật: {row.updated_at} UTC.</span>}
+        </p>
+      </div>
+      {profile && (
+        <Button id="btn-edit-profile" className="gap-1.5 text-xs font-semibold">
+          <PenLineIcon className="size-3.5" />
+          <span>Chỉnh sửa</span>
+        </Button>
+      )}
+    </div>
+
+    <!-- View read-only -->
+    {
+      profile && (
+        <div id="profile-overview" class="flex flex-col gap-4 md:gap-6">
+          <Card className="shadow-none">
+            <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6">
+              <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <UserRoundIcon className="size-4 text-muted-foreground" />
+                Cá nhân
+              </h2>
+              <dl class="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                {personalRows.map((r) => (
+                  <div class="flex flex-col gap-0.5">
+                    <dt class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">{r.label}</dt>
+                    <dd class="break-all text-sm text-foreground">
+                      {r.href ? (
+                        <a
+                          href={r.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+                        >
+                          {v(r.value)}
+                        </a>
+                      ) : (
+                        v(r.value)
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p class="mt-4 border-t border-border/60 pt-3 font-mono text-[11px] text-muted-foreground">
+                Email đăng nhập (Google): {user.email} — quản lý bởi Google, không đổi được tại đây.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6">
+              <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <BriefcaseBusinessIcon className="size-4 text-muted-foreground" />
+                Nghề nghiệp
+              </h2>
+              <dl class="mt-4 flex flex-col gap-3">
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Chức danh / Headline</dt>
+                  <dd class="text-sm text-foreground">{v(profile.headline)}</dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Giới thiệu bản thân</dt>
+                  <dd class="whitespace-pre-line text-sm text-foreground">{v(profile.summary)}</dd>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <dt class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Kỹ năng</dt>
+                  <dd>
+                    {profile.skills.length > 0 ? (
+                      <div class="flex flex-wrap gap-1.5">
+                        {profile.skills.map((s) => (
+                          <Badge variant="outline" className="font-mono text-[11px] font-normal">
+                            {s}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <span class="text-sm text-muted-foreground">—</span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6">
+              <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <GraduationCapIcon className="size-4 text-muted-foreground" />
+                Kinh nghiệm &amp; Học vấn
+              </h2>
+              {profile.experiences.length === 0 && profile.education.length === 0 ? (
+                <p class="mt-4 text-sm text-muted-foreground">Chưa điền kinh nghiệm làm việc và học vấn.</p>
+              ) : (
+                <div class="mt-4 flex flex-col gap-6">
+                  {profile.experiences.length > 0 && (
+                    <div class="flex flex-col gap-4">
+                      <h3 class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Kinh nghiệm làm việc</h3>
+                      {profile.experiences.map((e) => (
+                        <div class="border-l-2 border-border pl-3">
+                          <p class="text-sm font-semibold text-foreground">
+                            {e.title || e.company || 'Kinh nghiệm'}
+                            {e.title && e.company && <span class="font-normal text-muted-foreground"> @ {e.company}</span>}
+                          </p>
+                          <p class="font-mono text-[11px] text-muted-foreground">
+                            {e.current ? `${e.start ? `${e.start} – ` : ''}Đang làm việc` : period(e.start, e.end)}
+                          </p>
+                          {e.description && <p class="mt-1 whitespace-pre-line text-sm text-muted-foreground">{e.description}</p>}
+                          {e.highlights.length > 0 && (
+                            <ul class="mt-1 list-disc pl-4 text-sm text-muted-foreground">
+                              {e.highlights.map((h) => (
+                                <li>{h}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {profile.education.length > 0 && (
+                    <div class="flex flex-col gap-4">
+                      <h3 class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Học vấn</h3>
+                      {profile.education.map((e) => (
+                        <div class="border-l-2 border-border pl-3">
+                          <p class="text-sm font-semibold text-foreground">
+                            {e.school || 'Học vấn'}
+                            {e.degree && <span class="font-normal text-muted-foreground"> — {e.degree}</span>}
+                          </p>
+                          <p class="font-mono text-[11px] text-muted-foreground">
+                            {[e.field, period(e.start, e.end)].filter((x) => x && x !== '—').join(' · ') || '—'}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6">
+              <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <FolderGit2Icon className="size-4 text-muted-foreground" />
+                Dự án · Chứng chỉ · Ngoại ngữ
+              </h2>
+              {profile.projects.length === 0 && profile.certifications.length === 0 && profile.languages.length === 0 ? (
+                <p class="mt-4 text-sm text-muted-foreground">Chưa điền mục nào.</p>
+              ) : (
+                <div class="mt-4 flex flex-col gap-6">
+                  {profile.projects.length > 0 && (
+                    <div class="flex flex-col gap-4">
+                      <h3 class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Dự án</h3>
+                      {profile.projects.map((p) => (
+                        <div class="border-l-2 border-border pl-3">
+                          <p class="text-sm font-semibold text-foreground">
+                            {p.name}
+                            {p.url && (
+                              <a
+                                href={withHttp(p.url)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="ml-2 font-mono text-[11px] font-normal text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                              >
+                                {p.url}
+                              </a>
+                            )}
+                          </p>
+                          {p.description && <p class="mt-1 whitespace-pre-line text-sm text-muted-foreground">{p.description}</p>}
+                          {p.tech.length > 0 && (
+                            <div class="mt-1.5 flex flex-wrap gap-1.5">
+                              {p.tech.map((t) => (
+                                <Badge variant="outline" className="font-mono text-[11px] font-normal">
+                                  {t}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {profile.certifications.length > 0 && (
+                    <div class="flex flex-col gap-4">
+                      <h3 class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Chứng chỉ</h3>
+                      {profile.certifications.map((c) => (
+                        <div class="border-l-2 border-border pl-3">
+                          <p class="text-sm font-semibold text-foreground">
+                            {c.name}
+                            {c.issuer && <span class="font-normal text-muted-foreground"> — {c.issuer}</span>}
+                            {c.year && <span class="ml-1 font-mono text-[11px] font-normal text-muted-foreground">({c.year})</span>}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {profile.languages.length > 0 && (
+                    <div class="flex flex-col gap-4">
+                      <h3 class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Ngoại ngữ</h3>
+                      {profile.languages.map((l) => (
+                        <div class="border-l-2 border-border pl-3">
+                          <p class="text-sm font-semibold text-foreground">
+                            {l.name}
+                            {l.level && <span class="font-normal text-muted-foreground"> — {l.level}</span>}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )
+    }
+
+    <!-- Empty state: user từng bấm "Bỏ qua" onboarding (ADR-028: không còn /upload) -->
+    {
+      !profile && (
+        <Card id="profile-empty" className="border-dashed bg-muted/10 shadow-none">
+          <CardContent className="p-6 pt-6 sm:p-10 sm:pt-10">
+            <Empty className="border-0">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <UserRoundIcon className="size-6 text-muted-foreground" />
+                </EmptyMedia>
+                <EmptyTitle>Chưa có hồ sơ thông tin cá nhân</EmptyTitle>
+                <EmptyDescription>
+                  Bạn đã bỏ qua bước thiết lập lúc tạo tài khoản. Điền thông tin để hệ thống chạy
+                  matching, gợi ý lộ trình học và tối ưu CV cho bạn.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button id="btn-manual-entry" className="gap-2">
+                  <SparklesIcon className="size-4" />
+                  <span>Nhập thông tin thủ công</span>
+                </Button>
+              </EmptyContent>
+            </Empty>
+          </CardContent>
+        </Card>
+      )
+    }
+
+    <!-- Wizard: edit mode (có hồ sơ) hoặc create mode (điền bù, xong redirect lại /profile) -->
+    <div id="profile-wizard" hidden>
+      {
+        profile && row ? (
+          <OnboardingWizard client:load mode="edit" initialProfile={profile} profileId={row.id} />
+        ) : (
+          <OnboardingWizard client:load next="/profile" defaultName={user.name ?? ''} defaultEmail={user.email} />
+        )
+      }
+    </div>
+  </div>
+
+  <script>
+    // "Chỉnh sửa" / "Nhập thông tin thủ công": ẩn view, hiện wizard.
+    // Huỷ (edit) hay Hoàn tất/Bỏ qua (create) đều kết thúc bằng reload/redirect về /profile.
+    const overview = document.getElementById('profile-overview');
+    const empty = document.getElementById('profile-empty');
+    const wizard = document.getElementById('profile-wizard');
+
+    const showWizard = () => {
+      overview?.setAttribute('hidden', '');
+      empty?.setAttribute('hidden', '');
+      wizard?.removeAttribute('hidden');
+      window.scrollTo(0, 0);
+    };
+
+    document.getElementById('btn-edit-profile')?.addEventListener('click', showWizard);
+    document.getElementById('btn-manual-entry')?.addEventListener('click', showWizard);
+  </script>
+</Base>

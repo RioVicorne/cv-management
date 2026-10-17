@@ -139,3 +139,15 @@ AC:
 - [ ] Hồ sơ onboarding được matching/roadmap/tailoring dùng trực tiếp (cả ba chỉ đọc `structured_json`); hiển thị đúng trên `/dashboard` và `/profiles` (không hiện nhãn "Văn bản dán trực tiếp").
 - [ ] User đã onboarded vào lại `/onboarding` bị redirect về `/dashboard`; user cũ (backfill `onboarded = 1`) không bị hỏi onboarding.
 
+
+## US-16 — Thông tin cá nhân: xem & sửa hồ sơ đã điền lúc onboarding (FDD 1.6)
+**Là** người dùng đã thiết lập tài khoản, **tôi muốn** mở mục "Thông tin cá nhân" trong menu tài khoản để xem lại toàn bộ thông tin đã điền lúc onboarding và chỉnh sửa tại chỗ, **để** matching/lộ trình/CV tối ưu luôn dùng dữ liệu cập nhật nhất mà tôi không cần tạo lại hồ sơ.
+
+AC:
+- [ ] Menu tài khoản (dropdown desktop `UserNav` + sheet mobile `MobileNav`) có mục "Thông tin cá nhân" → `/profile`; route được middleware bảo vệ (đăng nhập bắt buộc, chưa onboarding bị đẩy sang `/onboarding`).
+- [ ] `/profile` hiển thị read-only 4 section: Cá nhân (họ tên, ngày sinh, địa chỉ, SĐT, email liên hệ, GitHub, website), Nghề nghiệp (headline, giới thiệu, kỹ năng dạng badge), Kinh nghiệm & Học vấn, Dự án · Chứng chỉ · Ngoại ngữ; giá trị trống hiển thị "—"; kèm timestamp "Cập nhật" và ghi chú email Google là do Google quản lý.
+- [ ] Bấm "Chỉnh sửa" → mở lại wizard onboarding 4 bước ở `mode="edit"` điền sẵn từ active profile (`profileToDraft`); ở **mọi bước** đều có nút "Lưu thay đổi" + "Huỷ", bấm thẳng vào thanh bước để nhảy tới mục cần sửa.
+- [ ] "Lưu thay đổi" → `PATCH /api/cv/[id]` validate `cvProfileSchema`, sinh lại cả `structured_json` lẫn `raw_text` (`profileToText`); `file_name` chỉ đổi khi `file_key` NULL và tên đang theo mẫu "Hồ sơ cá nhân — …". Thành công → toast + reload về view read-only.
+- [ ] Họ tên bắt buộc: lưu khi rỗng → nhảy về bước 1 kèm thông báo lỗi; "Huỷ" không lưu gì và trở lại view.
+- [ ] Chưa có hồ sơ (đã từng "Bỏ qua" onboarding): `/profile` hiển thị empty state với nút "Nhập thông tin thủ công" mở wizard create mode tại trang (`next="/profile"`); hoàn tất tạo profile mới, `active_profile_id` được trỏ (COALESCE) và trang reload hiển thị hồ sơ.
+- [ ] Việc sửa chỉ ảnh hưởng profile active; các profile khác trong `/profiles` không bị đụng tới.

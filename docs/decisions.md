@@ -379,3 +379,20 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** Giữ cả hai đường nhập song song, hoặc xóa luôn backend parse/extract.
 
 **Hệ quả:** User không có file CV vẫn dùng được toàn bộ tính năng; cần thêm hồ sơ mới chỉ cần mở lại form (nút "Điền hồ sơ mới" tại `/profiles`). US-01 chỉ còn đúng phần API (đã ghi chú trong user-stories).
+
+---
+
+## ADR-029 — 2026-10-17 — accepted — Trang Thông tin cá nhân `/profile`: xem & sửa hồ sơ onboarding
+
+**Bối cảnh:** Sau ADR-015, dữ liệu user điền lúc tạo tài khoản nằm trong `profiles.structured_json` nhưng không có nơi nào xem/sửa lại ngoài trang `/profiles` (danh sách CV) hay `/cv/[id]` (bản in). Menu tài khoản chỉ có lối vào "CV của tôi".
+
+**Quyết định:**
+- Thêm trang `/profile` (protected qua middleware, thêm vào cả `PRIVATE_PREFIXES` lẫn `FORCE_ONBOARDING_PREFIXES`): view read-only 4 section (Cá nhân / Nghề nghiệp / Kinh nghiệm & Học vấn / Dự án · Chứng chỉ · Ngoại ngữ) đọc từ active profile (`users.active_profile_id` → `parseCVProfile`). Giá trị trống hiển thị "—".
+- Chỉnh sửa tái dùng `OnboardingWizard` ở `mode="edit"` (props `initialProfile` + `profileId`, prefill qua `profileToDraft()`): nút "Lưu thay đổi" + "Huỷ" hiển thị ở **mọi bước**, thanh chỉ báo bước thành button nhảy thẳng tới mục cần sửa; lưu bằng `PATCH /api/cv/[id]` rồi reload về view.
+- `PATCH /api/cv/[id]` giờ sinh lại `raw_text` (qua `profileToText`) cùng `structured_json`; `file_name` chỉ tự đổi về mẫu "Hồ sơ cá nhân — <Tên>" khi `file_key IS NULL AND (file_name IS NULL OR file_name LIKE 'Hồ sơ cá nhân%')` — tránh rename CV paste-text.
+- Trạng thái chưa có hồ sơ (user từng "Bỏ qua"): empty state với nút "Nhập thông tin thủ công" mở wizard create mode ngay tại trang (`next="/profile"`); không còn link `/upload` (ADR-028).
+- Mapping draft ↔ profile tách thành module pure `src/lib/profile-draft.ts` (`buildProfile`, `profileToDraft`) để unit-test không phụ thuộc React.
+
+**Phương án đã loại:** Sửa inline trực tiếp trên view (phải nhân bản toàn bộ form của wizard); lưu thông tin cá nhân vào bảng `users` (ADR-015 đã loại từ trước — matching đọc `structured_json`); link empty-state sang `/onboarding` (trùng lặp với wizard nhúng tại trang).
+
+**Hệ quả:** User chỉnh được mọi thứ họ từng điền mà matching/tailoring dùng ngay (cùng row active profile). `raw_text` không còn lệch `structured_json` sau khi sửa. Profile paste-text/LLM giữ nguyên tên file khi bị sửa nội dung.

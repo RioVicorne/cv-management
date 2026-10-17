@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { requireUser } from '@/lib/auth/session';
 import { cvProfileSchema, type CVProfile } from '@/lib/schemas/profile';
+import { profileToText } from '@/lib/profile-text';
 import { deleteByKey } from '@/lib/r2';
 
 async function getOwnedProfile(
@@ -39,7 +40,10 @@ export const GET: APIRoute = async ({ params, locals }) => {
   });
 };
 
-// US-02: chỉnh sửa profile sau trích xuất
+// US-02 + US-16 (ADR-029): chỉnh sửa profile. structured_json và raw_text phải được
+// sinh lại CÙNG LÚC (profileToText) để hai bản diễn đạt không lệch nhau. file_name
+// chỉ tự đổi tên với hồ sơ onboarding (file_key NULL và tên đang theo mẫu
+// "Hồ sơ cá nhân — …") — CV paste-text cũng có file_key NULL nên phải có guard LIKE.
 export const PATCH: APIRoute = async ({ params, request, locals }) => {
   const user = requireUser(locals);
   if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -63,10 +67,19 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
     );
   }
 
+  const personalFileName = `Hồ sơ cá nhân — ${parsed.data.fullName || user.name || user.email}`;
   await env.DB.prepare(
-    `UPDATE profiles SET structured_json = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`
+    `UPDATE profiles SET
+       structured_json = ?,
+       raw_text = ?,
+       file_name = CASE
+         WHEN file_key IS NULL AND (file_name IS NULL OR file_name LIKE 'Hồ sơ cá nhân%') THEN ?
+         ELSE file_name
+       END,
+       updated_at = datetime('now')
+     WHERE id = ? AND user_id = ?`
   )
-    .bind(JSON.stringify(parsed.data), params.id, user.id)
+    .bind(JSON.stringify(parsed.data), profileToText(parsed.data), personalFileName, params.id, user.id)
     .run();
   return Response.json({ ok: true, profile: parsed.data });
 };

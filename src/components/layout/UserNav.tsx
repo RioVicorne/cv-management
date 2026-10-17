@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { FileTextIcon, LogOutIcon, ChevronDownIcon } from 'lucide-react';
+import { FileTextIcon, UserRoundIcon, LogOutIcon, ChevronDownIcon } from 'lucide-react';
 
 interface UserNavProps {
   user: {
@@ -64,6 +64,12 @@ export default function UserNav({ user }: UserNavProps) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup className="space-y-0.5">
+          <DropdownMenuItem asChild>
+            <a href="/profile" className="flex w-full cursor-pointer items-center gap-2.5">
+              <UserRoundIcon className="size-4 opacity-75" />
+              <span>Thông tin cá nhân</span>
+            </a>
+          </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <a href="/profiles" className="flex w-full cursor-pointer items-center gap-2.5">
               <FileTextIcon className="size-4 opacity-75" />

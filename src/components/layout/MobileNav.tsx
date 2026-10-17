@@ -1,5 +1,6 @@
 import {
   MenuIcon,
+  UserRoundIcon,
   LogOutIcon,
   LogInIcon,
 } from 'lucide-react';
@@ -90,6 +91,15 @@ export default function MobileNav({ user }: MobileNavProps) {
                     </Button>
                   </form>
                 </div>
+                <SheetClose asChild>
+                  <a
+                    href="/profile"
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                  >
+                    <UserRoundIcon className="size-4 shrink-0" />
+                    <span>Thông tin cá nhân</span>
+                  </a>
+                </SheetClose>
                 <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
                   RESUFORGE · CORE
                 </p>
