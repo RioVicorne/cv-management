@@ -1,0 +1,102 @@
+# CV-Match — Functional Decomposition Diagram (FDD)
+
+> Sơ đồ phân rã chức năng. Mỗi **nút lá** (in đậm trong bảng cuối) map sang một hoặc nhiều user story trong `docs/user-stories.md`.
+> Quy tắc: khi scope thay đổi phải cập nhật sơ đồ này trong cùng commit với code (xem `AGENTS.md`).
+
+## 1. Sơ đồ Mermaid
+
+```mermaid
+graph TD
+    ROOT[CV-Match]
+
+    ROOT --> F1[1. CV Ingestion]
+    ROOT --> F2[2. Job Ingestion]
+    ROOT --> F3[3. Matching]
+    ROOT --> F4[4. Gap Analysis & Roadmap]
+    ROOT --> F5[5. CV Tailoring & Export]
+    ROOT --> F6[6. Nền tảng]
+
+    F1 --> F11[1.1 Upload CV<br/>PDF/DOCX/txt → R2]
+    F1 --> F12[1.2 Parse text<br/>unpdf/mammoth]
+    F1 --> F13[1.3 LLM extract<br/>structured profile → D1]
+    F1 --> F14[1.4 Quản lý profile<br/>xem/sửa/xóa]
+
+    F2 --> F21[2.1 Adapter Freelancer.com API]
+    F2 --> F22[2.2 Adapter vLance crawler]
+    F2 --> F23[2.3 Adapter RemoteOK/Remotive]
+    F2 --> F24[2.4 Manual import<br/>JSON/CSV]
+    F2 --> F25[2.5 Chuẩn hóa + dedupe → D1]
+    F2 --> F26[2.6 Cron sync<br/>ingest worker]
+
+    F3 --> F31[3.1 Prefilter SQL<br/>skills/keywords]
+    F3 --> F32[3.2 LLM scoring<br/>0–100 + lý do]
+    F3 --> F33[3.3 UI kết quả match]
+
+    F4 --> F41[4.1 Phân tích kỹ năng thiếu]
+    F4 --> F42[4.2 LLM sinh lộ trình học]
+    F4 --> F43[4.3 UI roadmap]
+
+    F5 --> F51[5.1 LLM viết lại CV theo JD]
+    F5 --> F52[5.2 Template render + preview]
+    F5 --> F53[5.3 Export PDF]
+
+    F6 --> F61[6.1 IaC wrangler<br/>staging/prod]
+    F6 --> F62[6.2 D1 migrations<br/>+ R2 bindings]
+    F6 --> F63[6.3 Secrets & cấu hình LLM]
+    F6 --> F64[6.4 CI/CD deploy]
+    F6 --> F65[6.5 Google Auth & session]
+```
+
+## 2. Bản tree text
+
+```
+CV-Match
+├── 1. CV Ingestion
+│   ├── 1.1 Upload CV (PDF/DOCX/txt) → R2
+│   ├── 1.2 Parse text (unpdf/mammoth)
+│   ├── 1.3 LLM trích xuất structured profile → D1
+│   └── 1.4 Quản lý profile (xem/sửa/xóa)
+├── 2. Job Ingestion
+│   ├── 2.1 Adapter Freelancer.com API
+│   ├── 2.2 Adapter vLance crawler
+│   ├── 2.3 Adapter RemoteOK/Remotive
+│   ├── 2.4 Manual import (JSON/CSV)
+│   ├── 2.5 Chuẩn hóa + dedupe → D1
+│   └── 2.6 Cron sync (ingest worker)
+├── 3. Matching
+│   ├── 3.1 Prefilter SQL (skills/keywords)
+│   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do
+│   └── 3.3 UI kết quả match
+├── 4. Gap Analysis & Roadmap
+│   ├── 4.1 Phân tích kỹ năng thiếu theo job
+│   ├── 4.2 LLM sinh lộ trình học (bước, tài nguyên, thời gian ước tính)
+│   └── 4.3 UI roadmap
+├── 5. CV Tailoring & Export
+│   ├── 5.1 LLM viết lại CV theo JD (đúng sự thật, nhấn mạnh điểm liên quan)
+│   ├── 5.2 Template render + preview
+│   └── 5.3 Export PDF
+└── 6. Nền tảng
+    ├── 6.1 IaC wrangler (staging/prod)
+    ├── 6.2 D1 migrations + R2 bindings
+    ├── 6.3 Secrets & cấu hình LLM
+    ├── 6.4 CI/CD deploy
+    └── 6.5 Google Auth & session management
+```
+
+## 3. Bảng nút lá ↔ user story ↔ commit feature
+
+| Nút lá | User story | Thuộc feature/commit |
+|---|---|---|
+| 1.1, 1.2, 1.3 | US-01, US-02 | F1 — CV Ingestion |
+| 1.4 | US-03 | F1 — CV Ingestion |
+| 2.1, 2.2, 2.3, 2.4 | US-04 (admin/ops) | F2 — Job Ingestion |
+| 2.5, 2.6 | US-05 | F2 — Job Ingestion |
+| 3.1, 3.2 | US-06 | F3 — Matching |
+| 3.3 | US-07 | F3 — Matching |
+| 4.1, 4.2 | US-08 | F4 — Gap & Roadmap |
+| 4.3 | US-09 | F4 — Gap & Roadmap |
+| 5.1, 5.2 | US-10 | F5 — Tailored CV & Export |
+| 5.3 | US-11 | F5 — Tailored CV & Export |
+| 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
+| 6.5 | US-12 | Bước 2 — Google Auth |
+| 6.4 | US-13 (ops) | Bước 8 — CI/CD |

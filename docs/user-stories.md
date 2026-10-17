@@ -1,0 +1,114 @@
+# CV-Match — User Stories
+
+> Suy ra từ các nút lá của `docs/fdd.md`. Format: *Là [ai], tôi muốn [làm gì], để [giá trị]* + acceptance criteria (AC).
+> Hành vi LLM nhấn mạnh xuyên suốt: **không bịa thông tin** — chỉ dùng dữ liệu có trong CV/job.
+
+## US-00 — Nền tảng (FDD 6.1, 6.2, 6.3)
+**Là** maintainer, **tôi muốn** hạ tầng IaC 2 môi trường (staging/production) với D1 + R2 + secrets được cấu hình bằng wrangler, **để** deploy lặp lại được và tách biệt môi trường.
+
+AC:
+- [ ] `wrangler.jsonc` khai báo `env.staging` và `env.production`, mỗi env có worker name, D1 database, R2 bucket riêng.
+- [ ] `wrangler.ingest.jsonc` khai báo cron worker với 2 env tương ứng.
+- [ ] Migrations D1 nằm trong `migrations/`, apply được theo env.
+- [ ] Secrets không bao giờ nằm trong repo; có file `.dev.vars.example` liệt kê tên secret.
+
+## US-01 — Upload CV (FDD 1.1–1.3)
+**Là** người tìm việc, **tôi muốn** tải lên CV của mình (PDF, DOCX hoặc dán văn bản), **để** hệ thống hiểu được kỹ năng và kinh nghiệm của tôi.
+
+AC:
+- [ ] Chấp nhận file PDF/DOCX ≤ 10MB và văn bản dán trực tiếp.
+- [ ] File gốc lưu vào R2; text parse từ PDF (unpdf) hoặc DOCX (mammoth).
+- [ ] LLM trích xuất structured profile (họ tên, liên hệ, kỹ năng, kinh nghiệm, học vấn, dự án, chứng chỉ) bằng zod schema; lưu vào D1 khóa theo `user_id`.
+- [ ] Trích xuất thất bại → hiện lỗi rõ ràng, cho phép sửa tay.
+
+## US-02 — Kiểm tra & chỉnh profile sau trích xuất (FDD 1.3)
+**Là** người tìm việc, **tôi muốn** xem lại thông tin hệ thống trích xuất từ CV, **để** đảm bảo không có sai sót trước khi matching.
+
+AC:
+- [ ] Hiển thị profile dạng form có thể chỉnh sửa, lưu lại vào D1.
+- [ ] Raw text gốc xem được để đối chiếu.
+
+## US-03 — Quản lý profile (FDD 1.4)
+**Là** người tìm việc, **tôi muốn** có nhiều CV/profile và xóa profile không dùng, **để** ứng tuyển theo nhiều hướng khác nhau.
+
+AC:
+- [ ] Danh sách profile của user; chọn profile active cho matching.
+- [ ] Xóa profile → xóa cả matches liên quan; file CV trong R2 cũng bị xóa.
+
+## US-04 — Thu thập job từ nguồn public (FDD 2.1–2.4)
+**Là** admin/ops, **tôi muốn** hệ thống tự động thu thập job từ Freelancer.com (API), vLance (crawler best-effort), RemoteOK/Remotive (API public) và import thủ công JSON/CSV, **để** dữ liệu việc làm luôn mới.
+
+AC:
+- [ ] Mỗi nguồn là 1 adapter cài interface chung `fetchJobs(): NormalizedJob[]`.
+- [ ] Adapter lỗi (timeout/bị chặn) → ghi log, các nguồn khác vẫn chạy.
+- [ ] vLance crawler tôn trọng robots.txt, có rate limit, backoff.
+- [ ] Import thủ công nhận JSON/CSV đúng schema mẫu, báo lỗi dòng không hợp lệ.
+
+## US-05 — Đồng bộ & làm sạch dữ liệu job (FDD 2.5–2.6)
+**Là** admin/ops, **tôi muốn** job được chuẩn hóa (title, skills, budget, URL, nguồn, ngày đăng), khử trùng lặp và đồng bộ định kỳ bằng cron, **để** matching luôn chạy trên dữ liệu sạch.
+
+AC:
+- [ ] Dedupe theo `(source, external_id)`; job cũ hơn N ngày tự ẩn/hết hạn.
+- [ ] Cron trigger chạy mỗi 6h per env; cũng có endpoint `POST /api/jobs/sync` (bảo vệ bằng `INGEST_TOKEN`) để chạy tay.
+- [ ] Mô tả job lưu rút gọn (giới hạn an toàn cho D1 ~1MB/row).
+
+## US-06 — Chạy matching (FDD 3.1–3.2)
+**Là** người tìm việc, **tôi muốn** nhấn một nút để hệ thống đối chiếu profile của tôi với các job đang có, **để** biết mình phù hợp với vị trí nào nhất.
+
+AC:
+- [ ] Prefilter SQL chọn top-N job ứng viên (keyword/skills) trước khi gọi LLM.
+- [ ] LLM chấm từng cặp: score 0–100, matched_skills, missing_skills, lý do ngắn — theo zod schema, lỗi parse thì retry 1 lần.
+- [ ] Kết quả lưu bảng `matches`, có thời điểm tạo; chạy lại không tạo trùng cho cùng (profile, job) chưa cũ.
+- [ ] Giới hạn số job mỗi lần chạy để kiểm soát chi phí LLM.
+
+## US-07 — Xem kết quả match (FDD 3.3)
+**Là** người tìm việc, **tôi muốn** xem danh sách job sắp theo độ phù hợp với điểm số và lý do, **để** ưu tiên ứng tuyển đúng chỗ.
+
+AC:
+- [ ] Dashboard hiển thị: điểm, tên job, nguồn, budget, matched/missing skills.
+- [ ] Sắp theo score giảm dần; lọc theo nguồn và khoảng điểm.
+
+## US-08 — Phân tích khoảng trống kỹ năng (FDD 4.1–4.2)
+**Là** người tìm việc, **tôi muốn** biết chính xác mình thiếu gì so với một vị trí và cần học gì, **để** có kế hoạch nâng cấp bản thân.
+
+AC:
+- [ ] Từ match, LLM sinh lộ trình học: từng bước, kỹ năng mục tiêu, tài nguyên gợi ý (khóa/docs chính thức), thời gian ước tính.
+- [ ] Lộ trình lưu bảng `roadmaps`, sinh lại được; phân biệt rõ kỹ năng "bắt buộc" vs "nên có" theo JD.
+
+## US-09 — Xem lộ trình học (FDD 4.3)
+**Là** người tìm việc, **tôi muốn** xem lộ trình học dạng checklist theo từng vị trí, **để** theo dõi tiến độ của mình.
+
+AC:
+- [ ] Hiển thị từng bước với thời gian ước tính và tổng thời gian.
+- [ ] Tick hoàn thành từng bước (lưu local hoặc D1).
+
+## US-10 — Tạo CV tối ưu theo vị trí (FDD 5.1–5.2)
+**Là** người tìm việc, **tôi muốn** hệ thống viết lại CV của tôi nhấn mạnh kỹ năng/kinh nghiệm phù hợp với một vị trí cụ thể, **để** tăng cơ hội được chọn.
+
+AC:
+- [ ] CV viết lại chỉ dùng sự thật có trong profile (không thêm kỹ năng/kinh nghiệm bịa; thiếu gì hiển thị ở phần gap, không che giấu).
+- [ ] Chèn từ khóa quan trọng của JD một cách tự nhiên.
+- [ ] Render template A4 print-CSS, xem trước được, có ≥ 1 template lựa chọn.
+
+## US-11 — Xuất CV ra PDF (FDD 5.3)
+**Là** người tìm việc, **tôi muốn** tải CV đã tối ưu về máy dạng PDF, **để** gửi ứng tuyển.
+
+AC:
+- [ ] MVP: nút In/Lưu PDF dùng print dialog của trình duyệt (layout không vỡ khi in).
+- [ ] Tiếng Việt hiển thị đúng dấu; không bị cắt trang.
+
+## US-12 — Đăng nhập Google (FDD 6.5)
+**Là** người dùng, **tôi muốn** đăng nhập bằng tài khoản Google, **để** không cần tạo mật khẩu mới và dữ liệu được bảo toàn giữa các phiên.
+
+AC:
+- [ ] `/api/auth/login` → Google consent → `/api/auth/callback` verify state (chống CSRF), upsert `users`, tạo session trong D1, set cookie httpOnly.
+- [ ] Route private (dashboard, upload, tailor) redirect về login nếu chưa đăng nhập; logout xóa session.
+- [ ] Redirect URI cấu hình riêng cho staging và production.
+
+## US-13 — Deploy CI/CD (FDD 6.4)
+**Là** maintainer, **tôi muốn** CI/CD tự build + test trên PR, deploy staging khi merge main và production khi được duyệt tay, **để** phát hành an toàn.
+
+AC:
+- [ ] GitHub Actions: PR → install + build + test.
+- [ ] Merge main → deploy `--env staging` + apply D1 migrations staging.
+- [ ] Production deploy cần duyệt tay (environment protection).

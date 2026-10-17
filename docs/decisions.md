@@ -1,0 +1,77 @@
+# CV-Match — Decision Log (ADR)
+
+> **Quy tắc bắt buộc (xem `AGENTS.md`):** mọi thay đổi quyết định kiến trúc/sản phẩm trong quá trình phát triển phải tạo ADR entry ngay tại thời điểm quyết định, trong cùng commit với thay đổi code liên quan (nếu có). ADR đã ghi thì không sửa nội dung — nếu bị đảo ngược thì tạo ADR mới đánh dấu "supersedes ADR-xxx".
+
+Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bối cảnh — Quyết định — Phương án đã loại — Hệ quả.
+
+---
+
+## ADR-001 — 2026-10-17 — accepted — Nguồn dữ liệu việc làm của MVP: bỏ Upwork
+
+**Bối cảnh:** Ý tưởng gốc là "thu thập data từ các công ty", user đề xuất kết nối trực tiếp Upwork, vLance hoặc các nguồn freelance có data public. Kiểm chứng thực tế (17/10/2026): Upwork ngừng RSS từ 20/08/2024 và khóa job-search API phía sau chương trình partner phải duyệt; vLance không có API công khai; Freelancer.com có API chính thức miễn phí; RemoteOK/Remotive có API public.
+
+**Quyết định:** MVP dùng multi-adapter: (1) Freelancer.com API chính thức (OAuth2 client credentials), (2) vLance crawler best-effort (tôn trọng robots.txt, rate limit), (3) RemoteOK + Remotive public API, (4) import thủ công JSON/CSV. **Upwork bỏ khỏi MVP.**
+
+**Phương án đã loại:** crawler Upwork trực tiếp (vi phạm ToS, Cloudflare chặn mạnh, rủi ro ban IP/tài khoản); aggregator bên thứ 3 như Vollna (có phí, phụ thuộc ngoài); chỉ dùng 1 nguồn duy nhất (giảm giá trị matching).
+
+**Hệ quả:** kiến trúc adapter phải mở để gắn Upwork sau (partner API hoặc aggregator); hệ thống phải chịu nguồn lỗi độc lập; cần schema chuẩn hóa `NormalizedJob` ngay từ đầu.
+
+---
+
+## ADR-002 — 2026-10-17 — accepted — Dùng LLM API cho toàn bộ phần "thông minh"
+
+**Bối cảnh:** Cần parse CV tiếng Việt, đối chiếu với JD, sinh lộ trình học và viết lại CV — các tác vụ ngôn ngữ phi cấu trúc. User chọn phương án LLM API thay vì embedding/keyword thuần.
+
+**Quyết định:** LLM API provider-agnostic (GLM/Z.ai OpenAI-compatible, OpenAI, Claude) qua lớp adapter riêng `src/lib/llm/`; structured output ép bằng zod schema; prefilter bằng SQL trước khi gọi LLM để kiểm soát chi phí.
+
+**Phương án đã loại:** embedding + NER local (miễn phí nhưng yếu với tiếng Việt, phải tự hạ tầng model); keyword matching thuần (kém chất lượng); hybrid LLM+embedding (để sau khi cần scale).
+
+**Hệ quả:** phụ thuộc API key và chi phí token → phải có cache kết quả match, giới hạn số job mỗi lần chạy; model/base URL cấu hình qua secrets/vars, không hardcode provider.
+
+---
+
+## ADR-003 — 2026-10-17 — accepted — Stack: Astro SSR trên Cloudflare Workers + D1 + R2
+
+**Bối cảnh:** User chọn Astro, sau đó yêu cầu dùng Cloudflare stacks (Workers, R2, D1) và viết IaC wrangler cho staging/production.
+
+**Quyết định:** Astro 5 SSR với adapter `@astrojs/cloudflare` chạy trên Workers (`nodejs_compat`); D1 là database chính; R2 lưu file CV gốc + file xuất ra; Tailwind CSS + React islands cho phần tương tác.
+
+**Phương án đã loại:** Node.js server truyền thống (user muốn Cloudflare); Next.js (không khớp lựa chọn Astro); client-side thuần (không làm được crawler/LLM an toàn trên browser).
+
+**Hệ quả:** mọi code phải tương thích runtime Workers (không dùng API Node thuần như `fs`, child process); parse PDF/DOCX phải dùng thư viện edge-compatible (unpdf, mammoth); PDF server-side bằng headless browser KHÔNG chạy được trên Workers thường (cần Browser Rendering, gói Paid) → MVP xuất PDF bằng client-side print.
+
+---
+
+## ADR-004 — 2026-10-17 — accepted — IaC: wrangler.jsonc với 2 môi trường staging/production
+
+**Bối cảnh:** User yêu cầu viết IaC wrangler json cho cả staging và production.
+
+**Quyết định:** `wrangler.jsonc` cho app chính và `wrangler.ingest.jsonc` cho cron ingest worker; mỗi file khai báo `env.staging` + `env.production` với worker name, D1 database, R2 bucket, cron trigger, vars riêng; secrets set qua `wrangler secret put` theo env, repo chỉ chứa `.dev.vars.example`.
+
+**Phương án đã loại:** Terraform (nặng so với nhu cầu, wrangler là công cụ chính thức); 1 file config duy nhất không phân env (dễ nhầm lẫn staging/prod).
+
+**Hệ quả:** lệnh deploy/migrations/secret luôn phải chỉ định `--env staging` hoặc `--env production`; database id/bucket name thật được tạo bằng `wrangler d1 create` / `wrangler r2 bucket create` rồi điền vào config.
+
+---
+
+## ADR-005 — 2026-10-17 — accepted — Đầu ra cuối: CV đã tối ưu theo từng vị trí, xuất PDF
+
+**Bối cảnh:** "Xuất ra CV" có thể hiểu nhiều cách; user xác nhận là CV được viết lại/tối ưu theo từng vị trí (không phải CV gốc với template đẹp, không phải báo cáo phân tích).
+
+**Quyết định:** LLM viết lại CV dựa trên profile đã extract + JD của job được chọn, nhấn mạnh phần liên quan, chèn từ khóa JD tự nhiên, **không bịa thông tin**; render template A4 print-CSS; MVP xuất PDF bằng print dialog của trình duyệt.
+
+**Phương án đã loại:** CV gốc + template (không đúng yêu cầu); báo cáo career plan (chỉ là tính năng phụ F4); PDF server-side bằng Browser Rendering (cần Workers Paid — nâng cấp sau).
+
+**Hệ quả:** prompt LLM phải có ràng buộc chống bịa; template phải in chuẩn A4, font hỗ trợ tiếng Việt; cần ít nhất 1 template, mở rộng sau.
+
+---
+
+## ADR-006 — 2026-10-17 — accepted — Auth: anonymous session cookie → Google OAuth login
+
+**Bối cảnh:** Kế hoạch đầu đề xuất MVP không đăng nhập, dùng anonymous session cookie. User yêu cầu đổi sang đăng nhập Google để dữ liệu bảo toàn giữa các phiên và không cần mật khẩu riêng.
+
+**Quyết định:** Google OAuth 2.0 bằng thư viện `arctic` (nhẹ, tương thích Workers): `/api/auth/login` → consent → `/api/auth/callback` (verify state chống CSRF, upsert `users`, tạo session trong D1, cookie httpOnly); middleware chặn route private; logout xóa session; redirect URI cấu hình riêng per env.
+
+**Phương án đã loại:** anonymous session (thất thoát dữ liệu giữa các phiên, user từ chối); email/password tự quản (phải xử lý hash, reset, dễ sai bảo mật); Auth.js/better-auth (nặng hơn cần thiết cho 1 provider).
+
+**Hệ quả:** cần tạo Google OAuth client với redirect URI của cả staging và production; bảng `users` + `sessions` trong D1; mọi bảng dữ liệu user khóa bởi `user_id`.

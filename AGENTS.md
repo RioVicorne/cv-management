@@ -1,0 +1,98 @@
+# AGENTS.md — Instructions for AI agents working on CV-Match
+
+> **Language rule:** `AGENTS.md` (this file) is in English for reliable agent parsing. All product docs (`docs/*.md`) are written in Vietnamese. Code comments follow the surrounding code's language (mostly English).
+
+## Project overview
+
+CV-Match is a web app that helps job seekers: log in with Google → upload a CV → the system ingests freelance job postings from public sources → an LLM matches the CV against jobs (score 0–100 + matched/missing skills + reasons) → generates a learning roadmap for skill gaps → produces a tailored CV per position, exported as PDF.
+
+- **Full plan (approved):** `docs/plan.md`
+- **Functional Decomposition Diagram:** `docs/fdd.md`
+- **User stories & acceptance criteria:** `docs/user-stories.md`
+- **Decision log (ADR):** `docs/decisions.md`
+
+## Tech stack (fixed by ADR-003/004)
+
+| Concern | Choice |
+|---|---|
+| Framework | Astro 5 SSR, adapter `@astrojs/cloudflare` (Cloudflare Workers, `nodejs_compat`) |
+| Database | Cloudflare D1 (SQLite) — binding `DB` |
+| Object storage | Cloudflare R2 — binding `STORAGE` (CV files, exports) |
+| Styling | Tailwind CSS; React islands for interactive parts |
+| LLM | Provider-agnostic adapter in `src/lib/llm/` (GLM/OpenAI-compatible, Anthropic), structured outputs via zod |
+| Auth | Google OAuth 2.0 via `arctic`, sessions in D1, httpOnly cookie (ADR-006) |
+| IaC | `wrangler.jsonc` (main app) + `wrangler.ingest.jsonc` (cron worker), each with `env.staging` + `env.production` |
+
+## Commands
+
+```bash
+npm run dev                # Astro dev server (local)
+npm run build              # production build
+npm run preview            # preview built app
+npm run cf-typegen         # regenerate env types from wrangler config
+npx wrangler dev           # run on local workerd with bindings
+npx wrangler dev --env staging
+npx wrangler deploy --env staging
+npx wrangler deploy --env production
+npx wrangler d1 migrations apply cvmatch-staging --env staging --local   # local dev
+npx wrangler d1 migrations apply cvmatch-staging --env staging --remote # staging DB
+npx vitest                 # unit tests
+```
+
+Secrets are **never** committed. For local dev put them in `.dev.vars` (gitignored; see `.dev.vars.example`). For deployed envs use `npx wrangler secret put NAME --env staging|production`.
+
+## Repository layout
+
+```
+docs/            plan.md, fdd.md, user-stories.md, decisions.md
+migrations/      D1 SQL migrations (numbered, append-only)
+src/
+  pages/         Astro pages + API routes (src/pages/api/)
+  components/    Astro components + React islands
+  lib/           db.ts (D1 queries), llm/ (provider adapter + zod schemas),
+                 parsers/ (pdf, docx), session.ts (auth session helpers)
+  ingest/        adapters/ (freelancer, vlance, remoteok, remotive, manual),
+                 normalize.ts, sync.ts (shared by API endpoint + cron worker)
+workers/         ingest worker entry (cron trigger)
+wrangler.jsonc          main app IaC (env.staging, env.production)
+wrangler.ingest.jsonc   ingest cron worker IaC (env.staging, env.production)
+```
+
+## Hard constraints
+
+1. **Workers runtime compatibility** — code runs on Cloudflare Workers, not Node: no `fs`, no child processes, no Puppeteer/Playwright on the server. Use fetch-based APIs and edge-compatible libs (unpdf, mammoth, arctic).
+2. **No fabricated CV content** — the tailoring LLM may only rephrase/emphasize facts present in the extracted profile (ADR-005). Missing skills go to the gap section, never silently added.
+3. **Cost control for LLM** — SQL prefilter before any LLM matching call; cap jobs per run; cache/reuse matches when profile & job unchanged.
+4. **Secrets** — never in code, config files, or git. Names of expected secrets are documented in `.dev.vars.example`.
+5. **D1 row size** — keep job descriptions truncated; oversized raw text goes to R2.
+6. **Two environments** — every deploy/migration/secret command MUST specify `--env staging` or `--env production`.
+
+## Git rules
+
+- One logical step/feature = one commit. Commit before moving to the next step.
+- Commit message prefix: `docs:` / `feat:` / `fix:` / `chore:` / `test:` (+ scope, e.g. `feat(matching): ...`).
+- Never commit `.dev.vars`, `.env*`, `.wrangler/`, `node_modules/` (see `.gitignore`).
+
+## Self-evolve protocol (mandatory)
+
+This repo is maintained by AI agents that must **keep their own knowledge current**:
+
+1. **Before starting any task**
+   - Read `docs/fdd.md`, `docs/decisions.md`, and check the session todo list.
+   - If your planned change contradicts any ADR → stop and write a new ADR first (see 2).
+2. **When a decision changes or a new decision emerges while working**
+   - Append a new ADR entry to `docs/decisions.md` **at the moment of the decision** (never retroactively at the end).
+   - ADRs are append-only: to reverse ADR-nnn, write a new ADR marked `supersedes ADR-nnn`.
+   - Update `docs/fdd.md` (decomposition) and `docs/user-stories.md` in the **same commit** as the code change.
+3. **After finishing work**
+   - Verify docs still match reality (commands, paths, schemas). Fix drift in the same commit.
+   - If you hit the same problem/gotcha twice, distill it into a rule in this file (add to Hard constraints or a new section) so future agents don't repeat it.
+   - If a library/version assumption proved wrong, record the finding in the relevant ADR's consequences or in this file.
+4. **When unsure**
+   - Prefer what the ADRs and this file say. If neither answers it, decide, then record the decision per rule 2.
+
+## Definition of done (per feature)
+
+- [ ] Code implemented, `npm run build` and `npx vitest` pass.
+- [ ] Docs updated (FDD leaf nodes, user stories, ADR if decisions changed).
+- [ ] Committed as its own commit with a conventional message.
