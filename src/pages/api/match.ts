@@ -73,11 +73,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
   }
 
   const toMatch = candidates.filter((c) => !recentJobIds.has(c.id));
-  const matched = await matchProfileToJobs(env, profile, toMatch);
+  const { matches, failed } = await matchProfileToJobs(env, profile, toMatch);
 
   // Upsert: UNIQUE(profile_id, job_id) → cập nhật score/skills/reasons + refresh created_at
   let updated = 0;
-  for (const m of matched) {
+  for (const m of matches) {
     await env.DB.prepare(
       `INSERT INTO matches (id, profile_id, job_id, score, matched_skills_json, missing_skills_json, reasons, llm_provider, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
@@ -103,13 +103,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
     updated++;
   }
 
-  // skipped = job đã match gần đây + job bị bỏ qua do LLM lỗi
-  const skipped = candidates.length - matched.length;
+  // skipped = job đã match gần đây; failed = job bị bỏ qua do LLM lỗi
+  const skipped = candidates.length - toMatch.length;
   return Response.json({
     processed: candidates.length,
     updated,
     skipped,
-    provider: matched[0]?.provider ?? null,
+    failed,
+    provider: matches[0]?.provider ?? null,
     durationMs: Date.now() - startedAt,
   });
 };

@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "wrangler d1 migrations apply cvmatch-staging --env staging --local",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "wrangler dev",

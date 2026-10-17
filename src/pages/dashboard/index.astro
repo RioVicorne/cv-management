@@ -303,12 +303,27 @@ function scoreBadgeClass(score: number): string {
           headers: { 'Content-Type': 'application/json' },
           body: '{}',
         });
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          updated?: number;
+          failed?: number;
+        };
         if (!res.ok) {
           alert(data.error ?? 'Matching thất bại — thử lại sau.');
           button.disabled = false;
           button.textContent = originalLabel;
           if (status) status.textContent = 'Đã có lỗi, thử lại.';
+          return;
+        }
+        // LLM provider lỗi hết (thường do thiếu/sai API key) → kết quả trống, báo rõ
+        if ((data.updated ?? 0) === 0 && (data.failed ?? 0) > 0) {
+          alert(
+            `Matching không chấm được điểm nào (${data.failed} job bị bỏ qua — AI provider đều lỗi).\n` +
+              'Kiểm tra LLM API key (GEMINI_API_KEY / GROQ_API_KEY) trong .dev.vars hoặc secrets rồi thử lại.'
+          );
+          button.disabled = false;
+          button.textContent = originalLabel;
+          if (status) status.textContent = 'AI provider lỗi — kiểm tra API key.';
           return;
         }
         location.reload();

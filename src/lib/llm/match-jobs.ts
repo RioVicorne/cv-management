@@ -91,6 +91,12 @@ async function matchOneJob(env: CloudflareEnv, profile: CVProfile, job: Candidat
   }
 }
 
+export interface MatchRun {
+  matches: JobMatch[];
+  /** Số job bị bỏ qua do LLM lỗi — để API/UI phân biệt "hết việc" với "chạy hỏng". */
+  failed: number;
+}
+
 /**
  * Chấm lần lượt mọi job ứng viên. Chạy theo chunk nhỏ (4 call song song) để
  * 25 job kịp xong trong giới hạn ~100s trước response đầu tiên của Cloudflare
@@ -100,7 +106,7 @@ export async function matchProfileToJobs(
   env: CloudflareEnv,
   profile: CVProfile,
   jobs: CandidateJob[]
-): Promise<JobMatch[]> {
+): Promise<MatchRun> {
   const results: JobMatch[] = [];
   const CHUNK = 4;
   for (let i = 0; i < jobs.length; i += CHUNK) {
@@ -110,5 +116,5 @@ export async function matchProfileToJobs(
       if (m) results.push(m);
     }
   }
-  return results;
+  return { matches: results, failed: jobs.length - results.length };
 }
