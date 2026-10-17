@@ -1,18 +1,51 @@
 /// <reference types="astro/client" />
 
-// Bindings khai báo trong wrangler.jsonc. Sau khi config có database_id thật,
-// có thể chạy `npm run cf-typegen` để sinh type tự động thay cho file này.
+// Bindings + vars/secrets khai báo trong wrangler.jsonc / .dev.vars.
+// @astrojs/cloudflare 12.x expose qua `locals.runtime.env` (dev: platformProxy, prod: worker env).
+// Sau khi điền database_id thật, có thể chạy `npm run cf-typegen` để sinh type thay cho phần CloudflareEnv.
 interface CloudflareEnv {
   DB: D1Database;
   STORAGE: R2Bucket;
   ASSETS: Fetcher;
   ENVIRONMENT: string;
+
+  // 6.5 Google Auth (ADR-006)
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  AUTH_SECRET?: string;
+
+  // ADR-007 — LLM tier bulk (free tier rotation, điền ít nhất 1)
+  GEMINI_API_KEY?: string;
+  GROQ_API_KEY?: string;
+  MISTRAL_API_KEY?: string;
+  CEREBRAS_API_KEY?: string;
+
+  // ADR-007 — LLM tier premium (viết CV; thiếu thì fallback về bulk)
+  PREMIUM_LLM_BASE_URL?: string;
+  PREMIUM_LLM_API_KEY?: string;
+  PREMIUM_LLM_MODEL?: string;
+
+  // F2 — nguồn job
+  FREELANCER_CLIENT_ID?: string;
+  FREELANCER_CLIENT_SECRET?: string;
+  INGEST_TOKEN?: string;
+}
+
+interface Runtime {
+  env: CloudflareEnv;
+  cf: unknown;
+  caches: CacheStorage;
+  ctx: {
+    waitUntil(promise: Promise<unknown>): void;
+    passThroughOnException(): void;
+    props: Record<string, unknown>;
+  };
 }
 
 declare namespace App {
   interface Locals {
-    env: CloudflareEnv;
-    // set bởi middleware auth (Bước 2 — Google OAuth)
+    runtime: Runtime;
+    // set bởi src/middleware.ts sau khi xác thực session (ADR-006)
     user?: { id: string; email: string; name: string | null; avatarUrl: string | null };
   }
 }

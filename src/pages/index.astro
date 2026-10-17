@@ -1,8 +1,24 @@
 ---
 import Base from '../layouts/Base.astro';
+
+const authError = Astro.url.searchParams.get('auth_error');
+const errorMessages: Record<string, string> = {
+  access_denied: 'Bạn đã từ chối cấp quyền Google. Hãy thử đăng nhập lại.',
+  state_mismatch: 'Phiên đăng nhập không hợp lệ (state không khớp). Hãy thử lại.',
+  state_invalid: 'Phiên đăng nhập đã hết hạn. Hãy thử lại.',
+  exchange_failed: 'Không lấy được token từ Google. Hãy thử lại sau.',
+  user_upsert_failed: 'Không lưu được tài khoản. Hãy thử lại sau.',
+};
+const errorMessage = authError ? (errorMessages[authError] ?? `Lỗi đăng nhập: ${authError}`) : null;
+const user = Astro.locals.user;
 ---
 
 <Base title="CV-Match — Đối chiếu CV với việc làm freelance">
+  {errorMessage && (
+    <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+      {errorMessage}
+    </div>
+  )}
   <section class="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
     <h1 class="text-4xl font-extrabold tracking-tight">
       Đối chiếu CV với <span class="text-indigo-600">việc làm freelance</span>
@@ -13,12 +29,23 @@ import Base from '../layouts/Base.astro';
       và xuất CV đã tối ưu theo từng vị trí.
     </p>
     <div class="mt-8 flex items-center justify-center gap-3">
-      <a
-        href="/api/auth/login"
-        class="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white shadow hover:bg-indigo-700"
-      >
-        Đăng nhập bằng Google
-      </a>
+      {user ? (
+        <>
+          <a href="/dashboard" class="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white shadow hover:bg-indigo-700">
+            Mở dashboard
+          </a>
+          <a href="/upload" class="rounded-lg border border-slate-300 px-6 py-3 font-semibold hover:bg-slate-100">
+            Tải CV lên
+          </a>
+        </>
+      ) : (
+        <a
+          href="/api/auth/login"
+          class="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white shadow hover:bg-indigo-700"
+        >
+          Đăng nhập bằng Google
+        </a>
+      )}
       <a href="/jobs" class="rounded-lg border border-slate-300 px-6 py-3 font-semibold hover:bg-slate-100">
         Xem việc làm
       </a>

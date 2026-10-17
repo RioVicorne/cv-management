@@ -1,0 +1,17 @@
+---
+import Base from '../../layouts/Base.astro';
+
+const user = Astro.locals.user!;
+---
+
+<Base title="Dashboard — CV-Match">
+  <h1 class="text-2xl font-bold">Xin chào, {user.name ?? user.email} 👋</h1>
+  <p class="mt-2 text-slate-600">
+    Dashboard đang được xây dựng — sẽ hiển thị danh sách việc làm phù hợp theo điểm matching (F3).
+  </p>
+  <div class="mt-6">
+    <a href="/upload" class="rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700">
+      Tải CV lên
+    </a>
+  </div>
+</Base>

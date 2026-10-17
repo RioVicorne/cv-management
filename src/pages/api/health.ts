@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
+import { getEnv } from '../../lib/env';
 
 // Health check: xác nhận Worker chạy và bindings D1/R2 truy cập được.
 export const GET: APIRoute = async ({ locals }) => {
-  const { env } = locals;
+  const env = getEnv(locals);
   const checks: Record<string, string> = {
     environment: env.ENVIRONMENT ?? 'unknown',
   };

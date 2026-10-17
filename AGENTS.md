@@ -20,7 +20,7 @@ CV-Match is a web app that helps job seekers: log in with Google → upload a CV
 | Object storage | Cloudflare R2 — binding `STORAGE` (CV files, exports) |
 | Styling | Tailwind CSS; React islands for interactive parts |
 | LLM | Hybrid tiers in `src/lib/llm/` (ADR-007): `bulk` tasks (extract/match/roadmap) → free-tier rotation Gemini → Groq → Mistral/Cerebras (OpenAI-compatible endpoints); `premium` task (CV tailoring) → paid provider via `PREMIUM_LLM_*` secrets, falls back to `bulk`. Structured outputs via zod |
-| Auth | Google OAuth 2.0 via `arctic`, sessions in D1, httpOnly cookie (ADR-006) |
+| Auth | Google OAuth 2.0, hand-rolled in `src/lib/auth/` — arctic was deprecated and removed (ADR-008); sessions in D1, httpOnly cookie (ADR-006) |
 | IaC | `wrangler.jsonc` (main app) + `wrangler.ingest.jsonc` (cron worker), each with `env.staging` + `env.production` |
 
 ## Commands
@@ -60,7 +60,7 @@ wrangler.ingest.jsonc   ingest cron worker IaC (env.staging, env.production)
 
 ## Hard constraints
 
-1. **Workers runtime compatibility** — code runs on Cloudflare Workers, not Node: no `fs`, no child processes, no Puppeteer/Playwright on the server. Use fetch-based APIs and edge-compatible libs (unpdf, mammoth, arctic).
+1. **Workers runtime compatibility** — code runs on Cloudflare Workers, not Node: no `fs`, no child processes, no Puppeteer/Playwright on the server. Use fetch-based APIs and edge-compatible libs (unpdf, mammoth). Also note: this adapter version exposes bindings as `locals.runtime.env` (NOT `locals.env`) — always access them through `getEnv(locals)` from `src/lib/env.ts`.
 2. **No fabricated CV content** — the tailoring LLM may only rephrase/emphasize facts present in the extracted profile (ADR-005). Missing skills go to the gap section, never silently added.
 3. **Cost control for LLM** — SQL prefilter before any LLM matching call; cap jobs per run; cache/reuse matches when profile & job unchanged.
 4. **Secrets** — never in code, config files, or git. Names of expected secrets are documented in `.dev.vars.example`.

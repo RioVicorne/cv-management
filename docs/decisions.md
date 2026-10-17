@@ -90,3 +90,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** tự host FreeLLMApi (phải duy trì server luôn bật, thêm điểm hỏng + độ trễ); chỉ dùng 1 provider trả phí cho mọi tác vụ (bỏ qua nguyện vọng dùng free); Workers AI làm primary (chất lượng tiếng Việt/structured output chưa đạt).
 
 **Hệ quả:** cần secrets `GEMINI_API_KEY`, `GROQ_API_KEY` (+ `MISTRAL_API_KEY`/`CEREBRAS_API_KEY` tuỳ chọn), `PREMIUM_LLM_BASE_URL`/`PREMIUM_LLM_API_KEY`/`PREMIUM_LLM_MODEL`; phải xử lý rate-limit (retry/backoff, chuyển provider khi 429); chất lượng matching phụ thuộc free tier → luôn prefilter + cap số job; ghi log provider nào phục vụ request nào để debug.
+
+---
+
+## ADR-008 — 2026-10-17 — accepted — Thay arctic bằng OAuth flow tự viết (supersedes phần thư viện của ADR-006)
+
+**Bối cảnh:** Khi scaffold (commit 9447c62), `npm install` báo `arctic@3.7.0` **deprecated** ("package no longer supported") — thư viện tác giả Lucia đã ngừng bảo trì. Flow Google OAuth cho confidential client rất đơn giản (build URL consent + exchange code + decode id_token) và chạy tốt trên Workers bằng fetch + Web Crypto.
+
+**Quyết định:** Gỡ arctic. Tự viết Google OAuth authorization-code flow trong `src/lib/auth/`:
+- `google.ts` — build URL consent, exchange code tại `oauth2.googleapis.com/token`, decode payload id_token (không cần verify chữ ký vì token nhận trực tiếp từ Google qua HTTPS backchannel cho confidential client).
+- `state.ts` — OAuth state chống CSRF: payload (exp + redirect) base64url + HMAC-SHA256 bằng Web Crypto, so sánh thời gian-hằng.
+- `session.ts` — session id ngẫu nhiên 32 byte lưu D1, cookie httpOnly sameSite=lax.
+
+**Phương án đã loại:** giữ arctic (deprecated, không fix bảo mật); better-auth/Auth.js (cồng kềnh cho 1 provider); thư viện OAuth khác (phụ thuộc không cần thiết).
+
+**Hệ quả:** code auth tự chủ hoàn toàn — trách nhiệm đúng đắn nằm ở code review; nếu thêm provider khác (GitHub v.v.) phải viết adapter riêng cho từng provider trong `src/lib/auth/`.
