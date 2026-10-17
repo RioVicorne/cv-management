@@ -66,6 +66,7 @@ wrangler.ingest.jsonc   ingest cron worker IaC (env.staging, env.production)
 4. **Secrets** — never in code, config files, or git. Names of expected secrets are documented in `.dev.vars.example`.
 5. **D1 row size** — keep job descriptions truncated; oversized raw text goes to R2.
 6. **Two environments** — every deploy/migration/secret command MUST specify `--env staging` or `--env production`.
+7. **Sessions are NOT Astro sessions** — auth sessions live in the D1 `sessions` table (ADR-006). Never use `Astro.session` / session APIs; the `@astrojs/cloudflare` adapter prints a harmless "Enabling sessions with Cloudflare KV" notice at build time because there is no disable switch — the `SESSION` KV binding intentionally does not exist and is never called.
 
 ## Git rules
 

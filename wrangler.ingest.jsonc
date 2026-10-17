@@ -1,0 +1,57 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // IaC cho cron ingest worker (FDD 2.6) — sync job định kỳ mỗi 6h.
+  // Dùng CÙNG D1 database + R2 bucket với app chính của cùng môi trường.
+  // Deploy: npx wrangler deploy --config wrangler.ingest.jsonc --env staging|production
+  "name": "cv-match-ingest",
+  "main": "workers/ingest.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "ENVIRONMENT": "local"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cvmatch-local",
+      "database_id": "local"
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "cv-match-ingest-staging",
+      "triggers": {
+        "crons": ["0 */6 * * *"]
+      },
+      "vars": {
+        "ENVIRONMENT": "staging"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "cvmatch-staging",
+          "database_id": "TODO_REPLACE_AFTER_wrangler_d1_create"
+        }
+      ]
+    },
+    "production": {
+      "name": "cv-match-ingest-production",
+      "triggers": {
+        "crons": ["0 */6 * * *"]
+      },
+      "vars": {
+        "ENVIRONMENT": "production"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "cvmatch-production",
+          "database_id": "TODO_REPLACE_AFTER_wrangler_d1_create"
+        }
+      ]
+    }
+  }
+}

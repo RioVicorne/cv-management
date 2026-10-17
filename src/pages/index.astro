@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="CV-Match — Đối chiếu CV với việc làm freelance">
+  <section class="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+    <h1 class="text-4xl font-extrabold tracking-tight">
+      Đối chiếu CV với <span class="text-indigo-600">việc làm freelance</span>
+    </h1>
+    <p class="mx-auto mt-4 max-w-2xl text-slate-600">
+      Tải CV của bạn lên — hệ thống thu thập việc làm từ các nền tảng freelance,
+      chấm điểm độ phù hợp bằng AI, gợi ý kỹ năng còn thiếu kèm lộ trình học,
+      và xuất CV đã tối ưu theo từng vị trí.
+    </p>
+    <div class="mt-8 flex items-center justify-center gap-3">
+      <a
+        href="/api/auth/login"
+        class="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white shadow hover:bg-indigo-700"
+      >
+        Đăng nhập bằng Google
+      </a>
+      <a href="/jobs" class="rounded-lg border border-slate-300 px-6 py-3 font-semibold hover:bg-slate-100">
+        Xem việc làm
+      </a>
+    </div>
+    <p class="mt-4 text-xs text-slate-400">
+      Scaffolding MVP — các tính năng đang được xây dần theo docs/fdd.md
+    </p>
+  </section>
+</Base>

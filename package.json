@@ -1,0 +1,39 @@
+{
+  "name": "cv-match",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "wrangler dev",
+    "cf-typegen": "wrangler types",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "deploy:staging": "astro build && wrangler deploy --env staging",
+    "deploy:production": "astro build && wrangler deploy --env production",
+    "migrate:staging:remote": "wrangler d1 migrations apply cvmatch-staging --env staging --remote",
+    "migrate:production:remote": "wrangler d1 migrations apply cvmatch-production --env production --remote",
+    "migrate:local": "wrangler d1 migrations apply cvmatch-staging --env staging --local"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^12.0.0",
+    "@astrojs/react": "^4.0.0",
+    "arctic": "^3.0.0",
+    "astro": "^5.0.0",
+    "mammoth": "^1.9.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "unpdf": "^1.0.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0",
+    "wrangler": "^4.0.0"
+  }
+}

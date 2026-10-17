@@ -1,0 +1,75 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // IaC chính cho web app (Astro SSR trên Workers) — ADR-003/004.
+  // Top-level dùng cho local dev. env.staging / env.production là 2 môi trường deploy.
+  // Database ID thật điền sau khi chạy: npx wrangler d1 create cvmatch-<env>
+  "name": "cv-match",
+  // Adapter @astrojs/cloudflare 12.x: server bundle là thư mục dist/_worker.js (entry index.js),
+  // static assets nằm ngay gốc dist/ (có _routes.json điều hướng worker vs static)
+  "main": "dist/_worker.js/index.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "ENVIRONMENT": "local"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cvmatch-local",
+      "database_id": "local"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "STORAGE",
+      "bucket_name": "cvmatch-local"
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "cv-match-staging",
+      "vars": {
+        "ENVIRONMENT": "staging"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "cvmatch-staging",
+          "database_id": "TODO_REPLACE_AFTER_wrangler_d1_create"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "STORAGE",
+          "bucket_name": "cvmatch-staging"
+        }
+      ]
+    },
+    "production": {
+      "name": "cv-match-production",
+      "vars": {
+        "ENVIRONMENT": "production"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "cvmatch-production",
+          "database_id": "TODO_REPLACE_AFTER_wrangler_d1_create"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "STORAGE",
+          "bucket_name": "cvmatch-production"
+        }
+      ]
+    }
+  }
+}
