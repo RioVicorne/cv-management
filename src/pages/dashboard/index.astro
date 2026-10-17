@@ -3,20 +3,17 @@ import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import {
   UserRoundIcon,
-  InboxIcon,
   TargetIcon,
   TrendingUpIcon,
   PuzzleIcon,
   SparklesIcon,
   CheckCircle2Icon,
-  AlertCircleIcon,
   BriefcaseIcon,
   ArrowRightIcon,
   ClockIcon,
@@ -127,90 +124,83 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
 ---
 
 <Base title="Dashboard Đối chiếu — RESUFORGE">
-  <div class="flex flex-col gap-6 md:gap-8">
-    <!-- Top Heading & Actions -->
-    <div class="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
-      <div>
-        <p class="font-mono text-xs uppercase text-muted-foreground">Bảng điều khiển cá nhân</p>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Dashboard Đối chiếu
+  <div class="space-y-10 sm:space-y-12">
+    <section class="flex flex-col justify-between gap-6 rounded-2xl border border-border bg-muted/20 p-5 sm:p-7 lg:flex-row lg:items-end">
+      <div class="max-w-2xl">
+        <div class="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <span class="size-1.5 rounded-full bg-foreground"></span>
+          Bảng điều khiển cá nhân
+        </div>
+        <h1 class="mt-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+          Dashboard đối chiếu
         </h1>
-        <p class="mt-1 text-xs text-muted-foreground sm:text-sm">
-          Đối chiếu hồ sơ ứng viên với các công việc freelance và nhận phân tích khoảng trống kỹ năng từ AI.
+        <p class="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+          Tìm công việc phù hợp với hồ sơ, xem khoảng trống kỹ năng và tạo CV riêng cho từng vị trí.
         </p>
       </div>
+      <Button variant="outline" size="default" href="/profiles" className="h-10 w-full gap-2 rounded-lg px-4 sm:w-auto">
+        <UserRoundIcon className="size-4" />
+        <span>Quản lý CV</span>
+      </Button>
+    </section>
 
-      <div class="flex items-center gap-2">
-        <Button variant="outline" size="sm" href="/profiles" class="gap-1.5 text-xs">
-          <UserRoundIcon className="size-3.5" />
-          <span>Quản lý CV</span>
-        </Button>
-      </div>
-    </div>
-
-    <!-- Active Profile Banner -->
     {
       activeProfile ? (
-        <Card class="border-border bg-card p-6 shadow-none">
-          <div class="flex min-w-0 flex-col justify-between gap-5 lg:flex-row lg:items-center">
-            <div class="flex min-w-0 items-start gap-3.5">
-              <div class="flex size-10 shrink-0 items-center justify-center rounded-md bg-foreground text-background font-mono text-sm font-bold">
+        <Card className="overflow-hidden border-border bg-card shadow-none">
+          <div class="grid min-w-0 gap-5 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8">
+            <div class="flex min-w-0 items-start gap-4 sm:gap-5">
+              <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-foreground font-mono text-base font-bold text-background sm:size-14">
                 {(activeProfile.fullName || 'U').charAt(0).toUpperCase()}
               </div>
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="break-words text-base font-bold text-foreground">
+              <div class="min-w-0 flex-1">
+                <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Hồ sơ đang sử dụng</p>
+                <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                  <h2 class="break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">
                     {activeProfile.fullName || '(Chưa có tên)'}
                   </h2>
-                  <Badge variant="outline" class="font-mono text-[10px]">
-                    Profile mặc định
+                  <Badge variant="outline" className="border-border bg-muted/40 font-mono text-[10px]">
+                    Mặc định
                   </Badge>
                 </div>
                 {activeProfile.headline && (
-                  <p class="mt-0.5 text-xs text-muted-foreground line-clamp-1">{activeProfile.headline}</p>
+                  <p class="mt-1 text-sm text-muted-foreground">{activeProfile.headline}</p>
                 )}
-                <div class="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
-                  <span class="rounded bg-muted px-2 py-0.5 text-foreground">
-                    {activeProfile.skills.length} kỹ năng
-                  </span>
-                  <span>·</span>
-                  <span>{activeProfile.experiences.length} kinh nghiệm</span>
-                  {activeRow?.file_name && (
-                    <>
-                      <span>·</span>
-                      <span class="truncate max-w-48 text-[11px]">{activeRow.file_name}</span>
-                    </>
-                  )}
+                <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+                  <span class="inline-flex items-center gap-1.5"><PuzzleIcon className="size-3.5" />{activeProfile.skills.length} kỹ năng</span>
+                  <span aria-hidden="true" class="text-border">•</span>
+                  <span class="inline-flex items-center gap-1.5"><BriefcaseIcon className="size-3.5" />{activeProfile.experiences.length} kinh nghiệm</span>
+                  {activeRow?.file_name && <span class="max-w-full truncate border-l border-border pl-3 sm:max-w-64">{activeRow.file_name}</span>}
                 </div>
               </div>
             </div>
 
-            <!-- Run Matching Button & Status -->
-            <div class="flex w-full min-w-0 flex-col items-stretch gap-2 sm:items-end lg:w-auto">
-              <Button id="run-match" type="button" size="default" class="w-full gap-2 font-semibold shadow-none sm:w-auto">
+            <div class="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-muted/20 p-4 sm:p-5 lg:min-w-64">
+              <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Cập nhật mức độ phù hợp</p>
+              <Button id="run-match" type="button" size="default" className="h-10 w-full gap-2 font-semibold shadow-none">
                 <SparklesIcon className="size-4" />
                 <span>Chạy matching với AI</span>
               </Button>
-              <p id="match-status" class="hidden max-w-full break-words text-left font-mono text-xs text-muted-foreground sm:max-w-sm sm:text-right" role="status"></p>
+              <p id="match-status" class="hidden max-w-full break-words text-xs leading-relaxed text-muted-foreground" role="status"></p>
             </div>
           </div>
         </Card>
       ) : (
-        <Card class="border-dashed bg-muted/10 shadow-none">
-          <CardContent class="py-8">
-            <Empty class="border-0">
+        <Card className="border-dashed border-border bg-muted/10 shadow-none">
+          <CardContent className="p-6 sm:p-8">
+            <Empty className="border-0">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <UserRoundIcon className="size-6 text-muted-foreground" />
                 </EmptyMedia>
                 <EmptyTitle>Chưa có hồ sơ CV nào được kích hoạt</EmptyTitle>
                 <EmptyDescription>
-                  Hãy điền form hồ sơ (onboarding) để hệ thống nắm được kỹ năng của bạn và chấm điểm matching với các việc làm.
+                  Hoàn thiện hồ sơ để hệ thống đối chiếu kỹ năng và kinh nghiệm với các công việc phù hợp.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button href="/onboarding" class="gap-2">
+                <Button href="/onboarding" className="gap-2">
                   <span>Điền hồ sơ ngay</span>
+                  <ArrowRightIcon className="size-4" />
                 </Button>
               </EmptyContent>
             </Empty>
@@ -219,210 +209,154 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
       )
     }
 
-    <!-- Stats Overview (when matches exist) -->
     {
       matches.length > 0 && (
-        <section class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          <Card class="p-5 shadow-none">
-            <span class="font-mono text-xs uppercase text-muted-foreground">Tổng lượt match</span>
-            <p class="mt-2 font-mono text-3xl font-extrabold tabular-nums text-foreground">
-              {matches.length}
-            </p>
-          </Card>
-
-          <Card class="p-5 shadow-none">
-            <span class="font-mono text-xs uppercase text-muted-foreground">Điểm cao nhất</span>
-            <p class="mt-2 font-mono text-3xl font-extrabold tabular-nums text-foreground">
-              {topScore}<span class="text-sm font-normal text-muted-foreground">/100</span>
-            </p>
-          </Card>
-
-          <Card class="p-5 shadow-none">
-            <span class="font-mono text-xs uppercase text-muted-foreground">Điểm trung bình</span>
-            <p class="mt-2 font-mono text-3xl font-extrabold tabular-nums text-foreground">
-              {avgScore}<span class="text-sm font-normal text-muted-foreground">/100</span>
-            </p>
-          </Card>
-
-          <Card class="p-5 shadow-none">
-            <span class="font-mono text-xs uppercase text-muted-foreground">Kỹ năng cần bù</span>
-            <p class="mt-2 font-mono text-3xl font-extrabold tabular-nums text-foreground">
-              {uniqueMissing.size}
-            </p>
-          </Card>
+        <section class="space-y-4">
+          <div>
+            <h2 class="text-lg font-bold tracking-tight text-foreground sm:text-xl">Tổng quan kết quả</h2>
+            <p class="mt-1 text-sm text-muted-foreground">Các chỉ số từ danh sách công việc đã được đối chiếu.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+            <Card className="min-w-0 border-border p-4 shadow-none sm:p-5">
+              <div class="flex items-center gap-2 text-muted-foreground"><BriefcaseIcon className="size-4" /><span class="text-xs font-medium">Tổng lượt match</span></div>
+              <p class="mt-4 font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground sm:text-4xl">{matches.length}</p>
+            </Card>
+            <Card className="min-w-0 border-border p-4 shadow-none sm:p-5">
+              <div class="flex items-center gap-2 text-muted-foreground"><TrendingUpIcon className="size-4" /><span class="text-xs font-medium">Điểm cao nhất</span></div>
+              <p class="mt-4 font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground sm:text-4xl">{topScore}<span class="ml-1 text-sm font-medium text-muted-foreground">/100</span></p>
+            </Card>
+            <Card className="min-w-0 border-border p-4 shadow-none sm:p-5">
+              <div class="flex items-center gap-2 text-muted-foreground"><TargetIcon className="size-4" /><span class="text-xs font-medium">Điểm trung bình</span></div>
+              <p class="mt-4 font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground sm:text-4xl">{avgScore}<span class="ml-1 text-sm font-medium text-muted-foreground">/100</span></p>
+            </Card>
+            <Card className="min-w-0 border-border p-4 shadow-none sm:p-5">
+              <div class="flex items-center gap-2 text-muted-foreground"><PuzzleIcon className="size-4" /><span class="text-xs font-medium">Kỹ năng cần bù</span></div>
+              <p class="mt-4 font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground sm:text-4xl">{uniqueMissing.size}</p>
+            </Card>
+          </div>
         </section>
       )
     }
 
-    <!-- Matches Results Section -->
-    <section class="flex flex-col gap-4">
-      <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <section class="space-y-5 sm:space-y-6">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 class="text-lg font-bold tracking-tight text-foreground sm:text-xl">
-            Danh sách việc làm phù hợp
-          </h2>
-          {matches.length > 0 && (
-            <p class="font-mono text-xs text-muted-foreground">
-              {matches.length} kết quả đã chấm điểm · sắp xếp theo điểm tương thích giảm dần
-            </p>
-          )}
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Việc làm phù hợp</h2>
+            {matches.length > 0 && <span class="rounded-full border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px] font-semibold text-muted-foreground">{matches.length} kết quả</span>}
+          </div>
+          {matches.length > 0 && <p class="mt-1.5 text-sm text-muted-foreground">Được sắp xếp theo điểm tương thích từ cao xuống thấp.</p>}
         </div>
-
-        <!-- Filter bar -->
-        {
-          (matches.length > 0 || hasFilters) && (
-            <form method="get" class="flex flex-wrap items-center gap-2">
-              <select name="source" class="select-native h-8 text-xs font-mono" aria-label="Lọc theo nguồn">
-                <option value="">Tất cả nguồn</option>
-                {Object.entries(SOURCE_LABELS).map(([value, label]) => (
-                  <option value={value} selected={filterSource === value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-
-              <select name="minScore" class="select-native h-8 text-xs font-mono" aria-label="Điểm tối thiểu">
-                <option value="0" selected={filterMinScore === 0}>Mọi điểm số</option>
-                <option value="60" selected={filterMinScore === 60}>≥ 60 (Khá phù hợp)</option>
-                <option value="80" selected={filterMinScore === 80}>≥ 80 (Rất phù hợp)</option>
-              </select>
-
-              <Button type="submit" variant="secondary" size="xs" class="h-8 gap-1 px-3 font-mono text-xs">
-                <FilterIcon className="size-3" />
-                Lọc
-              </Button>
-
-              {hasFilters && (
-                <Button variant="ghost" size="xs" href="/dashboard" class="h-8 px-2 text-muted-foreground hover:text-foreground" title="Xóa bộ lọc">
-                  <RotateCcwIcon className="size-3" />
-                </Button>
-              )}
-            </form>
-          )
-        }
       </div>
 
-      <!-- Match Cards or Empty State -->
+      {(matches.length > 0 || hasFilters) && (
+        <div class="flex flex-col gap-4 rounded-xl border border-border bg-muted/15 p-4 sm:p-5 lg:flex-row lg:items-end lg:justify-between">
+          <div class="shrink-0">
+            <h3 class="text-sm font-semibold text-foreground">Lọc kết quả</h3>
+            <p class="mt-1 text-xs text-muted-foreground">Thu hẹp theo nguồn đăng hoặc mức điểm phù hợp.</p>
+          </div>
+          <form method="get" class="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:max-w-2xl lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+            <select name="source" class="select-native h-10 rounded-lg text-sm" aria-label="Lọc theo nguồn">
+              <option value="">Tất cả nguồn</option>
+              {Object.entries(SOURCE_LABELS).map(([value, label]) => (
+                <option value={value} selected={filterSource === value}>{label}</option>
+              ))}
+            </select>
+            <select name="minScore" class="select-native h-10 rounded-lg text-sm" aria-label="Điểm tối thiểu">
+              <option value="0" selected={filterMinScore === 0}>Mọi điểm số</option>
+              <option value="60" selected={filterMinScore === 60}>Từ 60 · Khá phù hợp</option>
+              <option value="80" selected={filterMinScore === 80}>Từ 80 · Rất phù hợp</option>
+            </select>
+            <Button type="submit" variant="secondary" size="default" className="h-10 gap-2 px-4">
+              <FilterIcon className="size-4" />
+              Lọc
+            </Button>
+            {hasFilters && (
+              <Button variant="ghost" size="default" href="/dashboard" className="h-10 gap-2 px-3 text-muted-foreground hover:text-foreground" title="Xóa bộ lọc">
+                <RotateCcwIcon className="size-4" />
+                <span class="sm:hidden lg:inline">Xóa lọc</span>
+              </Button>
+            )}
+          </form>
+        </div>
+      )}
+
       {
         matches.length === 0 ? (
-          <Card class="border-dashed bg-muted/10 shadow-none">
-            <CardContent class="py-10">
-              <Empty class="border-0">
+          <Card className="border-dashed border-border bg-muted/10 shadow-none">
+            <CardContent className="p-6 sm:p-10">
+              <Empty className="border-0">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <TargetIcon className="size-6 text-muted-foreground" />
                   </EmptyMedia>
-                  <EmptyTitle>
-                    {hasFilters ? 'Không tìm thấy kết quả phù hợp bộ lọc' : 'Chưa có kết quả matching'}
-                  </EmptyTitle>
+                  <EmptyTitle>{hasFilters ? 'Không tìm thấy kết quả phù hợp bộ lọc' : 'Chưa có kết quả matching'}</EmptyTitle>
                   <EmptyDescription>
                     {hasFilters
                       ? 'Hãy thử thay đổi hoặc xóa bộ lọc nguồn và điểm số.'
                       : activeProfile
-                        ? 'Nhấn “Chạy matching với AI” ở trên để hệ thống quét các việc làm mới và chấm điểm chi tiết.'
+                        ? 'Chạy matching với AI để đối chiếu hồ sơ với các công việc mới.'
                         : 'Vui lòng điền hồ sơ trước khi bắt đầu matching.'}
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
                   {hasFilters ? (
-                    <Button variant="outline" size="sm" href="/dashboard">
-                      <span>Xem tất cả kết quả</span>
-                    </Button>
+                    <Button variant="outline" size="sm" href="/dashboard">Xem tất cả kết quả</Button>
                   ) : !activeProfile ? (
-                    <Button href="/onboarding" size="sm">
-                      <span>Điền hồ sơ</span>
-                    </Button>
+                    <Button href="/onboarding" size="sm">Điền hồ sơ</Button>
                   ) : null}
                 </EmptyContent>
               </Empty>
             </CardContent>
           </Card>
         ) : (
-          <ul class="flex flex-col gap-3">
+          <ul class="flex flex-col gap-4">
             {matches.map((m) => (
               <li>
-                <Card class="border-border shadow-none transition-colors hover:border-foreground/40">
-                  <CardContent class="p-5 sm:p-6">
-                    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
-                      <!-- Score Badge Left -->
-                      <div class="flex shrink-0 items-center gap-3 sm:flex-col sm:items-center sm:justify-center sm:gap-1.5 sm:min-w-16">
-                        <div
-                          class={cn(
-                            'flex size-13 shrink-0 flex-col items-center justify-center rounded-md font-mono font-bold',
-                            scoreClass(m.score)
-                          )}
-                        >
-                          <span class="text-xl tabular-nums leading-none">{m.score}</span>
-                          <span class="text-[9px] uppercase tracking-wider opacity-75">/100</span>
-                        </div>
-                        <span class="font-mono text-[10px] text-muted-foreground text-center">
-                          {scoreLabel(m.score)}
-                        </span>
+                <Card className="overflow-hidden border-border bg-card shadow-none transition-colors hover:border-foreground/30">
+                  <div class="grid gap-0 sm:grid-cols-[112px_minmax(0,1fr)]">
+                    <div class="flex items-center gap-3 border-b border-border bg-muted/15 p-5 sm:flex-col sm:justify-center sm:gap-2 sm:border-b-0 sm:border-r sm:p-4">
+                      <div class={cn('flex size-16 shrink-0 flex-col items-center justify-center rounded-xl font-mono', scoreClass(m.score))}>
+                        <span class="text-2xl font-bold tabular-nums leading-none">{m.score}</span>
+                        <span class="mt-1 text-[10px] tracking-wide opacity-75">/100</span>
                       </div>
+                      <span class="text-xs font-medium text-muted-foreground sm:text-center">{scoreLabel(m.score)}</span>
+                    </div>
 
-                      <!-- Main Match Info -->
-                      <div class="min-w-0 flex-1 space-y-3">
+                    <CardContent className="min-w-0 p-5 pt-5 sm:p-6 sm:pt-6 lg:p-7 lg:pt-7">
+                      <div class="space-y-5">
                         <div>
-                          <div class="flex flex-wrap items-baseline gap-2">
-                            <a
-                              href={`/jobs/${m.jobId}`}
-                              class="min-w-0 break-words text-base font-bold text-foreground transition-colors hover:underline sm:text-lg"
-                            >
+                          <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                            <a href={`/jobs/${m.jobId}`} class="min-w-0 break-words text-lg font-bold leading-snug tracking-tight text-foreground transition-colors hover:underline sm:text-xl">
                               {m.title}
                             </a>
-                            {m.company && (
-                              <span class="break-words text-xs font-medium text-muted-foreground">
-                                @ {m.company}
-                              </span>
-                            )}
+                            {m.company && <span class="break-words text-sm text-muted-foreground">tại {m.company}</span>}
                           </div>
-
-                          <div class="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
-                            <Badge variant="outline" class="font-mono text-[10px]">
-                              {m.sourceLabel}
-                            </Badge>
-                            <span>·</span>
-                            <span class="flex items-center gap-1">
-                              <ClockIcon className="size-3" />
-                              Match: {m.createdAt}
-                            </span>
-                            {m.provider && (
-                              <>
-                                <span>·</span>
-                                <span class="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                                  {m.provider}
-                                </span>
-                              </>
-                            )}
+                          <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
+                            <Badge variant="outline" className="border-border bg-background font-medium">{m.sourceLabel}</Badge>
+                            <span class="inline-flex items-center gap-1.5"><ClockIcon className="size-3.5" />{m.createdAt}</span>
+                            {m.provider && <span class="rounded-md bg-muted px-2 py-1 font-mono text-[10px]">{m.provider}</span>}
                           </div>
                         </div>
 
-                        <!-- Skill Tags Comparison -->
                         {(m.matched.length > 0 || m.missing.length > 0) && (
-                          <div class="space-y-1.5 text-xs">
+                          <div class="space-y-3">
                             {m.matched.length > 0 && (
-                              <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="font-mono text-[11px] text-muted-foreground">
-                                  Khớp ({m.matched.length}):
-                                </span>
+                              <div class="flex flex-wrap items-center gap-2">
+                                <span class="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><CheckCircle2Icon className="size-3.5" />Khớp</span>
                                 {m.matched.map((skill) => (
-                                  <Badge variant="outline" class="max-w-full whitespace-normal break-words font-mono text-[11px]">
-                                    <CheckIcon className="size-3" />
-                                    {skill}
+                                  <Badge variant="outline" className="max-w-full whitespace-normal break-words border-border bg-muted/30 font-mono text-[11px]">
+                                    <CheckIcon className="size-3" />{skill}
                                   </Badge>
                                 ))}
                               </div>
                             )}
-
                             {m.missing.length > 0 && (
-                              <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="font-mono text-[11px] text-muted-foreground">
-                                  Cần học ({m.missing.length}):
-                                </span>
+                              <div class="flex flex-wrap items-center gap-2">
+                                <span class="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><PuzzleIcon className="size-3.5" />Cần bổ sung</span>
                                 {m.missing.map((skill) => (
-                                  <Badge variant="outline" class="max-w-full whitespace-normal break-words border-dashed font-mono text-[11px] text-muted-foreground">
-                                    <PlusIcon className="size-3" />
-                                    {skill}
+                                  <Badge variant="outline" className="max-w-full whitespace-normal break-words border-dashed border-border bg-background font-mono text-[11px] text-muted-foreground">
+                                    <PlusIcon className="size-3" />{skill}
                                   </Badge>
                                 ))}
                               </div>
@@ -430,34 +364,25 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                           </div>
                         )}
 
-                        <!-- AI Reasoning Quote Box -->
                         {m.reasons && (
-                          <div class="break-words rounded-md border border-border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground font-mono">
-                            [Đánh giá] {m.reasons}
+                          <div class="rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
+                            <div class="mb-2 flex items-center gap-2 text-xs font-semibold text-foreground"><SparklesIcon className="size-3.5" />Phân tích AI</div>
+                            <p class="break-words text-sm leading-relaxed text-muted-foreground">{m.reasons}</p>
                           </div>
                         )}
 
-                        <Separator />
-
-                        <!-- Action Toolbar -->
-                        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            class="tailor-btn gap-2 font-semibold shadow-none"
-                            data-job-id={m.jobId}
-                          >
+                        <div class="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                          <Button type="button" size="default" className="tailor-btn h-10 w-full gap-2 font-semibold shadow-none sm:w-auto" data-job-id={m.jobId}>
                             <span>Tạo CV tối ưu cho vị trí này</span>
                           </Button>
-
-                          <Button variant="outline" size="sm" href={`/jobs/${m.jobId}`} class="gap-1.5 text-xs">
+                          <Button variant="outline" size="default" href={`/jobs/${m.jobId}`} className="h-10 w-full gap-2 sm:w-auto">
                             <span>Chi tiết & Lộ trình học</span>
-                            <ArrowRightIcon className="size-3" />
+                            <ArrowRightIcon className="size-4" />
                           </Button>
                         </div>
                       </div>
-                    </div>
-                  </CardContent>
+                    </CardContent>
+                  </div>
                 </Card>
               </li>
             ))}
@@ -466,7 +391,6 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
       }
     </section>
   </div>
-
   <script>
     import { toast } from 'sonner';
 
