@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { mapRemotiveJob, parseSalaryRange } from './remotive';
+
+// Fixture JSON thuần theo cấu trúc { jobs: [...] } của
+// https://remotive.com/api/remote-jobs?limit=50
+const FIXTURE_JOBS = {
+  jobs: [
+    {
+      id: 123456,
+      url: 'https://remotive.com/remote-jobs/software-dev/senior-react-engineer',
+      title: 'Senior React Engineer',
+      company_name: 'Gamma Corp',
+      category: 'Software Development',
+      tags: ['react', 'node.js'],
+      description: '<p>Join our <strong>remote</strong> team &amp; build dashboards.</p>',
+      publication_date: '2026-09-30T10:00:00Z',
+      candidate_required_location: 'Vietnam',
+      salary: 'Salary: $1,000 - $2,500/month',
+    },
+    {
+      id: '789',
+      url: 'https://remotive.com/remote-jobs/qa/manual-qa-engineer',
+      title: 'Manual QA Engineer',
+      company_name: 'Delta LLC',
+      description: '<p>Testing web apps.</p>',
+      tags: [],
+      publication_date: '2026-10-05T08:30:00Z',
+      candidate_required_location: 'Worldwide',
+      salary: '',
+    },
+  ],
+};
+
+describe('mapRemotiveJob', () => {
+  it('map đủ trường từ job đầy đủ', () => {
+    const job = mapRemotiveJob(FIXTURE_JOBS.jobs[0]);
+    expect(job.source).toBe('remotive');
+    expect(job.externalId).toBe('123456');
+    expect(job.title).toBe('Senior React Engineer');
+    expect(job.company).toBe('Gamma Corp');
+    expect(job.url).toBe('https://remotive.com/remote-jobs/software-dev/senior-react-engineer');
+    expect(job.description).toBe('Join our remote team & build dashboards.');
+    expect(job.skills).toEqual(['react', 'node.js']);
+    expect(job.location).toBe('Vietnam');
+    expect(job.remote).toBe(true);
+    expect(job.postedAt).toBe('2026-09-30T10:00:00.000Z');
+  });
+
+  it('parse lương dạng chuỗi sang budgetMin/budgetMax (USD)', () => {
+    const job = mapRemotiveJob(FIXTURE_JOBS.jobs[0]);
+    expect(job.budgetMin).toBe(1000);
+    expect(job.budgetMax).toBe(2500);
+    expect(job.currency).toBe('USD');
+  });
+
+  it('job không khai báo lương → không set budget', () => {
+    const job = mapRemotiveJob(FIXTURE_JOBS.jobs[1]);
+    expect(job.budgetMin).toBeUndefined();
+    expect(job.budgetMax).toBeUndefined();
+    expect(job.currency).toBeUndefined();
+    expect(job.externalId).toBe('789');
+  });
+});
+
+describe('parseSalaryRange', () => {
+  it('hiểu hậu tố k và dấu phẩy hàng nghìn', () => {
+    expect(parseSalaryRange('$1.5k - $3k')).toEqual({ min: 1500, max: 3000 });
+    expect(parseSalaryRange('$1,000 - $2,000/month')).toEqual({ min: 1000, max: 2000 });
+  });
+
+  it('1 số → chỉ có min; không số → rỗng', () => {
+    expect(parseSalaryRange('Around $5k')).toEqual({ min: 5000 });
+    expect(parseSalaryRange('Thương lượng')).toEqual({});
+    expect(parseSalaryRange(undefined)).toEqual({});
+  });
+});

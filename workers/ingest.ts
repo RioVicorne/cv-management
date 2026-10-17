@@ -1,5 +1,10 @@
 // Ingest cron worker (FDD 2.6) — chạy độc lập với app chính,
-// deploy bằng wrangler.ingest.jsonc. Logic sync dùng chung nằm ở src/ingest/ (Bước 4 — F2).
+// deploy bằng wrangler.ingest.jsonc. Logic sync dùng chung nằm ở src/ingest/
+// (F2). Import bằng RELATIVE PATH (không alias @/) vì bundle của worker
+// do wrangler/esbuild xử lý — không đọc tsconfig paths.
+
+import { syncAll } from '../src/ingest/sync';
+import type { SyncResult } from '../src/ingest/sync';
 
 interface Env {
   DB: D1Database;
@@ -10,7 +15,13 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       (async () => {
-        console.log(`[ingest] cron fired — env=${env.ENVIRONMENT} (sync logic sẽ vào ở F2)`);
+        console.log(`[ingest] cron fired — env=${env.ENVIRONMENT}`);
+        const results: SyncResult[] = await syncAll(env);
+        for (const r of results) {
+          console.log(
+            `[ingest] ${r.source}: ${r.status} fetched=${r.fetched} inserted=${r.inserted}${r.error ? ` error="${r.error}"` : ''}`,
+          );
+        }
       })()
     );
   },
