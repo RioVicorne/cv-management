@@ -140,3 +140,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** Thành phần dùng semantic token `primary` chuyển sang đen ở light mode và trắng ở dark mode; trạng thái lỗi vẫn giữ token destructive.
 
+---
+
+## ADR-011 — 2026-10-17 — accepted — Provider OpenAI-compatible tuỳ chỉnh cho tier bulk (mở rộng ADR-007)
+
+**Bối cảnh:** ADR-007 khoá tier bulk vào 4 free provider (Gemini/Groq/Mistral/Cerebras). Khi vận hành local dev, user chỉ có sẵn một endpoint OpenAI-compatible riêng (proxy model trả phí) và muốn chủ động custom provider thay vì bị buộc đăng ký key free — khiến các tác vụ bulk (extract/match/roadmap) không chạy được dù endpoint đó nói chuẩn "phương ngữ OpenAI" (`POST {base}/chat/completions` + Bearer + JSON).
+
+**Quyết định:** Thêm cơ chế provider tuỳ chỉnh cho tier bulk trong `src/lib/llm/providers.ts`, cấu hình qua env `BULK_LLM_BASE_URL` / `BULK_LLM_API_KEY` / `BULK_LLM_MODEL` (điền đủ 3 biến để bật):
+- Khi bật, provider `bulk-custom` đứng **đầu** rotation bulk, trước Gemini/Groq/Mistral/Cerebras; lỗi thì rotate xuống free tier như cơ chế cũ.
+- Tier premium: thứ tự ưu tiên là premium → bulk-custom → free tier.
+- Không đổi hợp đồng `chatJson` (zod + rotate) hay mapping tác vụ → tier của ADR-007.
+
+**Phương án đã loại:** bắt user lấy key Gemini/Groq thật cho dev (phụ thuộc dịch vụ ngoài, trái mong muốn custom provider); cho bulk dùng thẳng bộ `PREMIUM_LLM_*` (nhầm vai trò: premium là chất lượng cao cho tác vụ viết CV, bulk là hàng loạt); env dạng JSON list nhiều provider tuỳ chỉnh (over-engineering, có thể mở rộng sau nếu cần).
+
+**Hệ quả:** thêm secrets tuỳ chọn `BULK_LLM_*` (local `.dev.vars`; deploy `wrangler secret put ... --env`); nếu chỉ cấu hình riêng nó, toàn bộ lưu lượng bulk dồn về 1 endpoint — chấp nhận vì SQL prefilter + cap job + cache của ADR-007 vẫn hạn chế số lần gọi; log `[llm]` hiện `bulk-custom/<model>` để debug.
+
