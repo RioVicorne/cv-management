@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
-import { getEnv, isLocal } from '../../../lib/env';
-import { buildAuthUrl } from '../../../lib/auth/google';
-import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '../../../lib/auth/index';
-import { createStateToken } from '../../../lib/auth/state';
+import { getEnv, isLocal } from '@/lib/env';
+import { buildAuthUrl } from '@/lib/auth/google';
+import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '@/lib/auth/index';
+import { createStateToken } from '@/lib/auth/state';
 
 export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
   const env = getEnv(locals);

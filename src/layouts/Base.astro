@@ -25,6 +25,7 @@ const user = Astro.locals.user;
         <nav class="flex items-center gap-4 text-sm text-slate-600">
           <a href="/jobs" class="hover:text-slate-900">Việc làm</a>
           <a href="/dashboard" class="hover:text-slate-900">Dashboard</a>
+          <a href="/profiles" class="hover:text-slate-900">CV của tôi</a>
           {user ? (
             <div class="flex items-center gap-3">
               {user.avatarUrl && (

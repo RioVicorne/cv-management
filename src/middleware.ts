@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
-import { getEnv } from './lib/env';
-import { getSessionUser, SESSION_COOKIE } from './lib/auth/session';
+import { getEnv } from '@/lib/env';
+import { getSessionUser, SESSION_COOKIE } from '@/lib/auth/session';
 
 const PRIVATE_PREFIXES = ['/dashboard', '/upload', '/cv/', '/profiles'];
 

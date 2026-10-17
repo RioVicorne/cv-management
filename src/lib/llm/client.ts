@@ -1,0 +1,110 @@
+// Client LLM JSON-structured theo ADR-007: gọi chat/completions của provider
+// OpenAI-compatible, ép JSON, rotate provider khi 429/5xx/network/schema lỗi.
+// Luôn log provider nào phục vụ request để debug chất lượng giữa các free tier.
+
+import type { z } from 'zod';
+import { resolveProviders, type LlmProvider, type LlmTier } from './providers';
+
+const REQUEST_TIMEOUT_MS = 60_000;
+
+export class LlmError extends Error {
+  constructor(
+    message: string,
+    public readonly attempts: { provider: string; error: string }[]
+  ) {
+    super(message);
+    this.name = 'LlmError';
+  }
+}
+
+export interface ChatJsonOptions<T> {
+  tier: LlmTier;
+  system: string;
+  user: string;
+  schema: z.ZodType<T>;
+  maxTokens?: number;
+  temperature?: number;
+}
+
+interface ChatResponse {
+  choices?: { message?: { content?: string } }[];
+}
+
+function extractJson(content: string): unknown {
+  const trimmed = content.trim();
+  // một số model bọc JSON trong ```json ... ``` dù đã bật json_object
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const raw = fenced ? fenced[1] : trimmed;
+  return JSON.parse(raw);
+}
+
+async function callProvider(
+  provider: LlmProvider,
+  apiKey: string,
+  options: ChatJsonOptions<unknown>
+): Promise<unknown> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${provider.baseUrl}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: provider.defaultModel,
+        messages: [
+          { role: 'system', content: options.system },
+          { role: 'user', content: options.user },
+        ],
+        response_format: { type: 'json_object' },
+        max_tokens: options.maxTokens ?? 4096,
+        temperature: options.temperature ?? 0.2,
+      }),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status}: ${detail.slice(0, 300)}`);
+    }
+    const data = (await res.json()) as ChatResponse;
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) throw new Error('response không có content');
+    return extractJson(content);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Gọi LLM và ép kết quả qua zod schema. Rotate provider cho tới khi có kết quả hợp lệ. */
+export async function chatJson<T>(
+  env: CloudflareEnv,
+  options: ChatJsonOptions<T>
+): Promise<{ data: T; provider: string }> {
+  const providers = resolveProviders(options.tier, env);
+  if (providers.length === 0) {
+    throw new LlmError(
+      'Không có LLM provider nào được cấu hình — điền ít nhất GEMINI_API_KEY hoặc GROQ_API_KEY (xem .dev.vars.example, ADR-007)',
+      []
+    );
+  }
+
+  const attempts: { provider: string; error: string }[] = [];
+  for (const provider of providers) {
+    const apiKey = env[provider.apiKeyEnv] as string;
+    try {
+      const json = await callProvider(provider, apiKey, options);
+      const parsed = options.schema.safeParse(json);
+      if (!parsed.success) {
+        throw new Error(`schema mismatch: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
+      }
+      return { data: parsed.data, provider: `${provider.id}/${provider.defaultModel}` };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      attempts.push({ provider: provider.id, error: message });
+      console.warn(`[llm] provider ${provider.id} thất bại: ${message}`);
+    }
+  }
+  throw new LlmError('Tất cả LLM provider đều thất bại', attempts);
+}

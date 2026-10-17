@@ -1,10 +1,16 @@
 ---
-import Base from '../../layouts/Base.astro';
+import Base from '@/layouts/Base.astro';
+import UploadIsland from '@/components/upload/UploadIsland';
 ---
 
 <Base title="Tải CV lên — CV-Match">
-  <h1 class="text-2xl font-bold">Tải CV lên</h1>
-  <p class="mt-2 text-slate-600">
-    Trang upload (PDF/DOCX/dán văn bản → parse → trích xuất profile bằng AI) đang được xây dựng ở F1.
-  </p>
+  <div class="mx-auto max-w-3xl">
+    <h1 class="text-2xl font-bold">Tải CV lên</h1>
+    <p class="mt-1 text-slate-600">
+      Hệ thống parse CV, trích xuất kỹ năng/kinh nghiệm bằng AI — bạn kiểm tra và sửa lại trước khi dùng matching.
+    </p>
+    <div class="mt-6">
+      <UploadIsland client:load />
+    </div>
+  </div>
 </Base>

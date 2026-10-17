@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
-import { getEnv, isLocal } from '../../../lib/env';
-import { exchangeCode } from '../../../lib/auth/google';
-import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '../../../lib/auth/index';
-import { verifyStateToken } from '../../../lib/auth/state';
-import { createSession, SESSION_COOKIE, sessionCookieOptions } from '../../../lib/auth/session';
+import { getEnv, isLocal } from '@/lib/env';
+import { exchangeCode } from '@/lib/auth/google';
+import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '@/lib/auth/index';
+import { verifyStateToken } from '@/lib/auth/state';
+import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
 
 export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
   const env = getEnv(locals);

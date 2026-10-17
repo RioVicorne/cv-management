@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
-import { getEnv } from '../../../lib/env';
-import { deleteSession, SESSION_COOKIE } from '../../../lib/auth/session';
+import { getEnv } from '@/lib/env';
+import { deleteSession, SESSION_COOKIE } from '@/lib/auth/session';
 
 export const POST: APIRoute = async ({ cookies, locals, redirect }) => {
   const env = getEnv(locals);

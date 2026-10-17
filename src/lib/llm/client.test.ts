@@ -1,0 +1,99 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { chatJson, LlmError } from './client';
+
+const ENV_WITH_PROVIDERS = {
+  GEMINI_API_KEY: 'gemini-key',
+  GROQ_API_KEY: 'groq-key',
+} as CloudflareEnv;
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('chatJson rotation (ADR-007)', () => {
+  it('provider đầu thành công — không gọi provider sau', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ choices: [{ message: { content: '{"ok":true}' } }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { data, provider } = await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: (await import('zod')).z.object({ ok: (await import('zod')).z.boolean() }),
+    });
+    expect(data).toEqual({ ok: true });
+    expect(provider).toBe('gemini/gemini-2.5-flash');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('provider đầu 429 → chuyển sang provider kế tiếp', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'rate limited' }, 429))
+      .mockResolvedValueOnce(jsonResponse({ choices: [{ message: { content: '{"ok":1}' } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const z = (await import('zod')).z;
+    const { data, provider } = await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: z.object({ ok: z.number() }),
+    });
+    expect(data).toEqual({ ok: 1 });
+    expect(provider).toBe('groq/llama-3.3-70b-versatile');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('JSON sai schema → rotate tiếp thay vì trả kết quả bẩn', async () => {
+    const z = (await import('zod')).z;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ choices: [{ message: { content: '{"wrong":"shape"}' } }] }))
+      .mockResolvedValueOnce(jsonResponse({ choices: [{ message: { content: '{"ok":2}' } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { data, provider } = await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: z.object({ ok: z.number() }),
+    });
+    expect(data).toEqual({ ok: 2 });
+    expect(provider).toContain('groq');
+  });
+
+  it('không có provider nào → LlmError với thông báo cấu hình', async () => {
+    await expect(
+      chatJson({} as CloudflareEnv, {
+        tier: 'bulk',
+        system: 's',
+        user: 'u',
+        schema: (await import('zod')).z.any(),
+      })
+    ).rejects.toThrow(LlmError);
+  });
+
+  it('JSON bọc trong code fence vẫn parse được', async () => {
+    const z = (await import('zod')).z;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({ choices: [{ message: { content: '```json\n{"ok":3}\n```' } }] })
+      )
+    );
+    const { data } = await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: z.object({ ok: z.number() }),
+    });
+    expect(data).toEqual({ ok: 3 });
+  });
+});
