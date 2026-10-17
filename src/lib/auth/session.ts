@@ -10,6 +10,8 @@ export interface SessionUser {
   email: string;
   name: string | null;
   avatarUrl: string | null;
+  /** false = user chưa điền form onboarding (ADR-015) — middleware ép về /onboarding. */
+  onboarded: boolean;
 }
 
 function toIso(d: Date): string {
@@ -36,14 +38,14 @@ export async function getSessionUser(db: D1Database, sessionId: string | undefin
   if (!sessionId) return null;
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.avatar_url
+      `SELECT u.id, u.email, u.name, u.avatar_url, u.onboarded
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.id = ? AND s.expires_at > datetime('now')`
     )
     .bind(sessionId)
-    .first<{ id: string; email: string; name: string | null; avatar_url: string | null }>();
+    .first<{ id: string; email: string; name: string | null; avatar_url: string | null; onboarded: number }>();
   if (!row) return null;
-  return { id: row.id, email: row.email, name: row.name, avatarUrl: row.avatar_url };
+  return { id: row.id, email: row.email, name: row.name, avatarUrl: row.avatar_url, onboarded: !!row.onboarded };
 }
 
 export async function deleteSession(db: D1Database, sessionId: string | undefined): Promise<void> {

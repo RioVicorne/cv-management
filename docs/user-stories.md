@@ -126,3 +126,14 @@ AC:
 - [ ] Quản lý CV (`/profiles`) tinh gọn, nổi bật trạng thái CV chính; xem và in CV (`/cv/[id]`) giữ nguyên chuẩn in ấn A4.
 - [ ] Menu responsive: `UserNav` dạng avatar dropdown trên desktop, `MobileNav` dạng sheet drawer mượt mà trên điện thoại.
 
+## US-15 — Onboarding: điền hồ sơ thủ công khi tạo tài khoản (FDD 1.5)
+**Là** người tìm việc mới đăng ký, **tôi muốn** được hướng dẫn điền form thông tin cá nhân và nghề nghiệp (họ tên, ngày sinh, địa chỉ, GitHub, kinh nghiệm, kỹ năng...) ngay sau khi tạo tài khoản, **để** hệ thống có hồ sơ chạy matching/gợi ý lộ trình/tối ưu CV mà tôi không cần có sẵn file CV.
+
+AC:
+- [ ] User mới tạo tài khoản Google lần đầu (cờ `users.onboarded = 0`, migration 0003) bị redirect tới `/onboarding`; mọi trang riêng tư (`/dashboard`, `/upload`, `/cv/`, `/profiles`) đều bị middleware đẩy về `/onboarding?next=<path>` cho tới khi điền xong hoặc bấm "Bỏ qua".
+- [ ] Form onboarding là wizard 4 bước: (1) Thông tin cá nhân — họ tên\*, ngày sinh, địa chỉ, SĐT, email (prefill từ Google), GitHub, website; (2) Nghề nghiệp — headline, giới thiệu, kỹ năng; (3) Kinh nghiệm làm việc + học vấn (thêm/xóa nhiều mục); (4) Dự án, chứng chỉ, ngoại ngữ.
+- [ ] Bấm "Hoàn tất" → POST `/api/onboarding` validate bằng `cvProfileSchema` (có thêm `dateOfBirth`, `githubUrl`) → tạo row `profiles` (`file_key` NULL, `file_name` = "Hồ sơ cá nhân — <Tên>", `raw_text` sinh từ `profileToText`) → thành `active_profile_id` + `onboarded = 1` trong một batch D1.
+- [ ] Sau khi hoàn tất, user được về `/dashboard?welcome=1` — dashboard tự chạy matching đầu tiên (gỡ param trước khi click để tránh lặp); user bấm "Bỏ qua" thì về dashboard bình thường, không tự chạy matching.
+- [ ] Hồ sơ onboarding được matching/roadmap/tailoring dùng trực tiếp (cả ba chỉ đọc `structured_json`); hiển thị đúng trên `/dashboard` và `/profiles` (không hiện nhãn "Văn bản dán trực tiếp").
+- [ ] User đã onboarded vào lại `/onboarding` bị redirect về `/dashboard`; user cũ (backfill `onboarded = 1`) không bị hỏi onboarding.
+

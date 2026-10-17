@@ -126,7 +126,7 @@ const uniqueMissing = new Set(matches.flatMap((m) => m.missing));
 const hasFilters = Boolean(filterSource || filterMinScore > 0);
 ---
 
-<Base title="Dashboard Matching — CV-Match">
+<Base title="Dashboard Đối chiếu — RESUFORGE">
   <div class="flex flex-col gap-6 md:gap-8">
     <!-- Top Heading & Actions -->
     <div class="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
@@ -547,5 +547,16 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
         if (status) status.textContent = 'Lỗi kết nối.';
       }
     });
+
+    // ADR-015: sau onboarding (?welcome=1) → tự chạy matching đầu tiên cho user mới.
+    // Phải nằm SAU khi đăng ký listener ở trên. Gỡ param TRƯỚC khi click vì handler
+    // matching xong sẽ location.reload() — giữ lại param sẽ auto-chạy lặp vô hạn.
+    const welcomeParams = new URLSearchParams(window.location.search);
+    if (welcomeParams.get('welcome') === '1') {
+      welcomeParams.delete('welcome');
+      const rest = welcomeParams.toString();
+      window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));
+      button?.click();
+    }
   </script>
 </Base>

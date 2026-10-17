@@ -51,6 +51,6 @@ declare namespace App {
   interface Locals {
     runtime: Runtime;
     // set bởi src/middleware.ts sau khi xác thực session (ADR-006)
-    user?: { id: string; email: string; name: string | null; avatarUrl: string | null };
+    user?: { id: string; email: string; name: string | null; avatarUrl: string | null; onboarded: boolean };
   }
 }

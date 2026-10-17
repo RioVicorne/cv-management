@@ -39,7 +39,9 @@ export const cvProfileSchema = z.object({
   headline: z.string().default(''),
   email: z.string().optional(),
   phone: z.string().optional(),
+  dateOfBirth: z.string().optional(), // ngày sinh — form onboarding điền (ADR-015)
   location: z.string().optional(),
+  githubUrl: z.string().optional(), // link GitHub — form onboarding điền (ADR-015)
   website: z.string().optional(),
   summary: z.string().default(''),
   skills: z.array(z.string()).default([]),

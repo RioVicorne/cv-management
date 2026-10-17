@@ -52,7 +52,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
      VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(google_sub) DO UPDATE SET
        email = excluded.email, name = excluded.name, avatar_url = excluded.avatar_url
-     RETURNING id`
+     RETURNING id, onboarded`
   )
     .bind(
       crypto.randomUUID(),
@@ -61,7 +61,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
       profile.name,
       profile.picture
     )
-    .first<{ id: string }>();
+    .first<{ id: string; onboarded: number }>();
 
   if (!row) return redirect('/?auth_error=user_upsert_failed');
 
@@ -69,5 +69,10 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
   cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
   cookies.delete(STATE_COOKIE, { path: '/' });
 
-  return redirect(sanitizeRedirect(verified.redirect));
+  // User chưa onboarding (ADR-015) → ép qua form /onboarding, giữ target gốc trong ?next
+  const target = sanitizeRedirect(verified.redirect);
+  if (!row.onboarded) {
+    return redirect(`/onboarding?next=${encodeURIComponent(target)}`);
+  }
+  return redirect(target);
 };

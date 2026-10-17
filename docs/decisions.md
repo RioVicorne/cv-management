@@ -201,4 +201,20 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** `/jobs` đồng bộ yêu cầu đơn sắc và card bo tròn; các token toàn cục cùng trang khác không đổi.
 
+---
+
+## ADR-015 — 2026-10-17 — accepted — Onboarding wizard tạo profile thủ công ngay sau khi tạo tài khoản
+
+**Bối cảnh:** Trước đây user bắt buộc phải có sẵn file CV (upload PDF/DOCX hoặc dán text) thì matching/roadmap/tailoring mới chạy. Yêu cầu mới: khi user tạo tài khoản phải hiện form điền thông tin (tên, ngày sinh, địa chỉ, kinh nghiệm làm việc, GitHub...) để vào thẳng tính năng mà không cần file CV.
+
+**Quyết định:**
+- Form onboarding là wizard 4 bước tại `/onboarding` (React island `OnboardingWizard.tsx`). Dữ liệu submit tạo thành một row `profiles` như CV upload nhưng `file_key` NULL, `file_name` = "Hồ sơ cá nhân — <Tên>", `raw_text` sinh bằng `profileToText()` (ghép `structured_json` thành văn bản — cột NOT NULL), rồi được trỏ thành `active_profile_id`. Matching/roadmap/tailoring không đổi gì vì cả ba chỉ đọc `structured_json`.
+- Schema `cvProfileSchema` thêm `dateOfBirth`, `githubUrl` (optional — backward compatible; địa chỉ dùng `location` sẵn có).
+- Bảng `users` thêm cột `onboarded` (migration 0003, DEFAULT 0, backfill user cũ = 1). OAuth callback redirect user `onboarded = 0` tới `/onboarding?next=...`; middleware tách 2 danh sách prefix: `PRIVATE_PREFIXES` (chặn khách, có `/onboarding`) và `FORCE_ONBOARDING_PREFIXES` (ép onboarding, KHÔNG có `/onboarding` và `/api/*` — tránh vòng lặp redirect). User đã onboarded vào `/onboarding` → về `/dashboard`.
+- Nút "Bỏ qua" chỉ đặt `onboarded = 1`, không tạo profile. Sau "Hoàn tất" dashboard nhận `?welcome=1` và tự chạy matching đầu tiên một lần (gỡ param bằng `history.replaceState` trước khi click để không lặp khi reload); "Bỏ qua" thì không gắn param này.
+
+**Phương án đã loại:** Lưu thông tin form vào bảng `users` (matching không đọc được, phải vẫn upload CV); onboarding bắt buộc tuyệt đối không có skip; lưu form nhiều bước theo kiểu multi-page form.
+
+**Hệ quả:** User mới dùng được toàn bộ tính năng ngay sau khi điền form; profile onboarding sống chung với các profile từ CV upload (upload sau không tự đổi active). Hạn chế đã biết: draft form không lưu khi user bỏ dở giữa chừng; upload CV sau không tự kế thừa dateOfBirth/GitHub từ profile onboarding.
+
 
