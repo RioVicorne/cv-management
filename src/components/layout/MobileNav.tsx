@@ -6,6 +6,7 @@ import {
   LogOutIcon,
   LogInIcon,
   UploadIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,22 +54,23 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
     .join('');
 
   return (
-    <div className="flex items-center gap-1 md:hidden">
+    <div className="flex items-center gap-1.5 md:hidden">
       <ThemeToggle />
       <Sheet>
         <SheetTrigger asChild>
-          <Button variant="outline" size="icon" className="size-9" aria-label="Mở menu">
+          <Button variant="outline" size="icon" className="size-8.5 rounded-lg border-border/70 shadow-2xs" aria-label="Mở menu">
             <MenuIcon className="size-4" />
           </Button>
         </SheetTrigger>
         <SheetContent side="right" className="flex w-72 flex-col justify-between p-0">
           <div>
-            <SheetHeader className="border-b p-4 text-left">
+            <SheetHeader className="border-b border-border/70 p-4 text-left">
               <SheetTitle className="flex items-center gap-2 text-sm font-bold tracking-tight">
-                <span className="flex size-5.5 items-center justify-center rounded bg-foreground text-background font-mono text-[11px] font-bold">
-                  CV
-                </span>
-                <span>MATCH</span>
+                <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background shadow-xs">
+                  <SparklesIcon className="size-3.5 text-background" />
+                </div>
+                <span>CV·Match</span>
+                <span className="rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground uppercase border border-border/50">AI</span>
               </SheetTitle>
               <SheetDescription className="text-xs text-muted-foreground">
                 Hệ thống đối chiếu CV & Việc làm freelance
@@ -82,13 +84,13 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
                     href={item.href}
                     aria-current={isActive(currentPath, item.href) ? 'page' : undefined}
                     className={cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                      'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                       isActive(currentPath, item.href)
-                        ? 'bg-foreground text-background font-semibold'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        ? 'bg-muted text-foreground font-semibold border border-border/70 shadow-2xs'
+                        : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                     )}
                   >
-                    <item.icon className="size-4 shrink-0" />
+                    <item.icon className="size-4 shrink-0 text-muted-foreground" />
                     <span>{item.label}</span>
                   </a>
                 </SheetClose>

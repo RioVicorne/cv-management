@@ -36,7 +36,12 @@ export default function ThemeToggle() {
   // Tránh hydrations mismatch trên button icon
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" aria-label="Đổi giao diện">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-8.5 rounded-lg border border-border/60 bg-muted/30 text-muted-foreground"
+        aria-label="Đổi giao diện"
+      >
         <SunIcon className="size-4" />
       </Button>
     );
@@ -46,15 +51,15 @@ export default function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      className="size-8 text-muted-foreground transition-colors hover:text-foreground"
+      className="size-8.5 rounded-lg border border-border/60 bg-muted/30 text-muted-foreground transition-all hover:bg-muted hover:text-foreground hover:border-border"
       onClick={toggleTheme}
       aria-label={theme === 'dark' ? 'Chuyển sang nền sáng' : 'Chuyển sang nền tối'}
       title={theme === 'dark' ? 'Chuyển sang nền sáng' : 'Chuyển sang nền tối'}
     >
       {theme === 'dark' ? (
-        <SunIcon className="size-4 transition-transform hover:rotate-45" />
+        <SunIcon className="size-4 transition-transform duration-300 hover:rotate-45" />
       ) : (
-        <MoonIcon className="size-4 transition-transform hover:-rotate-12" />
+        <MoonIcon className="size-4 transition-transform duration-300 hover:-rotate-12" />
       )}
     </Button>
   );

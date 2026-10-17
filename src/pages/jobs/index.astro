@@ -174,8 +174,8 @@ const sourceUrl = (value: string): string => {
       </div>
     </header>
 
-    <Card class="shadow-none">
-      <CardContent class="p-3 sm:p-4">
+    <Card className="shadow-none">
+      <CardContent className="p-3 sm:p-4">
         <form method="get" action="/jobs">
           <input type="hidden" name="source" value={source} />
           <FieldGroup className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -189,7 +189,7 @@ const sourceUrl = (value: string): string => {
                 className="h-11 rounded-lg px-3 text-sm"
               />
             </Field>
-            <Button type="submit" class="h-11 px-5">
+            <Button type="submit" className="h-11 px-5">
               <SearchIcon data-icon="inline-start" />Tìm việc
             </Button>
           </FieldGroup>
@@ -197,18 +197,18 @@ const sourceUrl = (value: string): string => {
       </CardContent>
     </Card>
 
-    <div class="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
+    <div class="grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-8">
       <aside>
-        <Card class="shadow-none">
-          <CardHeader class="p-4 pb-2">
-            <CardTitle class="text-sm">Nguồn tuyển dụng</CardTitle>
+        <Card className="shadow-none">
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="text-sm">Nguồn tuyển dụng</CardTitle>
           </CardHeader>
-          <CardContent class="flex gap-1 overflow-x-auto p-2 pt-1 lg:flex-col lg:overflow-visible">
-            <a href={sourceUrl('')} aria-current={!source ? 'page' : undefined} class:list={['flex shrink-0 items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors', !source ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>
+          <CardContent className="flex flex-wrap gap-1 p-2 pt-1 md:flex-col">
+            <a href={sourceUrl('')} aria-current={!source ? 'page' : undefined} class:list={['flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors', !source ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>
               Tất cả nguồn
             </a>
             {JOB_SOURCES.map((s) => (
-              <a href={sourceUrl(s)} aria-current={source === s ? 'page' : undefined} class:list={['flex shrink-0 items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors', source === s ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>
+              <a href={sourceUrl(s)} aria-current={source === s ? 'page' : undefined} class:list={['flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors', source === s ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>
                 {SOURCE_LABELS[s] ?? s}
                 {source === s && <span aria-hidden="true">✓</span>}
               </a>
@@ -232,8 +232,8 @@ const sourceUrl = (value: string): string => {
     <!-- Job Cards List -->
     {
       jobs.length === 0 ? (
-        <Card class="border-dashed bg-muted/20">
-          <CardContent class="py-10">
+        <Card className="border-dashed bg-muted/20">
+          <CardContent className="py-10">
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -260,16 +260,16 @@ const sourceUrl = (value: string): string => {
         <ul class="grid gap-3.5">
           {jobs.map((job) => (
             <li class="group">
-              <Card class="rounded-2xl border border-border/80 bg-card p-5 transition-all duration-200 hover:border-foreground/30 hover:shadow-sm sm:p-6">
+              <Card className="rounded-2xl border border-border/80 bg-card p-5 transition-all duration-200 hover:border-foreground/30 hover:shadow-sm sm:p-6">
                 <div class="flex flex-col gap-3">
                   <!-- Top Row: Source, Remote, Location (Left) & Budget, Date (Right) -->
-                  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <div class="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
                     <div class="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" class="text-xs font-medium bg-muted/30">
+                      <Badge variant="outline" className="text-xs font-medium bg-muted/30">
                         {job.sourceLabel}
                       </Badge>
                       {job.remote && (
-                        <Badge variant="outline" class="gap-1 text-xs font-normal border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5">
+                        <Badge variant="outline" className="gap-1 text-xs font-normal border-foreground/20 bg-muted/30 text-foreground">
                           <WifiIcon className="size-3" />
                           Remote
                         </Badge>
@@ -330,9 +330,9 @@ const sourceUrl = (value: string): string => {
                   <div class="flex flex-col gap-3 border-t border-border/50 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <div class="flex flex-wrap items-center gap-1.5">
                       {job.skills.slice(0, 5).map((skill) => (
-                        <span class="inline-flex items-center rounded-md border border-border/50 bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground/80 transition-colors hover:bg-muted">
+                        <Badge variant="secondary" className="rounded-md px-2.5 py-0.5 text-xs font-medium text-foreground/80">
                           {skill}
-                        </span>
+                        </Badge>
                       ))}
                       {job.skillsHidden > 0 && (
                         <span class="text-xs text-muted-foreground pl-1">
@@ -345,7 +345,7 @@ const sourceUrl = (value: string): string => {
                       variant="outline"
                       size="sm"
                       href={`/jobs/${job.id}`}
-                      class="self-end sm:self-auto shrink-0 gap-1.5 text-xs font-medium transition-all group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary shadow-2xs"
+                      className="self-end shrink-0 gap-1.5 text-xs font-medium transition-all group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary shadow-2xs sm:self-auto"
                     >
                       <span>Chi tiết</span>
                       <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" />

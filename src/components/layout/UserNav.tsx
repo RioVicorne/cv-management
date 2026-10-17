@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { LayoutDashboardIcon, FileTextIcon, UploadIcon, LogOutIcon, BriefcaseIcon } from 'lucide-react';
+import { LayoutDashboardIcon, FileTextIcon, UploadIcon, LogOutIcon, BriefcaseIcon, ChevronDownIcon } from 'lucide-react';
 
 interface UserNavProps {
   user: {
@@ -40,12 +40,16 @@ export default function UserNav({ user }: UserNavProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-9 gap-2 rounded-full px-2 py-1 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-          <Avatar className="size-7 ring-1 ring-border shadow-2xs">
+        <Button
+          variant="ghost"
+          className="group relative h-8.5 gap-2 rounded-full border border-border/70 bg-background/60 py-1 pr-2.5 pl-1.5 text-xs font-semibold shadow-2xs transition-all hover:border-border hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Avatar className="size-6.5 ring-1 ring-border/80">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name ?? user.email} referrerPolicy="no-referrer" />}
-            <AvatarFallback className="bg-muted text-foreground border border-border text-xs font-semibold">{initials || 'U'}</AvatarFallback>
+            <AvatarFallback className="bg-muted text-foreground border border-border text-[11px] font-bold">{initials || 'U'}</AvatarFallback>
           </Avatar>
-          <span className="hidden max-w-28 truncate font-medium sm:inline-block">{firstName}</span>
+          <span className="hidden max-w-28 truncate sm:inline-block">{firstName}</span>
+          <ChevronDownIcon className="size-3 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56 p-1.5 shadow-xl" align="end" sideOffset={6}>
