@@ -233,7 +233,7 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
   });
 
   // [Hoàn tất]: nếu target là /dashboard thì LUÔN gắn ?welcome=1 — dashboard tự chạy
-  // matching đầu tiên. Target khác (vd /upload từ ?next) giữ nguyên.
+  // matching đầu tiên. Target khác (vd /profiles từ ?next) giữ nguyên.
   const finishTarget = (): string => {
     const url = new URL(sanitizeNext(next), window.location.origin);
     if (url.pathname === '/dashboard' || url.pathname === '/dashboard/') {
@@ -265,7 +265,7 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
 
   // [Bỏ qua]: về next || /dashboard bình thường — KHÔNG gắn welcome=1
   const skip = async () => {
-    if (!window.confirm('Bỏ qua thiết lập hồ sơ? Bạn vẫn có thể tải CV lên hoặc điền sau.')) return;
+    if (!window.confirm('Bỏ qua thiết lập hồ sơ? Bạn có thể quay lại điền sau trong trang "CV của tôi".')) return;
     setSkipping(true);
     try {
       const res = await fetch('/api/onboarding', {
@@ -274,7 +274,7 @@ export default function OnboardingWizard({ defaultName, defaultEmail, next }: Pr
         body: JSON.stringify({ skip: true }),
       });
       if (!res.ok) throw new Error(`Lỗi ${res.status}`);
-      toast.info('Đã bỏ qua — bạn có thể điền hồ sơ sau bằng cách tải CV lên.');
+      toast.info('Đã bỏ qua — bạn có thể điền hồ sơ sau trong trang "CV của tôi".');
       window.location.href = sanitizeNext(next);
     } catch (err) {
       toast.error(`Có lỗi xảy ra: ${(err as Error).message}`);

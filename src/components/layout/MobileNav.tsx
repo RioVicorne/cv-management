@@ -2,7 +2,6 @@ import {
   MenuIcon,
   LogOutIcon,
   LogInIcon,
-  UploadIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -60,21 +59,7 @@ export default function MobileNav({ user }: MobileNavProps) {
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 p-3">
-            {user && (
-              <div className="flex flex-col gap-1">
-                <p className="px-3 pb-2 pt-1 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70">
-                  Thao tác
-                </p>
-                <SheetClose asChild>
-                  <a href="/upload" className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground">
-                    <UploadIcon className="size-4 shrink-0" />
-                    <span>Tải CV lên</span>
-                  </a>
-                </SheetClose>
-              </div>
-            )}
-          </div>
+          <div className="flex-1" />
 
           <div className="border-t border-border/70 p-3">
             {user ? (

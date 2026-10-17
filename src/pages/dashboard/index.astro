@@ -205,12 +205,12 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                 </EmptyMedia>
                 <EmptyTitle>Chưa có hồ sơ CV nào được kích hoạt</EmptyTitle>
                 <EmptyDescription>
-                  Hãy tải lên CV đầu tiên của bạn để hệ thống tự động trích xuất kỹ năng và chấm điểm matching với các việc làm.
+                  Hãy điền form hồ sơ (onboarding) để hệ thống nắm được kỹ năng của bạn và chấm điểm matching với các việc làm.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button href="/upload" class="gap-2">
-                  <span>Tải CV lên ngay</span>
+                <Button href="/onboarding" class="gap-2">
+                  <span>Điền hồ sơ ngay</span>
                 </Button>
               </EmptyContent>
             </Empty>
@@ -320,7 +320,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                       ? 'Hãy thử thay đổi hoặc xóa bộ lọc nguồn và điểm số.'
                       : activeProfile
                         ? 'Nhấn “Chạy matching với AI” ở trên để hệ thống quét các việc làm mới và chấm điểm chi tiết.'
-                        : 'Vui lòng tải CV lên trước khi bắt đầu matching.'}
+                        : 'Vui lòng điền hồ sơ trước khi bắt đầu matching.'}
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
@@ -329,8 +329,8 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                       <span>Xem tất cả kết quả</span>
                     </Button>
                   ) : !activeProfile ? (
-                    <Button href="/upload" size="sm">
-                      <span>Tải CV lên</span>
+                    <Button href="/onboarding" size="sm">
+                      <span>Điền hồ sơ</span>
                     </Button>
                   ) : null}
                 </EmptyContent>

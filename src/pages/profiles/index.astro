@@ -56,13 +56,13 @@ const profiles = results.map((r) => {
           CV của tôi
         </h1>
         <p class="mt-1 text-xs text-muted-foreground sm:text-sm">
-          Quản lý các bản CV đã tải lên. Profile đang được kích hoạt sẽ dùng cho việc matching và tạo CV tối ưu.
+          Quản lý các hồ sơ của bạn. Profile đang được kích hoạt sẽ dùng cho việc matching và tạo CV tối ưu.
         </p>
       </div>
 
-      <Button href="/upload" class="gap-1.5 text-xs font-semibold">
-        <UploadIcon className="size-3.5" />
-        <span>Tải CV mới</span>
+      <Button href="/onboarding" class="gap-1.5 text-xs font-semibold">
+        <SparklesIcon className="size-3.5" />
+        <span>Điền hồ sơ mới</span>
       </Button>
     </div>
 
@@ -76,14 +76,14 @@ const profiles = results.map((r) => {
                 <EmptyMedia variant="icon">
                   <FileTextIcon className="size-6 text-muted-foreground" />
                 </EmptyMedia>
-                <EmptyTitle>Chưa có CV nào được lưu</EmptyTitle>
+                <EmptyTitle>Chưa có hồ sơ nào được lưu</EmptyTitle>
                 <EmptyDescription>
-                  Hãy tải lên CV đầu tiên để AI trích xuất kỹ năng và đối chiếu với các công việc freelance.
+                  Hãy điền form hồ sơ đầu tiên (onboarding) để hệ thống đối chiếu với các công việc freelance.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button href="/upload" class="gap-2">
-                  <span>Tải CV lên ngay</span>
+                <Button href="/onboarding" class="gap-2">
+                  <span>Điền hồ sơ ngay</span>
                 </Button>
               </EmptyContent>
             </Empty>

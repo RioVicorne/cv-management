@@ -16,7 +16,7 @@ graph TD
     ROOT --> F5[5. CV Tailoring & Export]
     ROOT --> F6[6. Nền tảng]
 
-    F1 --> F11[1.1 Upload CV<br/>PDF/DOCX/txt → R2]
+    F1 --> F11[1.1 API nhập CV → R2<br/>(bỏ UI upload — ADR-028)]
     F1 --> F12[1.2 Parse text<br/>unpdf/mammoth]
     F1 --> F13[1.3 LLM extract<br/>structured profile → D1]
     F1 --> F14[1.4 Quản lý profile<br/>xem/sửa/xóa]
@@ -54,7 +54,7 @@ graph TD
 ```
 CV-Match
 ├── 1. CV Ingestion
-│   ├── 1.1 Upload CV (PDF/DOCX/txt) → R2
+│   ├── 1.1 API nhập CV → R2 (bỏ UI upload — ADR-028)
 │   ├── 1.2 Parse text (unpdf/mammoth)
 │   ├── 1.3 LLM trích xuất structured profile → D1
 │   ├── 1.4 Quản lý profile (xem/sửa/xóa)

@@ -367,3 +367,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** Giữ thanh ở hàng thứ hai của header như ADR-024.
 
 **Hệ quả:** Điều hướng luôn dễ truy cập khi cuộn; màn hình nhỏ có thêm thanh cố định ở dưới cùng.
+
+---
+
+## ADR-028 — 2026-10-17 — accepted — Bỏ trang upload, onboarding form là lối tạo hồ sơ duy nhất trong UI
+
+**Bối cảnh:** Sau khi có form onboarding (ADR-015) tạo profile thủ công đầy đủ, trang `/upload` (upload file PDF/DOCX hoặc dán text) trở thành đường trùng lặp; người dùng quyết định loại bỏ để luồng vào app chỉ còn một cách tạo hồ sơ.
+
+**Quyết định:** Xóa page `/upload` và component `UploadIsland`; bỏ mục "Tải CV" khỏi UserNav/MobileNav và đổi mọi nút empty-state (dashboard, /profiles) trỏ về `/onboarding`. Cho phép user đã onboarding quay lại `/onboarding` bất cứ lúc nào (bỏ redirect chặn của ADR-015) — hoàn tất lại chỉ tạo profile mới, không đè `active_profile_id`. Tầng backend (`POST /api/cv`, parsers unpdf/mammoth, R2, `extractProfile`) GIỮ NGUYÊN để dùng qua API/tương lai.
+
+**Phương án đã loại:** Giữ cả hai đường nhập song song, hoặc xóa luôn backend parse/extract.
+
+**Hệ quả:** User không có file CV vẫn dùng được toàn bộ tính năng; cần thêm hồ sơ mới chỉ cần mở lại form (nút "Điền hồ sơ mới" tại `/profiles`). US-01 chỉ còn đúng phần API (đã ghi chú trong user-stories).

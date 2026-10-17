@@ -15,6 +15,8 @@ AC:
 ## US-01 — Upload CV (FDD 1.1–1.3)
 **Là** người tìm việc, **tôi muốn** tải lên CV của mình (PDF, DOCX hoặc dán văn bản), **để** hệ thống hiểu được kỹ năng và kinh nghiệm của tôi.
 
+> ⚠️ **ADR-028:** UI upload tại `/upload` đã bị bỏ. Story này hiện chỉ còn đúng ở tầng API (`POST /api/cv`, parsers, R2); lối tạo hồ sơ chính trong UI là form onboarding (US-15).
+
 AC:
 - [ ] Chấp nhận file PDF/DOCX ≤ 10MB và văn bản dán trực tiếp.
 - [ ] File gốc lưu vào R2; text parse từ PDF (unpdf) hoặc DOCX (mammoth).
