@@ -17,7 +17,6 @@ import {
   SheetTrigger,
   SheetClose,
 } from '@/components/ui/sheet';
-import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import { cn } from '@/lib/utils';
@@ -61,48 +60,59 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
             <MenuIcon className="size-4" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="right" className="flex w-72 flex-col justify-between p-0">
-          <div>
-            <SheetHeader className="border-b border-border/70 p-4 text-left">
-              <SheetTitle className="flex items-center gap-2 text-sm font-bold tracking-tight">
-                <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs">
-                  RF
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-black tracking-tight text-foreground">RESU<span class="font-light text-muted-foreground">FORGE</span></span>
-                  <span className="rounded bg-muted/80 px-1.5 py-0.5 text-[9px] font-mono font-bold text-muted-foreground uppercase border border-border/50">CORE</span>
-                </div>
-              </SheetTitle>
-              <SheetDescription className="text-xs text-muted-foreground">
-                Hệ thống tôi luyện & may đo CV theo việc làm freelance
-              </SheetDescription>
-            </SheetHeader>
+        <SheetContent side="right" className="flex w-[85vw] max-w-xs flex-col gap-0 p-0">
+          <SheetHeader className="border-b border-border/70 p-4 pr-14 text-left">
+            <SheetTitle className="flex items-center gap-2 text-sm font-bold tracking-tight">
+              <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs">
+                RF
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-black tracking-tight text-foreground">RESU<span className="font-light text-muted-foreground">FORGE</span></span>
+                <span className="rounded border border-border/50 bg-muted/80 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-muted-foreground">CORE</span>
+              </div>
+            </SheetTitle>
+            <SheetDescription className="text-xs leading-relaxed text-muted-foreground">
+              Hệ thống tôi luyện & may đo CV theo việc làm freelance
+            </SheetDescription>
+          </SheetHeader>
 
-            <nav className="flex flex-col gap-1 p-3" aria-label="Menu chính">
-              {NAV_ITEMS.map((item) => (
-                <SheetClose asChild key={item.href}>
-                  <a
-                    href={item.href}
-                    aria-current={isActive(currentPath, item.href) ? 'page' : undefined}
-                    className={cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                      isActive(currentPath, item.href)
-                        ? 'bg-muted text-foreground font-semibold border border-border/70 shadow-2xs'
-                        : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                    )}
-                  >
-                    <item.icon className="size-4 shrink-0 text-muted-foreground" />
-                    <span>{item.label}</span>
-                  </a>
-                </SheetClose>
-              ))}
-            </nav>
-          </div>
+          <nav className="flex-1 overflow-y-auto p-3" aria-label="Điều hướng chính">
+            <p className="px-3 pb-2 pt-1 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70">
+              Điều hướng
+            </p>
+            <div className="flex flex-col gap-1">
+              {NAV_ITEMS.map((item) => {
+                const active = isActive(currentPath, item.href);
+                return (
+                  <SheetClose asChild key={item.href}>
+                    <a
+                      href={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'flex min-h-11 items-center gap-3 rounded-lg border px-3 text-sm font-medium transition-colors',
+                        active
+                          ? 'border-border/70 bg-muted font-semibold text-foreground shadow-2xs'
+                          : 'border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                      )}
+                    >
+                      <item.icon
+                        className={cn('size-4 shrink-0', active ? 'text-foreground' : 'text-muted-foreground')}
+                      />
+                      <span>{item.label}</span>
+                      {active && (
+                        <span className="ml-auto size-1.5 rounded-full bg-foreground" aria-hidden="true" />
+                      )}
+                    </a>
+                  </SheetClose>
+                );
+              })}
+            </div>
+          </nav>
 
-          <div className="border-t p-4">
+          <div className="border-t border-border/70 p-3">
             {user ? (
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-2">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
                   <Avatar className="size-9 ring-1 ring-border">
                     {user.avatarUrl && (
                       <AvatarImage src={user.avatarUrl} alt={user.name ?? user.email} referrerPolicy="no-referrer" />
@@ -115,23 +125,35 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
                     <p className="truncate text-sm font-medium text-foreground">{user.name ?? user.email}</p>
                     <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                   </div>
-                </div>
-                <form method="post" action="/api/auth/logout">
-                  <SheetClose asChild>
-                    <Button variant="outline" size="sm" className="w-full text-destructive hover:bg-destructive/10">
-                      <LogOutIcon className="size-3.5" />
-                      Đăng xuất
+                  <form method="post" action="/api/auth/logout">
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Đăng xuất"
+                      title="Đăng xuất"
+                      className="size-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <LogOutIcon className="size-4" />
                     </Button>
-                  </SheetClose>
-                </form>
+                  </form>
+                </div>
+                <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
+                  RESUFORGE · CORE
+                </p>
               </div>
             ) : (
-              <SheetClose asChild>
-                <Button href="/api/auth/login" size="sm" className="w-full gap-2">
-                  <LogInIcon className="size-3.5" />
-                  Đăng nhập Google
-                </Button>
-              </SheetClose>
+              <div className="flex flex-col gap-2">
+                <SheetClose asChild>
+                  <Button href="/api/auth/login" size="lg" className="w-full gap-2.5">
+                    <LogInIcon className="size-4" />
+                    Đăng nhập Google
+                  </Button>
+                </SheetClose>
+                <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
+                  RESUFORGE · CORE
+                </p>
+              </div>
             )}
           </div>
         </SheetContent>

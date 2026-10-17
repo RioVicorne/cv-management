@@ -48,7 +48,7 @@ export default function UserNav({ user }: UserNavProps) {
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name ?? user.email} referrerPolicy="no-referrer" />}
             <AvatarFallback className="bg-muted text-foreground border border-border text-[11px] font-bold">{initials || 'U'}</AvatarFallback>
           </Avatar>
-          <span className="hidden max-w-28 truncate sm:inline-block">{firstName}</span>
+          <span className="sr-only">{firstName}</span>
           <ChevronDownIcon className="size-3 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
         </Button>
       </DropdownMenuTrigger>

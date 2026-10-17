@@ -46,7 +46,7 @@ graph TD
     F6 --> F63[6.3 Secrets & cấu hình LLM]
     F6 --> F64[6.4 CI/CD deploy]
     F6 --> F65[6.5 Google Auth & session]
-    F6 --> F66[6.6 Design System & UI/UX<br/>shadcn/ui + monochrome, rounded job cards]
+    F6 --> F66[6.6 Design System & UI/UX<br/>shadcn/ui + monochrome, account identity]
 ```
 
 ## 2. Bản tree text
@@ -84,7 +84,7 @@ CV-Match
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
     ├── 6.5 Google Auth & session management
-    └── 6.6 Design System & UI/UX (Tailwind v4 + shadcn/ui, monochrome; /jobs editorial cards)
+    └── 6.6 Design System & UI/UX (Tailwind v4 + shadcn/ui, monochrome; visible account identity)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature

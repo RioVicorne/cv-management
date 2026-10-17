@@ -235,3 +235,27 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Các phương án khác: VECTOCV, FORGECV, SKILLCRUCIBLE.
 
 **Hệ quả:** Nhận diện thương hiệu nhất quán với ngôn ngữ thiết kế monochrome kỹ thuật cao; trải nghiệm người dùng hiện đại, sắc sảo và rõ ràng định vị sản phẩm.
+
+---
+
+## ADR-017 — 2026-10-17 — accepted — Đặt lối vào hồ sơ rõ ràng cạnh hành động tài khoản
+
+**Bối cảnh:** Ảnh giao diện cho thấy người dùng khó nhận ra hoặc truy cập hồ sơ từ khu vực tài khoản trên desktop.
+
+**Quyết định:** Giữ lối vào hồ sơ dưới nhãn `CV của tôi`, nhưng đặt thành liên kết trực tiếp cạnh nút `Tải CV` ở cụm hành động desktop; menu điều hướng chính giữ các khu vực cấp cao như việc làm và dashboard. `MobileNav` tiếp tục giữ lối vào hồ sơ trong menu sheet.
+
+**Phương án đã loại:** Chỉ dựa vào menu avatar dropdown để mở hồ sơ.
+
+**Hệ quả:** Có lối vào `/profiles` hiển thị trực tiếp, không phụ thuộc thao tác mở dropdown.
+
+---
+
+## ADR-018 — 2026-10-17 — accepted — Giữ menu hồ sơ và hiển thị danh tính tài khoản trên desktop (supersedes ADR-017)
+
+**Bối cảnh:** Người dùng cần nhận biết account đang đăng nhập và giữ lối vào hồ sơ trong menu chính; chỉ đặt nút hồ sơ cạnh `Tải CV` không thể hiện rõ danh tính account.
+
+**Quyết định:** Đưa `CV của tôi` trở lại menu điều hướng chính desktop. Trong cụm tài khoản, hiển thị tên/email SSR cạnh avatar dropdown `UserNav`, để danh tính vẫn đọc được khi menu tương tác chưa mở.
+
+**Phương án đã loại:** Chỉ hiển thị lối vào hồ sơ ở cụm hành động hoặc chỉ để email bên trong dropdown.
+
+**Hệ quả:** Người dùng desktop thấy được menu hồ sơ và account đang đăng nhập; mobile tiếp tục dùng drawer hiện có.

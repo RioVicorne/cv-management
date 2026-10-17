@@ -108,6 +108,10 @@ const isActive = (href: string): boolean =>
                   <UploadIcon className="size-3.5 text-muted-foreground" />
                   <span>Tải CV</span>
                 </Button>
+                <div class="hidden min-w-0 max-w-40 flex-col leading-tight lg:flex" aria-label="Tài khoản đang đăng nhập">
+                  <span class="truncate text-xs font-medium text-foreground">{user.name ?? 'Người dùng'}</span>
+                  <span class="truncate font-mono text-[10px] text-muted-foreground">{user.email}</span>
+                </div>
                 <UserNav client:load user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
               </div>
             ) : (

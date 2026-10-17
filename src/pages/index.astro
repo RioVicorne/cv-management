@@ -19,6 +19,7 @@ import {
   ShieldCheckIcon,
   ExternalLinkIcon,
   LayersIcon,
+  SparklesIcon,
 } from 'lucide-react';
 
 const authError = Astro.url.searchParams.get('auth_error');
@@ -133,89 +134,165 @@ const PLATFORMS = [
     </div>
   </section>
 
-  <!-- Match Preview -->
-  <section class="py-4 md:py-6">
-    <div class="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-border bg-card shadow-sm shadow-foreground/[0.04]">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-7">
-        <div>
-          <p class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Resuforge / Match inspector</p>
-          <p class="mt-1 text-sm font-medium">Kết quả đối chiếu hồ sơ</p>
+  <!-- Match Preview (macOS Window Frame + Colorful Showcase) -->
+  <section class="py-6 md:py-10">
+    <div class="relative mx-auto max-w-5xl">
+      <!-- Ambient Colorful Background Glow -->
+      <div class="pointer-events-none absolute -inset-2 -z-10 rounded-[2.5rem] bg-gradient-to-r from-violet-600/25 via-indigo-500/20 to-cyan-500/25 opacity-75 blur-2xl dark:opacity-50"></div>
+
+      <!-- macOS Window Container -->
+      <div class="overflow-hidden rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md shadow-2xl shadow-indigo-500/10 ring-1 ring-black/5 dark:ring-white/10">
+        
+        <!-- macOS Window Titlebar -->
+        <div class="flex items-center justify-between border-b border-border/70 bg-muted/60 px-4 py-3 sm:px-6">
+          <!-- macOS Traffic Lights Buttons -->
+          <div class="flex items-center gap-2">
+            <span class="size-3 rounded-full bg-[#ff5f56] border border-[#e0443e]/70 shadow-2xs transition-transform hover:scale-110 cursor-pointer" title="Đóng"></span>
+            <span class="size-3 rounded-full bg-[#ffbd2e] border border-[#dea123]/70 shadow-2xs transition-transform hover:scale-110 cursor-pointer" title="Thu nhỏ"></span>
+            <span class="size-3 rounded-full bg-[#27c93f] border border-[#1aab29]/70 shadow-2xs transition-transform hover:scale-110 cursor-pointer" title="Mở rộng"></span>
+          </div>
+
+          <!-- macOS Centered Window Pill -->
+          <div class="flex items-center gap-2 rounded-lg border border-border/60 bg-background/90 px-3 py-1 font-mono text-xs shadow-2xs">
+            <SparklesIcon className="size-3.5 text-indigo-500 animate-pulse" />
+            <span class="font-bold text-foreground">resuforge</span>
+            <span class="text-muted-foreground/60">/</span>
+            <span class="text-muted-foreground">match-inspector</span>
+            <span class="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9px] font-bold text-indigo-600 dark:text-indigo-400">v1.2</span>
+          </div>
+
+          <!-- Window Status Indicator -->
+          <div class="flex items-center">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 shadow-2xs">
+              <span class="relative flex size-2">
+                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
+              </span>
+              Đã đối chiếu
+            </span>
+          </div>
         </div>
-        <span class="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground">
-          <span class="size-1.5 rounded-full bg-foreground"></span>
-          Đã phân tích
-        </span>
-      </div>
 
-      <div class="grid gap-5 p-5 sm:p-7 md:grid-cols-[minmax(13rem,0.72fr)_1.8fr] md:gap-8">
-        <div class="flex flex-col justify-between rounded-xl bg-foreground p-5 text-background sm:p-6">
-          <div>
-            <p class="text-xs font-medium uppercase tracking-[0.14em] text-background/65">Mức độ tương thích</p>
-            <div class="mt-5 flex items-end gap-2">
-              <span class="font-mono text-6xl font-semibold leading-none tracking-[-0.07em] tabular-nums">92</span>
-              <span class="pb-1 font-mono text-sm text-background/60">/ 100</span>
+        <!-- Window Body -->
+        <div class="grid gap-6 p-5 sm:p-7 md:grid-cols-[minmax(14rem,0.78fr)_1.8fr] md:gap-8">
+          
+          <!-- Left: Fit Score Card (Deep Gradient, Neon Cyan/Emerald Glowing Counter) -->
+          <div class="relative flex flex-col justify-between overflow-hidden rounded-xl border border-indigo-500/30 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-6 text-white shadow-xl shadow-indigo-950/40">
+            <!-- Subtle decorative internal glows -->
+            <div class="pointer-events-none absolute -right-8 -top-8 size-32 rounded-full bg-cyan-500/20 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-8 -left-8 size-32 rounded-full bg-indigo-500/20 blur-2xl"></div>
+
+            <div class="relative z-10">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold uppercase tracking-wider text-indigo-300">Mức độ tương thích</span>
+                <span class="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-300 border border-indigo-400/30">MATCH FIT</span>
+              </div>
+
+              <div class="mt-5 flex items-baseline gap-2">
+                <span class="font-mono text-6xl font-black leading-none tracking-tight bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 bg-clip-text text-transparent drop-shadow-sm">92</span>
+                <span class="font-mono text-sm font-semibold text-slate-400">/ 100</span>
+              </div>
+
+              <!-- Colorful Gradient Progress Bar -->
+              <div role="progressbar" aria-label="Mức độ tương thích" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92" class="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-800/80 p-0.5">
+                <div class="h-full w-[92%] rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 shadow-sm shadow-emerald-400/50"></div>
+              </div>
             </div>
-            <div role="progressbar" aria-label="Mức độ tương thích" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92" class="mt-5 h-1.5 overflow-hidden rounded-full bg-background/20">
-              <div class="h-full w-[92%] rounded-full bg-background"></div>
+
+            <div class="relative z-10 mt-8 border-t border-indigo-500/20 pt-4">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
+                  <CheckIcon className="size-3 text-emerald-400" />
+                  RẤT PHÙ HỢP
+                </span>
+                <span class="font-mono text-[11px] text-slate-400">Top 5% Fit</span>
+              </div>
+              <p class="mt-2 text-xs leading-relaxed text-slate-300">
+                Phân tích sâu từ kỹ năng, số năm kinh nghiệm và dự án thực chiến trong hồ sơ của bạn.
+              </p>
             </div>
           </div>
-          <div class="mt-8 border-t border-background/20 pt-4">
-            <p class="text-sm font-semibold">Rất phù hợp</p>
-            <p class="mt-1 text-xs leading-relaxed text-background/65">Phân tích từ kỹ năng và kinh nghiệm trong hồ sơ của bạn.</p>
-          </div>
-        </div>
 
-        <div class="flex min-w-0 flex-col justify-between gap-6 py-1">
-          <div>
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <span class="font-medium text-foreground">Freelancer.com</span>
-              <span aria-hidden="true">·</span>
-              <span>Remote</span>
-              <span aria-hidden="true">·</span>
-              <span class="font-mono tabular-nums">1,200 – 1,800 USD</span>
-            </div>
-            <h3 class="mt-2 max-w-xl text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">
-              Senior Frontend & TypeScript Engineer
-            </h3>
-          </div>
-
-          <div class="space-y-4">
+          <!-- Right: Job Details & Colorful Skills Matrix -->
+          <div class="flex min-w-0 flex-col justify-between gap-6 py-1">
+            <!-- Job Header -->
             <div>
-              <div class="mb-2 flex items-center justify-between gap-3">
-                <p class="text-xs font-semibold text-foreground">Kỹ năng phù hợp</p>
-                <span class="font-mono text-[11px] text-muted-foreground">04</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                  Freelancer.com
+                </span>
+                <span class="inline-flex items-center gap-1 rounded-md border border-purple-500/30 bg-purple-500/10 px-2.5 py-0.5 text-xs font-semibold text-purple-700 dark:text-purple-300">
+                  Remote Global
+                </span>
+                <span class="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
+                  1,200 – 1,800 USD
+                </span>
               </div>
-              <div class="flex flex-wrap gap-2">
-                {['React', 'TypeScript', 'Tailwind CSS', 'REST API'].map((skill) => (
-                  <Badge variant="outline" class="gap-1.5 rounded-md bg-muted/50 px-2.5 py-1 font-medium text-foreground">
-                    <CheckIcon className="size-3" />{skill}
-                  </Badge>
-                ))}
+
+              <h3 class="mt-3 text-xl font-extrabold leading-tight tracking-tight text-foreground sm:text-2xl">
+                Senior Frontend & TypeScript Engineer
+              </h3>
+            </div>
+
+            <!-- Skills Section with Vibrant Badges -->
+            <div class="space-y-4">
+              <!-- Matched Skills -->
+              <div>
+                <div class="mb-2 flex items-center justify-between">
+                  <p class="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    <CheckIcon className="size-3.5" />
+                    Kỹ năng phù hợp
+                  </p>
+                  <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                    4 / 6 kỹ năng
+                  </span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  {['React', 'TypeScript', 'Tailwind CSS', 'REST API'].map((skill) => (
+                    <Badge variant="outline" class="gap-1.5 rounded-lg border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs transition-colors hover:bg-emerald-500/20">
+                      <CheckIcon className="size-3 text-emerald-600 dark:text-emerald-400" />
+                      {skill}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+
+              <!-- Missing Skills (Skill Gaps) -->
+              <div>
+                <div class="mb-2 flex items-center justify-between">
+                  <p class="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">
+                    <PlusIcon className="size-3.5" />
+                    Kỹ năng cần bổ sung (Khoảng trống)
+                  </p>
+                  <span class="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                    2 kỹ năng
+                  </span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  {['Cloudflare Workers', 'GraphQL'].map((skill) => (
+                    <Badge variant="outline" class="gap-1.5 rounded-lg border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-1 font-semibold text-amber-800 dark:text-amber-300 shadow-2xs transition-colors hover:bg-amber-500/20">
+                      <PlusIcon className="size-3 text-amber-600 dark:text-amber-400" />
+                      {skill}
+                    </Badge>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div>
-              <div class="mb-2 flex items-center justify-between gap-3">
-                <p class="text-xs font-semibold text-muted-foreground">Kỹ năng cần bổ sung</p>
-                <span class="font-mono text-[11px] text-muted-foreground">02</span>
+            <!-- AI Assessment / Insight (Colorful Gradient Card) -->
+            <div class="relative overflow-hidden rounded-xl border border-indigo-500/30 bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-pink-500/10 p-4 sm:p-5 shadow-sm">
+              <div class="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                <SparklesIcon className="size-3.5 text-indigo-500" />
+                <span>Nhận định từ Resuforge Engine</span>
               </div>
-              <div class="flex flex-wrap gap-2">
-                {['Cloudflare Workers', 'GraphQL'].map((skill) => (
-                  <Badge variant="outline" class="gap-1.5 rounded-md border-dashed px-2.5 py-1 font-medium text-muted-foreground">
-                    <PlusIcon className="size-3" />{skill}
-                  </Badge>
-                ))}
-              </div>
+              <p class="mt-2 text-sm leading-relaxed text-foreground/90">
+                Hồ sơ đáp ứng <span class="font-bold text-emerald-600 dark:text-emerald-400">92%</span> yêu cầu công việc. Bạn chỉ cần bổ sung <span class="font-bold text-amber-600 dark:text-amber-400">Cloudflare Workers</span> (lộ trình học ~4 giờ) để đạt 100% độ sẵn sàng trước khi xuất bản CV tối ưu.
+              </p>
             </div>
           </div>
 
-          <div class="rounded-xl border border-border bg-muted/40 p-4 sm:p-5">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Nhận định</p>
-            <p class="mt-2 text-sm leading-relaxed text-foreground/80">
-              Hồ sơ đáp ứng phần lớn yêu cầu. Bạn có thể bổ sung Cloudflare Workers (ước tính 4 giờ học) trước khi tạo CV theo vị trí này.
-            </p>
-          </div>
         </div>
+
       </div>
     </div>
   </section>
