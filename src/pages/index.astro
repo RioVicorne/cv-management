@@ -12,13 +12,13 @@ import {
   FileCheckIcon,
   TriangleAlertIcon,
   ArrowRightIcon,
-  SparklesIcon,
   BriefcaseIcon,
-  CheckCircle2Icon,
-  LayersIcon,
+  CheckIcon,
+  PlusIcon,
+  TerminalIcon,
   ShieldCheckIcon,
   ExternalLinkIcon,
-  ZapIcon,
+  LayersIcon,
 } from 'lucide-react';
 
 const authError = Astro.url.searchParams.get('auth_error');
@@ -32,63 +32,41 @@ const errorMessages: Record<string, string> = {
 const errorMessage = authError ? (errorMessages[authError] ?? `Lỗi đăng nhập: ${authError}`) : null;
 const user = Astro.locals.user;
 
-const FEATURES = [
-  {
-    icon: FileUpIcon,
-    title: 'Tải CV, AI tự phân tích',
-    badge: 'Tự động',
-    description: 'Hỗ trợ file PDF, DOCX hoặc văn bản thô. AI tự động trích xuất thông tin liên hệ, kinh nghiệm và bộ kỹ năng chuẩn hóa.',
-  },
-  {
-    icon: GaugeIcon,
-    title: 'Chấm điểm phù hợp 0–100',
-    badge: 'Độ chính xác cao',
-    description: 'Thuật toán kết hợp lọc overlap từ khóa và LLM phân tích ngữ nghĩa, chỉ ra chính xác kỹ năng đã khớp và còn thiếu.',
-  },
-  {
-    icon: RouteIcon,
-    title: 'Lộ trình học bù kỹ năng',
-    badge: 'Cá nhân hóa',
-    description: 'Với mỗi khoảng trống kỹ năng (skill gap), AI lập thứ tự ưu tiên học kèm tài nguyên (khóa học, video, tài liệu) và thời gian ước tính.',
-  },
-  {
-    icon: FileCheckIcon,
-    title: 'CV tối ưu theo từng JD',
-    badge: 'Chuẩn in ấn A4',
-    description: 'Viết lại CV nhấn mạnh thế mạnh cho từng vị trí cụ thể. Tuyệt đối không bịa thông tin (ADR-005), xuất PDF trực tiếp từ trình duyệt.',
-  },
-];
-
-const STEPS = [
+const PIPELINE = [
   {
     step: '01',
-    title: 'Tải CV của bạn',
-    description: 'Kéo thả file CV (PDF/DOCX) hoặc dán văn bản. AI parse và tách dữ liệu thành profile hoàn chỉnh trong vài giây.',
+    title: 'Phân tích & Chuẩn hóa CV',
+    desc: 'Trích xuất cấu trúc dữ liệu từ file PDF, DOCX hoặc văn bản thô. Tách bạch bộ kỹ năng, quá trình công tác và học vấn thành JSON chuẩn.',
   },
   {
     step: '02',
-    title: 'Chạy matching AI',
-    description: 'Hệ thống đối chiếu hồ sơ với các việc làm freelance mới nhất từ Freelancer, vLance, RemoteOK & Remotive.',
+    title: 'Prefilter & Đối chiếu',
+    desc: 'Lọc nhanh SQL keyword overlap kết hợp LLM đa tầng phân tích ngữ nghĩa, tính điểm tương thích 0–100 theo từng yêu cầu của JD.',
   },
   {
     step: '03',
-    title: 'Học bù gap & Ứng tuyển',
-    description: 'Xem điểm fit, làm theo checklist lộ trình học và xuất ngay bản CV được tối ưu riêng cho vị trí muốn ứng tuyển.',
+    title: 'Lộ trình bổ sung kỹ năng',
+    desc: 'Nhận diện chính xác khoảng trống kỹ năng (skill gaps). Tự động tạo checklist học tập với mức độ ưu tiên và ước tính số giờ cần thiết.',
+  },
+  {
+    step: '04',
+    title: 'Tối ưu hóa CV theo JD',
+    desc: 'Viết lại CV làm nổi bật năng lực phù hợp với từng vị trí tuyển dụng. Tuyệt đối không bịa đặt thông tin (ADR-005), xuất PDF chuẩn in A4.',
   },
 ];
 
 const PLATFORMS = [
-  { name: 'Freelancer.com', type: 'Global Freelance API', tag: 'API chính thức' },
-  { name: 'vLance.vn', type: 'Việt Nam Freelance', tag: 'Dự án nội địa' },
-  { name: 'RemoteOK', type: 'Remote Tech Jobs', tag: 'Global Tech' },
-  { name: 'Remotive', type: 'Curated Remote Jobs', tag: 'Tech & Marketing' },
+  { name: 'Freelancer.com', type: 'Global API', status: 'Trực tuyến' },
+  { name: 'vLance.vn', type: 'Việt Nam Freelance', status: 'Trực tuyến' },
+  { name: 'RemoteOK', type: 'Global Remote Tech', status: 'Trực tuyến' },
+  { name: 'Remotive', type: 'Curated Remote Jobs', status: 'Trực tuyến' },
 ];
 ---
 
-<Base title="CV-Match — Nền tảng AI Đối chiếu CV & Việc làm Freelance">
+<Base title="CV-Match — Hệ thống Đối chiếu CV & Việc làm Freelance">
   {
     errorMessage && (
-      <Alert variant="destructive" class="mb-6 shadow-xs">
+      <Alert variant="destructive" class="mb-6">
         <TriangleAlertIcon className="size-4" />
         <AlertTitle>Lỗi đăng nhập</AlertTitle>
         <AlertDescription>{errorMessage}</AlertDescription>
@@ -97,242 +75,240 @@ const PLATFORMS = [
   }
 
   <!-- Hero Section -->
-  <section class="relative flex flex-col items-center gap-6 py-12 text-center md:py-20">
-    <!-- Background subtle radial glow -->
-    <div class="pointer-events-none absolute -top-10 left-1/2 -z-10 h-72 w-full max-w-4xl -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" aria-hidden="true"></div>
-
-    <div class="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3.5 py-1 text-xs font-medium text-primary shadow-xs">
-      <span class="relative flex size-2">
-        <span class="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75"></span>
-        <span class="relative inline-flex size-2 rounded-full bg-primary"></span>
-      </span>
-      <span>Nền tảng AI Matching CV & Việc làm Freelance</span>
+  <section class="flex flex-col items-center justify-center gap-6 py-10 text-center md:py-16">
+    <div class="inline-flex items-center gap-2 rounded-md border border-border bg-muted/60 px-3 py-1 font-mono text-xs text-muted-foreground">
+      <span class="font-bold text-foreground">CV-MATCH // ENGINE</span>
+      <span class="text-border">|</span>
+      <span>Tự động hóa đối chiếu việc làm</span>
     </div>
 
-    <h1 class="max-w-4xl text-4xl font-extrabold tracking-tight text-balance sm:text-5xl md:text-6xl">
-      Đối chiếu CV với <span class="bg-gradient-to-r from-primary via-indigo-600 to-violet-600 bg-clip-text text-transparent dark:from-primary dark:via-indigo-400 dark:to-violet-400">việc làm freelance</span>
+    <h1 class="max-w-4xl text-3xl font-extrabold tracking-tight sm:text-5xl md:text-6xl text-foreground text-balance">
+      Đối chiếu CV với việc làm freelance
     </h1>
 
-    <p class="max-w-2xl text-pretty text-base text-muted-foreground sm:text-lg">
-      Tự động tổng hợp việc làm từ 4 nền tảng uy tín. AI chấm điểm độ phù hợp 0–100,
-      phát hiện khoảng trống kỹ năng, gợi ý lộ trình học và tối ưu CV theo từng vị trí tuyển dụng.
+    <p class="max-w-2xl text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
+      Thu thập tự động việc làm từ 4 nền tảng uy tín. Đánh giá độ tương thích bằng thuật toán kết hợp lọc từ khóa và LLM, chỉ ra khoảng trống kỹ năng và xuất CV tối ưu theo từng vị trí.
     </p>
 
-    <div class="flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
+    <div class="flex w-full flex-col items-center justify-center gap-3 pt-2 sm:w-auto sm:flex-row">
       {
         user ? (
-          <Button href="/dashboard" size="lg" class="w-full gap-2 shadow-sm sm:w-auto">
+          <Button href="/dashboard" size="lg" class="h-10 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
             <span>Mở Dashboard của bạn</span>
             <ArrowRightIcon className="size-4" />
           </Button>
         ) : (
-          <Button href="/api/auth/login" size="lg" class="w-full gap-2.5 shadow-sm sm:w-auto">
-            <svg class="size-4 shrink-0" viewBox="0 0 24 24">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+          <Button href="/api/auth/login" size="lg" class="h-10 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
+            <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" />
             </svg>
-            <span>Đăng nhập với Google</span>
+            <span>Bắt đầu với Google</span>
           </Button>
         )
       }
-      <Button href="/jobs" size="lg" variant="outline" class="w-full gap-2 sm:w-auto">
+      <Button href="/jobs" size="lg" variant="outline" class="h-10 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
         <BriefcaseIcon className="size-4 shrink-0" />
-        <span>Xem {'>'}100 việc làm đang mở</span>
+        <span>Xem việc làm đang mở</span>
       </Button>
     </div>
 
-    <!-- Trust badges -->
-    <div class="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
-      <span class="flex items-center gap-1.5">
-        <CheckCircle2Icon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-        Hỗ trợ file PDF & DOCX
-      </span>
-      <span class="flex items-center gap-1.5">
-        <ShieldCheckIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-        Không bịa đặt thông tin (ADR-005)
-      </span>
-      <span class="flex items-center gap-1.5">
-        <ZapIcon className="size-3.5 text-amber-500" />
-        AI matching đa tầng tốc độ cao
-      </span>
+    <!-- Technical Specs Strip -->
+    <div class="mt-4 grid w-full max-w-4xl grid-cols-2 gap-2 border-y border-border py-4 font-mono text-xs text-muted-foreground sm:grid-cols-4">
+      <div class="flex flex-col items-center">
+        <span class="text-base font-bold text-foreground">4 Nguồn</span>
+        <span class="text-[11px]">Đồng bộ liên tục</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <span class="text-base font-bold text-foreground">0–100 Fit</span>
+        <span class="text-[11px]">Chấm điểm chuẩn xác</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <span class="text-base font-bold text-foreground">0% Bịa đặt</span>
+        <span class="text-[11px]">Cam kết ADR-005</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <span class="text-base font-bold text-foreground">A4 Ready</span>
+        <span class="text-[11px]">In PDF trực tiếp</span>
+      </div>
     </div>
   </section>
 
-  <!-- Interactive Demo Showcase Mockup -->
-  <section class="py-4 md:py-8">
-    <div class="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-border/80 bg-card p-4 shadow-xl ring-1 ring-border/40 sm:p-6 md:p-8">
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-4">
+  <!-- Technical Interface Simulation -->
+  <section class="py-4 md:py-6">
+    <div class="mx-auto max-w-4xl overflow-hidden rounded-xl border border-border bg-card">
+      <!-- Terminal Header Bar -->
+      <div class="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-2.5">
         <div class="flex items-center gap-2">
-          <span class="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <SparklesIcon className="size-4" />
-          </span>
-          <span class="text-sm font-semibold text-foreground">Minh họa kết quả AI Matching</span>
+          <div class="flex gap-1.5">
+            <span class="size-2.5 rounded-full border border-border bg-background"></span>
+            <span class="size-2.5 rounded-full border border-border bg-background"></span>
+            <span class="size-2.5 rounded-full border border-border bg-background"></span>
+          </div>
+          <span class="font-mono text-xs text-muted-foreground">cv-match // inspect --match-preview</span>
         </div>
-        <Badge variant="outline" class="badge-success">
-          Độ phù hợp rất cao
-        </Badge>
+        <div class="font-mono text-[11px] text-muted-foreground">
+          STATUS: 200 OK
+        </div>
       </div>
 
-      <div class="grid gap-6 md:grid-cols-12 md:items-center">
-        <!-- Fit Score Ring / Box -->
-        <div class="flex flex-col items-center justify-center rounded-xl bg-muted/40 p-5 text-center md:col-span-4">
-          <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Điểm số phù hợp</span>
-          <div class="my-2 flex items-baseline gap-1">
-            <span class="text-5xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400">92</span>
-            <span class="text-base text-muted-foreground">/100</span>
+      <!-- Preview Body -->
+      <div class="grid gap-6 p-5 sm:p-6 md:grid-cols-12 md:p-8">
+        <!-- Fit Score Block -->
+        <div class="flex flex-col justify-between rounded-lg border border-border bg-muted/20 p-5 md:col-span-4">
+          <div>
+            <span class="font-mono text-xs uppercase tracking-wider text-muted-foreground">Chỉ số phù hợp</span>
+            <div class="my-3 flex items-baseline gap-1 font-mono">
+              <span class="text-5xl font-extrabold tracking-tight text-foreground">92</span>
+              <span class="text-sm text-muted-foreground">/100</span>
+            </div>
+            <p class="text-xs text-muted-foreground">
+              Phân tích qua thuật toán so khớp đa tầng (Keyword overlap + LLM reasoning).
+            </p>
           </div>
-          <p class="text-xs text-muted-foreground">Phân tích bằng mô hình Gemini / Groq</p>
+          <div class="mt-4 pt-3 border-t border-border/80">
+            <span class="inline-block rounded border border-foreground bg-foreground px-2 py-0.5 font-mono text-[10px] font-bold text-background">
+              ĐỘ PHÙ HỢP CAO
+            </span>
+          </div>
         </div>
 
-        <!-- Job details & skills breakdown -->
-        <div class="space-y-3 md:col-span-8">
+        <!-- Target Job & Skill Matrix -->
+        <div class="flex flex-col justify-between space-y-4 md:col-span-8">
           <div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-medium text-primary">Freelancer.com</span>
-              <span class="text-xs text-muted-foreground">· 1.200 – 1.800 USD</span>
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono text-muted-foreground">Freelancer.com · 1,200 – 1,800 USD</span>
+              <span class="font-mono text-muted-foreground">Remote</span>
             </div>
-            <h3 class="text-lg font-bold tracking-tight text-foreground">
+            <h3 class="mt-1 text-lg font-bold tracking-tight text-foreground sm:text-xl">
               Senior Frontend & TypeScript Engineer
             </h3>
           </div>
 
-          <div class="space-y-1.5 text-xs">
+          <div class="space-y-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="font-medium text-emerald-700 dark:text-emerald-400">Kỹ năng khớp:</span>
-              <Badge variant="outline" class="badge-success">React</Badge>
-              <Badge variant="outline" class="badge-success">TypeScript</Badge>
-              <Badge variant="outline" class="badge-success">Tailwind CSS</Badge>
-              <Badge variant="outline" class="badge-success">REST API</Badge>
+              <span class="font-mono text-[11px] text-muted-foreground">Kỹ năng đạt (4):</span>
+              <Badge variant="outline" class="font-mono text-[11px]">
+                <CheckIcon className="size-3" />
+                React
+              </Badge>
+              <Badge variant="outline" class="font-mono text-[11px]">
+                <CheckIcon className="size-3" />
+                TypeScript
+              </Badge>
+              <Badge variant="outline" class="font-mono text-[11px]">
+                <CheckIcon className="size-3" />
+                Tailwind CSS
+              </Badge>
+              <Badge variant="outline" class="font-mono text-[11px]">
+                <CheckIcon className="size-3" />
+                REST API
+              </Badge>
             </div>
+
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="font-medium text-amber-700 dark:text-amber-400">Cần bổ sung:</span>
-              <Badge variant="outline" class="badge-warning">Cloudflare Workers</Badge>
-              <Badge variant="outline" class="badge-warning">GraphQL</Badge>
+              <span class="font-mono text-[11px] text-muted-foreground">Cần học (2):</span>
+              <Badge variant="outline" class="border-dashed font-mono text-[11px] text-muted-foreground">
+                <PlusIcon className="size-3" />
+                Cloudflare Workers
+              </Badge>
+              <Badge variant="outline" class="border-dashed font-mono text-[11px] text-muted-foreground">
+                <PlusIcon className="size-3" />
+                GraphQL
+              </Badge>
             </div>
           </div>
 
-          <p class="rounded-lg bg-muted/50 p-2.5 text-xs leading-relaxed text-muted-foreground">
-            💡 <strong class="text-foreground">Đánh giá AI:</strong> Hồ sơ của bạn đáp ứng 92% yêu cầu cốt lõi về Frontend & TypeScript. Điểm cần bổ sung là làm quen với Cloudflare Workers (ước tính 4 giờ học).
-          </p>
+          <div class="rounded-md border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground font-mono">
+            [AI Assessment] Hồ sơ đáp ứng 92% yêu cầu. Khoảng trống duy nhất: Cloudflare Workers (~4 giờ học). Sẵn sàng tạo CV tối ưu.
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 4 Core Pillars Grid -->
-  <section class="py-12 md:py-16">
-    <div class="text-center">
-      <Badge variant="secondary" class="mb-2">Tính năng cốt lõi</Badge>
-      <h2 class="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-        Một quy trình khép kín từ CV đến việc làm
+  <!-- 4-Step Engine Pipeline -->
+  <section class="py-10 md:py-14">
+    <div class="border-b border-border pb-4">
+      <span class="font-mono text-xs text-muted-foreground">WORKFLOW ARCHITECTURE</span>
+      <h2 class="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+        Quy trình xử lý khép kín
       </h2>
-      <p class="mx-auto mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">
-        Giải quyết triệt để 3 bài toán của freelancer: tìm job đúng khả năng, biết cần học gì và có CV tối ưu để chốt deal.
-      </p>
     </div>
 
-    <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {
-        FEATURES.map((feature) => (
-          <Card class="group relative overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-md">
-            <CardHeader class="pb-3">
-              <div class="flex items-center justify-between">
-                <span class="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                  <feature.icon className="size-5.5" />
-                </span>
-                <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                  {feature.badge}
-                </span>
-              </div>
-              <CardTitle class="mt-3 text-base font-semibold">{feature.title}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <CardDescription class="text-xs leading-relaxed text-muted-foreground">
-                {feature.description}
-              </CardDescription>
-            </CardContent>
-          </Card>
-        ))
-      }
-    </div>
-  </section>
-
-  <!-- Supported Platforms -->
-  <section class="rounded-2xl border border-border/80 bg-muted/20 p-6 md:p-10">
-    <div class="flex flex-col items-center justify-between gap-6 md:flex-row">
-      <div class="text-center md:text-left">
-        <h3 class="text-xl font-bold tracking-tight">Thu thập đa nguồn dữ liệu</h3>
-        <p class="mt-1 text-sm text-muted-foreground">
-          Tự động đồng bộ và chuẩn hóa việc làm từ các sàn freelance hàng đầu.
-        </p>
-      </div>
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {
-          PLATFORMS.map((platform) => (
-            <div class="flex flex-col items-center justify-center rounded-xl border border-border/80 bg-card p-3 text-center shadow-xs">
-              <span class="font-semibold text-foreground text-xs sm:text-sm">{platform.name}</span>
-              <span class="mt-0.5 text-[10px] text-muted-foreground">{platform.tag}</span>
+        PIPELINE.map((item) => (
+          <div class="flex flex-col justify-between rounded-lg border border-border bg-card p-5 transition-colors hover:border-foreground/50">
+            <div>
+              <span class="font-mono text-2xl font-bold text-muted-foreground/60">
+                {item.step}
+              </span>
+              <h3 class="mt-2 text-sm font-bold text-foreground sm:text-base">
+                {item.title}
+              </h3>
+              <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
+                {item.desc}
+              </p>
             </div>
-          ))
-        }
-      </div>
-    </div>
-  </section>
-
-  <!-- 3 Steps Section -->
-  <section class="py-12 md:py-16">
-    <div class="text-center">
-      <Badge variant="secondary" class="mb-2">Quy trình đơn giản</Badge>
-      <h2 class="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-        Cách CV-Match hoạt động
-      </h2>
-      <p class="mx-auto mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">
-        Chỉ với 3 bước đơn giản để tìm ra vị trí công việc phù hợp nhất với hồ sơ của bạn.
-      </p>
-    </div>
-
-    <div class="mt-10 grid gap-6 sm:grid-cols-3">
-      {
-        STEPS.map((step) => (
-          <div class="relative flex flex-col rounded-2xl border border-border/80 bg-card p-6 shadow-xs transition-shadow hover:shadow-md">
-            <span class="text-3xl font-extrabold tracking-tight text-primary/30">
-              {step.step}
-            </span>
-            <h3 class="mt-2 text-base font-bold text-foreground">{step.title}</h3>
-            <p class="mt-1 text-xs leading-relaxed text-muted-foreground">{step.description}</p>
           </div>
         ))
       }
+    </div>
+  </section>
+
+  <!-- Supported Data Sources Matrix -->
+  <section class="py-6 md:py-10">
+    <div class="rounded-xl border border-border bg-muted/20 p-6 md:p-8">
+      <div class="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+        <div>
+          <span class="font-mono text-xs text-muted-foreground">DATA PIPELINE</span>
+          <h3 class="mt-1 text-lg font-bold tracking-tight sm:text-xl">Thu thập và chuẩn hóa dữ liệu</h3>
+          <p class="mt-1 text-xs text-muted-foreground sm:text-sm">
+            Tự động đồng bộ tin tuyển dụng từ các sàn quốc tế và nội địa về cơ sở dữ liệu D1.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {
+            PLATFORMS.map((platform) => (
+              <div class="rounded-lg border border-border bg-card p-3 font-mono text-xs">
+                <p class="font-bold text-foreground">{platform.name}</p>
+                <p class="text-[10px] text-muted-foreground">{platform.type}</p>
+                <div class="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                  <span class="size-1.5 rounded-full bg-foreground"></span>
+                  <span>{platform.status}</span>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </div>
     </div>
   </section>
 
   <!-- Bottom CTA -->
   {
     !user && (
-      <section class="pb-8 pt-4 md:pb-12">
-        <Card class="relative overflow-hidden border-primary/30 bg-gradient-to-br from-primary/10 via-background to-primary/5 p-6 text-center shadow-md sm:p-10">
-          <div class="mx-auto max-w-xl space-y-4">
-            <h2 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Sẵn sàng kiểm tra độ phù hợp của CV?
+      <section class="py-6 md:py-10">
+        <div class="rounded-xl border border-border bg-card p-6 text-center sm:p-10">
+          <div class="mx-auto max-w-xl space-y-3">
+            <span class="font-mono text-xs text-muted-foreground">[GET STARTED]</span>
+            <h2 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              Bắt đầu đối chiếu CV của bạn
             </h2>
-            <p class="text-sm text-muted-foreground">
-              Đăng nhập bằng tài khoản Google để tải CV lên, khám phá các việc làm phù hợp và nhận lộ trình học hoàn toàn miễn phí.
+            <p class="text-xs text-muted-foreground sm:text-sm">
+              Đăng nhập tài khoản Google để tải lên CV, nhận điểm so khớp với hàng trăm việc làm freelance và lộ trình học tập.
             </p>
-            <div class="pt-2">
-              <Button href="/api/auth/login" size="lg" class="gap-2 shadow-sm">
-                <svg class="size-4 shrink-0" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+            <div class="pt-3">
+              <Button href="/api/auth/login" size="lg" class="h-10 gap-2 px-6 text-xs font-semibold">
+                <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" />
                 </svg>
-                <span>Bắt đầu ngay với Google</span>
+                <span>Đăng nhập với Google</span>
               </Button>
             </div>
           </div>
-        </Card>
+        </div>
       </section>
     )
   }

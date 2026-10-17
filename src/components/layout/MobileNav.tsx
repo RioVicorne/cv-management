@@ -64,11 +64,14 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
         <SheetContent side="right" className="flex w-72 flex-col justify-between p-0">
           <div>
             <SheetHeader className="border-b p-4 text-left">
-              <SheetTitle className="text-base font-bold">
-                CV<span className="text-primary">-Match</span>
+              <SheetTitle className="flex items-center gap-2 text-sm font-bold tracking-tight">
+                <span className="flex size-5.5 items-center justify-center rounded bg-foreground text-background font-mono text-[11px] font-bold">
+                  CV
+                </span>
+                <span>MATCH</span>
               </SheetTitle>
               <SheetDescription className="text-xs text-muted-foreground">
-                AI Matching CV & Việc làm freelance
+                Hệ thống đối chiếu CV & Việc làm freelance
               </SheetDescription>
             </SheetHeader>
 
@@ -81,7 +84,7 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
                     className={cn(
                       'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
                       isActive(currentPath, item.href)
-                        ? 'bg-primary/10 text-primary font-semibold'
+                        ? 'bg-foreground text-background font-semibold'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     )}
                   >

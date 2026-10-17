@@ -192,10 +192,10 @@ export default function UploadIsland() {
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
                   className={cn(
-                    'flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all sm:p-12',
+                    'flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center transition-colors sm:p-12',
                     isDragging
-                      ? 'border-primary bg-primary/10 scale-[0.99]'
-                      : 'border-border/80 bg-muted/20 hover:border-primary/50 hover:bg-muted/40'
+                      ? 'border-foreground bg-muted/50'
+                      : 'border-border bg-card hover:border-foreground/60 hover:bg-muted/20'
                   )}
                 >
                   <input
@@ -205,27 +205,27 @@ export default function UploadIsland() {
                     onChange={handleFileChange}
                     className="hidden"
                   />
-                  <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-xs">
-                    <FileUpIcon className="size-7" />
+                  <div className="flex size-12 items-center justify-center rounded-md bg-foreground text-background shadow-none">
+                    <FileUpIcon className="size-6" />
                   </div>
-                  <h3 className="mt-4 text-base font-semibold text-foreground">
+                  <h3 className="mt-4 text-sm font-semibold text-foreground sm:text-base">
                     Nhấp để chọn hoặc kéo thả file CV vào đây
                   </h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground font-mono">
                     Hỗ trợ file PDF, DOCX, TXT hoặc MD (Tối đa 10MB)
                   </p>
                 </div>
               ) : (
-                <div className="flex items-center justify-between rounded-xl border border-primary/40 bg-primary/5 p-4">
+                <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                      <FileTextIcon className="size-5" />
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
+                      <FileTextIcon className="size-4.5" />
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-foreground">
                         {selectedFile.name}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="font-mono text-xs text-muted-foreground">
                         {(selectedFile.size / 1024).toFixed(1)} KB
                       </p>
                     </div>
@@ -354,27 +354,27 @@ export default function UploadIsland() {
             </Field>
 
             {/* Summary Chips of Extracted Entities */}
-            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border/70 bg-muted/30 p-3.5 text-xs sm:grid-cols-4">
-              <div className="flex items-center gap-2">
-                <BriefcaseIcon className="size-4 text-primary" />
+            <div class="grid grid-cols-2 gap-2.5 rounded-lg border border-border bg-muted/20 p-3 text-xs sm:grid-cols-4 font-mono">
+              <div class="flex items-center gap-2">
+                <BriefcaseIcon className="size-3.5 text-muted-foreground" />
                 <span>
                   <strong className="text-foreground">{editable.experiences.length}</strong> kinh nghiệm
                 </span>
               </div>
-              <div className="flex items-center gap-2">
-                <GraduationCapIcon className="size-4 text-indigo-500" />
+              <div class="flex items-center gap-2">
+                <GraduationCapIcon className="size-3.5 text-muted-foreground" />
                 <span>
                   <strong className="text-foreground">{editable.education.length}</strong> học vấn
                 </span>
               </div>
-              <div className="flex items-center gap-2">
-                <FolderGit2Icon className="size-4 text-emerald-500" />
+              <div class="flex items-center gap-2">
+                <FolderGit2Icon className="size-3.5 text-muted-foreground" />
                 <span>
                   <strong className="text-foreground">{editable.projects.length}</strong> dự án
                 </span>
               </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2Icon className="size-4 text-amber-500" />
+              <div class="flex items-center gap-2">
+                <CheckCircle2Icon className="size-3.5 text-muted-foreground" />
                 <span>
                   <strong className="text-foreground">{editable.certifications.length}</strong> chứng chỉ
                 </span>

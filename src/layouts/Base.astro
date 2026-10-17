@@ -56,19 +56,16 @@ const isActive = (href: string): boolean =>
   </head>
   <body class="flex min-h-svh flex-col bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary">
     <!-- Header -->
-    <header class="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
-      <div class="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header class="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur-md">
+      <div class="mx-auto flex h-13 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <!-- Logo & Navigation -->
         <div class="flex items-center gap-6 md:gap-8">
-          <a href="/" class="group flex items-center gap-2 font-bold tracking-tight text-foreground transition-opacity hover:opacity-90">
-            <span class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs shadow-primary/30 transition-transform group-hover:scale-105">
-              <SparklesIcon className="size-4" />
+          <a href="/" class="group flex items-center gap-2 text-foreground transition-opacity hover:opacity-80">
+            <span class="flex size-6.5 items-center justify-center rounded-md bg-foreground text-background font-mono text-xs font-bold tracking-tighter shadow-2xs">
+              CV
             </span>
-            <span class="text-base tracking-tight sm:text-lg">
-              CV<span class="text-primary">-Match</span>
-            </span>
-            <span class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-              AI
+            <span class="font-bold tracking-tight text-sm sm:text-base">
+              MATCH
             </span>
           </a>
 
@@ -79,13 +76,13 @@ const isActive = (href: string): boolean =>
                   href={item.href}
                   aria-current={isActive(item.href) ? 'page' : undefined}
                   class={cn(
-                    'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                    'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
                     isActive(item.href)
-                      ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
-                      : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                      ? 'bg-foreground text-background font-semibold'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                   )}
                 >
-                  <item.icon className="size-3.5 opacity-70" />
+                  <item.icon className="size-3.5" />
                   {item.label}
                 </a>
               ))
@@ -94,7 +91,7 @@ const isActive = (href: string): boolean =>
         </div>
 
         <!-- Desktop Right Actions -->
-        <div class="hidden items-center gap-2.5 md:flex">
+        <div class="hidden items-center gap-2 md:flex">
           <ThemeToggle client:load />
 
           {
@@ -108,15 +105,12 @@ const isActive = (href: string): boolean =>
               </div>
             ) : (
               <div class="flex items-center gap-2">
-                <Button size="sm" variant="outline" href="/jobs" class="h-8 text-xs">
-                  <span>Khám phá việc làm</span>
+                <Button size="sm" variant="ghost" href="/jobs" class="h-8 text-xs font-medium">
+                  <span>Xem việc làm</span>
                 </Button>
-                <Button size="sm" href="/api/auth/login" class="h-8 gap-2 text-xs shadow-xs">
-                  <svg class="size-3.5" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                <Button size="sm" href="/api/auth/login" class="h-8 gap-1.5 text-xs font-medium">
+                  <svg class="size-3.5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" />
                   </svg>
                   <span>Đăng nhập Google</span>
                 </Button>
@@ -135,38 +129,37 @@ const isActive = (href: string): boolean =>
     </header>
 
     <!-- Main Content -->
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 md:py-10">
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 md:py-8">
       <slot />
     </main>
 
     <!-- Footer -->
-    <footer class="mt-auto border-t border-border/60 bg-muted/20 py-8">
+    <footer class="mt-auto border-t border-border bg-card/50 py-6">
       <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
         <div class="flex flex-col gap-1">
           <div class="flex items-center justify-center gap-2 sm:justify-start">
-            <span class="flex size-5 items-center justify-center rounded bg-primary text-primary-foreground text-xs font-bold">
-              ✓
+            <span class="flex size-4 items-center justify-center rounded bg-foreground text-background text-[10px] font-mono font-bold">
+              CV
             </span>
-            <span class="text-sm font-semibold tracking-tight">CV-Match</span>
+            <span class="text-xs font-bold tracking-tight text-foreground">CV-MATCH</span>
             <span class="text-xs text-muted-foreground">— Đối chiếu CV với việc làm freelance</span>
           </div>
-          <p class="text-xs text-muted-foreground">
-            Chạy trên Cloudflare Workers (SSR) · SQLite D1 · Object Storage R2 · Gemini / Groq LLM
+          <p class="font-mono text-[11px] text-muted-foreground">
+            Cloudflare Workers SSR · SQLite D1 · R2 Storage · Multi-tier LLM Engine
           </p>
         </div>
 
-        <div class="flex items-center gap-4 text-xs text-muted-foreground">
+        <div class="flex items-center gap-3 font-mono text-xs text-muted-foreground">
           <div class="flex items-center gap-1.5">
-            <span class="relative flex size-2">
-              <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-              <span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
-            </span>
-            <span>Hệ thống hoạt động</span>
+            <span class="inline-block size-1.5 rounded-full bg-foreground"></span>
+            <span>Hệ thống trực tuyến</span>
           </div>
           <span>·</span>
           <a href="/jobs" class="hover:text-foreground hover:underline">Việc làm</a>
           <span>·</span>
           <a href="/dashboard" class="hover:text-foreground hover:underline">Dashboard</a>
+          <span>·</span>
+          <a href="/profiles" class="hover:text-foreground hover:underline">CV của tôi</a>
         </div>
       </div>
     </footer>

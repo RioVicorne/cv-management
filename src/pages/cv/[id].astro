@@ -60,7 +60,7 @@ const languageLine = cv.languages
 
 <Base title={`${cv.contact.fullName} — CV tối ưu theo vị trí — CV-Match`}>
   <!-- Thanh công cụ: chỉ hiển thị trên màn hình, ẩn khi in -->
-  <div class="no-print mb-6 flex flex-col justify-between gap-4 rounded-xl border border-border/80 bg-card p-4 shadow-xs sm:flex-row sm:items-center">
+  <div class="no-print mb-6 flex flex-col justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-none sm:flex-row sm:items-center">
     <div class="flex flex-wrap items-center gap-2.5">
       <Button variant="outline" size="sm" href="/dashboard" class="gap-1.5 text-xs">
         <ArrowLeftIcon className="size-3.5" />
@@ -68,7 +68,7 @@ const languageLine = cv.languages
       </Button>
 
       {row.job_title && (
-        <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <div class="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
           <span>Vị trí:</span>
           <span class="font-semibold text-foreground">{row.job_title}</span>
         </div>
@@ -76,10 +76,10 @@ const languageLine = cv.languages
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
-      <span class="text-[11px] text-muted-foreground">
+      <span class="font-mono text-[11px] text-muted-foreground">
         Tạo: {row.created_at} · LLM: {provider ?? 'Chuẩn hóa'}
       </span>
-      <Button id="print-btn" type="button" size="sm" class="gap-2 shadow-xs">
+      <Button id="print-btn" type="button" size="sm" class="gap-2 font-semibold shadow-none">
         <PrinterIcon className="size-4" />
         <span>In / Xuất PDF (A4)</span>
       </Button>

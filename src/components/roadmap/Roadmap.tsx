@@ -119,15 +119,15 @@ export default function Roadmap({ matchId }: { matchId: string }) {
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <RouteIcon className="size-4" />
+          <span className="flex size-6 items-center justify-center rounded-md bg-foreground text-background font-mono text-xs font-bold">
+            <RouteIcon className="size-3.5" />
           </span>
           <div>
-            <h3 className="text-base font-bold text-foreground">
-              Lộ trình học bù kỹ năng còn thiếu
+            <h3 className="text-sm font-bold text-foreground">
+              Lộ trình học bù kỹ năng
             </h3>
-            <p className="text-xs text-muted-foreground">
-              AI phân tích thứ tự ưu tiên học và tài nguyên gợi ý
+            <p className="font-mono text-[11px] text-muted-foreground">
+              Thứ tự ưu tiên học và tài nguyên gợi ý từ AI
             </p>
           </div>
         </div>
@@ -138,7 +138,7 @@ export default function Roadmap({ matchId }: { matchId: string }) {
             size="sm"
             onClick={generate}
             disabled={phase === 'generating'}
-            className="gap-2 shadow-xs"
+            className="gap-2 font-semibold shadow-none"
           >
             {phase === 'generating' ? (
               <>
@@ -146,23 +146,20 @@ export default function Roadmap({ matchId }: { matchId: string }) {
                 <span>Đang phân tích lộ trình…</span>
               </>
             ) : (
-              <>
-                <SparklesIcon className="size-3.5" />
-                <span>Tạo lộ trình học với AI</span>
-              </>
+              <span>Tạo lộ trình học với AI</span>
             )}
           </Button>
         )}
       </div>
 
       {phase === 'generating' && (
-        <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs text-muted-foreground">
-          <p className="flex items-center gap-2 text-foreground font-medium">
-            <SparklesIcon className="size-4 text-primary animate-pulse" />
+        <div className="rounded-lg border border-border bg-muted/30 p-3.5 text-xs text-muted-foreground font-mono">
+          <p className="flex items-center gap-2 font-semibold text-foreground">
+            <Spinner className="size-3.5" />
             Đang phân tích khoảng trống kỹ năng và tổng hợp tài nguyên học…
           </p>
-          <p className="mt-1">
-            Quá trình này mất khoảng 20–40 giây tùy tốc độ phản hồi của AI model.
+          <p className="mt-1 text-[11px]">
+            Quá trình này mất khoảng 15–30 giây tùy tốc độ phản hồi của AI model.
           </p>
         </div>
       )}
@@ -176,50 +173,49 @@ export default function Roadmap({ matchId }: { matchId: string }) {
 
       {roadmap && (
         roadmap.steps.length === 0 ? (
-          <Alert className="border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-            <CircleCheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" />
-            <AlertTitle className="text-emerald-800 dark:text-emerald-300">
+          <Alert className="border-border bg-muted/20">
+            <CircleCheckIcon className="size-4" />
+            <AlertTitle className="text-foreground font-semibold">
               Bạn đã đáp ứng đủ kỹ năng yêu cầu!
             </AlertTitle>
-            <AlertDescription className="text-xs text-emerald-700 dark:text-emerald-400">
+            <AlertDescription className="text-xs text-muted-foreground">
               {roadmap.summary || 'Hồ sơ của bạn phù hợp tuyệt vời với vị trí này mà không có khoảng trống kỹ năng đáng kể.'}
             </AlertDescription>
           </Alert>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3.5">
             {roadmap.summary && (
-              <p className="rounded-lg bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-                💡 <strong className="text-foreground">Tổng quan: </strong>
-                {roadmap.summary}
+              <p className="rounded-md border border-border bg-muted/20 p-3 font-mono text-xs leading-relaxed text-muted-foreground">
+                [Tổng quan] {roadmap.summary}
               </p>
             )}
 
             {/* Progress Tracker */}
-            <div className="rounded-xl border border-border/60 bg-card p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs">
+            <div className="rounded-lg border border-border bg-card p-3 space-y-2">
+              <div className="flex items-center justify-between font-mono text-xs">
                 <span className="font-semibold text-foreground">
-                  Tiến độ hoàn thành: {done.size}/{total} bước ({percent}%)
+                  Tiến độ: {done.size}/{total} bước ({percent}%)
                 </span>
                 <span className="flex items-center gap-1 text-muted-foreground">
                   <ClockIcon className="size-3" />
-                  Tổng ước tính: ~{roadmap.totalHours} giờ
+                  ~{roadmap.totalHours} giờ
                 </span>
               </div>
-              <Progress value={percent} className="h-2" aria-label={`Tiến độ lộ trình ${percent}%`} />
+              <Progress value={percent} className="h-1.5" aria-label={`Tiến độ lộ trình ${percent}%`} />
             </div>
 
             {/* Steps List */}
-            <ol className="flex flex-col gap-2.5">
+            <ol className="flex flex-col gap-2">
               {roadmap.steps.map((step) => {
                 const isCompleted = done.has(step.order);
                 return (
                   <li
                     key={step.order}
                     className={cn(
-                      'flex items-start gap-3 rounded-xl border p-3.5 transition-all duration-150',
+                      'flex items-start gap-3 rounded-lg border p-3 transition-colors',
                       isCompleted
-                        ? 'border-emerald-500/30 bg-emerald-50/30 dark:bg-emerald-950/20'
-                        : 'border-border/70 bg-card hover:border-primary/40'
+                        ? 'border-border bg-muted/30 text-muted-foreground'
+                        : 'border-border bg-card hover:border-foreground/40'
                     )}
                   >
                     <Checkbox

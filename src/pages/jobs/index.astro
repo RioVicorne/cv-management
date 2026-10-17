@@ -128,7 +128,12 @@ const jobs = (results ?? []).map((r) => {
     sourceLabel: SOURCE_LABELS[r.source] ?? r.source,
     title: r.title,
     company: r.company,
-    excerpt: r.description.replace(/\s+/g, ' ').slice(0, 180),
+    excerpt: r.description
+      .replace(/^description\s*[:\s\-]*/i, '')
+      .replace(/^mô tả\s*[:\s\-]*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 180),
     skills,
     skillsHidden: Math.max(0, skills.length - 5),
     budget: formatBudget(r.budget_min, r.budget_max, r.currency),
@@ -199,12 +204,11 @@ const sourceUrl = (value: string): string => {
             <CardTitle class="text-sm">Nguồn tuyển dụng</CardTitle>
           </CardHeader>
           <CardContent class="flex gap-1 overflow-x-auto p-2 pt-1 lg:flex-col lg:overflow-visible">
-            <a href={sourceUrl('')} aria-current={!source ? 'page' : undefined} class:list={['flex shrink-0 items-center justify-between rounded-md px-3 py-2 text-sm transition-colors', !source ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>
+            <a href={sourceUrl('')} aria-current={!source ? 'page' : undefined} class:list={['flex shrink-0 items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors', !source ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>
               Tất cả nguồn
-              {!source && <span class="font-mono text-xs tabular-nums">{formatNumber(total)}</span>}
             </a>
             {JOB_SOURCES.map((s) => (
-              <a href={sourceUrl(s)} aria-current={source === s ? 'page' : undefined} class:list={['flex shrink-0 items-center justify-between rounded-md px-3 py-2 text-sm transition-colors', source === s ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>
+              <a href={sourceUrl(s)} aria-current={source === s ? 'page' : undefined} class:list={['flex shrink-0 items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors', source === s ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>
                 {SOURCE_LABELS[s] ?? s}
                 {source === s && <span aria-hidden="true">✓</span>}
               </a>
@@ -230,7 +234,7 @@ const sourceUrl = (value: string): string => {
       jobs.length === 0 ? (
         <Card class="border-dashed bg-muted/20">
           <CardContent class="py-10">
-            <Empty class="border-0">
+            <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <BriefcaseIcon className="size-6 text-muted-foreground" />
@@ -253,99 +257,101 @@ const sourceUrl = (value: string): string => {
           </CardContent>
         </Card>
       ) : (
-        <ul class="grid gap-3">
+        <ul class="grid gap-3.5">
           {jobs.map((job) => (
             <li class="group">
-              <Card class="border-border/70 shadow-none transition-[border-color,background-color] duration-200 group-hover:border-primary/40 group-hover:bg-muted/20">
-                <CardContent class="p-5 sm:p-6">
-                  <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-7">
-                    <!-- Left: Title, Badges, Excerpt, Skills -->
-                    <div class="flex min-w-0 flex-1 flex-col gap-2.5">
-                      <div class="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline">
-                          {job.sourceLabel}
+              <Card class="rounded-2xl border border-border/80 bg-card p-5 transition-all duration-200 hover:border-foreground/30 hover:shadow-sm sm:p-6">
+                <div class="flex flex-col gap-3">
+                  <!-- Top Row: Source, Remote, Location (Left) & Budget, Date (Right) -->
+                  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" class="text-xs font-medium bg-muted/30">
+                        {job.sourceLabel}
+                      </Badge>
+                      {job.remote && (
+                        <Badge variant="outline" class="gap-1 text-xs font-normal border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5">
+                          <WifiIcon className="size-3" />
+                          Remote
                         </Badge>
-                        {job.remote && (
-                          <Badge variant="outline" class="text-[11px]">
-                            <WifiIcon />
-                            Remote
-                          </Badge>
-                        )}
-                        {job.location && (
-                          <span class="flex items-center gap-1 text-xs text-muted-foreground">
-                            <MapPinIcon className="size-3.5" />
-                            {job.location}
-                          </span>
-                        )}
-                      </div>
-
-                      <div>
-                        <h3 class="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
-                          <a
-                            href={`/jobs/${job.id}`}
-                            class="rounded-sm transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            {job.title}
-                          </a>
-                        </h3>
-                        {job.company && (
-                          <p class="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Building2Icon className="size-3.5" />
-                            <span>{job.company}</span>
-                          </p>
-                        )}
-                      </div>
-
-                      <p class="line-clamp-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-                        {job.excerpt}{job.excerpt.length >= 180 ? '…' : ''}
-                      </p>
-
-                      {job.skills.length > 0 && (
-                        <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                          {job.skills.slice(0, 5).map((skill) => (
-                          <Badge variant="secondary" class="rounded-md px-2 py-1 text-[11px] font-medium">
-                              {skill}
-                            </Badge>
-                          ))}
-                          {job.skillsHidden > 0 && (
-                            <span class="text-[11px] text-muted-foreground">
-                              +{job.skillsHidden} kỹ năng khác
-                            </span>
-                          )}
-                        </div>
+                      )}
+                      {job.location && (
+                        <span class="flex items-center gap-1 text-xs text-muted-foreground">
+                          <MapPinIcon className="size-3.5 text-muted-foreground/70" />
+                          {job.location}
+                        </span>
                       )}
                     </div>
 
-                    <!-- Right: Budget, Posted, Detail Link -->
-                    <div class="flex shrink-0 items-center justify-between border-t border-border/60 pt-3 text-sm sm:min-w-48 sm:flex-col sm:items-end sm:justify-between sm:gap-2 sm:border-l sm:border-t-0 sm:py-1 sm:pl-5 sm:text-right">
-                      <div class="text-left sm:text-right">
-                        {job.budget && (
-                          <p class="flex items-center gap-1.5 font-semibold tabular-nums text-foreground sm:justify-end">
-                        <BanknoteIcon className="size-4 text-muted-foreground" />
-                            <span>{job.budget}</span>
-                          </p>
-                        )}
-                        {!job.budget && <p class="text-sm text-muted-foreground">Mức lương thỏa thuận</p>}
-                        {job.postedAt && (
-                          <p class="flex items-center gap-1 text-xs text-muted-foreground sm:justify-end">
-                            <CalendarDaysIcon className="size-3" />
+                    <div class="flex items-center gap-2.5 text-xs">
+                      {job.budget ? (
+                        <div class="flex items-center gap-1.5 font-semibold tabular-nums text-foreground">
+                          <BanknoteIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>{job.budget}</span>
+                        </div>
+                      ) : (
+                        <span class="text-muted-foreground font-medium">Lương thỏa thuận</span>
+                      )}
+                      {job.postedAt && (
+                        <>
+                          <span class="text-border">·</span>
+                          <span class="flex items-center gap-1 text-muted-foreground">
+                            <CalendarDaysIcon className="size-3 text-muted-foreground/70" />
                             <span>{job.postedAt}</span>
-                          </p>
-                        )}
-                      </div>
-
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        href={`/jobs/${job.id}`}
-                        class="gap-1 text-xs font-semibold transition-all group-hover:gap-2"
-                      >
-                        <span>Chi tiết</span>
-                        <ArrowRightIcon data-icon="inline-end" />
-                      </Button>
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
-                </CardContent>
+
+                  <!-- Middle: Title & Company -->
+                  <div class="space-y-1">
+                    <h3 class="text-base font-bold tracking-tight text-foreground sm:text-lg leading-snug">
+                      <a
+                        href={`/jobs/${job.id}`}
+                        class="transition-colors hover:text-primary focus-visible:outline-none focus-visible:underline"
+                      >
+                        {job.title}
+                      </a>
+                    </h3>
+                    {job.company && (
+                      <p class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        <Building2Icon className="size-3.5 text-muted-foreground/70" />
+                        <span>{job.company}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  <!-- Excerpt -->
+                  <p class="text-sm leading-relaxed text-muted-foreground line-clamp-2">
+                    {job.excerpt}{job.excerpt.length >= 180 ? '…' : ''}
+                  </p>
+
+                  <!-- Bottom Row: Skill Chips & Action Button -->
+                  <div class="flex flex-col gap-3 border-t border-border/50 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      {job.skills.slice(0, 5).map((skill) => (
+                        <span class="inline-flex items-center rounded-md border border-border/50 bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground/80 transition-colors hover:bg-muted">
+                          {skill}
+                        </span>
+                      ))}
+                      {job.skillsHidden > 0 && (
+                        <span class="text-xs text-muted-foreground pl-1">
+                          +{job.skillsHidden} kỹ năng khác
+                        </span>
+                      )}
+                    </div>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      href={`/jobs/${job.id}`}
+                      class="self-end sm:self-auto shrink-0 gap-1.5 text-xs font-medium transition-all group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary shadow-2xs"
+                    >
+                      <span>Chi tiết</span>
+                      <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </Button>
+                  </div>
+                </div>
               </Card>
             </li>
           ))}
@@ -358,7 +364,7 @@ const sourceUrl = (value: string): string => {
       totalPages > 1 && (
         <nav class="flex items-center justify-between gap-3 border-t border-border/70 pt-4" aria-label="Phân trang">
           {page > 1 ? (
-            <Button variant="outline" size="sm" href={pageUrl(page - 1)} class="gap-1 text-xs">
+            <Button variant="outline" size="sm" href={pageUrl(page - 1)} className="gap-1 text-xs">
               <ChevronLeftIcon data-icon="inline-start" />
               Trang trước
             </Button>
@@ -371,7 +377,7 @@ const sourceUrl = (value: string): string => {
           </span>
 
           {page < totalPages ? (
-            <Button variant="outline" size="sm" href={pageUrl(page + 1)} class="gap-1 text-xs">
+            <Button variant="outline" size="sm" href={pageUrl(page + 1)} className="gap-1 text-xs">
               Trang sau
               <ChevronRightIcon data-icon="inline-end" />
             </Button>

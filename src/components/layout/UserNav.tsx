@@ -43,7 +43,7 @@ export default function UserNav({ user }: UserNavProps) {
         <Button variant="ghost" className="relative h-9 gap-2 rounded-full px-2 py-1 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
           <Avatar className="size-7 ring-1 ring-border shadow-2xs">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name ?? user.email} referrerPolicy="no-referrer" />}
-            <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials || 'U'}</AvatarFallback>
+            <AvatarFallback className="bg-muted text-foreground border border-border text-xs font-semibold">{initials || 'U'}</AvatarFallback>
           </Avatar>
           <span className="hidden max-w-28 truncate font-medium sm:inline-block">{firstName}</span>
         </Button>
