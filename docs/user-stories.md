@@ -120,7 +120,7 @@ AC:
 - [ ] Bộ token OKLCH đơn sắc đen/trắng độ tương phản cao, typography Geist, dứt điểm loại bỏ mọi gradient chuyển màu tím/indigo, radial blur, ping animation thừa thãi.
 - [ ] Nút `ThemeToggle` chuyển đổi Dark/Light mode tức thì, lưu `localStorage` và chống giật nhấp nháy trên SSR.
 - [ ] Landing page (`/`) thiết kế theo phong cách technical precision, có bảng mô phỏng Terminal/Inspector luồng đối chiếu và ma trận sàn dữ liệu thời gian thực.
-- [ ] Trang việc làm (`/jobs`) có thanh tìm kiếm, bộ lọc sàn tuyển dụng, hiển thị lương & kỹ năng tối ưu không gian.
+- [ ] Trang việc làm (`/jobs`) có tìm kiếm, lọc nguồn đơn sắc và danh sách tin responsive dạng card bo tròn; lương & kỹ năng dễ quét.
 - [ ] Trang chi tiết việc làm (`/jobs/[id]`) tối ưu bố cục 2 cột trên desktop (`lg:grid-cols-12`): cột trái hiển thị JD đầy đủ, cột phải ghim cố định (sticky sidebar) hiển thị fit score, phân tích kỹ năng, nút tạo CV và checklist lộ trình học `Roadmap.tsx` (lưu tiến độ vào localStorage).
 - [ ] Dashboard (`/dashboard`) hiển thị thẻ hồ sơ mặc định, 4 card chỉ số KPI dạng số mono khổ lớn, bộ lọc linh hoạt và thẻ việc làm phù hợp kèm điểm fit tương phản cao.
 - [ ] Quản lý CV (`/profiles`) tinh gọn, nổi bật trạng thái CV chính; xem và in CV (`/cv/[id]`) giữ nguyên chuẩn in ấn A4.

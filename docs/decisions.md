@@ -177,4 +177,28 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** Giao diện chuyên nghiệp, gọn gàng, tải nhanh, tối ưu mật độ thông tin và loại bỏ hoàn toàn cảm giác "AI Slop", nâng cao hiệu quả làm việc của ứng viên khi tìm và đối chiếu việc làm.
 
+---
+
+## ADR-013 — 2026-10-17 — accepted — Áp dụng phong cách editorial cục bộ cho trang việc làm
+
+**Bối cảnh:** Người dùng muốn trang `/jobs` mang tinh thần của blog tham khảo — nền giấy ấm, serif, nhãn mono, đường kẻ mảnh và điểm nhấn màu đất — nhưng không muốn sao chép cấu trúc blog vì đây là trang tìm việc.
+
+**Quyết định:** Giữ nguyên shell ứng dụng, shadcn/ui, token đơn sắc toàn cục và chức năng tìm kiếm/lọc/phân trang. Chỉ trang `/jobs` dùng nền giấy sáng/tối cục bộ, typography serif cho tiêu đề, nhãn mono, danh sách việc làm có đánh số và điểm nhấn rust tiết chế; không thêm cột điều hướng kiểu blog hay thay đổi các trang khác.
+
+**Phương án đã loại:** Sao chép layout ba cột của blog hoặc thay đổi palette toàn hệ thống.
+
+**Hệ quả:** Trang việc làm có nhận diện editorial riêng mà vẫn giữ cấu trúc và mật độ phù hợp để quét tin; các token shadcn và những trang khác không đổi.
+
+---
+
+## ADR-014 — 2026-10-17 — accepted — Đơn sắc và bo tròn card cho trang việc làm (supersedes một phần ADR-013)
+
+**Bối cảnh:** Người dùng yêu cầu giao diện trang `/jobs` trở về trắng/đen và bo tròn các thành phần dạng card thay cho cạnh vuông.
+
+**Quyết định:** Giữ typography và cấu trúc editorial riêng của `/jobs`, nhưng bỏ nền giấy ngả màu và điểm nhấn rust; dùng nền/chữ trắng đen theo light/dark theme. Hiển thị từng tin trong card bo tròn, có viền nhẹ; ô tìm kiếm, chip lọc, badge kỹ năng và nút cũng dùng góc bo phù hợp.
+
+**Phương án đã loại:** Giữ màu rust/giấy ấm của ADR-013 hoặc dùng card góc vuông.
+
+**Hệ quả:** `/jobs` đồng bộ yêu cầu đơn sắc và card bo tròn; các token toàn cục cùng trang khác không đổi.
+
 
