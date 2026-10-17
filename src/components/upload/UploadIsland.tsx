@@ -400,11 +400,9 @@ export default function UploadIsland() {
             )}
           </Button>
 
-          <Button asChild size="default" className="w-full gap-2 shadow-xs sm:w-auto">
-            <a href="/dashboard">
-              <span>Đến Dashboard matching</span>
-              <ArrowRightIcon className="size-4" />
-            </a>
+          <Button href="/dashboard" size="default" className="w-full gap-2 shadow-xs sm:w-auto">
+            <span>Đến Dashboard matching</span>
+            <ArrowRightIcon className="size-4" />
           </Button>
         </CardFooter>
       </Card>

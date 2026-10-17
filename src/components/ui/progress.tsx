@@ -6,15 +6,17 @@ import { Progress as ProgressPrimitive } from "radix-ui"
 
 function Progress({
   className,
+  class: rawClass,
   value,
   ...props
-}: React.ComponentProps<typeof ProgressPrimitive.Root>) {
+}: React.ComponentProps<typeof ProgressPrimitive.Root> & { class?: string }) {
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
       className={cn(
         "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
-        className
+        className,
+        rawClass
       )}
       {...props}
     >

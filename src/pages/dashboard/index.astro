@@ -138,11 +138,9 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
       </div>
 
       <div class="flex items-center gap-2">
-        <Button variant="outline" size="sm" asChild>
-          <a href="/profiles">
-            <UserRoundIcon className="size-4" />
-            Quản lý CV
-          </a>
+        <Button variant="outline" size="sm" href="/profiles" class="gap-1.5 text-xs">
+          <UserRoundIcon className="size-4" />
+          <span>Quản lý CV</span>
         </Button>
       </div>
     </div>
@@ -208,11 +206,9 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button asChild class="gap-2 shadow-xs">
-                  <a href="/upload">
-                    <SparklesIcon className="size-4" />
-                    Tải CV lên ngay
-                  </a>
+                <Button href="/upload" class="gap-2 shadow-xs">
+                  <SparklesIcon className="size-4" />
+                  <span>Tải CV lên ngay</span>
                 </Button>
               </EmptyContent>
             </Empty>
@@ -307,10 +303,8 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
               </Button>
 
               {hasFilters && (
-                <Button variant="ghost" size="xs" asChild class="h-8 px-2 text-muted-foreground hover:text-foreground">
-                  <a href="/dashboard" title="Xóa bộ lọc">
-                    <RotateCcwIcon className="size-3" />
-                  </a>
+                <Button variant="ghost" size="xs" href="/dashboard" class="h-8 px-2 text-muted-foreground hover:text-foreground" title="Xóa bộ lọc">
+                  <RotateCcwIcon className="size-3" />
                 </Button>
               )}
             </form>
@@ -341,15 +335,13 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                 </EmptyHeader>
                 <EmptyContent>
                   {hasFilters ? (
-                    <Button variant="outline" size="sm" asChild>
-                      <a href="/dashboard">Xem tất cả kết quả</a>
+                    <Button variant="outline" size="sm" href="/dashboard">
+                      <span>Xem tất cả kết quả</span>
                     </Button>
                   ) : !activeProfile ? (
-                    <Button asChild size="sm" class="gap-2">
-                      <a href="/upload">
-                        <SparklesIcon className="size-4" />
-                        Tải CV lên
-                      </a>
+                    <Button href="/upload" size="sm" class="gap-2">
+                      <SparklesIcon className="size-4" />
+                      <span>Tải CV lên</span>
                     </Button>
                   ) : null}
                 </EmptyContent>
@@ -473,11 +465,9 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                             <span>Tạo CV tối ưu cho vị trí này</span>
                           </Button>
 
-                          <Button variant="ghost" size="sm" asChild class="gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-                            <a href={`/jobs/${m.jobId}`}>
-                              <span>Chi tiết & Lộ trình học</span>
-                              <ArrowRightIcon className="size-3" />
-                            </a>
+                          <Button variant="ghost" size="sm" href={`/jobs/${m.jobId}`} class="gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+                            <span>Chi tiết & Lộ trình học</span>
+                            <ArrowRightIcon className="size-3" />
                           </Button>
                         </div>
                       </div>

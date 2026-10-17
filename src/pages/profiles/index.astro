@@ -59,11 +59,9 @@ const profiles = results.map((r) => {
         </p>
       </div>
 
-      <Button asChild class="gap-2 shadow-xs">
-        <a href="/upload">
-          <UploadIcon className="size-4" />
-          <span>Tải CV mới</span>
-        </a>
+      <Button href="/upload" class="gap-2 shadow-xs">
+        <UploadIcon className="size-4" />
+        <span>Tải CV mới</span>
       </Button>
     </div>
 
@@ -83,11 +81,9 @@ const profiles = results.map((r) => {
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button asChild class="gap-2 shadow-xs">
-                  <a href="/upload">
-                    <SparklesIcon className="size-4" />
-                    <span>Tải CV lên ngay</span>
-                  </a>
+                <Button href="/upload" class="gap-2 shadow-xs">
+                  <SparklesIcon className="size-4" />
+                  <span>Tải CV lên ngay</span>
                 </Button>
               </EmptyContent>
             </Empty>

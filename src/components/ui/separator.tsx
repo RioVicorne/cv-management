@@ -6,10 +6,11 @@ import { Separator as SeparatorPrimitive } from "radix-ui"
 
 function Separator({
   className,
+  class: rawClass,
   orientation = "horizontal",
   decorative = true,
   ...props
-}: React.ComponentProps<typeof SeparatorPrimitive.Root>) {
+}: React.ComponentProps<typeof SeparatorPrimitive.Root> & { class?: string }) {
   return (
     <SeparatorPrimitive.Root
       data-slot="separator"
@@ -17,7 +18,8 @@ function Separator({
       orientation={orientation}
       className={cn(
         "shrink-0 bg-border data-horizontal:h-px data-horizontal:w-full data-vertical:w-px data-vertical:self-stretch",
-        className
+        className,
+        rawClass
       )}
       {...props}
     />

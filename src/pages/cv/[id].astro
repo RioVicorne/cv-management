@@ -62,11 +62,9 @@ const languageLine = cv.languages
   <!-- Thanh công cụ: chỉ hiển thị trên màn hình, ẩn khi in -->
   <div class="no-print mb-6 flex flex-col justify-between gap-4 rounded-xl border border-border/80 bg-card p-4 shadow-xs sm:flex-row sm:items-center">
     <div class="flex flex-wrap items-center gap-2.5">
-      <Button variant="outline" size="sm" asChild class="gap-1.5 text-xs">
-        <a href="/dashboard">
-          <ArrowLeftIcon className="size-3.5" />
-          <span>Dashboard</span>
-        </a>
+      <Button variant="outline" size="sm" href="/dashboard" class="gap-1.5 text-xs">
+        <ArrowLeftIcon className="size-3.5" />
+        <span>Dashboard</span>
       </Button>
 
       {row.job_title && (

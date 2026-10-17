@@ -196,11 +196,9 @@ function scoreLabel(score: number): string {
             )}
           </div>
 
-          <Button variant="outline" size="xs" asChild class="gap-1 text-xs">
-            <a href={job.url} target="_blank" rel="noopener noreferrer">
-              <span>Xem tin gốc trên {sourceLabel}</span>
-              <ExternalLinkIcon className="size-3" />
-            </a>
+          <Button variant="outline" size="xs" href={job.url} target="_blank" rel="noopener noreferrer" class="gap-1 text-xs">
+            <span>Xem tin gốc trên {sourceLabel}</span>
+            <ExternalLinkIcon className="size-3" />
           </Button>
         </div>
 
@@ -267,11 +265,9 @@ function scoreLabel(score: number): string {
                 Đăng nhập để AI đối chiếu trực tiếp hồ sơ của bạn: chấm điểm fit 0–100, chỉ ra kỹ năng thiếu và lập lộ trình học.
               </p>
             </div>
-            <Button asChild size="default" class="shrink-0 gap-2 shadow-xs">
-              <a href={`/api/auth/login?redirect=${encodeURIComponent(`/jobs/${job.id}`)}`}>
-                <LogInIcon className="size-4" />
-                <span>Đăng nhập Google</span>
-              </a>
+            <Button href={`/api/auth/login?redirect=${encodeURIComponent(`/jobs/${job.id}`)}`} size="default" class="shrink-0 gap-2 shadow-xs">
+              <LogInIcon className="size-4" />
+              <span>Đăng nhập Google</span>
             </Button>
           </div>
         </Card>

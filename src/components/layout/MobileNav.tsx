@@ -121,11 +121,9 @@ export default function MobileNav({ user, currentPath }: MobileNavProps) {
               </div>
             ) : (
               <SheetClose asChild>
-                <Button asChild size="sm" className="w-full">
-                  <a href="/api/auth/login" className="flex items-center justify-center gap-2">
-                    <LogInIcon className="size-3.5" />
-                    Đăng nhập Google
-                  </a>
+                <Button href="/api/auth/login" size="sm" className="w-full gap-2">
+                  <LogInIcon className="size-3.5" />
+                  Đăng nhập Google
                 </Button>
               </SheetClose>
             )}
