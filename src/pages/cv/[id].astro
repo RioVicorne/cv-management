@@ -1,0 +1,351 @@
+---
+// Preview CV đã tối ưu (FDD 5.2, US-10/US-11) — trang PRIVATE (middleware chặn /cv/*).
+// Owner check qua profiles.user_id — không thấy → 404. Render A4 chuẩn in:
+// export PDF là client-side window.print() theo ADR-005 (không render server-side).
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { tailoredCvSchema, type TailoredCV } from '@/lib/schemas/tailored';
+
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+const cvId = Astro.params.id!;
+
+const row = await env.DB.prepare(
+  `SELECT t.content_json, t.created_at, j.title AS job_title
+   FROM tailored_cvs t
+   JOIN profiles p ON p.id = t.profile_id
+   LEFT JOIN jobs j ON j.id = t.job_id
+   WHERE t.id = ? AND p.user_id = ?`
+)
+  .bind(cvId, user.id)
+  .first<{ content_json: string; created_at: string; job_title: string | null }>();
+
+// Không thấy hoặc không thuộc user → 404 (không lộ sự tồn tại của CV người khác)
+if (!row) return new Response('Không tìm thấy CV tailored', { status: 404 });
+
+// content_json do /api/tailor ghi: envelope { cv, provider }.
+// Fallback: bare TailoredCV (tương thích dữ liệu cũ nếu có).
+function unwrapContent(json: string): { cv: TailoredCV | null; provider: string | null } {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (parsed && typeof parsed === 'object' && 'cv' in parsed) {
+      const envelope = parsed as { cv?: unknown; provider?: unknown };
+      const result = tailoredCvSchema.safeParse(envelope.cv);
+      return {
+        cv: result.success ? result.data : null,
+        provider: typeof envelope.provider === 'string' ? envelope.provider : null,
+      };
+    }
+    const result = tailoredCvSchema.safeParse(parsed);
+    return { cv: result.success ? result.data : null, provider: null };
+  } catch {
+    return { cv: null, provider: null };
+  }
+}
+
+const { cv, provider } = unwrapContent(row.content_json);
+if (!cv) return new Response('Dữ liệu CV không hợp lệ', { status: 404 });
+
+// Dòng liên hệ: email/phone/location/website cách nhau bởi •
+const contactParts = [cv.contact.email, cv.contact.phone, cv.contact.location, cv.contact.website].filter(
+  (part): part is string => Boolean(part)
+);
+
+const languageLine = cv.languages
+  .map((l) => [l.name, l.level].filter((p): p is string => Boolean(p)).join(' — '))
+  .join(' · ');
+---
+
+<Base title={`${cv.contact.fullName} — CV đã tối ưu — CV-Match`}>
+  <!-- Thanh công cụ: chỉ hiển thị trên màn hình, ẩn khi in -->
+  <div class="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-3">
+      <a
+        href="/dashboard"
+        class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+      >
+        ← Dashboard
+      </a>
+      {row.job_title && (
+        <span class="text-sm text-slate-600">
+          Dành cho vị trí: <span class="font-semibold text-slate-900">{row.job_title}</span>
+        </span>
+      )}
+    </div>
+    <div class="flex flex-wrap items-center gap-4">
+      <span class="text-xs text-slate-500">
+        Tạo {row.created_at} UTC · LLM: {provider ?? 'không rõ'}
+      </span>
+      <button
+        id="print-btn"
+        type="button"
+        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+      >
+        In / Lưu PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- Trang A4: 210mm × 297mm, padding 18mm, nền trắng chữ đen -->
+  <div class="cv-page">
+    <div class="cv-head">
+      <h1 class="cv-name">{cv.contact.fullName}</h1>
+      {cv.headline && <p class="cv-headline">{cv.headline}</p>}
+      {contactParts.length > 0 && <p class="cv-contact">{contactParts.join(' • ')}</p>}
+    </div>
+
+    {cv.summary && (
+      <section class="cv-section">
+        <h2 class="cv-section-title">Tóm tắt</h2>
+        <p class="cv-desc">{cv.summary}</p>
+      </section>
+    )}
+
+    {cv.coreSkills.length > 0 && (
+      <section class="cv-section">
+        <h2 class="cv-section-title">Kỹ năng chính</h2>
+        <div class="cv-skills">
+          {cv.coreSkills.map((skill) => <span class="cv-chip">{skill}</span>)}
+        </div>
+      </section>
+    )}
+
+    {cv.experiences.length > 0 && (
+      <section class="cv-section">
+        <h2 class="cv-section-title">Kinh nghiệm</h2>
+        {cv.experiences.map((exp) => {
+          const meta = [exp.title, exp.period].filter((p): p is string => Boolean(p)).join(' — ');
+          return (
+            <div class="cv-item">
+              <p class="cv-item-line">
+                {exp.company && <span class="cv-strong">{exp.company}</span>}
+                {meta && (
+                  <span class="cv-item-sub">{exp.company ? ` — ${meta}` : meta}</span>
+                )}
+              </p>
+              {exp.highlights.length > 0 && (
+                <ul class="cv-bullets">
+                  {exp.highlights.map((h) => <li>{h}</li>)}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </section>
+    )}
+
+    {cv.education.length > 0 && (
+      <section class="cv-section">
+        <h2 class="cv-section-title">Học vấn</h2>
+        {cv.education.map((edu) => (
+          <div class="cv-item">
+            <p class="cv-item-line">
+              <span class="cv-strong">{edu.school}</span>
+              {edu.degree && <span class="cv-item-sub"> — {edu.degree}</span>}
+              {edu.period && <span class="cv-item-sub"> — {edu.period}</span>}
+            </p>
+          </div>
+        ))}
+      </section>
+    )}
+
+    {cv.projects.length > 0 && (
+      <section class="cv-section">
+        <h2 class="cv-section-title">Dự án</h2>
+        {cv.projects.map((proj) => (
+          <div class="cv-item">
+            <p class="cv-item-line">
+              <span class="cv-strong">{proj.name}</span>
+            </p>
+            {proj.description && <p class="cv-desc">{proj.description}</p>}
+            {proj.tech.length > 0 && <p class="cv-tech">Công nghệ: {proj.tech.join(', ')}</p>}
+          </div>
+        ))}
+      </section>
+    )}
+
+    {cv.certifications.length > 0 && (
+      <section class="cv-section">
+        <h2 class="cv-section-title">Chứng chỉ</h2>
+        {cv.certifications.map((cert) => (
+          <div class="cv-item">
+            <p class="cv-item-line">
+              <span class="cv-strong">{cert.name}</span>
+              {cert.issuer && <span class="cv-item-sub"> — {cert.issuer}</span>}
+              {cert.year && <span class="cv-item-sub"> — {cert.year}</span>}
+            </p>
+          </div>
+        ))}
+      </section>
+    )}
+
+    {cv.languages.length > 0 && (
+      <section class="cv-section">
+        <h2 class="cv-section-title">Ngôn ngữ</h2>
+        <p class="cv-desc">{languageLine}</p>
+      </section>
+    )}
+
+    {cv.gapNote && (
+      <section class="cv-gapnote">
+        <p class="cv-gapnote-title">Ghi chú phát triển</p>
+        <p class="m-0">{cv.gapNote}</p>
+      </section>
+    )}
+  </div>
+
+  <style is:inline>
+    /* ===== Trang A4 chuẩn in (US-10/US-11): nền trắng, chữ đen, font hỗ trợ tiếng Việt ===== */
+    .cv-page {
+      box-sizing: border-box;
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: 18mm;
+      background: #ffffff;
+      color: #111111;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+        'Noto Sans', 'Noto Sans Vietnamese', sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.5;
+      box-shadow: 0 2px 16px rgb(0 0 0 / 0.12);
+      overflow-wrap: break-word;
+    }
+    .cv-head {
+      text-align: center;
+      padding-bottom: 5mm;
+      border-bottom: 1.2pt solid #111;
+      break-inside: avoid;
+    }
+    .cv-name {
+      margin: 0;
+      font-size: 22pt;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #111;
+    }
+    .cv-headline {
+      margin: 2mm 0 0;
+      font-size: 12pt;
+      color: #222;
+    }
+    .cv-contact {
+      margin: 2mm 0 0;
+      font-size: 9.5pt;
+      color: #444;
+    }
+    .cv-section {
+      margin-top: 6mm;
+    }
+    .cv-section-title {
+      margin: 0 0 2.5mm;
+      font-size: 11pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: #111;
+      border-bottom: 0.6pt solid #999;
+      padding-bottom: 1.2mm;
+      /* heading không bị treo cuối trang tách khỏi nội dung */
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .cv-item {
+      /* tránh cắt trang giữa một mục kinh nghiệm/học vấn */
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin-bottom: 3.5mm;
+    }
+    .cv-item-line {
+      margin: 0;
+      font-size: 10.5pt;
+    }
+    .cv-strong {
+      font-weight: 600;
+    }
+    .cv-item-sub {
+      color: #444;
+    }
+    .cv-bullets {
+      margin: 1.2mm 0 0;
+      padding-left: 5mm;
+    }
+    .cv-bullets li {
+      margin-bottom: 0.8mm;
+    }
+    .cv-skills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.6mm;
+    }
+    .cv-chip {
+      display: inline-block;
+      padding: 0.8mm 3mm;
+      border: 0.6pt solid #b9b9b9;
+      border-radius: 10mm;
+      background: #f2f2f2;
+      color: #111;
+      font-size: 9.5pt;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .cv-desc {
+      margin: 0.8mm 0 0;
+    }
+    .cv-tech {
+      margin: 0.8mm 0 0;
+      font-size: 9pt;
+      color: #555;
+    }
+    /* Ghi chú phát triển (gapNote): phần nhỏ, chữ xám, ở cuối CV */
+    .cv-gapnote {
+      margin-top: 7mm;
+      padding: 3mm 3.5mm;
+      border-left: 1.2mm solid #c9c9c9;
+      background: #f4f4f4;
+      color: #666;
+      font-size: 9pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .cv-gapnote-title {
+      margin: 0 0 1mm;
+      font-weight: 600;
+      color: #555;
+    }
+
+    /* ===== In: ẩn khung app, ép khổ A4, không vỡ layout ===== */
+    @media print {
+      @page {
+        size: A4;
+        margin: 0;
+      }
+      body {
+        background: #fff !important;
+      }
+      body > header,
+      body > footer,
+      .no-print {
+        display: none !important;
+      }
+      main {
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .cv-page {
+        width: auto;
+        min-height: auto;
+        margin: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+
+  <script>
+    // US-11: export PDF bằng print dialog của trình duyệt (ADR-005 — không dùng thư viện PDF)
+    document.getElementById('print-btn')?.addEventListener('click', () => window.print());
+  </script>
+</Base>
