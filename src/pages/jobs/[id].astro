@@ -182,11 +182,12 @@ function scoreLabel(score: number): string {
       <span class="truncate max-w-md font-medium text-foreground">{job.title}</span>
     </nav>
 
-    <!-- Two-column responsive layout -->
+    <!-- Two-column responsive layout — mobile: header → sidebar → JD; desktop: 2 cột -->
     <div class="grid gap-6 lg:grid-cols-12 lg:items-start">
-      <!-- Left Column: Job Overview & Description -->
-      <div class="flex flex-col gap-6 lg:col-span-7">
-        <!-- Header Job Info Card -->
+      <!-- Header Job Info Card — mobile: trên cùng; desktop: cột trái, hàng 1.
+           LƯU Ý: grid class phải đặt trên div bọc ngoài — prop `class` truyền vào
+           React component (Card) bị Astro SSR drop, không tới được DOM. -->
+      <div class="lg:col-span-7 lg:col-start-1 lg:row-start-1">
         <Card class="shadow-none">
           <CardHeader class="space-y-3 pb-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -254,24 +255,11 @@ function scoreLabel(score: number): string {
             </CardContent>
           )}
         </Card>
-
-        <!-- Job Description Card -->
-        <Card class="shadow-none">
-          <CardHeader class="pb-2">
-            <CardTitle class="text-base font-bold text-foreground">
-              Mô tả chi tiết công việc
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div class="prose prose-neutral dark:prose-invert max-w-none text-xs sm:text-sm leading-relaxed whitespace-pre-line text-foreground/90">
-              {job.description}
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
-      <!-- Right Column: Match Score, Tailor CV & Roadmap (Sticky on Desktop) -->
-      <div class="flex flex-col gap-6 lg:sticky lg:top-18 lg:col-span-5">
+      <!-- Right Column: Match Score, Tailor CV & Roadmap — mobile: ngay sau header card,
+           trước JD; desktop: cột phải, sticky spanning 2 hàng -->
+      <div class="flex flex-col gap-6 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-18">
         {
           !user ? (
             <Card class="border-border shadow-none">
@@ -389,6 +377,22 @@ function scoreLabel(score: number): string {
             </Card>
           )
         }
+      </div>
+
+      <!-- Job Description Card — mobile: sau sidebar; desktop: cột trái, hàng 2 -->
+      <div class="lg:col-span-7 lg:col-start-1 lg:row-start-2">
+        <Card class="shadow-none">
+          <CardHeader class="pb-2">
+            <CardTitle class="text-base font-bold text-foreground">
+              Mô tả chi tiết công việc
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div class="prose prose-neutral dark:prose-invert max-w-none text-xs sm:text-sm leading-relaxed whitespace-pre-line text-foreground/90">
+              {job.description}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   </div>
