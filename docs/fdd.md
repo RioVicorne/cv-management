@@ -64,9 +64,9 @@ CV-Match
 │   ├── 2.5 Chuẩn hóa + dedupe → D1
 │   └── 2.6 Cron sync (ingest worker)
 ├── 3. Matching
-│   ├── 3.1 Prefilter SQL (skills/keywords)
+│   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N
 │   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do
-│   └── 3.3 UI kết quả match
+│   └── 3.3 UI kết quả match (sort score, lọc nguồn/khoảng điểm)
 ├── 4. Gap Analysis & Roadmap
 │   ├── 4.1 Phân tích kỹ năng thiếu theo job
 │   ├── 4.2 LLM sinh lộ trình học (bước, tài nguyên, thời gian ước tính)

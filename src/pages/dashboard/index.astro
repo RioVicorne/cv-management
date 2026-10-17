@@ -1,17 +1,323 @@
 ---
 import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { parseCVProfile } from '@/lib/schemas/profile';
 
 const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+
+// Profile active của user (FDD 1.4) — dùng cho matching và làm khóa danh sách match
+const activeRow = await env.DB
+  .prepare(
+    `SELECT p.id, p.structured_json
+     FROM profiles p JOIN users u ON u.active_profile_id = p.id
+     WHERE u.id = ?`
+  )
+  .bind(user.id)
+  .first<{ id: string; structured_json: string }>();
+
+const activeProfile = activeRow ? parseCVProfile(activeRow.structured_json) : null;
+const activeProfileId = activeRow?.id ?? null;
+
+// Parse skills_json an toàn (dữ liệu cũ/hỏng → mảng rỗng)
+function parseSkills(json: string): string[] {
+  try {
+    const value: unknown = JSON.parse(json);
+    if (!Array.isArray(value)) return [];
+    return value.filter((s): s is string => typeof s === 'string');
+  } catch {
+    return [];
+  }
+}
+
+interface MatchRow {
+  jobId: string;
+  score: number;
+  matched_skills_json: string;
+  missing_skills_json: string;
+  reasons: string;
+  llm_provider: string | null;
+  created_at: string;
+  title: string;
+  company: string | null;
+  source: string;
+}
+
+// US-07: filter theo nguồn + khoảng điểm (server-side qua query params)
+const filterSource = Astro.url.searchParams.get('source') ?? '';
+const filterMinScore = Number(Astro.url.searchParams.get('minScore') ?? '0') || 0;
+
+// Matches của profile active JOIN jobs, sắp theo score giảm dần (US-07)
+const { results: matchRows } = activeProfileId
+  ? await env.DB
+      .prepare(
+        `SELECT m.job_id AS jobId, m.score, m.matched_skills_json, m.missing_skills_json,
+                m.reasons, m.llm_provider, m.created_at,
+                j.title, j.company, j.source
+         FROM matches m JOIN jobs j ON j.id = m.job_id
+         WHERE m.profile_id = ? ${filterSource ? 'AND j.source = ?' : ''} ${filterMinScore > 0 ? 'AND m.score >= ?' : ''}
+         ORDER BY m.score DESC`
+      )
+      .bind(...[activeProfileId, ...(filterSource ? [filterSource] : []), ...(filterMinScore > 0 ? [filterMinScore] : [])])
+      .all<MatchRow>()
+  : { results: [] as MatchRow[] };
+
+const SOURCE_LABELS: Record<string, string> = {
+  freelancer: 'Freelancer.com',
+  vlance: 'vLance',
+  remoteok: 'RemoteOK',
+  remotive: 'Remotive',
+  manual: 'Thủ công',
+};
+
+const matches = matchRows.map((row) => ({
+  jobId: row.jobId,
+  score: row.score,
+  matched: parseSkills(row.matched_skills_json),
+  missing: parseSkills(row.missing_skills_json),
+  reasons: row.reasons,
+  provider: row.llm_provider,
+  createdAt: row.created_at,
+  title: row.title,
+  company: row.company,
+  sourceLabel: SOURCE_LABELS[row.source] ?? row.source,
+}));
+
+// Badge score: ≥80 xanh, ≥60 vàng, còn lại xám
+function scoreBadgeClass(score: number): string {
+  if (score >= 80) return 'bg-emerald-100 text-emerald-700';
+  if (score >= 60) return 'bg-amber-100 text-amber-700';
+  return 'bg-slate-200 text-slate-600';
+}
 ---
 
 <Base title="Dashboard — CV-Match">
-  <h1 class="text-2xl font-bold">Xin chào, {user.name ?? user.email} 👋</h1>
-  <p class="mt-2 text-slate-600">
-    Dashboard đang được xây dựng — sẽ hiển thị danh sách việc làm phù hợp theo điểm matching (F3).
-  </p>
-  <div class="mt-6">
-    <a href="/upload" class="rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700">
-      Tải CV lên
-    </a>
+  <div class="mx-auto max-w-4xl">
+    <h1 class="text-2xl font-bold">Xin chào, {user.name ?? user.email} 👋</h1>
+    <p class="mt-1 text-sm text-slate-600">
+      Đối chiếu CV của bạn với các job đang có, xem điểm phù hợp 0–100 và kỹ năng còn thiếu.
+    </p>
+
+    {
+      activeProfile ? (
+        <section class="mt-6 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm ring-1 ring-indigo-100">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h2 class="font-semibold">{activeProfile.fullName || '(chưa có tên)'}</h2>
+                <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                  Profile đang dùng
+                </span>
+              </div>
+              <p class="text-sm text-slate-600">{activeProfile.headline}</p>
+              <p class="mt-1 text-xs text-slate-400">
+                {activeProfile.skills.length} kỹ năng · {activeProfile.experiences.length} kinh nghiệm
+              </p>
+            </div>
+            <div class="shrink-0 text-right">
+              <button
+                id="run-match"
+                type="button"
+                class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Chạy matching với AI
+              </button>
+              <p id="match-status" class="mt-1 hidden max-w-56 text-xs text-slate-500"></p>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <p class="text-slate-600">Chưa có CV nào. Hãy tải CV lên để bắt đầu matching với AI.</p>
+          <a
+            href="/upload"
+            class="mt-4 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700"
+          >
+            Tải CV lên
+          </a>
+        </section>
+      )
+    }
+
+    <section class="mt-8">
+      <div class="flex items-baseline justify-between">
+        <h2 class="text-lg font-bold">Việc làm phù hợp</h2>
+        {
+          matches.length > 0 && (
+            <span class="text-xs text-slate-400">{matches.length} kết quả · sắp theo điểm giảm dần</span>
+          )
+        }
+      </div>
+
+      {
+        matches.length > 0 && (
+          <form method="get" class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <select
+              name="source"
+              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+              aria-label="Lọc theo nguồn"
+            >
+              <option value="">Tất cả nguồn</option>
+              {Object.entries(SOURCE_LABELS).map(([value, label]) => (
+                <option value={value} selected={filterSource === value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              name="minScore"
+              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+              aria-label="Điểm tối thiểu"
+            >
+              <option value="0" selected={filterMinScore === 0}>Mọi điểm</option>
+              <option value="60" selected={filterMinScore === 60}>≥ 60</option>
+              <option value="80" selected={filterMinScore === 80}>≥ 80</option>
+            </select>
+            <button type="submit" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-100">
+              Lọc
+            </button>
+          </form>
+        )
+      }
+
+      {
+        matches.length === 0 ? (
+          <div class="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            {activeProfile ? (
+              <>
+                <p>Chưa có kết quả matching nào.</p>
+                <p class="mt-1">
+                  Nhấn <strong>“Chạy matching với AI”</strong> ở trên — hệ thống sẽ chọn các job phù hợp nhất
+                  với CV rồi chấm điểm 0–100 kèm kỹ năng khớp/thiếu.
+                </p>
+              </>
+            ) : (
+              <p>Tải CV lên trước, sau đó chạy matching để xem các job phù hợp tại đây.</p>
+            )}
+          </div>
+        ) : (
+          <ul class="mt-4 space-y-4">
+            {matches.map((m) => (
+              <li class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="flex items-start gap-4">
+                  <span
+                    class={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-sm font-bold ${scoreBadgeClass(m.score)}`}
+                  >
+                    {m.score}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-baseline gap-x-2">
+                      <a href={`/jobs/${m.jobId}`} class="font-semibold text-indigo-700 hover:underline">
+                        {m.title}
+                      </a>
+                      {m.company && <span class="text-sm text-slate-600">@ {m.company}</span>}
+                    </div>
+                    <p class="mt-0.5 text-xs text-slate-400">
+                      Nguồn: {m.sourceLabel} · match lúc {m.createdAt}
+                      {m.provider ? ` · ${m.provider}` : ''}
+                    </p>
+                    {(m.matched.length > 0 || m.missing.length > 0) && (
+                      <div class="mt-2 space-y-1.5">
+                        {m.matched.length > 0 && (
+                          <div class="flex flex-wrap gap-1.5">
+                            {m.matched.map((skill) => (
+                              <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-700">
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {m.missing.length > 0 && (
+                          <div class="flex flex-wrap gap-1.5">
+                            {m.missing.map((skill) => (
+                              <span class="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-600">
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {m.reasons && <p class="mt-2 text-sm text-slate-600">{m.reasons}</p>}
+                    <div class="mt-3">
+                      <button
+                        type="button"
+                        class="tailor-btn rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        data-job-id={m.jobId}
+                      >
+                        ✨ Tạo CV tối ưu cho vị trí này
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </section>
   </div>
+
+  <script>
+    // US-10: tạo CV tối ưu từ dashboard → POST /api/tailor (profile active) → /cv/{id}
+    document.querySelectorAll<HTMLButtonElement>('.tailor-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const jobId = btn.dataset.jobId;
+        if (!jobId) return;
+        btn.disabled = true;
+        btn.textContent = 'Đang viết CV bằng AI...';
+        try {
+          const res = await fetch('/api/tailor', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jobId }),
+          });
+          const body = (await res.json()) as { id?: string; message?: string; error?: string };
+          if (!res.ok || !body.id) {
+            throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
+          }
+          window.location.href = `/cv/${body.id}`;
+        } catch (err) {
+          alert(`Tạo CV thất bại: ${(err as Error).message}`);
+          btn.disabled = false;
+          btn.textContent = '✨ Tạo CV tối ưu cho vị trí này';
+        }
+      });
+    });
+    // US-06: chạy matching → POST /api/match → disable + spinner text → reload khi xong
+    const button = document.getElementById('run-match') as HTMLButtonElement | null;
+    const status = document.getElementById('match-status');
+
+    button?.addEventListener('click', async () => {
+      const originalLabel = button.textContent ?? 'Chạy matching với AI';
+      button.disabled = true;
+      button.textContent = 'Đang chạy matching… có thể mất vài phút';
+      if (status) {
+        status.classList.remove('hidden');
+        status.textContent = 'Đang chấm điểm CV với các job ứng viên…';
+      }
+
+      try {
+        const res = await fetch('/api/match', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          alert(data.error ?? 'Matching thất bại — thử lại sau.');
+          button.disabled = false;
+          button.textContent = originalLabel;
+          if (status) status.textContent = 'Đã có lỗi, thử lại.';
+          return;
+        }
+        location.reload();
+      } catch {
+        alert('Không gọi được máy chủ — kiểm tra kết nối rồi thử lại.');
+        button.disabled = false;
+        button.textContent = originalLabel;
+        if (status) status.textContent = 'Lỗi kết nối, thử lại.';
+      }
+    });
+  </script>
 </Base>
