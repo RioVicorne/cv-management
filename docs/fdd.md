@@ -45,6 +45,7 @@ graph TD
     F6 --> F63[6.3 Secrets & cấu hình LLM]
     F6 --> F64[6.4 CI/CD deploy]
     F6 --> F65[6.5 Google Auth & session]
+    F6 --> F66[6.6 Design System & UI/UX<br/>shadcn/ui + Dark/Light]
 ```
 
 ## 2. Bản tree text
@@ -80,7 +81,8 @@ CV-Match
     ├── 6.2 D1 migrations + R2 bindings
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
-    └── 6.5 Google Auth & session management
+    ├── 6.5 Google Auth & session management
+    └── 6.6 Design System & UI/UX (Tailwind v4 + shadcn/ui)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
@@ -100,3 +102,4 @@ CV-Match
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
 | 6.5 | US-12 | Bước 2 — Google Auth |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |
+| 6.6 | US-14 | Bước 9 — Redesign UI/UX |

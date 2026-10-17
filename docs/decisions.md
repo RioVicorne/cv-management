@@ -105,3 +105,28 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** giữ arctic (deprecated, không fix bảo mật); better-auth/Auth.js (cồng kềnh cho 1 provider); thư viện OAuth khác (phụ thuộc không cần thiết).
 
 **Hệ quả:** code auth tự chủ hoàn toàn — trách nhiệm đúng đắn nằm ở code review; nếu thêm provider khác (GitHub v.v.) phải viết adapter riêng cho từng provider trong `src/lib/auth/`.
+
+---
+
+## ADR-009 — 2026-10-17 — accepted — Redesign UI/UX toàn diện bằng Tailwind CSS v4 + shadcn/ui + Dark/Light Theme
+
+**Bối cảnh:** Giao diện MVP ban đầu còn thô, dùng styling Tailwind rải rác, thiếu ngôn ngữ thiết kế đồng nhất và chưa hỗ trợ Dark mode, menu tương tác trên mobile/desktop còn sơ sài.
+
+**Quyết định:** Chuẩn hóa toàn bộ hệ thống giao diện (UI/UX) của CV-Match:
+- Cấu hình Tailwind CSS v4 + token shadcn/ui trong `src/styles/global.css` với bảng màu OKLCH, hỗ trợ cả Light và Dark theme.
+- Xây dựng bộ component atomic chuẩn shadcn/ui trong `src/components/ui/` (`button`, `card`, `badge`, `alert`, `empty`, `dropdown-menu`, `avatar`, `tabs`, `progress`, `checkbox`, `sheet`, `sonner`, v.v.).
+- Tích hợp `ThemeToggle` (Light/Dark mode) lưu `localStorage` và chống giật màn hình (anti-flicker script) trên SSR.
+- Nâng cấp `UserNav` (Avatar + DropdownMenu) và `MobileNav` (Sheet drawer) cho người dùng đăng nhập.
+- Redesign toàn bộ các trang:
+  - Landing Page (`/`): Hero có hiệu ứng gradient, Live AI Matching Mockup minh họa trực quan, 4 pillars feature grid, thống kê nguồn việc làm.
+  - Dashboard (`/dashboard`): Thẻ hồ sơ kích hoạt, 4 chỉ số tổng quan (Matches, Top Score, Avg Score, Skill gaps), bộ lọc nguồn & điểm, thẻ match với gauge màu và nhận xét AI.
+  - Việc làm (`/jobs`): Khung tìm kiếm từ khóa + lọc nguồn tuyển dụng, thẻ việc làm có nổi bật mức lương và kỹ năng, phân trang gọn gàng.
+  - Chi tiết việc làm (`/jobs/[id]`): Breadcrumbs, strip thông số, so sánh kỹ năng khớp/thiếu, tích hợp checklist lộ trình học `Roadmap.tsx` (lưu tiến độ localStorage) và nút tạo CV tối ưu.
+  - Quản lý CV (`/profiles`): Thẻ CV có trạng thái kích hoạt, gắn cờ CV chính và xóa an toàn.
+  - Tải CV (`/upload`): Kéo thả file PDF/DOCX mượt mà, xem trước file và form chỉnh sửa thông tin trích xuất.
+  - Xem & In CV (`/cv/[id]`): Thanh công cụ xuất bản chuẩn A4 in ấn client-side.
+
+**Phương án đã loại:** Giữ nguyên CSS thô không component hóa; dùng thư viện component nặng kéo theo runtime phức tạp.
+
+**Hệ quả:** Toàn bộ dự án có chung ngôn ngữ thiết kế hiện đại, dễ bảo trì, UX mượt mà trên cả desktop lẫn mobile, tương thích 100% với môi trường Cloudflare Workers SSR.
+

@@ -1,52 +1,181 @@
 ---
 import '../styles/global.css';
+import { Button } from '@/components/ui/button';
+import { Toaster } from '@/components/ui/sonner';
+import MobileNav from '@/components/layout/MobileNav';
+import UserNav from '@/components/layout/UserNav';
+import ThemeToggle from '@/components/layout/ThemeToggle';
+import { cn } from '@/lib/utils';
+import { SparklesIcon, BriefcaseIcon, LayoutDashboardIcon, FileTextIcon, UploadIcon } from 'lucide-react';
 
 interface Props {
   title?: string;
+  description?: string;
 }
 
-const { title = 'CV-Match' } = Astro.props;
+const {
+  title = 'CV-Match — Nền tảng AI Đối chiếu CV & Việc làm Freelance',
+  description = 'CV-Match — đối chiếu CV với việc làm freelance từ Freelancer, vLance, RemoteOK, Remotive; chấm điểm fit 0–100, gợi ý lộ trình học bù kỹ năng và xuất CV tối ưu theo từng vị trí.',
+} = Astro.props;
+
 const user = Astro.locals.user;
+const currentPath = Astro.url.pathname;
+
+const NAV_ITEMS = [
+  { href: '/jobs', label: 'Việc làm', icon: BriefcaseIcon },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboardIcon },
+  { href: '/profiles', label: 'CV của tôi', icon: FileTextIcon },
+];
+
+const isActive = (href: string): boolean =>
+  href === '/' ? currentPath === '/' : currentPath.startsWith(href);
 ---
 
 <!doctype html>
-<html lang="vi">
+<html lang="vi" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="CV-Match — đối chiếu CV với việc làm freelance, gợi ý kỹ năng còn thiếu, xuất CV tối ưu theo vị trí." />
+    <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
+    <!-- Script khởi tạo theme sớm tránh nhấp nháy sáng/tối -->
+    <script is:inline>
+      (function() {
+        try {
+          const stored = localStorage.getItem('theme');
+          const isDark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (_) {}
+      })();
+    </script>
   </head>
-  <body class="min-h-screen bg-slate-50 text-slate-900">
-    <header class="border-b border-slate-200 bg-white">
-      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <a href="/" class="text-lg font-bold tracking-tight">CV<span class="text-indigo-600">-Match</span></a>
-        <nav class="flex items-center gap-4 text-sm text-slate-600">
-          <a href="/jobs" class="hover:text-slate-900">Việc làm</a>
-          <a href="/dashboard" class="hover:text-slate-900">Dashboard</a>
-          <a href="/profiles" class="hover:text-slate-900">CV của tôi</a>
-          {user ? (
-            <div class="flex items-center gap-3">
-              {user.avatarUrl && (
-                <img src={user.avatarUrl} alt={user.name ?? user.email} class="h-7 w-7 rounded-full" referrerpolicy="no-referrer" />
-              )}
-              <span class="hidden max-w-40 truncate text-slate-700 sm:inline">{user.name ?? user.email}</span>
-              <form method="post" action="/api/auth/logout">
-                <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-100">Đăng xuất</button>
-              </form>
-            </div>
-          ) : (
-            <a href="/api/auth/login" class="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700">Đăng nhập</a>
-          )}
-        </nav>
+  <body class="flex min-h-svh flex-col bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+    <!-- Header -->
+    <header class="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
+      <div class="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <!-- Logo & Navigation -->
+        <div class="flex items-center gap-6 md:gap-8">
+          <a href="/" class="group flex items-center gap-2 font-bold tracking-tight text-foreground transition-opacity hover:opacity-90">
+            <span class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs shadow-primary/30 transition-transform group-hover:scale-105">
+              <SparklesIcon className="size-4" />
+            </span>
+            <span class="text-base tracking-tight sm:text-lg">
+              CV<span class="text-primary">-Match</span>
+            </span>
+            <span class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+              AI
+            </span>
+          </a>
+
+          <nav class="hidden items-center gap-1 md:flex" aria-label="Điều hướng chính">
+            {
+              NAV_ITEMS.map((item) => (
+                <a
+                  href={item.href}
+                  aria-current={isActive(item.href) ? 'page' : undefined}
+                  class={cn(
+                    'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                    isActive(item.href)
+                      ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
+                      : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                  )}
+                >
+                  <item.icon className="size-3.5 opacity-70" />
+                  {item.label}
+                </a>
+              ))
+            }
+          </nav>
+        </div>
+
+        <!-- Desktop Right Actions -->
+        <div class="hidden items-center gap-2.5 md:flex">
+          <ThemeToggle client:load />
+
+          {
+            user ? (
+              <div class="flex items-center gap-2">
+                <Button size="sm" variant="outline" asChild class="h-8 gap-1.5 text-xs font-medium">
+                  <a href="/upload">
+                    <UploadIcon className="size-3.5" />
+                    Tải CV
+                  </a>
+                </Button>
+                <UserNav client:load user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
+              </div>
+            ) : (
+              <div class="flex items-center gap-2">
+                <Button size="sm" variant="outline" asChild class="h-8 text-xs">
+                  <a href="/jobs">Khám phá việc làm</a>
+                </Button>
+                <Button size="sm" asChild class="h-8 gap-2 text-xs shadow-xs">
+                  <a href="/api/auth/login">
+                    <svg class="size-3.5" viewBox="0 0 24 24">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                    </svg>
+                    <span>Đăng nhập Google</span>
+                  </a>
+                </Button>
+              </div>
+            )
+          }
+        </div>
+
+        <!-- Mobile Navigation Menu -->
+        <MobileNav
+          client:load
+          user={user ? { name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null}
+          currentPath={currentPath}
+        />
       </div>
     </header>
-    <main class="mx-auto max-w-6xl px-4 py-8">
+
+    <!-- Main Content -->
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 md:py-10">
       <slot />
     </main>
-    <footer class="border-t border-slate-200 py-6 text-center text-xs text-slate-400">
-      CV-Match — MVP trên Cloudflare Workers + D1 + R2
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-border/60 bg-muted/20 py-8">
+      <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-center gap-2 sm:justify-start">
+            <span class="flex size-5 items-center justify-center rounded bg-primary text-primary-foreground text-xs font-bold">
+              ✓
+            </span>
+            <span class="text-sm font-semibold tracking-tight">CV-Match</span>
+            <span class="text-xs text-muted-foreground">— Đối chiếu CV với việc làm freelance</span>
+          </div>
+          <p class="text-xs text-muted-foreground">
+            Chạy trên Cloudflare Workers (SSR) · SQLite D1 · Object Storage R2 · Gemini / Groq LLM
+          </p>
+        </div>
+
+        <div class="flex items-center gap-4 text-xs text-muted-foreground">
+          <div class="flex items-center gap-1.5">
+            <span class="relative flex size-2">
+              <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
+            </span>
+            <span>Hệ thống hoạt động</span>
+          </div>
+          <span>·</span>
+          <a href="/jobs" class="hover:text-foreground hover:underline">Việc làm</a>
+          <span>·</span>
+          <a href="/dashboard" class="hover:text-foreground hover:underline">Dashboard</a>
+        </div>
+      </div>
     </footer>
+
+    <!-- Sonner Toaster -->
+    <Toaster client:load position="top-right" richColors closeButton />
   </body>
 </html>

@@ -2,6 +2,21 @@
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { parseCVProfile } from '@/lib/schemas/profile';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { cn } from '@/lib/utils';
+import {
+  FileTextIcon,
+  CheckCircle2Icon,
+  Trash2Icon,
+  PlusIcon,
+  UploadIcon,
+  SparklesIcon,
+  ClockIcon,
+  CheckIcon,
+} from 'lucide-react';
 
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
@@ -20,9 +35,9 @@ const profiles = results.map((r) => {
   return {
     id: r.id,
     fileName: r.file_name,
-    fullName: profile?.fullName || '(chưa có tên)',
+    fullName: profile?.fullName || '(Chưa có tên)',
     headline: profile?.headline ?? '',
-    skills: profile?.skills.slice(0, 6) ?? [],
+    skills: profile?.skills.slice(0, 8) ?? [],
     skillsTotal: profile?.skills.length ?? 0,
     experiences: profile?.experiences.length ?? 0,
     createdAt: r.created_at,
@@ -31,83 +46,191 @@ const profiles = results.map((r) => {
 });
 ---
 
-<Base title="Profiles — CV-Match">
-  <div class="mx-auto max-w-4xl">
-    <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold">CV của tôi</h1>
-      <a href="/upload" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-        + Tải CV mới
-      </a>
+<Base title="Quản lý CV & Profile — CV-Match">
+  <div class="flex flex-col gap-6 md:gap-8">
+    <!-- Header -->
+    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          CV của tôi
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Quản lý các bản CV đã tải lên. Profile đang được kích hoạt sẽ dùng cho việc matching và tạo CV tối ưu.
+        </p>
+      </div>
+
+      <Button asChild class="gap-2 shadow-xs">
+        <a href="/upload">
+          <UploadIcon className="size-4" />
+          <span>Tải CV mới</span>
+        </a>
+      </Button>
     </div>
 
-    {profiles.length === 0 ? (
-      <div class="mt-10 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-        <p class="text-slate-600">Chưa có CV nào. Hãy tải CV đầu tiên lên để bắt đầu matching.</p>
-        <a href="/upload" class="mt-4 inline-block rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700">
-          Tải CV lên
-        </a>
-      </div>
-    ) : (
-      <ul class="mt-6 space-y-4">
-        {profiles.map((p) => (
-          <li
-            class={`rounded-2xl border bg-white p-5 shadow-sm ${p.active ? 'border-indigo-400 ring-1 ring-indigo-200' : 'border-slate-200'}`}
-            data-profile-id={p.id}
-          >
-            <div class="flex items-start justify-between gap-4">
-              <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="font-semibold">{p.fullName}</h2>
-                  {p.active && (
-                    <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-700">Đang dùng</span>
-                  )}
-                </div>
-                <p class="text-sm text-slate-600">{p.headline}</p>
-                <p class="mt-1 text-xs text-slate-400">
-                  {p.fileName ?? 'văn bản dán'} · {p.experiences} kinh nghiệm · {p.skillsTotal} kỹ năng · {p.createdAt}
-                </p>
-                <div class="mt-2 flex flex-wrap gap-1.5">
-                  {p.skills.map((s) => (
-                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700">{s}</span>
-                  ))}
-                  {p.skillsTotal > p.skills.length && (
-                    <span class="text-xs text-slate-400">+{p.skillsTotal - p.skills.length} nữa</span>
-                  )}
-                </div>
-              </div>
-              <div class="flex shrink-0 flex-col items-end gap-2 text-sm">
-                {!p.active && (
-                  <button class="set-active rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-100" data-id={p.id}>
-                    Dùng profile này
-                  </button>
+    <!-- Profiles List or Empty State -->
+    {
+      profiles.length === 0 ? (
+        <Card class="border-dashed bg-muted/20">
+          <CardContent class="py-10">
+            <Empty class="border-0">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <FileTextIcon className="size-6 text-muted-foreground" />
+                </EmptyMedia>
+                <EmptyTitle>Chưa có CV nào được lưu</EmptyTitle>
+                <EmptyDescription>
+                  Hãy tải lên CV đầu tiên để AI trích xuất kỹ năng và đối chiếu với các công việc freelance.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button asChild class="gap-2 shadow-xs">
+                  <a href="/upload">
+                    <SparklesIcon className="size-4" />
+                    <span>Tải CV lên ngay</span>
+                  </a>
+                </Button>
+              </EmptyContent>
+            </Empty>
+          </CardContent>
+        </Card>
+      ) : (
+        <ul class="flex flex-col gap-4">
+          {profiles.map((p) => (
+            <li data-profile-id={p.id}>
+              <Card
+                class={cn(
+                  'overflow-hidden transition-all duration-200',
+                  p.active
+                    ? 'border-primary/60 ring-2 ring-primary/20 shadow-xs'
+                    : 'hover:border-border/80 hover:shadow-xs'
                 )}
-                <button class="delete-profile rounded-lg border border-red-200 px-3 py-1.5 text-red-600 hover:bg-red-50" data-id={p.id}>
-                  Xóa
-                </button>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-    )}
+              >
+                <CardContent class="p-5">
+                  <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                    <div class="min-w-0 flex-1 space-y-2">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-base font-bold text-foreground sm:text-lg">
+                          {p.fullName}
+                        </h2>
+                        {p.active && (
+                          <Badge variant="default" class="gap-1 text-[11px] shadow-2xs">
+                            <CheckCircle2Icon className="size-3" />
+                            <span>Đang kích hoạt</span>
+                          </Badge>
+                        )}
+                      </div>
+
+                      {p.headline && (
+                        <p class="text-xs font-medium text-muted-foreground">{p.headline}</p>
+                      )}
+
+                      <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span class="font-mono text-[11px] rounded bg-muted px-2 py-0.5 text-foreground">
+                          {p.fileName ?? 'Văn bản dán trực tiếp'}
+                        </span>
+                        <span>·</span>
+                        <span>{p.experiences} kinh nghiệm</span>
+                        <span>·</span>
+                        <span>{p.skillsTotal} kỹ năng</span>
+                        <span>·</span>
+                        <span class="flex items-center gap-1">
+                          <ClockIcon className="size-3" />
+                          {p.createdAt}
+                        </span>
+                      </div>
+
+                      {p.skills.length > 0 && (
+                        <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                          {p.skills.map((s) => (
+                            <Badge variant="secondary" class="text-xs font-normal">
+                              {s}
+                            </Badge>
+                          ))}
+                          {p.skillsTotal > p.skills.length && (
+                            <span class="text-[11px] text-muted-foreground">
+                              +{p.skillsTotal - p.skills.length} kỹ năng nữa
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex shrink-0 items-center gap-2 border-t border-border/60 pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                      {!p.active ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          class="set-active w-full gap-1.5 text-xs font-medium sm:w-auto"
+                          data-id={p.id}
+                        >
+                          <CheckIcon className="size-3.5" />
+                          <span>Đặt làm CV chính</span>
+                        </Button>
+                      ) : (
+                        <span class="hidden text-xs font-semibold text-primary sm:inline-block">
+                          ✓ CV mặc định
+                        </span>
+                      )}
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        class="delete-profile gap-1 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        data-id={p.id}
+                      >
+                        <Trash2Icon className="size-3.5" />
+                        <span>Xóa</span>
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )
+    }
   </div>
 
   <script>
+    import { toast } from 'sonner';
+
     document.querySelectorAll<HTMLButtonElement>('.set-active').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        await fetch('/api/cv/active', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: btn.dataset.id }),
-        });
-        location.reload();
+        btn.disabled = true;
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = `<span class="size-3 animate-spin rounded-full border-2 border-current border-t-transparent inline-block mr-1"></span> Đang cập nhật…`;
+        try {
+          const res = await fetch('/api/cv/active', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: btn.dataset.id }),
+          });
+          if (!res.ok) throw new Error(`Lỗi ${res.status}`);
+          toast.success('Đã đặt CV làm hồ sơ chính cho matching!');
+          setTimeout(() => location.reload(), 400);
+        } catch (err) {
+          toast.error(`Không đặt được profile active: ${(err as Error).message}`);
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+        }
       });
     });
+
     document.querySelectorAll<HTMLButtonElement>('.delete-profile').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (!confirm('Xóa CV này? Matches và lộ trình liên quan cũng bị xóa.')) return;
-        await fetch(`/api/cv/${btn.dataset.id}`, { method: 'DELETE' });
-        location.reload();
+        if (!confirm('Bạn có chắc muốn xóa CV này? Mọi kết quả matching và lộ trình học liên quan sẽ bị xóa.')) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch(`/api/cv/${btn.dataset.id}`, { method: 'DELETE' });
+          if (!res.ok) throw new Error(`Lỗi ${res.status}`);
+          toast.success('Đã xóa CV thành công.');
+          setTimeout(() => location.reload(), 400);
+        } catch (err) {
+          toast.error(`Không xóa được CV: ${(err as Error).message}`);
+          btn.disabled = false;
+        }
       });
     });
   </script>

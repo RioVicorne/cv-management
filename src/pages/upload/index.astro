@@ -4,13 +4,13 @@ import UploadIsland from '@/components/upload/UploadIsland';
 ---
 
 <Base title="Tải CV lên — CV-Match">
-  <div class="mx-auto max-w-3xl">
-    <h1 class="text-2xl font-bold">Tải CV lên</h1>
-    <p class="mt-1 text-slate-600">
-      Hệ thống parse CV, trích xuất kỹ năng/kinh nghiệm bằng AI — bạn kiểm tra và sửa lại trước khi dùng matching.
-    </p>
-    <div class="mt-6">
-      <UploadIsland client:load />
+  <div class="mx-auto flex max-w-3xl flex-col gap-6">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Tải CV lên</h1>
+      <p class="mt-1 text-sm text-muted-foreground sm:text-base">
+        Bước đầu tiên của workflow: hệ thống parse CV và trích xuất thông tin bằng AI.
+      </p>
     </div>
+    <UploadIsland client:load />
   </div>
 </Base>
