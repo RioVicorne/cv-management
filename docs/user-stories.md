@@ -117,7 +117,7 @@ AC:
 **Là** người tìm việc, **tôi muốn** giao diện hiện đại, chuyên nghiệp, phản hồi nhanh và hỗ trợ Dark mode, **để** trải nghiệm tìm việc và tối ưu CV trực quan, thoải mái nhất.
 
 AC:
-- [ ] Bộ token màu OKLCH, typography Geist, component atomic chuẩn shadcn/ui (`Button`, `Card`, `Badge`, `Alert`, `Empty`, `DropdownMenu`, `Avatar`, `Tabs`, `Progress`, `Checkbox`, `Sheet`, `Sonner`).
+- [ ] Bộ token OKLCH đơn sắc trắng/đen, typography Geist, component atomic chuẩn shadcn/ui (`Button`, `Card`, `Badge`, `Alert`, `Empty`, `DropdownMenu`, `Avatar`, `Tabs`, `Progress`, `Checkbox`, `Sheet`, `Sonner`).
 - [ ] Nút `ThemeToggle` chuyển đổi Dark/Light mode tức thì, lưu `localStorage` và chống giật nhấp nháy trên SSR.
 - [ ] Landing page (`/`) có hero bắt mắt, Live AI Matching Mockup trực quan hóa giá trị sản phẩm.
 - [ ] Dashboard (`/dashboard`) hiển thị thẻ hồ sơ kích hoạt, 4 card chỉ số, bộ lọc linh hoạt và thẻ việc làm phù hợp kèm điểm fit rõ ràng.

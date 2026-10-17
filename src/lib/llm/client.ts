@@ -85,7 +85,7 @@ export async function chatJson<T>(
   const providers = resolveProviders(options.tier, env);
   if (providers.length === 0) {
     throw new LlmError(
-      'Không có LLM provider nào được cấu hình — điền ít nhất GEMINI_API_KEY hoặc GROQ_API_KEY (xem .dev.vars.example, ADR-007)',
+      'Không có LLM provider nào được cấu hình — điền đủ BULK_LLM_BASE_URL/_API_KEY/_MODEL hoặc ít nhất GEMINI_API_KEY/GROQ_API_KEY (xem .dev.vars.example, ADR-007/010)',
       []
     );
   }

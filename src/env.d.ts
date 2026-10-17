@@ -20,6 +20,11 @@ interface CloudflareEnv {
   MISTRAL_API_KEY?: string;
   CEREBRAS_API_KEY?: string;
 
+  // ADR-010 — provider OpenAI-compatible tuỳ chỉnh cho tier bulk (điền đủ 3 để bật, ưu tiên trước free tier)
+  BULK_LLM_BASE_URL?: string;
+  BULK_LLM_API_KEY?: string;
+  BULK_LLM_MODEL?: string;
+
   // ADR-007 — LLM tier premium (viết CV; thiếu thì fallback về bulk)
   PREMIUM_LLM_BASE_URL?: string;
   PREMIUM_LLM_API_KEY?: string;

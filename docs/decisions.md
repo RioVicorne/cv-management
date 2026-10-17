@@ -130,3 +130,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** Toàn bộ dự án có chung ngôn ngữ thiết kế hiện đại, dễ bảo trì, UX mượt mà trên cả desktop lẫn mobile, tương thích 100% với môi trường Cloudflare Workers SSR.
 
+## ADR-010 — 2026-10-17 — accepted — Chuyển palette UI sang đơn sắc trắng/đen
+
+**Bối cảnh:** Giao diện việc làm cần tập trung vào nội dung và trông chuyên nghiệp hơn; palette indigo hiện tại tạo điểm nhấn màu không cần thiết.
+
+**Quyết định:** Giữ shadcn/ui, Geist và chế độ sáng/tối; đổi token primary, focus ring và biểu đồ sang thang xám. Trang `/jobs` dùng bố cục tìm kiếm, lọc nguồn và danh sách kết quả đơn giản, ưu tiên component shadcn có sẵn. ADR này supersedes phần chọn màu indigo của ADR-009.
+
+**Phương án đã loại:** Giữ màu nhấn indigo; thêm màu nhận diện riêng cho từng nguồn việc làm.
+
+**Hệ quả:** Thành phần dùng semantic token `primary` chuyển sang đen ở light mode và trắng ở dark mode; trạng thái lỗi vẫn giữ token destructive.
+
