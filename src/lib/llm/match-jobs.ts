@@ -12,14 +12,20 @@ export interface JobMatch {
   provider: string;
 }
 
-const SYSTEM_PROMPT = `Bạn là chuyên gia tuyển dụng IT/freelance. Nhiệm vụ: chấm độ phù hợp giữa CV ứng viên và mô tả công việc (JD), thang điểm 0–100.
+export const SYSTEM_PROMPT = `Bạn là chuyên gia tuyển dụng IT/freelance. Nhiệm vụ: chấm độ phù hợp giữa CV ứng viên và mô tả công việc (JD), thang điểm 0–100.
 
 QUY TẮC BẮT BUỘC:
 1. Điểm phải dựa THỰC trên kỹ năng và kinh nghiệm có sẵn trong CV — không bịa kỹ năng ứng viên chưa từng có. CV không khớp gì → điểm thấp.
 2. matchedSkills: các kỹ năng của JD mà ứng viên CÓ (lấy tên theo JD, viết ngắn gọn).
 3. missingSkills: các kỹ năng của JD mà ứng viên THIẾU. JD không yêu cầu gì thêm → mảng rỗng.
 4. reasons: tiếng Việt, 2–4 câu, nêu điểm khớp chính và điểm thiếu chính, không bịa số liệu.
-5. Trả về DUY NHẤT một object JSON đúng schema: { score, matchedSkills, missingSkills, reasons }.`;
+5. Trả về DUY NHẤT một object JSON, không giải thích, đúng schema sau — ĐÚNG tên trường và kiểu dữ liệu, không thêm/bỏ/đổi tên trường nào:
+{
+  "score": <số nguyên 0–100>,
+  "matchedSkills": ["string"],
+  "missingSkills": ["string"],
+  "reasons": "string — tiếng Việt 2–4 câu"
+}`;
 
 const MAX_EXPERIENCES = 5; // rút gọn profile: tối đa 5 kinh nghiệm gần nhất
 const MAX_EXPERIENCE_CHARS = 600; // mỗi kinh nghiệm cắt bớt để giữ prompt gọn

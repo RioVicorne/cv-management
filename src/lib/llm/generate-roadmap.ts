@@ -5,9 +5,7 @@
 
 import { z } from 'zod';
 import { chatJson } from './client';
-// Lưu ý: import relative (không alias `@/`) — vitest.config chưa cấu hình alias
-// mà file này được import trực tiếp bởi test (giống pattern client.ts → './providers').
-import { roadmapSchema, type Roadmap } from '../schemas/roadmap';
+import { roadmapSchema, type Roadmap } from '@/lib/schemas/roadmap';
 
 export interface RoadmapInput {
   jobTitle: string;
@@ -18,7 +16,7 @@ export interface RoadmapInput {
   profileSkills: string[];
 }
 
-const SYSTEM_PROMPT = `Bạn là cố vấn học tập lập lộ trình cho người tìm việc freelance. Nhiệm vụ: từ danh sách kỹ năng ứng viên còn thiếu so với một vị trí, trả về JSON lộ trình học đúng schema.
+export const SYSTEM_PROMPT = `Bạn là cố vấn học tập lập lộ trình cho người tìm việc freelance. Nhiệm vụ: từ danh sách kỹ năng ứng viên còn thiếu so với một vị trí, trả về JSON lộ trình học đúng schema.
 
 QUY TẮC BẮT BUỘC:
 1. Sắp steps theo thứ tự ưu tiên học: nền tảng/cơ bản trước, nâng cao sau; trường order đánh số từ 1 tăng dần.
@@ -27,7 +25,21 @@ QUY TẮC BẮT BUỘC:
 4. resourceType: một trong khoa_hoc | tai_lieu | video | sach | thuc_hanh.
 5. resourceHint: CHỈ là TÊN tài nguyên hoặc TỪ KHÓA TÌM KIẾM (ví dụ: "khóa AWS Cloud Practitioner trên Udemy", "tài liệu chính thức React docs", "luyện dự án nhỏ với Docker"). TUYỆT ĐỐI KHÔNG bịa URL hay đường dẫn.
 6. why: giải thích ngắn (1–2 câu) vì sao kỹ năng này cần cho vị trí.
-7. Trả về DUY NHẤT một object JSON, không giải thích thêm.`;
+7. Trả về DUY NHẤT một object JSON, không giải thích thêm, đúng schema bên dưới — ĐÚNG tên trường và kiểu dữ liệu, không thêm/bỏ/đổi tên trường nào:
+{
+  "summary": "string",
+  "totalHours": <số>,
+  "steps": [{
+    "order": <số nguyên bắt đầu từ 1>,
+    "skill": "string",
+    "priority": "bat_buoc" | "nen_co",
+    "title": "string",
+    "why": "string",
+    "resourceType": "khoa_hoc" | "tai_lieu" | "video" | "sach" | "thuc_hanh",
+    "resourceHint": "string — không URL",
+    "estimatedHours": <số>
+  }]
+}`;
 
 /** Hàm thuần build prompt (không gọi mạng) — tách riêng để unit test. */
 export function buildRoadmapPrompt(input: RoadmapInput): string {

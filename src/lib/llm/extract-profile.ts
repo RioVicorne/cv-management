@@ -6,14 +6,50 @@ import { z } from 'zod';
 import { chatJson } from './client';
 import { cvProfileSchema, type CVProfile } from '@/lib/schemas/profile';
 
-const SYSTEM_PROMPT = `Bạn là bộ trích xuất dữ liệu CV. Nhiệm vụ: đọc nội dung CV (tiếng Việt hoặc tiếng Anh) và trả về JSON đúng schema.
+export const SYSTEM_PROMPT = `Bạn là bộ trích xuất dữ liệu CV. Nhiệm vụ: đọc nội dung CV (tiếng Việt hoặc tiếng Anh) và trả về JSON đúng schema.
 
 QUY TẮC BẮT BUỘC:
 1. CHỈ dùng thông tin thực có trong CV. Tuyệt đối KHÔNG bịa, suy đoán hay bổ sung dữ liệu không có.
 2. Trường không có thông tin → dùng giá trị mặc định (chuỗi rỗng / mảng rỗng), không bịa placeholder.
 3. Chuẩn hóa skills về danh sách ngắn gọn (ví dụ "React", "Node.js", "SQL") — gộp các biến thể cùng một kỹ năng.
 4. highlights: các thành tích định lượng trong mô tả công việc (số %, số liệu, kết quả).
-5. Trả về DUY NHẤT một object JSON, không giải thích.`;
+5. Trả về DUY NHẤT một object JSON, không giải thích, đúng schema bên dưới, không bọc trong trường khác.
+
+SCHEMA JSON BẮT BUỘC — dùng ĐÚng tên trường và kiểu dữ liệu, không thêm/bỏ/đổi tên trường nào:
+{
+  "fullName": "string",
+  "headline": "string",
+  "email": "string (bỏ qua nếu CV không có)",
+  "phone": "string (bỏ qua nếu CV không có)",
+  "location": "string (bỏ qua nếu CV không có)",
+  "website": "string (bỏ qua nếu CV không có)",
+  "summary": "string",
+  "skills": ["string"],
+  "experiences": [{
+    "company": "string",
+    "title": "string (chức danh)",
+    "start": "string (bỏ qua nếu không rõ)",
+    "end": "string (bỏ qua nếu không rõ)",
+    "current": false,
+    "description": "string — MỘT chuỗi duy nhất, KHÔNG phải mảng",
+    "highlights": ["string — thành tích định lượng"]
+  }],
+  "education": [{
+    "school": "string",
+    "degree": "string",
+    "field": "string (bỏ qua nếu không rõ)",
+    "start": "string (bỏ qua)",
+    "end": "string (bỏ qua)"
+  }],
+  "projects": [{
+    "name": "string",
+    "description": "string",
+    "url": "string (bỏ qua nếu không có)",
+    "tech": ["string"]
+  }],
+  "certifications": [{ "name": "string", "issuer": "string (bỏ qua)", "year": "string (bỏ qua)" }],
+  "languages": [{ "name": "string", "level": "string (bỏ qua nếu không rõ)" }]
+}`;
 
 // cvProfileSchema có .default() nên LLM có thể bỏ qua trường — coerce lại ở đây
 const llmOutputSchema = cvProfileSchema;

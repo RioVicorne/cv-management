@@ -25,7 +25,19 @@ QUY TẮC CHỐNG BỊA — TUYỆT ĐỐI, KHÔNG NGOẠI LỆ:
 6. Mục không có dữ liệu → trả mảng rỗng hoặc chuỗi rỗng, không bịa placeholder.
 7. Giữ NGÔN NGỮ của CV gốc: profile tiếng Việt → xuất tiếng Việt; profile tiếng Anh → xuất tiếng Anh (kể cả gapNote).
 8. Chèn từ khóa quan trọng của JD một cách TỰ NHIÊN khi từ khóa đó trùng với kỹ năng/kinh nghiệm có thật trong profile — không chèn từ khóa profile không có.
-Trả về DUY NHẤT một object JSON, không giải thích.`;
+Trả về DUY NHẤT một object JSON, không giải thích, đúng schema sau — ĐÚNG tên trường và kiểu dữ liệu, không thêm/bỏ/đổi tên trường nào:
+{
+  "contact": { "fullName": "string", "email": "string (bỏ qua nếu profile không có)", "phone": "string (bỏ qua)", "location": "string (bỏ qua)", "website": "string (bỏ qua)" },
+  "headline": "string",
+  "summary": "string",
+  "coreSkills": ["string"],
+  "experiences": [{ "company": "string", "title": "string", "period": "string", "highlights": ["string"] }],
+  "education": [{ "school": "string", "degree": "string", "period": "string (bỏ qua nếu không rõ)" }],
+  "projects": [{ "name": "string", "description": "string", "tech": ["string"] }],
+  "certifications": [{ "name": "string", "issuer": "string (bỏ qua)", "year": "string (bỏ qua)" }],
+  "languages": [{ "name": "string", "level": "string (bỏ qua nếu không rõ)" }],
+  "gapNote": "string (bỏ qua nếu profile không thiếu kỹ năng nào của JD)"
+}`;
 
 // Giới hạn mô tả job đưa vào prompt — kiểm soát chi phí token (AGENTS.md #3, D1 #5)
 const MAX_JOB_DESCRIPTION = 12_000;
