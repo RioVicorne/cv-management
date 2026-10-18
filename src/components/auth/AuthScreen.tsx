@@ -86,8 +86,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const formTitle = mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : 'Đặt mật khẩu mới';
 
   return (
-    <main className="min-h-svh bg-background flex flex-col justify-center px-4 py-8 sm:grid sm:place-items-center sm:bg-neutral-100 sm:px-6 sm:py-10 sm:dark:bg-neutral-950">
-      <section className="w-full bg-background sm:max-w-md sm:rounded-2xl sm:border sm:border-border sm:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] sm:overflow-hidden lg:min-h-[650px] lg:max-w-5xl lg:grid lg:grid-cols-[1.04fr_.96fr]">
+    <main className="flex min-h-svh flex-col justify-start bg-background px-0 py-0 sm:grid sm:place-items-center sm:bg-neutral-100 sm:px-6 sm:py-10 sm:dark:bg-neutral-950">
+      <section className="min-h-svh w-full bg-background sm:min-h-0 sm:max-w-md sm:rounded-2xl sm:border sm:border-border sm:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] sm:overflow-hidden lg:min-h-[650px] lg:max-w-5xl lg:grid lg:grid-cols-[1.04fr_.96fr]">
         <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-neutral-950 p-6 text-white sm:p-9 lg:p-11">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-12 size-56 rounded-full border border-white/10" />
@@ -115,8 +115,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </div>
         </aside>
 
-        <div className="flex flex-col justify-center py-2 sm:min-h-[500px] sm:p-9 lg:px-12 lg:py-12">
-          <div className="mx-auto w-full max-w-sm">
+        <div className="flex min-h-svh flex-col justify-start pt-[max(env(safe-area-inset-top),1.5rem)] pb-8 sm:min-h-[500px] sm:justify-center sm:p-9 lg:px-12 lg:py-12">
+          <div className="mx-auto w-full max-w-sm px-5 sm:px-0">
             <div className="mb-6 flex items-center justify-between lg:hidden">
               <a
                 href="/"
