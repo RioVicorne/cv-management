@@ -7,8 +7,9 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
-import { parseCVProfile } from '@/lib/schemas/profile';
+import { getOwnedParsedProfile } from '@/lib/profiles';
 import { parseStringArray } from '@/lib/json';
+import { saveTailoredCv } from '@/lib/tailored';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 import { tailorCvForJob } from '@/lib/llm/tailor-cv';
 import { LlmError } from '@/lib/llm/client';
@@ -27,29 +28,10 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   }
 
   // profileId tuỳ chọn — thiếu thì dùng profile active (nhất quán với /api/match)
-  let profileId = typeof profileIdRaw === 'string' ? profileIdRaw : null;
-  if (!profileId) {
-    const active = await env.DB.prepare('SELECT active_profile_id FROM users WHERE id = ?')
-      .bind(user.id)
-      .first<{ active_profile_id: string | null }>();
-    profileId = active?.active_profile_id ?? null;
-  }
-  if (!profileId) {
-    return apiError(400, 'no_profile', 'Chưa có CV — hãy tạo hồ sơ trước khi tạo CV tối ưu.');
-  }
-
-  // Owner check: profile phải thuộc user hiện tại (pattern như /api/cv/[id])
-  const profileRow = await env.DB.prepare(
-    'SELECT structured_json FROM profiles WHERE id = ? AND user_id = ?'
-  )
-    .bind(profileId, user.id)
-    .first<{ structured_json: string }>();
-  if (!profileRow) return apiError(404, 'profile_not_found', 'Không tìm thấy profile.');
-
-  const profile = parseCVProfile(profileRow.structured_json);
-  if (!profile) {
-    return apiError(422, 'profile_invalid', 'Profile lưu trong DB không đọc được — hãy cập nhật hoặc tạo lại hồ sơ.');
-  }
+  const requestedProfileId = typeof profileIdRaw === 'string' ? profileIdRaw : null;
+  const owned = await getOwnedParsedProfile(env.DB, user.id, requestedProfileId);
+  if (!owned.ok) return apiError(owned.status, owned.code, owned.message);
+  const { profileId, profile } = owned;
 
   const jobRow = await env.DB.prepare('SELECT title, skills_json, description FROM jobs WHERE id = ?')
     .bind(jobId)
@@ -75,15 +57,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     throw err;
   }
 
-  const id = crypto.randomUUID();
-  // content_json gói envelope { cv, provider } để trang preview hiển thị được
-  // provider nào đã phục vụ (ADR-007) mà không cần đổi schema bảng.
-  await env.DB.prepare(
-    `INSERT INTO tailored_cvs (id, profile_id, job_id, content_json, template, created_at)
-     VALUES (?, ?, ?, ?, 'classic', datetime('now'))`
-  )
-    .bind(id, profileId, jobId, JSON.stringify({ cv: tailored.cv, provider: tailored.provider }))
-    .run();
+  const id = await saveTailoredCv(env.DB, profileId, jobId, tailored.cv, tailored.provider);
 
   return Response.json({ id, cv: tailored.cv, provider: tailored.provider }, { status: 201 });
 };

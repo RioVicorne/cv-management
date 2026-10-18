@@ -3,7 +3,6 @@
 
 import { chatJson, LlmError } from './client';
 import { matchResultViolations } from './fabrication';
-import { parseStringArray } from '@/lib/json';
 import type { CVProfile } from '@/lib/schemas/profile';
 import { matchResultSchema, type MatchResult } from '@/lib/schemas/match';
 import type { CandidateJob } from '@/lib/matching/prefilter';
@@ -57,8 +56,7 @@ function compactProfile(profile: CVProfile): string {
 }
 
 function buildUserPrompt(profile: CVProfile, job: CandidateJob): string {
-  const skills = parseStringArray(job.skills_json);
-  const skillsLine = skills.length > 0 ? skills.join(', ') : '(không khai báo)';
+  const skillsLine = job.skills.length > 0 ? job.skills.join(', ') : '(không khai báo)';
   return `<cv>
 ${compactProfile(profile)}
 </cv>

@@ -3,9 +3,9 @@ import { scoreJob, tokenize } from './prefilter';
 
 // Chỉ test hàm thuần scoreJob/tokenize — selectCandidateJobs đụng D1 nên không test ở đây.
 
-const JOB = (overrides: Partial<{ title: string; skillsJson: string; description: string }> = {}) => ({
+const JOB = (overrides: Partial<{ title: string; skills: string[]; description: string }> = {}) => ({
   title: 'React developer',
-  skillsJson: '[]',
+  skills: [] as string[],
   description: '',
   ...overrides,
 });
@@ -41,7 +41,7 @@ describe('scoreJob — overlap token', () => {
     const score = scoreJob(
       [],
       ['Figma designer'],
-      JOB({ title: 'UI/UX designer', skillsJson: '["Figma"]', description: 'Design screens in figma daily.' })
+      JOB({ title: 'UI/UX designer', skills: ['Figma'], description: 'Design screens in figma daily.' })
     );
     expect(score).toBe(100);
   });
@@ -62,10 +62,6 @@ describe('scoreJob — overlap token', () => {
 
   it('profile trống (không skills, không keywords) → 0, không chia cho 0', () => {
     expect(scoreJob([], [], JOB({ title: 'Anything', description: 'Anything at all' }))).toBe(0);
-  });
-
-  it('skills_json hỏng không làm nổ hàm', () => {
-    expect(scoreJob(['React'], [], JOB({ skillsJson: 'khong-phai-json', description: 'react here' }))).toBe(100);
   });
 });
 

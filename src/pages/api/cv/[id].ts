@@ -3,23 +3,9 @@ import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { cvProfileSchema, parseCVProfile } from '@/lib/schemas/profile';
+import { getOwnedProfile } from '@/lib/profiles';
 import { personalFileName, PERSONAL_FILE_NAME_PREFIX, profileToText } from '@/lib/profile-text';
 import { deleteByKey } from '@/lib/r2';
-
-async function getOwnedProfile(
-  env: CloudflareEnv,
-  userId: string,
-  id: string
-): Promise<{ file_key: string | null; active: boolean } | null> {
-  const row = await env.DB.prepare(
-    `SELECT p.file_key, (u.active_profile_id = p.id) AS active
-     FROM profiles p JOIN users u ON u.id = p.user_id
-     WHERE p.id = ? AND p.user_id = ?`
-  )
-    .bind(id, userId)
-    .first<{ file_key: string | null; active: number }>();
-  return row ? { file_key: row.file_key, active: !!row.active } : null;
-}
 
 export const GET: APIRoute = async ({ params, locals }) => {
   const user = requireUser(locals);

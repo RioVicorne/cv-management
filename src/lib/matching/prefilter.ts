@@ -5,11 +5,12 @@
 import type { CVProfile } from '@/lib/schemas/profile';
 import { parseStringArray } from '@/lib/json';
 
-/** Row job tối thiểu cần cho prefilter + LLM matching (từ bảng jobs). */
+/** Job ứng viên đã qua chuẩn bị cho prefilter + LLM matching — skills đã parse sẵn
+ *  (tầng LLM không đụng tên cột/JSON của D1). */
 export interface CandidateJob {
   id: string;
   title: string;
-  skills_json: string;
+  skills: string[];
   description: string;
 }
 
@@ -43,7 +44,7 @@ export function tokenize(text: string): string[] {
 export function scoreJob(
   profileSkills: string[],
   profileKeywords: string[],
-  job: { title: string; skillsJson: string; description: string }
+  job: { title: string; skills: string[]; description: string }
 ): number {
   const profileTokens = new Set<string>([
     ...profileSkills.flatMap((s) => tokenize(s)),
@@ -53,7 +54,7 @@ export function scoreJob(
 
   const jobTokens = new Set<string>([
     ...tokenize(job.title),
-    ...parseStringArray(job.skillsJson).flatMap((s) => tokenize(s)),
+    ...job.skills.flatMap((s) => tokenize(s)),
     ...tokenize(job.description),
   ]);
 
@@ -85,17 +86,21 @@ export async function selectCandidateJobs(
        LIMIT ?`
     )
     .bind(poolSize)
-    .all<CandidateJob>();
+    .all<{ id: string; title: string; skills_json: string; description: string }>();
 
   // profile → skills + headline + summary (FDD 3.1: keyword/skills trước khi gọi LLM)
-  const scored = results.map((job) => ({
-    job,
-    score: scoreJob(profile.skills, [profile.headline, profile.summary], {
-      title: job.title,
-      skillsJson: job.skills_json,
-      description: job.description,
-    }),
-  }));
+  const scored = results.map((row) => {
+    const job: CandidateJob = {
+      id: row.id,
+      title: row.title,
+      skills: parseStringArray(row.skills_json),
+      description: row.description,
+    };
+    return {
+      job,
+      score: scoreJob(profile.skills, [profile.headline, profile.summary], job),
+    };
+  });
   scored.sort((a, b) => b.score - a.score);
 
   return scored.slice(0, limit).map((s) => s.job);

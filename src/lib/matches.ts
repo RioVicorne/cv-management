@@ -1,0 +1,96 @@
+// Service tầng matches (D1) — TTL filter + upsert batch + ownership lookup.
+// Trước đây match.ts upsert từng row một round-trip và roadmap route tự viết
+// ownership JOIN (review P2-1). Upsert dùng db.batch — một round-trip cho cả run.
+
+import { MATCH_TTL_DAYS } from '@/lib/matching/constants';
+import { parseStringArray } from '@/lib/json';
+
+export interface OwnedMatchInfo {
+  missingSkills: string[];
+  jobTitle: string;
+  jobSkills: string[];
+  profile: string; // structured_json thô — route tự parse để báo profile_invalid riêng
+}
+
+/** Các job trong `jobIds` đã được match với profile trong `ttlDays` ngày gần nhất. */
+export async function filterRecentlyMatched(
+  db: D1Database,
+  profileId: string,
+  jobIds: string[],
+  ttlDays: number = MATCH_TTL_DAYS
+): Promise<Set<string>> {
+  if (jobIds.length === 0) return new Set();
+  const placeholders = jobIds.map(() => '?').join(',');
+  const { results } = await db
+    .prepare(
+      `SELECT job_id FROM matches
+       WHERE profile_id = ? AND created_at > datetime('now', '-' || ? || ' days')
+         AND job_id IN (${placeholders})`
+    )
+    .bind(profileId, ttlDays, ...jobIds)
+    .all<{ job_id: string }>();
+  return new Set(results.map((r) => r.job_id));
+}
+
+export interface MatchUpsert {
+  jobId: string;
+  score: number;
+  matchedSkills: string[];
+  missingSkills: string[];
+  reasons: string;
+  provider: string | null;
+}
+
+/** Upsert cả loạt match trong MỘT batch (UNIQUE(profile_id, job_id) → refresh score/created_at). */
+export async function upsertMatches(db: D1Database, profileId: string, matches: MatchUpsert[]): Promise<number> {
+  if (matches.length === 0) return 0;
+  const statements = matches.map((m) =>
+    db
+      .prepare(
+        `INSERT INTO matches (id, profile_id, job_id, score, matched_skills_json, missing_skills_json, reasons, llm_provider, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+         ON CONFLICT(profile_id, job_id) DO UPDATE SET
+           score = excluded.score,
+           matched_skills_json = excluded.matched_skills_json,
+           missing_skills_json = excluded.missing_skills_json,
+           reasons = excluded.reasons,
+           llm_provider = excluded.llm_provider,
+           created_at = datetime('now')`
+      )
+      .bind(
+        crypto.randomUUID(),
+        profileId,
+        m.jobId,
+        m.score,
+        JSON.stringify(m.matchedSkills),
+        JSON.stringify(m.missingSkills),
+        m.reasons,
+        m.provider
+      )
+  );
+  await db.batch(statements);
+  return matches.length;
+}
+
+/** Match thuộc sở hữu user (qua JOIN profiles) kèm ngữ cảnh job/profile cho roadmap. */
+export async function getOwnedMatch(db: D1Database, userId: string, matchId: string): Promise<OwnedMatchInfo | null> {
+  const row = await db
+    .prepare(
+      `SELECT m.missing_skills_json,
+              j.title AS job_title, j.skills_json AS job_skills_json,
+              p.structured_json AS profile_structured_json
+       FROM matches m
+       JOIN profiles p ON p.id = m.profile_id
+       JOIN jobs j ON j.id = m.job_id
+       WHERE m.id = ? AND p.user_id = ?`
+    )
+    .bind(matchId, userId)
+    .first<{ missing_skills_json: string; job_title: string; job_skills_json: string; profile_structured_json: string }>();
+  if (!row) return null;
+  return {
+    missingSkills: parseStringArray(row.missing_skills_json),
+    jobTitle: row.job_title,
+    jobSkills: parseStringArray(row.job_skills_json),
+    profile: row.profile_structured_json,
+  };
+}
