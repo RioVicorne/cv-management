@@ -87,8 +87,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
   return (
     <main className="flex min-h-svh w-full flex-col justify-start bg-background px-0 py-0 md:items-center md:justify-center md:bg-neutral-100 md:px-6 md:py-10 md:dark:bg-neutral-950">
-      <section className="min-h-svh w-full bg-background md:min-h-0 md:max-w-md md:rounded-2xl md:border md:border-border md:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] md:overflow-hidden lg:min-h-[650px] lg:max-w-5xl lg:grid lg:grid-cols-[1.04fr_.96fr]">
-        <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-neutral-950 p-6 text-white sm:p-9 lg:p-11">
+      <section className="min-h-svh w-full bg-background md:min-h-0 md:max-w-md md:rounded-2xl md:border md:border-border md:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] md:overflow-hidden lg:min-h-[700px] lg:max-w-[68rem] lg:grid lg:grid-cols-[1.08fr_.92fr]">
+        <aside className="relative hidden lg:flex flex-col overflow-hidden bg-neutral-950 p-8 text-white sm:p-9 xl:p-14">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-12 size-56 rounded-full border border-white/10" />
           <a href="/" className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-sm text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
@@ -96,26 +96,43 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
             <span className="text-sm font-black tracking-tight">RESU<span className="font-light text-white/65">FORGE</span></span>
           </a>
 
-          <div className="relative z-10 mt-8 max-w-md lg:mt-0">
-            <p className="mb-4 font-mono text-[10px] uppercase tracking-[.24em] text-white/55">Hồ sơ · Việc làm · Kỹ năng</p>
-            <h1 className="max-w-[12ch] text-3xl font-semibold leading-[1.08] tracking-[-.045em] sm:text-4xl lg:text-[3.25rem]">
+          <div className="relative z-10 flex flex-1 flex-col justify-center py-12">
+            <div className="max-w-md">
+              <p className="mb-5 font-mono text-[10px] uppercase tracking-[.24em] text-white/55">Hồ sơ · Việc làm · Kỹ năng</p>
+              <h1 className="max-w-[11ch] text-[clamp(2.7rem,4.5vw,3.5rem)] font-semibold leading-[1.04] tracking-[-.055em]">
               Tìm công việc phù hợp với năng lực của bạn.
-            </h1>
-            <p className="mt-4 max-w-sm text-sm leading-6 text-white/65 sm:text-base">
-              Đối chiếu CV với việc freelance, xem kỹ năng còn thiếu và lên lộ trình cải thiện.
-            </p>
+              </h1>
+              <p className="mt-5 max-w-[38ch] text-sm leading-7 text-white/70 sm:text-base">
+                Đối chiếu CV với việc freelance, xem kỹ năng còn thiếu và lên lộ trình cải thiện.
+              </p>
+            </div>
+
+            <ol aria-label="Luồng từ hồ sơ đến lộ trình" className="mt-10 grid max-w-md grid-cols-3 divide-x divide-white/15 border-y border-white/15 py-4">
+              <li className="flex flex-col gap-1.5 pr-3">
+                <span className="font-mono text-[10px] tracking-[.16em] text-white/40">01</span>
+                <span className="text-sm font-medium text-white/85">Hồ sơ</span>
+              </li>
+              <li className="flex flex-col gap-1.5 px-4">
+                <span className="font-mono text-[10px] tracking-[.16em] text-white/40">02</span>
+                <span className="text-sm font-medium text-white/85">Việc làm</span>
+              </li>
+              <li className="flex flex-col gap-1.5 pl-4">
+                <span className="font-mono text-[10px] tracking-[.16em] text-white/40">03</span>
+                <span className="text-sm font-medium text-white/85">Lộ trình</span>
+              </li>
+            </ol>
           </div>
 
-          <div className="relative z-10 mt-8 hidden border-t border-white/15 pt-5 sm:flex sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-xs text-white/65">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5">
+            <div className="flex items-center gap-2 text-xs text-white/70">
               <ShieldCheckIcon className="size-4" aria-hidden="true" />
               <span>Phiên đăng nhập được bảo vệ</span>
             </div>
-            <span className="font-mono text-[10px] text-white/40">GOOGLE · GITHUB · EMAIL</span>
+            <span className="font-mono text-[10px] tracking-wide text-white/45">GOOGLE · GITHUB · EMAIL</span>
           </div>
         </aside>
 
-        <div className="flex min-h-svh flex-col justify-start pt-[max(env(safe-area-inset-top),1.5rem)] pb-8 md:min-h-[500px] md:justify-center md:p-9 lg:px-12 lg:py-12">
+        <div className="flex min-h-svh flex-col justify-start pt-[max(env(safe-area-inset-top),1.5rem)] pb-8 md:min-h-[500px] md:justify-center md:p-9 lg:min-h-[700px] lg:px-14 lg:py-12 xl:px-16">
           <div className="mx-auto w-full max-w-md px-5 md:max-w-sm md:px-0 lg:hidden">
             <div className="mb-6 flex items-center justify-between">
               <a
@@ -145,15 +162,15 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               Quay lại đăng nhập
             </button>}
             <p className="font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">XÁC THỰC TÀI KHOẢN</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[28px]">{formTitle}</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            <h2 className="mt-2 text-[1.85rem] font-semibold tracking-[-.04em] sm:text-[2rem]">{formTitle}</h2>
+            <p className="mt-2 max-w-[38ch] text-sm leading-6 text-muted-foreground">
               {mode === 'login' && 'Đăng nhập để tiếp tục đến hồ sơ và dashboard của bạn.'}
               {mode === 'register' && 'Tạo tài khoản email. Bạn cần xác minh email trước khi đăng nhập.'}
               {mode === 'forgot' && 'Nhập email đã đăng ký. Nếu tài khoản hợp lệ, chúng tôi sẽ gửi liên kết khôi phục.'}
               {mode === 'reset' && 'Chọn mật khẩu mới có ít nhất 12 ký tự.'}
             </p>
 
-                <form onSubmit={submit} className="mt-6 space-y-4">
+            <form onSubmit={submit} className="mt-7 space-y-5">
                   {mode !== 'reset' && (
                     <label className="block space-y-1.5">
                       <span className="text-xs font-semibold">Email</span>
@@ -165,7 +182,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                         maxLength={254}
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
-                        className="h-11 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none transition-shadow placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring/40"
+                        className="h-12 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-foreground/45 focus-visible:ring-2 focus-visible:ring-ring/35"
                         placeholder="ban@email.com"
                       />
                     </label>
@@ -182,7 +199,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                         maxLength={128}
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
-                        className="h-11 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none transition-shadow placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring/40"
+                        className="h-12 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-foreground/45 focus-visible:ring-2 focus-visible:ring-ring/35"
                         placeholder={mode === 'login' ? 'Nhập mật khẩu' : 'Ít nhất 12 ký tự'}
                       />
                     </label>
@@ -192,7 +209,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                   {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs leading-5 text-destructive">{error}</p>}
                   {notice && <p role="status" className="flex gap-2 rounded-lg border border-border bg-muted/45 px-3 py-2.5 text-xs leading-5 text-foreground"><CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{notice}</p>}
 
-                  <button type="submit" disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-85 disabled:cursor-wait disabled:opacity-60">
+                  <button type="submit" disabled={busy} className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-[background-color,transform,opacity] hover:bg-foreground/90 active:scale-[.99] disabled:cursor-wait disabled:opacity-60">
                     <LockKeyholeIcon className="size-4" aria-hidden="true" />
                     {busy ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Gửi liên kết khôi phục' : 'Cập nhật mật khẩu'}
                   </button>
@@ -205,7 +222,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                 <span className="h-px flex-1 bg-border" />
               </div>
               <div role="group" aria-label="Đăng nhập với nhà cung cấp khác" className="mt-3 flex justify-center gap-3">
-                <a href={`/api/auth/login${oauthQuery}`} aria-label="Tiếp tục với Google" title="Tiếp tục với Google" className="grid size-11 place-items-center rounded-lg border border-border bg-background transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <a href={`/api/auth/login${oauthQuery}`} aria-label="Tiếp tục với Google" title="Tiếp tục với Google" className="grid size-12 place-items-center rounded-lg border border-border bg-background transition-[background-color,border-color,transform] hover:border-foreground/25 hover:bg-muted active:scale-[.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <svg aria-hidden="true" viewBox="0 0 48 48" className="size-[19px]">
                     <path fill="#4285F4" d="M48 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h13.48c-.6 2.96-2.3 5.47-4.84 7.17v5.95h7.85C45.08 37.92 48 31.7 48 24.55z" />
                     <path fill="#34A853" d="M24 49c6.48 0 11.92-2.15 15.9-5.81l-7.85-5.95c-2.18 1.46-4.96 2.33-8.05 2.33-6.2 0-11.45-4.18-13.32-9.8H2.58v6.13C6.54 43.95 14.68 49 24 49z" />
@@ -213,7 +230,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                     <path fill="#EA4335" d="M24 9.43c3.53 0 6.7 1.22 9.2 3.6l6.9-6.9C35.9 2.28 30.46 0 24 0 14.68 0 6.54 5.05 2.58 12.1l8.1 6.13c1.87-5.62 7.12-9.8 13.32-9.8z" />
                   </svg>
                 </a>
-                <a href={`/api/auth/github/login${oauthQuery}`} aria-label="Tiếp tục với GitHub" title="Tiếp tục với GitHub" className="grid size-11 place-items-center rounded-lg border border-border bg-background transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <a href={`/api/auth/github/login${oauthQuery}`} aria-label="Tiếp tục với GitHub" title="Tiếp tục với GitHub" className="grid size-12 place-items-center rounded-lg border border-border bg-background transition-[background-color,border-color,transform] hover:border-foreground/25 hover:bg-muted active:scale-[.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[21px] fill-current">
                     <path d="M12 .297a12 12 0 0 0-3.797 23.383c.6.11.82-.26.82-.577v-2.234c-3.338.726-4.043-1.416-4.043-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.084 1.84 1.237 1.84 1.237 1.07 1.835 2.807 1.305 3.492.998.108-.776.42-1.305.763-1.605-2.665-.304-5.467-1.334-5.467-5.93 0-1.31.468-2.38 1.235-3.22-.135-.303-.54-1.524.117-3.176 0 0 1.005-.322 3.3 1.23.957-.266 1.983-.398 3.003-.403 1.02.005 2.046.137 3.006.403 2.292-1.552 3.295-1.23 3.295-1.23.659 1.652.254 2.873.12 3.176.77.84 1.233 1.91 1.233 3.22 0 4.61-2.807 5.624-5.48 5.92.431.372.815 1.102.815 2.222v3.293c0 .319.216.69.825.573A12.001 12.001 0 0 0 12 .297" />
                   </svg>
