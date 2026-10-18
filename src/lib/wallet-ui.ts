@@ -8,16 +8,32 @@ export interface WalletSectionMeta {
   kind: WalletKind;
   slug: string;
   label: string;
+  description: string;
 }
 
 export const WALLET_SECTIONS: readonly WalletSectionMeta[] = [
-  { kind: 'basic_info', slug: 'basic-info', label: 'Hồ sơ cơ bản' },
-  { kind: 'experience', slug: 'experience', label: 'Kinh nghiệm làm việc' },
-  { kind: 'education', slug: 'education', label: 'Học vấn' },
-  { kind: 'certification', slug: 'certification', label: 'Chứng chỉ' },
-  { kind: 'skill', slug: 'skill', label: 'Kỹ năng' },
-  { kind: 'language', slug: 'language', label: 'Ngoại ngữ' },
-  { kind: 'project', slug: 'project', label: 'Dự án' },
+  {
+    kind: 'basic_info',
+    slug: 'basic-info',
+    label: 'Hồ sơ cơ bản',
+    description: 'Họ tên, liên hệ và dòng giới thiệu — dùng làm mặc định cho matching và CV tối ưu.',
+  },
+  {
+    kind: 'experience',
+    slug: 'experience',
+    label: 'Kinh nghiệm làm việc',
+    description: 'Mỗi vị trí đã làm là một mục — matching đối chiếu trực tiếp với yêu cầu của job.',
+  },
+  { kind: 'education', slug: 'education', label: 'Học vấn', description: 'Bằng cấp và trường lớp đã theo học.' },
+  {
+    kind: 'certification',
+    slug: 'certification',
+    label: 'Chứng chỉ',
+    description: 'Chứng chỉ nghề nghiệp (AWS, PMP, IELTS…).',
+  },
+  { kind: 'skill', slug: 'skill', label: 'Kỹ năng', description: 'Kỹ năng nghề nghiệp dùng để chấm điểm fit với job.' },
+  { kind: 'language', slug: 'language', label: 'Ngoại ngữ', description: 'Ngôn ngữ và trình độ tương ứng.' },
+  { kind: 'project', slug: 'project', label: 'Dự án', description: 'Dự án cá nhân hoặc theo đội — minh chứng cho kỹ năng.' },
 ];
 
 export function walletSectionBySlug(slug: string): WalletSectionMeta | undefined {
