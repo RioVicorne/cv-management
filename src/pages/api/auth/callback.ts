@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { getEnv, isLocal } from '@/lib/env';
+import { getEnv } from '@/lib/env';
 import { exchangeCode } from '@/lib/auth/google';
 import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '@/lib/auth/index';
 import { verifyStateToken } from '@/lib/auth/state';
