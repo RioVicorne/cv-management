@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { allowAuthAttempt } from '@/lib/auth/rate-limit';
+import { createAuthDb, testRequest } from '@/testing/d1';
+
+describe('rate limit (bảng auth_rate_limits, cửa sổ 15 phút)', () => {
+  it('cho tới limit rồi chặn, đếm theo action:ip', async () => {
+    const db = createAuthDb();
+    const request = testRequest('https://app.example.com/api/auth/email/login', '1.1.1.1');
+    for (let i = 0; i < 3; i++) expect(await allowAuthAttempt(db, 'login', request, 3)).toBe(true);
+    expect(await allowAuthAttempt(db, 'login', request, 3)).toBe(false);
+    // ip khác → bucket riêng, không bị ảnh hưởng
+    expect(await allowAuthAttempt(db, 'login', testRequest('https://app.example.com', '2.2.2.2'), 3)).toBe(true);
+    // action khác → bucket riêng
+    expect(await allowAuthAttempt(db, 'reset', request, 3)).toBe(true);
+  });
+
+  it('hết cửa sổ (reset_at quá khứ) → đếm về 1 và cho phép lại', async () => {
+    const db = createAuthDb();
+    const request = testRequest('https://app.example.com', '3.3.3.3');
+    expect(await allowAuthAttempt(db, 'login', request, 1)).toBe(true);
+    expect(await allowAuthAttempt(db, 'login', request, 1)).toBe(false);
+    await db.prepare("UPDATE auth_rate_limits SET reset_at = datetime('now', '-20 minutes') WHERE bucket = 'login:3.3.3.3'").run();
+    expect(await allowAuthAttempt(db, 'login', request, 1)).toBe(true);
+    const row = await db.prepare('SELECT attempts FROM auth_rate_limits WHERE bucket = ?').bind('login:3.3.3.3').first<{ attempts: number }>();
+    expect(row?.attempts).toBe(1);
+  });
+
+  it('dọn bucket tồn đọng quá 1 ngày', async () => {
+    const db = createAuthDb();
+    await db
+      .prepare("INSERT INTO auth_rate_limits (bucket, attempts, reset_at) VALUES ('login:9.9.9.9', 5, datetime('now', '-2 days'))")
+      .run();
+    await allowAuthAttempt(db, 'login', testRequest('https://app.example.com', '8.8.8.8'), 3);
+    const stale = await db.prepare('SELECT bucket FROM auth_rate_limits WHERE bucket = ?').bind('login:9.9.9.9').first();
+    expect(stale).toBeNull();
+  });
+});
