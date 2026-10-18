@@ -52,6 +52,7 @@ AC:
 AC:
 - [ ] Dedupe theo `(source, external_id)`; job cũ hơn N ngày tự ẩn/hết hạn.
 - [ ] Cron trigger chạy mỗi 6h per env; cũng có endpoint `POST /api/jobs/sync` (bảo vệ bằng `INGEST_TOKEN`) để chạy tay.
+- [ ] Nút "Làm mới" trên `/jobs` (ADR-031): user đã đăng nhập bấm là chạy sync ngay, có skeleton loading trong lúc thu thập và toast báo kết quả; chống spam bằng cooldown 5 phút toàn cục (`POST /api/jobs/refresh`). Khách chưa đăng nhập được điều hướng sang `/login`.
 - [ ] Mô tả job lưu rút gọn (giới hạn an toàn cho D1 ~1MB/row).
 
 ## US-06 — Chạy matching (FDD 3.1–3.2)

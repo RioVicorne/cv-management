@@ -2,6 +2,7 @@
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { JOB_SOURCES } from '@/ingest/types';
+import SyncJobsButton from '@/components/jobs/SyncJobsButton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -149,6 +150,12 @@ const pageUrl = (p: number): string => {
   return `/jobs?${sp.toString()}`;
 };
 
+// Thời điểm sync ok gần nhất (UTC) — hiển thị "Cập nhật …" và gửi cho island nút Làm mới
+const lastSync = await env.DB
+  .prepare(`SELECT MAX(finished_at) AS last FROM sync_runs WHERE status = 'ok'`)
+  .first<{ last: string | null }>();
+const user = Astro.locals.user;
+
 const hasFilters = Boolean(q || source);
 const sourceUrl = (value: string): string => {
   const sp = new URLSearchParams();
@@ -205,13 +212,15 @@ const sourceUrl = (value: string): string => {
           </div>
         </div>
 
+        <SyncJobsButton client:load isLoggedIn={!!user} lastSyncAt={lastSync?.last ?? null} />
+
       {jobs.length === 0 ? (
         <div class="rounded-2xl border border-black/10 bg-white py-10 shadow-sm dark:border-white/10 dark:bg-neutral-900">
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon"><BriefcaseIcon className="size-6 text-neutral-500" /></EmptyMedia>
               <EmptyTitle>Không tìm thấy việc làm phù hợp</EmptyTitle>
-              <EmptyDescription>{hasFilters ? 'Hãy thử thay đổi từ khóa tìm kiếm hoặc chọn tất cả nguồn tuyển dụng.' : 'Chưa có việc làm nào trong cơ sở dữ liệu. Hãy chạy sync từ các nguồn freelance.'}</EmptyDescription>
+              <EmptyDescription>{hasFilters ? 'Hãy thử thay đổi từ khóa tìm kiếm hoặc chọn tất cả nguồn tuyển dụng.' : 'Chưa có việc làm nào trong cơ sở dữ liệu. Nhấn "Làm mới" ở trên để thu thập việc làm từ các nguồn freelance.'}</EmptyDescription>
             </EmptyHeader>
             {hasFilters && <EmptyContent><Button variant="outline" size="sm" href="/jobs" className="rounded-xl">Xem tất cả việc làm</Button></EmptyContent>}
           </Empty>

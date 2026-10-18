@@ -431,3 +431,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** Bắt đầu bằng màn hình chọn provider rồi mới mở form email.
 
 **Hệ quả:** Đăng nhập email dùng ngay khi mở trang; người dùng vẫn có thể chuyển qua Google/GitHub bằng icon. Quyết định này supersedes phần thứ tự hiển thị provider của ADR-016.
+
+## ADR-031 — 2026-10-18 — accepted — Nút "Làm mới" dữ liệu job trên /jobs: endpoint session + cooldown toàn cục
+
+**Bối cảnh:** US-05 đã có cron 6h (FDD 2.6) và `POST /api/jobs/sync` bảo vệ bằng `INGEST_TOKEN` cho ops, nhưng user muốn chủ động kéo data mới ngay từ UI. Browser không thể giữ secret `INGEST_TOKEN` nên không gọi trực tiếp endpoint hiện có được.
+
+**Quyết định:**
+- Thêm `POST /api/jobs/refresh`: auth bằng session cookie (`requireUser`) thay vì `INGEST_TOKEN`; nội bộ gọi lại `syncAll` — cùng logic với cron worker, không nhân bản code.
+- Chống spam/chi phí: cooldown toàn cục 5 phút đọc `MAX(finished_at)` từ `sync_runs` (chỉ run `status='ok'` — run lỗi cho phép retry ngay). Sync là thao tác theo nguồn, không phải theo user, nên cooldown chia sẻ cho mọi user; trong cooldown trả `{ skipped: true, lastSyncAt }` với 200.
+- UI: island `SyncJobsButton` trên `/jobs` (trang vốn server-render thuần giữ nguyên — island chỉ render nút, nhãn "Cập nhật …" và khối skeleton khi đang sync; xong thì reload trang để render lại danh sách từ D1). Khách chưa đăng nhập bấm nút → toast + chuyển sang `/login?redirect=/jobs`.
+
+**Phương án đã loại:** Expose `INGEST_TOKEN` xuống client (đưa secret ra public — cấm theo hard constraint); cho phép sync không cần đăng nhập (abuse: ép sync liên tục, tốn subrequest tới nguồn ngoài); cooldown đếm theo từng user (sync không phải thao tác per-user); island render toàn bộ danh sách job phía client (phá thiết kế server-render của trang).
+
+**Hệ quả:** Mọi user đăng nhập đều kích hoạt được sync nhưng tối đa 1 lần/5 phút toàn hệ thống (kể cả khi cron vừa chạy); cron 6h và endpoint `INGEST_TOKEN` giữ nguyên vai trò ops. Request sync có thể kéo dài hàng chục giây — skeleton giữ trạng thái tới khi xong rồi mới reload.

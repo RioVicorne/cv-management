@@ -67,7 +67,7 @@ CV-Match
 │   ├── 2.3 Adapter RemoteOK/Remotive
 │   ├── 2.4 Manual import (JSON/CSV)
 │   ├── 2.5 Chuẩn hóa + dedupe → D1
-│   └── 2.6 Cron sync (ingest worker)
+│   └── 2.6 Cron sync (ingest worker) + nút "Làm mới" trên /jobs (ADR-031)
 ├── 3. Matching
 │   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N
 │   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do
