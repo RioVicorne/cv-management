@@ -50,12 +50,6 @@ if (source) {
 }
 const whereSql = where.join(' AND ');
 
-const count = await env.DB.prepare(`SELECT COUNT(*) AS n FROM jobs WHERE ${whereSql}`)
-  .bind(...binds)
-  .first<{ n: number }>();
-const total = count?.n ?? 0;
-const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
 interface JobRow {
   id: string;
   source: string;
@@ -72,16 +66,24 @@ interface JobRow {
   fetched_at: string;
 }
 
-const { results } = await env.DB.prepare(
+// Ba query độc lập → MỘT round-trip qua db.batch (trước đây chạy tuần tự 3 lần)
+const countStmt = env.DB.prepare(`SELECT COUNT(*) AS n FROM jobs WHERE ${whereSql}`).bind(...binds);
+const listStmt = env.DB.prepare(
   `SELECT id, source, title, company, description, skills_json,
           budget_min, budget_max, currency, location, remote, posted_at, fetched_at
    FROM jobs
    WHERE ${whereSql}
    ORDER BY fetched_at DESC, id
    LIMIT ? OFFSET ?`,
-)
-  .bind(...binds, PAGE_SIZE, offset)
-  .all<JobRow>();
+).bind(...binds, PAGE_SIZE, offset);
+const lastSyncStmt = env.DB.prepare(`SELECT MAX(finished_at) AS last FROM sync_runs WHERE status = 'ok'`);
+
+const [countRes, listRes, lastSyncRes] = await env.DB.batch([countStmt, listStmt, lastSyncStmt]);
+const total = (countRes.results[0] as { n: number } | undefined)?.n ?? 0;
+const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+const results = listRes.results as unknown as JobRow[];
+// Thời điểm sync ok gần nhất (UTC) — hiển thị "Cập nhật …" bên cạnh nút Làm mới
+const lastSync = (lastSyncRes.results[0] as { last: string | null } | undefined) ?? null;
 
 function formatNumber(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -134,11 +136,6 @@ const pageUrl = (p: number): string => {
   sp.set('page', String(p));
   return `/jobs?${sp.toString()}`;
 };
-
-// Thời điểm sync ok gần nhất (UTC) — hiển thị "Cập nhật …" bên cạnh nút Làm mới
-const lastSync = await env.DB
-  .prepare(`SELECT MAX(finished_at) AS last FROM sync_runs WHERE status = 'ok'`)
-  .first<{ last: string | null }>();
 
 const hasFilters = Boolean(q || source);
 const sourceUrl = (value: string): string => {
