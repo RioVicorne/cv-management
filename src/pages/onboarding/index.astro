@@ -2,10 +2,23 @@
 import Base from '@/layouts/Base.astro';
 import OnboardingWizard from '@/components/onboarding/OnboardingWizard';
 import { displayName } from '@/lib/utils';
+import { getEnv } from '@/lib/env';
 
 const user = Astro.locals.user!;
 // target sau khi hoàn tất/bỏ qua — island sẽ tự sanitize lại trước khi dùng
 const next = Astro.url.searchParams.get('next') ?? '';
+
+// Prefill từ metadata provider OAuth (ADR-040): login GitHub → điền sẵn URL/website/location.
+const identity = await getEnv(Astro.locals).DB
+  .prepare(`SELECT profile_json FROM auth_identities WHERE user_id = ? AND provider = 'github'`)
+  .bind(user.id)
+  .first<{ profile_json: string | null }>();
+let githubProfile: { profileUrl?: string; website?: string; location?: string } = {};
+try {
+  githubProfile = identity?.profile_json ? JSON.parse(identity.profile_json) : {};
+} catch {
+  githubProfile = {};
+}
 ---
 <Base title="Thiết lập hồ sơ — RESUFORGE">
   <div class="mx-auto flex max-w-5xl flex-col gap-6">
@@ -18,6 +31,14 @@ const next = Astro.url.searchParams.get('next') ?? '';
         Điền thông tin một lần để hệ thống so khớp việc làm, gợi ý lộ trình học và tối ưu CV — không cần tải file CV lên.
       </p>
     </div>
-    <OnboardingWizard client:load defaultName={displayName(user.name, user.email)} defaultEmail={user.email} next={next} />
+    <OnboardingWizard
+      client:load
+      defaultName={displayName(user.name, user.email)}
+      defaultEmail={user.email}
+      defaultGithubUrl={githubProfile.profileUrl ?? ''}
+      defaultWebsite={githubProfile.website ?? ''}
+      defaultLocation={githubProfile.location ?? ''}
+      next={next}
+    />
   </div>
 </Base>

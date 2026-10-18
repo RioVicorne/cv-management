@@ -62,6 +62,10 @@ function sanitizeNext(value: string | undefined): string {
 interface Props {
   defaultName?: string;
   defaultEmail?: string;
+  /** Prefill từ metadata GitHub OAuth (ADR-040) — chỉ dùng khi user chưa có profile (create mode). */
+  defaultGithubUrl?: string;
+  defaultWebsite?: string;
+  defaultLocation?: string;
   next?: string;
   /** 'edit' (US-16): điền sẵn hồ sơ có sẵn, lưu qua PATCH /api/cv/[id]. Mặc định 'create'. */
   mode?: 'create' | 'edit';
@@ -108,6 +112,9 @@ function EntryCard({
 export default function OnboardingWizard({
   defaultName,
   defaultEmail,
+  defaultGithubUrl,
+  defaultWebsite,
+  defaultLocation,
   next,
   mode = 'create',
   initialProfile,
@@ -125,11 +132,11 @@ export default function OnboardingWizard({
   // Bước 1 — Cá nhân
   const [fullName, setFullName] = useState(initial?.fullName ?? defaultName ?? '');
   const [dateOfBirth, setDateOfBirth] = useState(initial?.dateOfBirth ?? '');
-  const [location, setLocation] = useState(initial?.location ?? '');
+  const [location, setLocation] = useState(initial?.location ?? defaultLocation ?? '');
   const [phone, setPhone] = useState(initial?.phone ?? '');
   const [email, setEmail] = useState(initial?.email ?? defaultEmail ?? '');
-  const [githubUrl, setGithubUrl] = useState(initial?.githubUrl ?? '');
-  const [website, setWebsite] = useState(initial?.website ?? '');
+  const [githubUrl, setGithubUrl] = useState(initial?.githubUrl ?? defaultGithubUrl ?? '');
+  const [website, setWebsite] = useState(initial?.website ?? defaultWebsite ?? '');
 
   // Bước 2 — Nghề nghiệp
   const [headline, setHeadline] = useState(initial?.headline ?? '');

@@ -6,6 +6,8 @@ export interface OAuthIdentity {
   email: string;
   name: string | null;
   avatarUrl: string | null;
+  /** JSON metadata công khai của provider để prefill onboarding (ADR-040); Google không có. */
+  profileJson?: string | null;
 }
 
 export async function resolveOAuthUser(
@@ -28,6 +30,8 @@ export async function resolveOAuthUser(
         .bind(identity.name, identity.avatarUrl, existing.id),
       db.prepare(`UPDATE user_emails SET verified_at = datetime('now') WHERE email = ? AND user_id = ?`)
         .bind(email, existing.id),
+      db.prepare('UPDATE auth_identities SET profile_json = COALESCE(?, profile_json) WHERE provider = ? AND subject = ?')
+        .bind(identity.profileJson ?? null, identity.provider, identity.subject),
     ]);
     return existing;
   }
@@ -39,8 +43,8 @@ export async function resolveOAuthUser(
     .first<{ user_id: string }>();
   if (emailOwner) {
     await db.batch([
-      db.prepare('INSERT INTO auth_identities (provider, subject, user_id) VALUES (?, ?, ?)')
-        .bind(identity.provider, identity.subject, emailOwner.user_id),
+      db.prepare('INSERT INTO auth_identities (provider, subject, user_id, profile_json) VALUES (?, ?, ?, ?)')
+        .bind(identity.provider, identity.subject, emailOwner.user_id, identity.profileJson ?? null),
       db.prepare('UPDATE user_emails SET verified_at = datetime(\'now\') WHERE user_id = ?')
         .bind(emailOwner.user_id),
       db.prepare('UPDATE users SET name = COALESCE(name, ?), avatar_url = COALESCE(avatar_url, ?) WHERE id = ?')
@@ -61,8 +65,8 @@ export async function resolveOAuthUser(
       `INSERT INTO users (id, primary_auth_key, email, name, avatar_url, onboarded)
        VALUES (?, ?, ?, ?, ?, 0)`
     ).bind(id, `${identity.provider}:${identity.subject}`, email, identity.name, identity.avatarUrl),
-    db.prepare('INSERT INTO auth_identities (provider, subject, user_id) VALUES (?, ?, ?)')
-      .bind(identity.provider, identity.subject, id),
+    db.prepare('INSERT INTO auth_identities (provider, subject, user_id, profile_json) VALUES (?, ?, ?, ?)')
+      .bind(identity.provider, identity.subject, id, identity.profileJson ?? null),
     db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES (?, ?, datetime('now'))")
       .bind(email, id),
   ]);

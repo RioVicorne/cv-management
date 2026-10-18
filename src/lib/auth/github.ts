@@ -16,7 +16,13 @@ export async function exchangeGithubCode(options: {
   clientSecret: string;
   code: string;
   redirectUri: string;
-}): Promise<{ subject: string; email: string; name: string | null; avatarUrl: string | null }> {
+}): Promise<{
+  subject: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  profileJson: string | null;
+}> {
   const tokenResponse = await fetch(GITHUB_TOKEN, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -48,6 +54,9 @@ export async function exchangeGithubCode(options: {
     name?: string | null;
     login?: string;
     avatar_url?: string | null;
+    html_url?: string;
+    blog?: string | null;
+    location?: string | null;
   };
   const emails = (await emailsResponse.json()) as Array<{
     email?: string;
@@ -57,10 +66,18 @@ export async function exchangeGithubCode(options: {
   const email = emails.find((item) => item.primary && item.verified)?.email;
   if (!user.id || !email) throw new Error('GitHub account has no verified primary email');
 
+  // Metadata công khai dùng để prefill onboarding (ADR-040) — bỏ field rỗng.
+  const profile: Record<string, string> = {};
+  if (user.login) profile.login = user.login;
+  if (user.html_url) profile.profileUrl = user.html_url;
+  if (user.blog) profile.website = user.blog;
+  if (user.location) profile.location = user.location;
+
   return {
     subject: String(user.id),
     email,
     name: user.name || user.login || null,
     avatarUrl: user.avatar_url ?? null,
+    profileJson: Object.keys(profile).length ? JSON.stringify(profile) : null,
   };
 }

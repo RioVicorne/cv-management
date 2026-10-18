@@ -528,3 +528,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** bắt buộc Resend cả ở local (chặn toàn bộ luồng email/password của ADR-016/030 sau một cấu hình bên ngoài); trả link trong body API (link lộ qua mạng/devtools và sẽ tạo kế luật bỏ cho production); API key test dùng chung (vẫn cần tài khoản dịch vụ ngoài).
 
 **Hệ quả:** local dev chạy trọn register→verify→login và forgot→reset không cần Resend; khi điền `RESEND_API_KEY` vào `.dev.vars`, gửi email thật tự bật lại không cần đổi code; không thay đổi hành vi nào cho môi trường deploy.
+
+## ADR-040 — 2026-10-18 — accepted — Lưu metadata profile provider OAuth vào `auth_identities.profile_json` để prefill onboarding
+
+**Bối cảnh:** Đăng nhập bằng GitHub chỉ prefill được tên và email vào form onboarding — field "GitHub URL", "Website", "Địa chỉ" để trống dù `GET /user` của GitHub trả sẵn `html_url`, `blog`, `location` (scope `read:user` đã đủ). Nguyên nhân: `exchangeGithubCode` bỏ hết field trừ `subject/email/name/avatar`, và bảng `auth_identities` (migration 0004) không có chỗ lưu metadata provider.
+
+**Quyết định:** Thêm cột `profile_json TEXT` vào `auth_identities` (migration 0005). `exchangeGithubCode` đóng gói các field công khai hữu ích (`login`, `profileUrl` ← `html_url`, `website` ← `blog`, `location` — bỏ field rỗng) thành JSON trong `profileJson`; `resolveOAuthUser` lưu ở cả 3 nhánh (identity tồn tại → `UPDATE ... COALESCE(?, profile_json)` như semantic refresh của name/avatar; link qua email và tạo user mới → INSERT kèm cột). Trang `/onboarding` đọc `profile_json` của identity `github` của user, parse an toàn (JSON hỏng → object rỗng) và truyền `defaultGithubUrl`/`defaultWebsite`/`defaultLocation` vào wizard; wizard chỉ dùng chúng ở create mode (edit mode vẫn ưu tiên `initialProfile`). Google không có field tương ứng → không truyền gì.
+
+**Phương án đã loại:** fetch lại profile GitHub lúc render `/onboarding` bằng access token (phải lưu token OAuth — thêm bề mặt bảo mật chỉ để lấy dữ liệu tĩnh); lưu metadata vào bảng `users` (trộn dữ liệu provider vào bảng user chung, sai chuẩn hoá khi user link nhiều provider); truyền login qua query/cookie (dữ liệu không bền, mất khi user mở thẳng `/onboarding`).
+
+**Hệ quả:** user đăng nhập GitHub lần đầu thấy GitHub URL/website/location điền sẵn; metadata được refresh mỗi lần login và giữ giá trị cũ khi một lần nào đó provider trả NULL (COALESCE). Dữ liệu chỉ là thông tin công khai profile — không chứa token; cột cho phép NULL nên provider khác không bị ép cung cấp.
