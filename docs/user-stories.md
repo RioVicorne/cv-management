@@ -104,7 +104,7 @@ AC:
 **Là** người dùng, **tôi muốn** chọn Google, GitHub hoặc email/password để đăng nhập, **để** truy cập hồ sơ và giữ dữ liệu giữa các phiên.
 
 AC:
-- [ ] `/login` mở thẳng form email/password; bên dưới có nút icon Google và GitHub. Callback OAuth kiểm tra state, lưu identity, tạo session D1 và cookie httpOnly.
+- [ ] `/login` mở thẳng form email/password; bên dưới có nút icon Google và GitHub. Callback OAuth kiểm tra state, lưu identity, tạo session D1 và cookie httpOnly. Trên mobile view: ẩn banner tiếp thị, không bọc trong card, chỉ hiển thị form đăng nhập gọn gàng.
 - [ ] Email/password được hash bằng PBKDF2-HMAC-SHA256; tài khoản phải xác minh email trước đăng nhập.
 - [ ] Email xác minh và đặt lại mật khẩu dùng token một lần, hết hạn, chỉ lưu hash; email gửi qua Resend.
 - [ ] Provider chỉ tự liên kết với user có cùng email đã xác minh; không cho đăng nhập email chưa xác minh.
