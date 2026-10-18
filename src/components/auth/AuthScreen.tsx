@@ -86,8 +86,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const formTitle = mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : 'Đặt mật khẩu mới';
 
   return (
-    <main className="grid min-h-svh place-items-center bg-neutral-100 px-4 py-6 dark:bg-neutral-950 sm:px-6 sm:py-10">
-      <section className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-border bg-background shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] lg:min-h-[650px] lg:grid-cols-[1.04fr_.96fr]">
+    <main className="min-h-svh bg-background sm:grid sm:place-items-center sm:bg-neutral-100 sm:px-6 sm:py-10 sm:dark:bg-neutral-950">
+      <section className="grid min-h-svh w-full overflow-hidden bg-background sm:min-h-0 sm:max-w-5xl sm:rounded-2xl sm:border sm:border-border sm:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] lg:min-h-[650px] lg:grid-cols-[1.04fr_.96fr]">
         <aside className="relative flex min-h-[240px] flex-col justify-between overflow-hidden bg-neutral-950 p-6 text-white sm:p-9 lg:p-11">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-12 size-56 rounded-full border border-white/10" />
@@ -115,7 +115,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </div>
         </aside>
 
-        <div className="flex min-h-[500px] flex-col justify-center p-5 sm:p-9 lg:px-12 lg:py-12">
+        <div className="flex flex-col justify-center p-5 sm:min-h-[500px] sm:p-9 lg:px-12 lg:py-12">
           <div className="mx-auto w-full max-w-sm">
             {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground">
               <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
