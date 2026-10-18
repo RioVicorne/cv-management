@@ -518,3 +518,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** giữ serif/italic editorial ở `/jobs` (không nhất quán với font sans toàn hệ thống theo yêu cầu mới); giữ shadow lớn cho overlay (phá ngôn ngữ phẳng); đổi cấu trúc DOM/layout (ngoài phạm vi yêu cầu).
 
 **Hệ quả:** mọi component mới phải bám token zinc + font mono cho số liệu; không dùng gradient màu hay shadow > `shadow-2xs`; trạng thái thêm mới (success/warning/danger/info) dùng class `.badge-*` trong `global.css` thay vì màu raw.
+
+## ADR-039 — 2026-10-18 — accepted — Dev fallback: link xác minh/đặt lại mật khẩu in ra console khi localhost chưa cấu hình Resend
+
+**Bối cảnh:** Đăng ký và quên mật khẩu bằng email trên local dev trả 503 `email_not_configured` khi `.dev.vars` chưa có `RESEND_API_KEY`/`AUTH_EMAIL_FROM` — nghĩa là phải tạo tài khoản Resend (kể cả xác minh domain để gửi ra ngoài) trước khi có thể thử bất kỳ luồng auth nào. Trong khi đó `handleEmailAction` đã ghi token vào D1 (`auth_tokens`) trước khi gửi email; chỉ bước gửi cuối cùng mới phụ thuộc Resend.
+
+**Quyết định:** `handleEmailAction` chọn delivery mode trước khi gửi token email: đủ `RESEND_API_KEY` + `AUTH_EMAIL_FROM` + `AUTH_BASE_URL` → gửi Resend như cũ; thiếu cấu hình nhưng request đến từ origin local (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`) → mode `console`: bỏ qua Resend, in link xác minh/đặt lại mật khẩu (TTL 30 phút) ra console của dev server. Origin của link trong console mode dùng `AUTH_BASE_URL` nếu có, không thì dùng origin của request. Môi trường deploy (staging/production) giữ nguyên 503 `email_not_configured` khi chưa cấu hình — origin của request trên Workers không thể là localhost nên fallback không thể kích hoạt từ ngoài.
+
+**Phương án đã loại:** bắt buộc Resend cả ở local (chặn toàn bộ luồng email/password của ADR-016/030 sau một cấu hình bên ngoài); trả link trong body API (link lộ qua mạng/devtools và sẽ tạo kế luật bỏ cho production); API key test dùng chung (vẫn cần tài khoản dịch vụ ngoài).
+
+**Hệ quả:** local dev chạy trọn register→verify→login và forgot→reset không cần Resend; khi điền `RESEND_API_KEY` vào `.dev.vars`, gửi email thật tự bật lại không cần đổi code; không thay đổi hành vi nào cho môi trường deploy.

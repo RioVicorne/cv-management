@@ -11,6 +11,7 @@ GITHUB_CLIENT_SECRET=
 # chuỗi ngẫu nhiên >= 32 ký tự để ký/mã hóa state + session
 AUTH_SECRET=
 # Resend gửi email xác minh và đặt lại mật khẩu; sender phải thuộc domain đã xác minh.
+# Local dev có thể bỏ trống cả 3 biến — link xác minh/đặt lại được in ra console dev server (ADR-039).
 RESEND_API_KEY=
 AUTH_EMAIL_FROM=RESUFORGE <no-reply@example.com>
 AUTH_BASE_URL=http://localhost:4321
