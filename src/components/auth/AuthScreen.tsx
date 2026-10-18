@@ -6,6 +6,7 @@ import {
   LockKeyholeIcon,
   ShieldCheckIcon,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset';
 
@@ -206,9 +207,10 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               <span>Đăng nhập để lưu hồ sơ, theo dõi việc phù hợp và quản lý lộ trình kỹ năng.</span>
             </div>
           </div>
-          <a href="/" className="mx-auto mt-8 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-            Quay lại RESUFORGE
-          </a>
+          <Button href="/" variant="outline" className="mx-auto mt-8 h-10 px-4 text-xs font-semibold">
+            <ArrowLeftIcon className="size-4" aria-hidden="true" />
+            Về trang chủ
+          </Button>
         </div>
       </section>
       <p className="mt-4 text-center font-mono text-[10px] tracking-wide text-muted-foreground/70">RESUFORGE · AUTHENTICATION</p>
