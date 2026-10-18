@@ -464,3 +464,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** Trang `/account` riêng (chỉ có một tác vụ, thêm route + điều hướng thừa); thu hồi cả session hiện tại (bắt đăng nhập lại ngay sau khi đổi — phiền vô lý); cho đặt mật khẩu cho tài khoản OAuth-only (mở thêm luồng liên kết/backup-code chưa cần thiết); đổi email (email đăng nhập do nhà cung cấp quản lý — ngoài phạm vi).
 
 **Hệ quả:** Người dùng email tự quản được mật khẩu; sau khi đổi, mọi phiên khác chết ngay (hành vi an toàn chuẩn, cùng tinh thần với reset mật khẩu ở ADR-016 nhưng dịu hơn: giữ phiên hiện tại). US-12 thêm AC tương ứng; FDD 6.5 mở rộng tham chiếu ADR-034.
+
+## ADR-035 — 2026-10-18 — accepted — Nút "Làm mới" trên /jobs chỉ reload view từ D1 (supersedes ADR-031)
+
+**Bối cảnh:** ADR-031 cho user đã đăng nhập kích hoạt ingest qua `POST /api/jobs/refresh` (cooldown 5 phút toàn cục). Owner quyết định thu thập dữ liệu là việc của hệ thống: user không được bắt hệ thống fetch nguồn ngoài — user chỉ có nút reload lại data hệ thống đã thu thập.
+
+**Quyết định:**
+- Xóa `POST /api/jobs/refresh` cùng cooldown/session của ADR-031. Ingest chỉ còn 2 đường: cron 6h (FDD 2.6) và `POST /api/jobs/sync` (bảo vệ `INGEST_TOKEN`, dành cho ops).
+- Nút "Làm mới" trên `/jobs` là view-refresh thuần: island `RefreshJobsButton` hiển thị skeleton rồi reload trang — danh sách vẫn server-render từ D1, không cần đăng nhập, không có đường nào từ UI chạm tới nguồn ngoài. Nhãn "Cập nhật HH:MM (UTC)" (từ `MAX(finished_at)` của `sync_runs`) cho user biết data tươi đến đâu.
+
+**Phương án đã loại:** Giữ sync do user kích hoạt với cooldown (ADR-031 — vẫn đang giao việc hệ thống cho user); island fetch `GET /api/jobs` rồi render lại danh sách client-side (nhân bản markup card sang React, không cần thiết vì reload là đủ).
+
+**Hệ quả:** Độ tươi data phụ thuộc hoàn toàn cron (≤ 6h) — muốn tươi hơn thì chỉnh lịch cron thay vì mở đường fetch cho user. UI đơn giản hơn hẳn: không cần đăng nhập, không cooldown, skeleton chỉ là hiệu ứng trong lúc reload.
