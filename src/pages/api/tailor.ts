@@ -7,6 +7,7 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { requireUser } from '@/lib/auth/session';
 import { parseCVProfile } from '@/lib/schemas/profile';
+import { parseStringArray } from '@/lib/json';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 import { tailorCvForJob } from '@/lib/llm/tailor-cv';
 import { LlmError } from '@/lib/llm/client';
@@ -63,15 +64,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .first<{ title: string; skills_json: string; description: string }>();
   if (!jobRow) return Response.json({ error: 'job_not_found' }, { status: 404 });
 
-  let skills: string[] = [];
-  try {
-    const parsedSkills: unknown = JSON.parse(jobRow.skills_json);
-    if (Array.isArray(parsedSkills)) {
-      skills = parsedSkills.filter((s): s is string => typeof s === 'string');
-    }
-  } catch {
-    // skills_json hỏng → coi như JD không liệt kê kỹ năng, vẫn tailor theo description
-  }
+  // skills_json hỏng → mảng rỗng, vẫn tailor theo description
+  const skills = parseStringArray(jobRow.skills_json);
 
   let tailored: { cv: TailoredCV; provider: string };
   try {

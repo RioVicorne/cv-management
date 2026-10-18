@@ -7,7 +7,7 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { requireUser } from '@/lib/auth/session';
 import { cvProfileSchema } from '@/lib/schemas/profile';
-import { profileToText } from '@/lib/profile-text';
+import { personalFileName, profileToText } from '@/lib/profile-text';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const user = requireUser(locals);
@@ -38,7 +38,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const id = crypto.randomUUID();
   // file_name mô tả rõ nguồn gốc (trang /profiles hiển thị nhãn này thay cho tên file)
-  const fileName = `Hồ sơ cá nhân — ${profile.fullName || user.name || user.email}`;
+  const fileName = personalFileName(profile.fullName, user.name || user.email);
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO profiles (id, user_id, file_key, file_name, raw_text, structured_json)

@@ -3,6 +3,7 @@
 
 import { chatJson, LlmError } from './client';
 import { matchResultViolations } from './fabrication';
+import { parseStringArray } from '@/lib/json';
 import type { CVProfile } from '@/lib/schemas/profile';
 import { matchResultSchema, type MatchResult } from '@/lib/schemas/match';
 import type { CandidateJob } from '@/lib/matching/prefilter';
@@ -56,20 +57,15 @@ function compactProfile(profile: CVProfile): string {
 }
 
 function buildUserPrompt(profile: CVProfile, job: CandidateJob): string {
-  let skills = '(không khai báo)';
-  try {
-    const parsed: unknown = JSON.parse(job.skills_json);
-    if (Array.isArray(parsed) && parsed.length > 0) skills = parsed.join(', ');
-  } catch {
-    // skills_json hỏng → bỏ qua, vẫn còn title + description
-  }
+  const skills = parseStringArray(job.skills_json);
+  const skillsLine = skills.length > 0 ? skills.join(', ') : '(không khai báo)';
   return `<cv>
 ${compactProfile(profile)}
 </cv>
 
 <cong_viec>
 Tiêu đề: ${job.title}
-Kỹ năng yêu cầu: ${skills}
+Kỹ năng yêu cầu: ${skillsLine}
 Mô tả: ${job.description.slice(0, MAX_JOB_DESCRIPTION_CHARS)}
 </cong_viec>
 

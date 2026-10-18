@@ -3,6 +3,7 @@
 // Không phụ thuộc DB/LLM nên hàm scoreJob test được độc lập.
 
 import type { CVProfile } from '@/lib/schemas/profile';
+import { parseStringArray } from '@/lib/json';
 
 /** Row job tối thiểu cần cho prefilter + LLM matching (từ bảng jobs). */
 export interface CandidateJob {
@@ -32,16 +33,7 @@ export function tokenize(text: string): string[] {
     .filter((t) => t.length >= 2);
 }
 
-/** skills_json trong D1 là JSON array — parse an toàn, hỏng thì coi như rỗng. */
-function parseSkillsJson(skillsJson: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(skillsJson);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((s): s is string => typeof s === 'string');
-  } catch {
-    return [];
-  }
-}
+/** skills_json trong D1 là JSON array — parse qua helper chung, hỏng thì coi như rỗng. */
 
 /**
  * Điểm overlap 0–100: tỷ lệ token của profile (skills + keywords) xuất hiện trong
@@ -61,7 +53,7 @@ export function scoreJob(
 
   const jobTokens = new Set<string>([
     ...tokenize(job.title),
-    ...parseSkillsJson(job.skillsJson).flatMap((s) => tokenize(s)),
+    ...parseStringArray(job.skillsJson).flatMap((s) => tokenize(s)),
     ...tokenize(job.description),
   ]);
 

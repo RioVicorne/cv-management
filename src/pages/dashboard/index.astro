@@ -2,6 +2,8 @@
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { parseCVProfile } from '@/lib/schemas/profile';
+import { parseStringArray } from '@/lib/json';
+import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -39,17 +41,6 @@ const activeRow = await env.DB
 const activeProfile = activeRow ? parseCVProfile(activeRow.structured_json) : null;
 const activeProfileId = activeRow?.id ?? null;
 
-// Parse skills_json an toàn (dữ liệu cũ/hỏng → mảng rỗng)
-function parseSkills(json: string): string[] {
-  try {
-    const value: unknown = JSON.parse(json);
-    if (!Array.isArray(value)) return [];
-    return value.filter((s): s is string => typeof s === 'string');
-  } catch {
-    return [];
-  }
-}
-
 interface MatchRow {
   jobId: string;
   score: number;
@@ -82,25 +73,17 @@ const { results: matchRows } = activeProfileId
       .all<MatchRow>()
   : { results: [] as MatchRow[] };
 
-const SOURCE_LABELS: Record<string, string> = {
-  freelancer: 'Freelancer.com',
-  vlance: 'vLance',
-  remoteok: 'RemoteOK',
-  remotive: 'Remotive',
-  manual: 'Thủ công',
-};
-
 const matches = matchRows.map((row) => ({
   jobId: row.jobId,
   score: row.score,
-  matched: parseSkills(row.matched_skills_json),
-  missing: parseSkills(row.missing_skills_json),
+  matched: parseStringArray(row.matched_skills_json),
+  missing: parseStringArray(row.missing_skills_json),
   reasons: row.reasons,
   provider: row.llm_provider,
   createdAt: row.created_at,
   title: row.title,
   company: row.company,
-  sourceLabel: SOURCE_LABELS[row.source] ?? row.source,
+  sourceLabel: sourceLabel(row.source),
 }));
 
 // Điểm fit score: ≥80 xanh, ≥60 vàng, còn lại xám (class trong global.css)
@@ -260,8 +243,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
               <option value="">Tất cả nguồn</option>
               {Object.entries(SOURCE_LABELS).map(([value, label]) => (
                 <option value={value} selected={filterSource === value}>{label}</option>
-              ))}
-            </select>
+              ))}            </select>
             <select name="minScore" class="select-native h-10 rounded-lg text-sm" aria-label="Điểm tối thiểu">
               <option value="0" selected={filterMinScore === 0}>Mọi điểm số</option>
               <option value="60" selected={filterMinScore === 60}>Từ 60 · Khá phù hợp</option>

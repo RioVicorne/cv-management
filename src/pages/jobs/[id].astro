@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
+import { parseStringArray } from '@/lib/json';
+import { sourceLabel } from '@/lib/labels';
 import Roadmap from '@/components/roadmap/Roadmap';
 import {
   ChevronRightIcon,
@@ -56,15 +58,6 @@ interface MatchRow {
   reasons: string;
 }
 
-function parseStringArray(json: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(json);
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
 function toDate(value: string): Date {
   return new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
 }
@@ -95,14 +88,6 @@ function formatBudget(min: number | null, max: number | null, currency: string |
   return tryFormat(min ?? max!);
 }
 
-const SOURCE_LABELS: Record<string, string> = {
-  freelancer: 'Freelancer.com',
-  vlance: 'vLance',
-  remoteok: 'RemoteOK',
-  remotive: 'Remotive',
-  manual: 'Thủ công',
-};
-
 const job = await env.DB
   .prepare(
     `SELECT id, source, title, company, url, description, skills_json, budget_min, budget_max,
@@ -130,7 +115,7 @@ if (!job) {
 const skills = parseStringArray(job.skills_json);
 const budget = formatBudget(job.budget_min, job.budget_max, job.currency);
 const postedDate = job.posted_at ? formatDate(job.posted_at) : formatDate(job.fetched_at);
-const sourceLabel = SOURCE_LABELS[job.source] ?? job.source;
+const jobSourceLabel = sourceLabel(job.source);
 
 // Match của user với job này qua profile ACTIVE (nếu đã đăng nhập) — US-07/US-08
 let match: { id: string; score: number; matched: string[]; missing: string[]; reasons: string } | null = null;
@@ -190,7 +175,7 @@ function scoreLabel(score: number): string {
           <CardHeader className="space-y-3 pb-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
-                <Badge variant="outline" className="font-mono text-[11px]">{sourceLabel}</Badge>
+                <Badge variant="outline" className="font-mono text-[11px]">{jobSourceLabel}</Badge>
                 {job.remote === 1 && (
                   <Badge variant="outline" className="font-mono text-[11px]">
                     <WifiIcon className="size-3" />
@@ -200,7 +185,7 @@ function scoreLabel(score: number): string {
               </div>
 
               <Button variant="outline" size="xs" href={job.url} target="_blank" rel="noopener noreferrer" className="gap-1 text-xs">
-                <span>Xem tin gốc trên {sourceLabel}</span>
+                <span>Xem tin gốc trên {jobSourceLabel}</span>
                 <ExternalLinkIcon className="size-3" />
               </Button>
             </div>

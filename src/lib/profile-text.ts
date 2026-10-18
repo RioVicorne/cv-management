@@ -5,6 +5,14 @@
 
 import type { CVProfile } from '@/lib/schemas/profile';
 
+// Quy ước tên file của hồ sơ tạo từ form onboarding (ADR-015) — dùng chung lúc tạo
+// (onboarding.ts) lẫn lúc tự đổi tên khi sửa hồ sơ (cv/[id].ts, guard LIKE cùng prefix).
+export const PERSONAL_FILE_NAME_PREFIX = 'Hồ sơ cá nhân — ';
+
+export function personalFileName(fullName: string, fallback: string): string {
+  return `${PERSONAL_FILE_NAME_PREFIX}${fullName || fallback}`;
+}
+
 export function profileToText(profile: CVProfile): string {
   const sections: string[] = [];
 

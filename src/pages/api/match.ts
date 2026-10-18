@@ -7,12 +7,11 @@ import { getEnv } from '@/lib/env';
 import { requireUser } from '@/lib/auth/session';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { selectCandidateJobs } from '@/lib/matching/prefilter';
+import { MATCH_TTL_DAYS } from '@/lib/matching/constants';
 import { matchProfileToJobs } from '@/lib/llm/match-jobs';
 
 // Giới hạn CỨNG số job gửi LLM mỗi lần chạy — không nhận giá trị lớn hơn từ client
 const MAX_JOBS_PER_RUN = 25;
-// Match còn "tươi" trong 7 ngày → không gọi lại LLM
-const MATCH_TTL_DAYS = 7;
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const user = requireUser(locals);
@@ -64,10 +63,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const placeholders = candidates.map(() => '?').join(',');
     const { results } = await env.DB.prepare(
       `SELECT job_id FROM matches
-       WHERE profile_id = ? AND created_at > datetime('now', '-${MATCH_TTL_DAYS} days')
+       WHERE profile_id = ? AND created_at > datetime('now', '-' || ? || ' days')
          AND job_id IN (${placeholders})`
     )
-      .bind(profileId, ...candidates.map((c) => c.id))
+      .bind(profileId, MATCH_TTL_DAYS, ...candidates.map((c) => c.id))
       .all<{ job_id: string }>();
     for (const r of results) recentJobIds.add(r.job_id);
   }

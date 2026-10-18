@@ -1,6 +1,8 @@
 ---
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
+import { parseStringArray } from '@/lib/json';
+import { sourceLabel } from '@/lib/labels';
 import { JOB_SOURCES } from '@/ingest/types';
 import RefreshJobsButton from '@/components/jobs/RefreshJobsButton';
 import { Button } from '@/components/ui/button';
@@ -81,14 +83,6 @@ const { results } = await env.DB.prepare(
   .bind(...binds, PAGE_SIZE, offset)
   .all<JobRow>();
 
-const SOURCE_LABELS: Record<string, string> = {
-  freelancer: 'Freelancer.com',
-  vlance: 'vLance',
-  remoteok: 'RemoteOK',
-  remotive: 'Remotive',
-  manual: 'Thủ công',
-};
-
 function formatNumber(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
@@ -110,21 +104,12 @@ function formatDate(iso: string | null): string {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : date;
 }
 
-function parseSkills(json: string): string[] {
-  try {
-    const arr = JSON.parse(json) as unknown;
-    return Array.isArray(arr) ? arr.map((s) => String(s)) : [];
-  } catch {
-    return [];
-  }
-}
-
 const jobs = (results ?? []).map((r) => {
-  const skills = parseSkills(r.skills_json);
+  const skills = parseStringArray(r.skills_json);
   return {
     id: r.id,
     source: r.source,
-    sourceLabel: SOURCE_LABELS[r.source] ?? r.source,
+    sourceLabel: sourceLabel(r.source),
     title: r.title,
     company: r.company,
     excerpt: r.description
@@ -195,14 +180,14 @@ const sourceUrl = (value: string): string => {
         <span class="mr-1 font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">Nguồn</span>
         <a href={sourceUrl('')} aria-current={!source ? 'page' : undefined} class:list={['rounded-full px-3 py-1.5 text-sm transition-colors', !source ? 'bg-black font-medium text-white dark:bg-white dark:text-black' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800']}>Tất cả</a>
         {JOB_SOURCES.map((s) => (
-          <a href={sourceUrl(s)} aria-current={source === s ? 'page' : undefined} class:list={['rounded-full px-3 py-1.5 text-sm transition-colors', source === s ? 'bg-black font-medium text-white dark:bg-white dark:text-black' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800']}>{SOURCE_LABELS[s] ?? s}</a>
+          <a href={sourceUrl(s)} aria-current={source === s ? 'page' : undefined} class:list={['rounded-full px-3 py-1.5 text-sm transition-colors', source === s ? 'bg-black font-medium text-white dark:bg-white dark:text-black' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800']}>{sourceLabel(s)}</a>
         ))}
       </nav>
 
       <section class="min-w-0" aria-labelledby="jobs-heading">
         <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p class="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">{q ? `Tìm kiếm / “${q}”` : source ? `Nguồn / ${SOURCE_LABELS[source]}` : 'Danh sách / mới nhất'}</p>
+            <p class="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">{q ? `Tìm kiếm / “${q}”` : source ? `Nguồn / ${sourceLabel(source)}` : 'Danh sách / mới nhất'}</p>
             <h2 id="jobs-heading" class="mt-1 font-serif text-2xl tracking-tight sm:text-3xl">Việc làm mới nhất</h2>
           </div>
           <div class="flex items-center gap-3 font-mono text-[11px] text-neutral-500">

@@ -11,25 +11,14 @@ import { requireUser } from '@/lib/auth/session';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { parseRoadmap, type Roadmap } from '@/lib/schemas/roadmap';
 import { generateRoadmap } from '@/lib/llm/generate-roadmap';
-
-// Tuổi thọ cache roadmap: còn mới hơn 7 ngày → tái sử dụng thay vì gọi LLM lại.
-const ROADMAP_TTL_DAYS = 7;
+import { parseStringArray } from '@/lib/json';
+import { ROADMAP_TTL_DAYS } from '@/lib/matching/constants';
 
 interface OwnedMatchRow {
   missing_skills_json: string;
   job_title: string;
   job_skills_json: string;
   profile_structured_json: string;
-}
-
-/** Parse JSON mảng chuỗi an toàn (skills_json / missing_skills_json từ D1). */
-function parseStringArray(json: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(json);
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
 }
 
 export const POST: APIRoute = async ({ params, locals }) => {

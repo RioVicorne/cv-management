@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { requireUser } from '@/lib/auth/session';
 import { cvProfileSchema, type CVProfile } from '@/lib/schemas/profile';
-import { profileToText } from '@/lib/profile-text';
+import { personalFileName, PERSONAL_FILE_NAME_PREFIX, profileToText } from '@/lib/profile-text';
 import { deleteByKey } from '@/lib/r2';
 
 async function getOwnedProfile(
@@ -67,19 +67,26 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
     );
   }
 
-  const personalFileName = `Hồ sơ cá nhân — ${parsed.data.fullName || user.name || user.email}`;
+  const personalFileNameValue = personalFileName(parsed.data.fullName, user.name || user.email);
   await env.DB.prepare(
     `UPDATE profiles SET
        structured_json = ?,
        raw_text = ?,
        file_name = CASE
-         WHEN file_key IS NULL AND (file_name IS NULL OR file_name LIKE 'Hồ sơ cá nhân%') THEN ?
+         WHEN file_key IS NULL AND (file_name IS NULL OR file_name LIKE ?) THEN ?
          ELSE file_name
        END,
        updated_at = datetime('now')
      WHERE id = ? AND user_id = ?`
   )
-    .bind(JSON.stringify(parsed.data), profileToText(parsed.data), personalFileName, params.id, user.id)
+    .bind(
+      JSON.stringify(parsed.data),
+      profileToText(parsed.data),
+      `${PERSONAL_FILE_NAME_PREFIX}%`,
+      personalFileNameValue,
+      params.id,
+      user.id
+    )
     .run();
   return Response.json({ ok: true, profile: parsed.data });
 };

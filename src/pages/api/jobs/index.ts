@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { parseStringArray } from '@/lib/json';
 import { JOB_SOURCES } from '@/ingest/types';
 
 // GET /api/jobs — public, không cần auth (dữ liệu job vốn là public).
@@ -24,15 +25,6 @@ interface JobRow {
   remote: number;
   posted_at: string | null;
   fetched_at: string;
-}
-
-function parseSkills(json: string): string[] {
-  try {
-    const arr = JSON.parse(json) as unknown;
-    return Array.isArray(arr) ? arr.map((s) => String(s)) : [];
-  } catch {
-    return [];
-  }
 }
 
 export const GET: APIRoute = async ({ locals, url }) => {
@@ -81,7 +73,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
     company: r.company ?? undefined,
     url: r.url,
     description: r.description.slice(0, 300),
-    skills: parseSkills(r.skills_json),
+    skills: parseStringArray(r.skills_json),
     budgetMin: r.budget_min ?? undefined,
     budgetMax: r.budget_max ?? undefined,
     currency: r.currency ?? undefined,

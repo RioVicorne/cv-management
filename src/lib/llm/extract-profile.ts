@@ -53,7 +53,7 @@ SCHEMA JSON BẮT BUỘC — dùng ĐÚng tên trường và kiểu dữ liệu,
   "languages": [{ "name": "string", "level": "string (bỏ qua nếu không rõ)" }]
 }`;
 
-// cvProfileSchema có .default() nên LLM có thể bỏ qua trường — coerce lại ở đây
+// cvProfileSchema có .default() trên mọi trường nên LLM bỏ qua trường nào cũng hợp lệ
 const llmOutputSchema = cvProfileSchema;
 
 export async function extractProfile(rawText: string, env: CloudflareEnv): Promise<{ profile: CVProfile; provider: string }> {
