@@ -1,7 +1,8 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
-import { cvProfileSchema, type CVProfile } from '@/lib/schemas/profile';
+import { cvProfileSchema, parseCVProfile } from '@/lib/schemas/profile';
 import { personalFileName, PERSONAL_FILE_NAME_PREFIX, profileToText } from '@/lib/profile-text';
 import { deleteByKey } from '@/lib/r2';
 
@@ -22,7 +23,7 @@ async function getOwnedProfile(
 
 export const GET: APIRoute = async ({ params, locals }) => {
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
   const env = getEnv(locals);
 
   const row = await env.DB.prepare(
@@ -30,11 +31,14 @@ export const GET: APIRoute = async ({ params, locals }) => {
   )
     .bind(params.id, user.id)
     .first<{ structured_json: string; raw_text: string; created_at: string }>();
-  if (!row) return Response.json({ error: 'not_found' }, { status: 404 });
+  if (!row) return apiError(404, 'not_found', 'Không tìm thấy hồ sơ.');
+
+  const profile = parseCVProfile(row.structured_json);
+  if (!profile) return apiError(422, 'profile_invalid', 'Profile lưu trong DB không đọc được.');
 
   return Response.json({
     id: params.id,
-    profile: JSON.parse(row.structured_json) as CVProfile,
+    profile,
     rawText: row.raw_text,
     createdAt: row.created_at,
   });
@@ -44,27 +48,23 @@ export const GET: APIRoute = async ({ params, locals }) => {
 // sinh lại CÙNG LÚC (profileToText) để hai bản diễn đạt không lệch nhau. file_name
 // chỉ tự đổi tên với hồ sơ onboarding (file_key NULL và tên đang theo mẫu
 // "Hồ sơ cá nhân — …") — CV paste-text cũng có file_key NULL nên phải có guard LIKE.
-export const PATCH: APIRoute = async ({ params, request, locals }) => {
+export const PATCH: APIRoute = async ({ params, request, locals, url }) => {
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   const env = getEnv(locals);
 
   const owned = await getOwnedProfile(env, user.id, params.id!);
-  if (!owned) return Response.json({ error: 'not_found' }, { status: 404 });
+  if (!owned) return apiError(404, 'not_found', 'Không tìm thấy hồ sơ.');
 
-  let body: { profile?: unknown };
-  try {
-    body = (await request.json()) as { profile?: unknown };
-  } catch {
-    return Response.json({ error: 'Body phải là JSON' }, { status: 400 });
-  }
+  const parsedBody = await parseJsonBody<{ profile?: unknown }>(request);
+  if (!parsedBody.ok) return parsedBody.response;
 
-  const parsed = cvProfileSchema.safeParse(body.profile);
+  const parsed = cvProfileSchema.safeParse(parsedBody.body.profile);
   if (!parsed.success) {
-    return Response.json(
-      { error: 'Profile không hợp lệ', issues: parsed.error.issues.slice(0, 5) },
-      { status: 400 }
-    );
+    return apiError(400, 'profile_invalid', 'Hồ sơ không hợp lệ.', {
+      issues: parsed.error.issues.slice(0, 5),
+    });
   }
 
   const personalFileNameValue = personalFileName(parsed.data.fullName, user.name || user.email);
@@ -92,13 +92,14 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
 };
 
 // US-03: xóa profile (cascade matches/roadmaps/tailored; xóa cả file R2)
-export const DELETE: APIRoute = async ({ params, locals }) => {
+export const DELETE: APIRoute = async ({ params, locals, request, url }) => {
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   const env = getEnv(locals);
 
   const owned = await getOwnedProfile(env, user.id, params.id!);
-  if (!owned) return Response.json({ error: 'not_found' }, { status: 404 });
+  if (!owned) return apiError(404, 'not_found', 'Không tìm thấy hồ sơ.');
 
   await deleteByKey(env.STORAGE, owned.file_key);
   const result = await env.DB.prepare('DELETE FROM profiles WHERE id = ? AND user_id = ?')

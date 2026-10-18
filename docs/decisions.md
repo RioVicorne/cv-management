@@ -486,3 +486,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** thêm cột `id_hash` riêng + dual-read để giữ session cũ (giữ sống session sinh từ dữ liệu raw vốn đã nghi ngờ, thêm phức tạn vô ích khi chưa có DB deploy); chuyển sang JWT/stateless session (thay đổi kiến trúc lớn, mất khả năng thu hồi tức thời theo row — ADR-034 dựa vào DELETE).
 
 **Hệ quả:** D1 bị lộ không còn dùng được session nào; ADR-034 (đổi mật khẩu giữ phiên hiện tại) phải hash cookie value trước khi so — đã gói vào `deleteOtherSessionsStmt`; session id trong DB không còn khớp giá trị cookie — debug bằng cách hash giá trị cookie trước khi tra.
+
+## ADR-037 — 2026-10-18 — accepted — Envelope API JSON chuẩn và Origin check bắt buộc cho mọi route mutating
+
+**Bối cảnh:** Architecture review 2026-10-18 (P2-2, P3-11): 14 call site `requireUser` với 3 variant body 401 khác nhau; lỗi thi thoảng `{error}` chuỗi prose, thi thoảng `{error: mã máy, message}`; Origin check chỉ có trên route auth trong khi `/api/match`, `/api/tailor`, `/api/cv/*`, `/api/onboarding`... hoàn toàn dựa vào SameSite=Lax.
+
+**Quyết định:**
+- Mọi lỗi API JSON trả envelope chuẩn qua helper `src/lib/api.ts`: `{ error: <mã máy như unauthorized/no_profile/llm_failed>, message?: <câu tiếng Việt hiển thị người dùng>, ...extra }`. 401 thống nhất `{error: 'unauthorized'}`. Client hiển thị `message ?? error`.
+- `assertSameOrigin(request, url)` áp cho MỌI route mutating xác thực bằng session (POST/PATCH/DELETE): `/api/match`, `/api/tailor`, `/api/cv*`, `/api/jobs/import`, `/api/onboarding`, `/api/roadmap/[matchId]` POST — cùng chuẩn Origin check route auth đã có từ trước (lớp phòng CSRF thứ 2 cạnh SameSite=Lax).
+- Ngoại lệ: `POST /api/jobs/sync` xác thực bằng header `x-ingest-token` (ops, gọi bằng curl/tool không có Origin) → không Origin check.
+- Route GET và redirect flow (OAuth callback, logout form) không thuộc phạm vi envelope.
+
+**Phương án đã loại:** giữ prose tiếng Việt trong field `error` (client không phân biệt được loại lỗi); tự viết CSRF token riêng (chưa cần thiết — app không có authform cross-site, Origin check + SameSite=Lax là đủ cho MVP); middleware chặn Origin tập trung (Astro middleware chạy cả với GET/page — filter trong từng route rõ ràng hơn).
+
+**Hệ quả:** client mới parse lỗi một cách thống nhất; thêm route mới phải dùng `apiError`/`apiUnauthorized`/`assertSameOrigin` từ `@/lib/api` (AGENTS.md sẽ ghi); test hiện có giữ nguyên hành vi vì assertion đã tách status khỏi message.

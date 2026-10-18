@@ -425,11 +425,12 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
         });
         const data = (await res.json().catch(() => ({}))) as {
           error?: string;
+          message?: string;
           updated?: number;
           failed?: number;
         };
         if (!res.ok) {
-          toast.error(data.error ?? 'Matching thất bại — vui lòng thử lại sau.');
+          toast.error(data.message ?? data.error ?? 'Matching thất bại — vui lòng thử lại sau.');
           button.disabled = false;
           button.innerHTML = originalHtml;
           if (status) status.textContent = 'Đã có lỗi xảy ra.';

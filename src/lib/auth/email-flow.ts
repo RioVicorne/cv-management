@@ -18,6 +18,7 @@ const TOKEN_TTL_MODIFIER = `+${TOKEN_TTL_MINUTES} minutes`;
 
 export interface EmailActionResult {
   status: number;
+  // Envelope ADR-037: error là mã máy, message là câu hiển thị cho người dùng
   body: { message?: string; error?: string; redirect?: string };
 }
 
@@ -109,18 +110,18 @@ export async function handleEmailAction(options: {
       configuredEmailOrigin(env);
     } catch (error) {
       console.error('[auth] Email delivery is not configured:', error);
-      return { status: 503, body: { error: 'Đăng nhập email chưa được cấu hình. Vui lòng dùng Google hoặc GitHub.' } };
+      return { status: 503, body: { error: 'email_not_configured', message: 'Đăng nhập email chưa được cấu hình. Vui lòng dùng Google hoặc GitHub.' } };
     }
   }
   const email = normalizedEmail(payload.email);
   if (!(await allowAuthAttempt(env.DB, action, request, ACTION_LIMITS[action]))) {
-    return { status: 429, body: { error: 'Bạn thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.' } };
+    return { status: 429, body: { error: 'rate_limited', message: 'Bạn thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.' } };
   }
 
   if (action === 'register') {
     const password = passwordValue(payload.password);
     if (!email || !password) {
-      return { status: 400, body: { error: 'Nhập email hợp lệ và mật khẩu từ 12 đến 128 ký tự.' } };
+      return { status: 400, body: { error: 'invalid_input', message: 'Nhập email hợp lệ và mật khẩu từ 12 đến 128 ký tự.' } };
     }
     const existing = await env.DB.prepare(
       `SELECT u.id, u.password_hash, e.verified_at
@@ -133,7 +134,7 @@ export async function handleEmailAction(options: {
         await sendTokenEmail({ db: env.DB, env, email, userId: existing.id, purpose: 'verify_email' });
         return { status: 202, body: { message: 'Nếu có thể xác minh tài khoản này, chúng tôi đã gửi email hướng dẫn.' } };
       }
-      return { status: 409, body: { error: 'Email đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.' } };
+      return { status: 409, body: { error: 'email_exists', message: 'Email đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.' } };
     }
 
     const id = crypto.randomUUID();
@@ -153,13 +154,15 @@ export async function handleEmailAction(options: {
   if (action === 'login') {
     const password =
       typeof payload.password === 'string' && payload.password.length <= PASSWORD_MAX_LENGTH ? payload.password : '';
-    if (!email || !password) return { status: 400, body: { error: 'Email hoặc mật khẩu chưa đúng.' } };
+    if (!email || !password) return { status: 400, body: { error: 'invalid_input', message: 'Email hoặc mật khẩu chưa đúng.' } };
     const user = await env.DB.prepare(
       `SELECT u.id, u.password_hash, u.onboarded, e.verified_at
        FROM user_emails e JOIN users u ON u.id = e.user_id WHERE e.email = ? COLLATE NOCASE`
     ).bind(email).first<{ id: string; password_hash: string | null; onboarded: number; verified_at: string | null }>();
     const valid = await verifyPassword(password, user?.password_hash ?? null);
-    if (!user || !user.verified_at || !valid) return { status: 401, body: { error: 'Email hoặc mật khẩu chưa đúng, hoặc email chưa được xác minh.' } };
+    if (!user || !user.verified_at || !valid) {
+      return { status: 401, body: { error: 'invalid_credentials', message: 'Email hoặc mật khẩu chưa đúng, hoặc email chưa được xác minh.' } };
+    }
 
     const sessionId = await createSession(env.DB, user.id);
     cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
@@ -171,7 +174,7 @@ export async function handleEmailAction(options: {
   }
 
   if (action === 'forgot') {
-    if (!email) return { status: 400, body: { error: 'Nhập địa chỉ email hợp lệ.' } };
+    if (!email) return { status: 400, body: { error: 'invalid_input', message: 'Nhập địa chỉ email hợp lệ.' } };
     const user = await env.DB.prepare(
       `SELECT u.id FROM users u JOIN user_emails e ON e.user_id = u.id
        WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NOT NULL LIMIT 1`
@@ -184,13 +187,17 @@ export async function handleEmailAction(options: {
 
   const token = tokenValue(payload.token);
   const password = passwordValue(payload.password);
-  if (!token || !password) return { status: 400, body: { error: 'Liên kết không hợp lệ hoặc mật khẩu chưa đạt 12 ký tự.' } };
+  if (!token || !password) {
+    return { status: 400, body: { error: 'invalid_input', message: 'Liên kết không hợp lệ hoặc mật khẩu chưa đạt 12 ký tự.' } };
+  }
   const tokenHash = await hashAuthToken(token);
   const row = await env.DB.prepare(
     `SELECT user_id FROM auth_tokens WHERE token_hash = ? AND purpose = 'reset_password'
      AND used_at IS NULL AND expires_at > datetime('now')`
   ).bind(tokenHash).first<{ user_id: string }>();
-  if (!row) return { status: 400, body: { error: 'Liên kết đã hết hạn hoặc đã được sử dụng. Hãy yêu cầu liên kết mới.' } };
+  if (!row) {
+    return { status: 400, body: { error: 'invalid_token', message: 'Liên kết đã hết hạn hoặc đã được sử dụng. Hãy yêu cầu liên kết mới.' } };
+  }
 
   const passwordHash = await hashPassword(password);
   const consumedAt = new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, 'Z');
@@ -208,7 +215,9 @@ export async function handleEmailAction(options: {
       )`
     ).bind(row.user_id, tokenHash, consumedAt),
   ]);
-  if (!results[0]?.meta.changes) return { status: 400, body: { error: 'Liên kết đã được sử dụng. Hãy yêu cầu liên kết mới.' } };
+  if (!results[0]?.meta.changes) {
+    return { status: 400, body: { error: 'invalid_token', message: 'Liên kết đã được sử dụng. Hãy yêu cầu liên kết mới.' } };
+  }
   return { status: 200, body: { message: 'Đã đặt lại mật khẩu. Bạn có thể đăng nhập.' } };
 }
 

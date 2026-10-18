@@ -5,21 +5,20 @@
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { cvProfileSchema } from '@/lib/schemas/profile';
 import { personalFileName, profileToText } from '@/lib/profile-text';
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, url }) => {
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   const env = getEnv(locals);
 
-  let body: { profile?: unknown; skip?: unknown };
-  try {
-    body = (await request.json()) as { profile?: unknown; skip?: unknown };
-  } catch {
-    return Response.json({ error: 'Body phải là JSON' }, { status: 400 });
-  }
+  const parsedBody = await parseJsonBody<{ profile?: unknown; skip?: unknown }>(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.body;
 
   // Bỏ qua onboarding: chỉ đánh dấu đã hoàn tất, không tạo profile
   if (body.skip === true) {
@@ -29,10 +28,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const parsed = cvProfileSchema.safeParse(body.profile);
   if (!parsed.success) {
-    return Response.json(
-      { error: 'Hồ sơ không hợp lệ', issues: parsed.error.issues.slice(0, 5) },
-      { status: 400 }
-    );
+    return apiError(400, 'profile_invalid', 'Hồ sơ không hợp lệ.', {
+      issues: parsed.error.issues.slice(0, 5),
+    });
   }
   const profile = parsed.data;
 

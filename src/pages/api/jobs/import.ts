@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { parseManualImport } from '@/ingest/adapters/manual';
 import { upsertJobs } from '@/ingest/normalize';
@@ -8,27 +9,23 @@ import { upsertJobs } from '@/ingest/normalize';
 // Body: { format: 'json' | 'csv', data: string }.
 // Dòng lỗi KHÔNG chặn các dòng hợp lệ: vẫn upsert phần hợp lệ rồi trả kèm danh sách lỗi.
 
-export const POST: APIRoute = async ({ locals, request }) => {
+export const POST: APIRoute = async ({ locals, request, url }) => {
   const user = requireUser(locals);
-  if (!user) {
-    return Response.json({ error: 'Cần đăng nhập để import job' }, { status: 401 });
-  }
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
 
   const env = getEnv(locals);
 
-  let body: { format?: unknown; data?: unknown };
-  try {
-    body = (await request.json()) as { format?: unknown; data?: unknown };
-  } catch {
-    return Response.json({ error: 'Body phải là JSON' }, { status: 400 });
-  }
+  const parsed = await parseJsonBody<{ format?: unknown; data?: unknown }>(request);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.body;
 
   const format = typeof body.format === 'string' ? body.format.toLowerCase() : '';
   if (format !== 'json' && format !== 'csv') {
-    return Response.json({ error: "format phải là 'json' hoặc 'csv'" }, { status: 400 });
+    return apiError(400, 'invalid_format', "format phải là 'json' hoặc 'csv'.");
   }
   if (typeof body.data !== 'string' || body.data.trim() === '') {
-    return Response.json({ error: 'data phải là chuỗi nội dung JSON/CSV không rỗng' }, { status: 400 });
+    return apiError(400, 'invalid_data', 'data phải là chuỗi nội dung JSON/CSV không rỗng.');
   }
 
   // format chỉ dùng để kiểm tra hợp lệ — parseManualImport tự nhận diện JSON/CSV
@@ -36,7 +33,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const { jobs, errors } = parseManualImport(body.data);
   if (jobs.length === 0) {
     return Response.json(
-      { fetched: 0, inserted: 0, errors, message: 'Không có dòng hợp lệ nào được import' },
+      { error: 'no_valid_rows', message: 'Không có dòng hợp lệ nào được import.', fetched: 0, inserted: 0, errors },
       { status: 422 },
     );
   }
@@ -46,6 +43,6 @@ export const POST: APIRoute = async ({ locals, request }) => {
     return Response.json({ fetched: upsert.fetched, inserted: upsert.inserted, errors });
   } catch (err) {
     console.error(`[import] upsert lỗi: ${err instanceof Error ? err.message : String(err)}`);
-    return Response.json({ error: 'Ghi dữ liệu vào DB thất bại' }, { status: 500 });
+    return apiError(500, 'db_failed', 'Ghi dữ liệu vào DB thất bại.');
   }
 };

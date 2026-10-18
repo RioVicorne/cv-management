@@ -5,6 +5,7 @@
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { parseStringArray } from '@/lib/json';
@@ -12,23 +13,17 @@ import type { TailoredCV } from '@/lib/schemas/tailored';
 import { tailorCvForJob } from '@/lib/llm/tailor-cv';
 import { LlmError } from '@/lib/llm/client';
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, url }) => {
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   const env = getEnv(locals);
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: 'Body phải là JSON' }, { status: 400 });
-  }
-  const { profileId: profileIdRaw, jobId } = (body ?? {}) as {
-    profileId?: unknown;
-    jobId?: unknown;
-  };
+  const parsed = await parseJsonBody<{ profileId?: unknown; jobId?: unknown }>(request);
+  if (!parsed.ok) return parsed.response;
+  const { profileId: profileIdRaw, jobId } = parsed.body;
   if (typeof jobId !== 'string') {
-    return Response.json({ error: 'Cần jobId (string)' }, { status: 400 });
+    return apiError(400, 'missing_jobId', 'Cần jobId (string).');
   }
 
   // profileId tuỳ chọn — thiếu thì dùng profile active (nhất quán với /api/match)
@@ -40,7 +35,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     profileId = active?.active_profile_id ?? null;
   }
   if (!profileId) {
-    return Response.json({ error: 'no_profile', message: 'Chưa có CV — hãy upload CV trước.' }, { status: 400 });
+    return apiError(400, 'no_profile', 'Chưa có CV — hãy tạo hồ sơ trước khi tạo CV tối ưu.');
   }
 
   // Owner check: profile phải thuộc user hiện tại (pattern như /api/cv/[id])
@@ -49,20 +44,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
   )
     .bind(profileId, user.id)
     .first<{ structured_json: string }>();
-  if (!profileRow) return Response.json({ error: 'profile_not_found' }, { status: 404 });
+  if (!profileRow) return apiError(404, 'profile_not_found', 'Không tìm thấy profile.');
 
   const profile = parseCVProfile(profileRow.structured_json);
   if (!profile) {
-    return Response.json(
-      { error: 'profile_invalid', message: 'Profile lưu trong DB không đọc được — hãy cập nhật hoặc tải lại CV.' },
-      { status: 422 }
-    );
+    return apiError(422, 'profile_invalid', 'Profile lưu trong DB không đọc được — hãy cập nhật hoặc tạo lại hồ sơ.');
   }
 
   const jobRow = await env.DB.prepare('SELECT title, skills_json, description FROM jobs WHERE id = ?')
     .bind(jobId)
     .first<{ title: string; skills_json: string; description: string }>();
-  if (!jobRow) return Response.json({ error: 'job_not_found' }, { status: 404 });
+  if (!jobRow) return apiError(404, 'job_not_found', 'Không tìm thấy việc làm.');
 
   // skills_json hỏng → mảng rỗng, vẫn tailor theo description
   const skills = parseStringArray(jobRow.skills_json);
@@ -76,7 +68,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
   } catch (err) {
     if (err instanceof LlmError) {
       console.error('[tailor] LLM thất bại:', err.attempts);
-      return Response.json({ error: 'llm_failed', detail: err.message }, { status: 502 });
+      return apiError(502, 'llm_failed', 'Không tạo được CV tối ưu lúc này — AI provider gặp lỗi. Vui lòng thử lại.', {
+        detail: err.message,
+      });
     }
     throw err;
   }

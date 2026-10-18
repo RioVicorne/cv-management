@@ -35,7 +35,7 @@ export default function ChangePasswordForm() {
         body: JSON.stringify({ currentPassword: current, newPassword: next }),
       });
       const result = await response.json() as { message?: string; error?: string };
-      if (!response.ok) throw new Error(result.error ?? 'Không thể đổi mật khẩu lúc này.');
+      if (!response.ok) throw new Error(result.message ?? result.error ?? 'Không thể đổi mật khẩu lúc này.');
       setNotice(result.message ?? 'Đã đổi mật khẩu.');
       setCurrent('');
       setNext('');

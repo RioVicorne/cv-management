@@ -7,6 +7,7 @@
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { parseRoadmap, type Roadmap } from '@/lib/schemas/roadmap';
@@ -21,9 +22,10 @@ interface OwnedMatchRow {
   profile_structured_json: string;
 }
 
-export const POST: APIRoute = async ({ params, locals }) => {
+export const POST: APIRoute = async ({ params, locals, request, url }) => {
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   const env = getEnv(locals);
   const matchId = params.matchId!;
 
@@ -39,7 +41,7 @@ export const POST: APIRoute = async ({ params, locals }) => {
   )
     .bind(matchId, user.id)
     .first<OwnedMatchRow>();
-  if (!match) return Response.json({ error: 'not_found' }, { status: 404 });
+  if (!match) return apiError(404, 'not_found', 'Không tìm thấy match.');
 
   // Roadmap còn "mới" (≤ 7 ngày) → trả lại cái mới nhất, không tốn tiền LLM
   const cached = await env.DB.prepare(
@@ -78,10 +80,9 @@ export const POST: APIRoute = async ({ params, locals }) => {
     provider = generated.provider;
   } catch (err) {
     console.error('[roadmap] generate failed:', err);
-    return Response.json(
-      { error: `Sinh lộ trình bằng AI thất bại: ${(err as Error).message}` },
-      { status: 502 }
-    );
+    return apiError(502, 'llm_failed', 'Không sinh được lộ trình lúc này — AI provider gặp lỗi. Vui lòng thử lại.', {
+      detail: (err as Error).message,
+    });
   }
 
   const id = crypto.randomUUID();
@@ -95,7 +96,7 @@ export const POST: APIRoute = async ({ params, locals }) => {
 export const GET: APIRoute = async ({ params, locals }) => {
   // GET cũng yêu cầu đăng nhập + sở hữu — roadmap là dữ liệu user, không leak qua matchId đoán được
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
   const env = getEnv(locals);
 
   const row = await env.DB.prepare(
@@ -108,10 +109,10 @@ export const GET: APIRoute = async ({ params, locals }) => {
   )
     .bind(params.matchId!, user.id)
     .first<{ id: string; plan_json: string; created_at: string }>();
-  if (!row) return Response.json({ error: 'not_found' }, { status: 404 });
+  if (!row) return apiError(404, 'not_found', 'Chưa có lộ trình cho match này.');
 
   const roadmap = parseRoadmap(row.plan_json);
-  if (!roadmap) return Response.json({ error: 'not_found' }, { status: 404 });
+  if (!roadmap) return apiError(404, 'not_found', 'Chưa có lộ trình cho match này.');
 
   return Response.json({ id: row.id, roadmap, createdAt: row.created_at });
 };

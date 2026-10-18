@@ -99,9 +99,9 @@ export default function Roadmap({ matchId }: { matchId: string }) {
     setError(null);
     try {
       const res = await fetch(`/api/roadmap/${matchId}`, { method: 'POST' });
-      const data = (await res.json().catch(() => ({}))) as { roadmap?: Roadmap; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { roadmap?: Roadmap; error?: string; message?: string };
       if (!res.ok || !data.roadmap) {
-        throw new Error(data.error ?? `Lỗi ${res.status}`);
+        throw new Error(data.message ?? data.error ?? `Lỗi ${res.status}`);
       }
       setRoadmap(data.roadmap);
       setDone(getDone(matchId));

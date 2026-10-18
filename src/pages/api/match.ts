@@ -4,6 +4,7 @@
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { selectCandidateJobs } from '@/lib/matching/prefilter';
@@ -13,21 +14,18 @@ import { matchProfileToJobs } from '@/lib/llm/match-jobs';
 // Giới hạn CỨNG số job gửi LLM mỗi lần chạy — không nhận giá trị lớn hơn từ client
 const MAX_JOBS_PER_RUN = 25;
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, url }) => {
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
 
   const env = getEnv(locals);
   const startedAt = Date.now();
 
   // body optional { profileId } — thiếu/không parse được thì dùng active profile
-  let profileId: string | null = null;
-  try {
-    const body = (await request.json()) as { profileId?: unknown };
-    if (typeof body?.profileId === 'string' && body.profileId.length > 0) profileId = body.profileId;
-  } catch {
-    // body rỗng là hợp lệ
-  }
+  const parsed = await parseJsonBody<{ profileId?: unknown }>(request);
+  const profileIdRaw = parsed.ok ? parsed.body.profileId : undefined;
+  let profileId = typeof profileIdRaw === 'string' && profileIdRaw.length > 0 ? profileIdRaw : null;
 
   if (!profileId) {
     const row = await env.DB.prepare('SELECT active_profile_id FROM users WHERE id = ?')
@@ -35,7 +33,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .first<{ active_profile_id: string | null }>();
     profileId = row?.active_profile_id ?? null;
     if (!profileId) {
-      return Response.json({ error: 'Chưa có CV — upload trước' }, { status: 400 });
+      return apiError(400, 'no_profile', 'Chưa có CV — hãy tạo hồ sơ trước khi chạy matching.');
     }
   }
 
@@ -46,12 +44,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .bind(profileId, user.id)
     .first<{ id: string; structured_json: string }>();
   if (!profileRow) {
-    return Response.json({ error: 'Không tìm thấy profile' }, { status: 404 });
+    return apiError(404, 'profile_not_found', 'Không tìm thấy profile.');
   }
 
   const profile = parseCVProfile(profileRow.structured_json);
   if (!profile) {
-    return Response.json({ error: 'Profile hỏng — hãy upload lại CV' }, { status: 422 });
+    return apiError(422, 'profile_invalid', 'Profile lưu trong DB không đọc được — hãy tạo lại hồ sơ.');
   }
 
   // FDD 3.1: prefilter trước khi gọi LLM (AGENTS.md constraint #3)

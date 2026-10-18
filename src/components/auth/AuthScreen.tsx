@@ -62,7 +62,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         body: JSON.stringify({ email, password, token, redirect: redirectTo }),
       });
       const result = await response.json() as { message?: string; error?: string; redirect?: string };
-      if (!response.ok) throw new Error(result.error ?? 'Không thể hoàn tất yêu cầu.');
+      if (!response.ok) throw new Error(result.message ?? result.error ?? 'Không thể hoàn tất yêu cầu.');
       if (result.redirect) {
         window.location.assign(result.redirect);
         return;

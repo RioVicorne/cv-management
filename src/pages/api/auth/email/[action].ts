@@ -1,26 +1,27 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { apiError } from '@/lib/api';
 import { handleEmailAction, type EmailAction } from '@/lib/auth/email-flow';
 
 const ACTIONS = new Set<EmailAction>(['register', 'login', 'forgot', 'reset']);
 
 export const POST: APIRoute = async ({ params, request, locals, cookies, url }) => {
   const action = params.action as EmailAction;
-  if (!ACTIONS.has(action)) return Response.json({ error: 'Không tìm thấy thao tác.' }, { status: 404 });
+  if (!ACTIONS.has(action)) return apiError(404, 'unknown_action', 'Không tìm thấy thao tác.');
   if (request.headers.get('origin') !== url.origin) {
-    return Response.json({ error: 'Yêu cầu không hợp lệ.' }, { status: 403 });
+    return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   }
   if (!request.headers.get('content-type')?.includes('application/json')) {
-    return Response.json({ error: 'Yêu cầu không hợp lệ.' }, { status: 415 });
+    return apiError(415, 'unsupported_media_type', 'Yêu cầu không hợp lệ.');
   }
   let rawBody: string;
   let payload: Record<string, unknown>;
   try {
     rawBody = await request.text();
-    if (rawBody.length > 10_000) return Response.json({ error: 'Yêu cầu quá lớn.' }, { status: 413 });
+    if (rawBody.length > 10_000) return apiError(413, 'payload_too_large', 'Yêu cầu quá lớn.');
     payload = JSON.parse(rawBody) as Record<string, unknown>;
   } catch {
-    return Response.json({ error: 'Dữ liệu không hợp lệ.' }, { status: 400 });
+    return apiError(400, 'invalid_json', 'Dữ liệu không hợp lệ.');
   }
   try {
     const result = await handleEmailAction({
@@ -33,6 +34,6 @@ export const POST: APIRoute = async ({ params, request, locals, cookies, url }) 
     return Response.json(result.body, { status: result.status });
   } catch (error) {
     console.error(`[auth] email ${action} failed:`, error);
-    return Response.json({ error: 'Không thể hoàn tất yêu cầu lúc này. Vui lòng thử lại sau.' }, { status: 503 });
+    return apiError(503, 'internal', 'Không thể hoàn tất yêu cầu lúc này. Vui lòng thử lại sau.');
   }
 };

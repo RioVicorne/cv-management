@@ -1,14 +1,16 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { normalizeText, parseCvFile } from '@/lib/parsers';
 import { parseCVProfile, type CVProfile } from '@/lib/schemas/profile';
 import { extractProfile } from '@/lib/llm/extract-profile';
 import { cvFileKey, putCvFile } from '@/lib/r2';
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, url }) => {
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
 
   const env = getEnv(locals);
 
@@ -16,7 +18,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   try {
     formData = await request.formData();
   } catch {
-    return Response.json({ error: 'Yêu cầu phải là multipart/form-data' }, { status: 400 });
+    return apiError(400, 'invalid_request', 'Yêu cầu phải là multipart/form-data.');
   }
 
   // FDD 1.1: nhận file (pdf/docx/txt) HOẶC văn bản dán trực tiếp
@@ -36,13 +38,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     } else if (typeof pastedText === 'string' && pastedText.trim().length > 0) {
       rawText = normalizeText(pastedText);
     } else {
-      return Response.json({ error: 'Thiếu file hoặc nội dung văn bản CV' }, { status: 400 });
+      return apiError(400, 'missing_input', 'Thiếu file hoặc nội dung văn bản CV.');
     }
   } catch (err) {
-    return Response.json(
-      { error: `Parse CV thất bại: ${(err as Error).message}` },
-      { status: 400 }
-    );
+    return apiError(400, 'parse_failed', `Parse CV thất bại: ${(err as Error).message}`);
   }
 
   // FDD 1.3: LLM trích xuất structured profile
@@ -54,10 +53,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     provider = extracted.provider;
   } catch (err) {
     console.error('[cv] extract failed:', err);
-    return Response.json(
-      { error: `Trích xuất bằng AI thất bại: ${(err as Error).message}` },
-      { status: 502 }
-    );
+    return apiError(502, 'llm_failed', `Trích xuất bằng AI thất bại: ${(err as Error).message}`);
   }
 
   const id = crypto.randomUUID();
@@ -80,7 +76,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
 export const GET: APIRoute = async ({ locals }) => {
   const user = requireUser(locals);
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!user) return apiUnauthorized();
 
   const env = getEnv(locals);
   const { results } = await env.DB.prepare(

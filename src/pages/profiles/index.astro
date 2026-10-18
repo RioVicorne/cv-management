@@ -420,7 +420,10 @@ const STEPS = [
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: btn.dataset.id }),
           });
-          if (!res.ok) throw new Error(`Lỗi ${res.status}`);
+          if (!res.ok) {
+            const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+            throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
+          }
           toast.success('Đã đặt làm CV chính. Matching sẽ dùng hồ sơ này.');
           setTimeout(() => location.reload(), 400);
         } catch (err) {
@@ -456,7 +459,10 @@ const STEPS = [
         btn.innerHTML = `<span class="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent inline-block mr-1"></span> Đang xóa…`;
         try {
           const res = await fetch(`/api/cv/${btn.dataset.id}`, { method: 'DELETE' });
-          if (!res.ok) throw new Error(`Lỗi ${res.status}`);
+          if (!res.ok) {
+            const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+            throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
+          }
           toast.success('Đã xóa hồ sơ.');
           setTimeout(() => location.reload(), 400);
         } catch (err) {

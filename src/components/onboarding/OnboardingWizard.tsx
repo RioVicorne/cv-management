@@ -196,10 +196,10 @@ export default function OnboardingWizard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ profile: collectProfile() }),
       });
-      const body = (await res.json()) as { id?: string; error?: string; issues?: { message?: string }[] };
+      const body = (await res.json()) as { id?: string; error?: string; message?: string; issues?: { message?: string }[] };
       if (!res.ok) {
         const detail = body.issues?.map((i) => i.message).filter(Boolean).join('; ');
-        throw new Error(detail || body.error || `Lỗi ${res.status}`);
+        throw new Error(detail || body.message || body.error || `Lỗi ${res.status}`);
       }
       toast.success('Đã tạo hồ sơ! Hệ thống sẽ chạy matching đầu tiên cho bạn…');
       window.location.href = finishTarget();
@@ -247,10 +247,10 @@ export default function OnboardingWizard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ profile: collectProfile() }),
       });
-      const body = (await res.json()) as { error?: string; issues?: { message?: string }[] };
+      const body = (await res.json()) as { error?: string; message?: string; issues?: { message?: string }[] };
       if (!res.ok) {
         const detail = body.issues?.map((i) => i.message).filter(Boolean).join('; ');
-        throw new Error(detail || body.error || `Lỗi ${res.status}`);
+        throw new Error(detail || body.message || body.error || `Lỗi ${res.status}`);
       }
       toast.success('Đã lưu thay đổi hồ sơ.');
       window.location.reload(); // về lại view read-only của /profile
