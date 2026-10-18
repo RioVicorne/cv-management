@@ -13,6 +13,8 @@ export const SESSION_COOKIE = 'cvm_session';
 export interface SessionUser {
   id: string;
   email: string;
+  /** Tên hiển thị: users.name (OAuth/onboarding) — nếu trống, getSessionUser
+   *  lấy fullName từ hồ sơ active của user (user Google cũ có thể chưa có name). */
   name: string | null;
   avatarUrl: string | null;
   /** false = user chưa điền form onboarding (ADR-015) — middleware ép về /onboarding. */
@@ -41,14 +43,23 @@ export async function getSessionUser(db: D1Database, sessionId: string | undefin
   if (!sessionId) return null;
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.avatar_url, u.onboarded
-       FROM sessions s JOIN users u ON u.id = s.user_id
+      `SELECT u.id, u.email, u.name, u.avatar_url, u.onboarded,
+              json_extract(p.structured_json, '$.fullName') AS profile_name
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN profiles p ON p.id = u.active_profile_id
        WHERE s.id = ? AND s.expires_at > datetime('now')`
     )
     .bind(await sha256Hex(sessionId))
-    .first<{ id: string; email: string; name: string | null; avatar_url: string | null; onboarded: number }>();
+    .first<{ id: string; email: string; name: string | null; avatar_url: string | null; onboarded: number; profile_name: string | null }>();
   if (!row) return null;
-  return { id: row.id, email: row.email, name: row.name, avatarUrl: row.avatar_url, onboarded: !!row.onboarded };
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name?.trim() || row.profile_name?.trim() || null,
+    avatarUrl: row.avatar_url,
+    onboarded: !!row.onboarded,
+  };
 }
 
 export async function deleteSession(db: D1Database, sessionId: string | undefined): Promise<void> {
