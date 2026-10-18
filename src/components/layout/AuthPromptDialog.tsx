@@ -33,7 +33,7 @@ export default function AuthPromptDialog() {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const anchor = (event.target as Element | null)?.closest?.('a[data-requires-auth]');
+      const anchor = (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[data-requires-auth]');
       if (!anchor || anchor.target === '_blank') return;
       event.preventDefault();
       setHref(anchor.getAttribute('href') ?? '/');

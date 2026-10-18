@@ -1,3 +1,4 @@
+import type { AstroCookies } from 'astro';
 import { sendAuthEmail } from '@/lib/auth/email';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { newAuthToken, hashAuthToken } from '@/lib/auth/tokens';

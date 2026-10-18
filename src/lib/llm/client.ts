@@ -53,10 +53,10 @@ function extractJson(content: string): unknown {
   return JSON.parse(raw);
 }
 
-async function callProvider(
+async function callProvider<T>(
   provider: LlmProvider,
   apiKey: string,
-  options: ChatJsonOptions<unknown>
+  options: ChatJsonOptions<T>
 ): Promise<unknown> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);

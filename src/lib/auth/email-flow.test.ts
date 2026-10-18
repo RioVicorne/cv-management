@@ -1,3 +1,4 @@
+import type { AstroCookies } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleEmailAction, verifyEmailToken } from '@/lib/auth/email-flow';
 import { verifyPassword } from '@/lib/auth/password';

@@ -27,10 +27,10 @@ export function wrapD1(sqlite: DatabaseSync): D1Database {
           return stmt;
         },
         async first<T = unknown>(): Promise<T | null> {
-          return (prepared.get(...bound) ?? null) as T | null;
+          return (prepared.get(...(bound as never[])) ?? null) as T | null;
         },
         async run() {
-          const info = prepared.run(...bound);
+          const info = prepared.run(...(bound as never[]));
           return {
             results: [],
             success: true,
@@ -38,7 +38,7 @@ export function wrapD1(sqlite: DatabaseSync): D1Database {
           };
         },
         async all<T = unknown>(): Promise<{ results: T[] }> {
-          return { results: prepared.all(...bound) as T[] };
+          return { results: prepared.all(...(bound as never[])) as T[] };
         },
       };
       return stmt as unknown as D1PreparedStatement;

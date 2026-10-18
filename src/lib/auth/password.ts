@@ -3,8 +3,16 @@ import { fromBase64Url, toBase64Url } from './codec';
 const ITERATIONS = 600_000;
 const encoder = new TextEncoder();
 
-async function derive(password: string, salt: Uint8Array): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+async function derive(password: string, salt: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+  // object algorithm (không phải string) + cast BufferSource: workers-types định nghĩa
+  // TextEncoder.encode trả Uint8Array<ArrayBufferLike> trong khi TS lib muốn ArrayBufferView<ArrayBuffer>
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(password) as BufferSource,
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
   const bits = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITERATIONS },
     key,
@@ -33,7 +41,9 @@ export async function verifyPassword(password: string, encoded: string | null): 
     return false;
   }
   try {
-    return equal(await derive(password, fromBase64Url(saltValue)), fromBase64Url(hashValue));
+    // Uint8Array.from() mà workers-types định nghĩa là <ArrayBufferLike> — buffer thật là ArrayBuffer riêng
+    const derived = await derive(password, fromBase64Url(saltValue) as Uint8Array<ArrayBuffer>);
+    return equal(derived, fromBase64Url(hashValue));
   } catch {
     await derive(password, new Uint8Array(16));
     return false;

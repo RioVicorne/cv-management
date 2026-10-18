@@ -40,7 +40,7 @@ export const PATCH: APIRoute = async ({ params, request, locals, url }) => {
   if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   const env = getEnv(locals);
 
-  const owned = await getOwnedProfile(env, user.id, params.id!);
+  const owned = await getOwnedProfile(env.DB, user.id, params.id!);
   if (!owned) return apiError(404, 'not_found', 'Không tìm thấy hồ sơ.');
 
   const parsedBody = await parseJsonBody<{ profile?: unknown }>(request);
@@ -84,7 +84,7 @@ export const DELETE: APIRoute = async ({ params, locals, request, url }) => {
   if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   const env = getEnv(locals);
 
-  const owned = await getOwnedProfile(env, user.id, params.id!);
+  const owned = await getOwnedProfile(env.DB, user.id, params.id!);
   if (!owned) return apiError(404, 'not_found', 'Không tìm thấy hồ sơ.');
 
   await deleteByKey(env.STORAGE, owned.file_key);

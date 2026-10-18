@@ -17,7 +17,17 @@ const profile: CVProfile = {
 };
 
 const baseMatch: MatchResult = { score: 70, matchedSkills: [], missingSkills: [], reasons: 'ok' };
-const baseCv = { contact: { fullName: 'An Nguyen' }, headline: 'h', summary: 's', coreSkills: [] } as TailoredCV;
+const baseCv = {
+  contact: { fullName: 'An Nguyen' },
+  headline: 'h',
+  summary: 's',
+  coreSkills: [],
+  experiences: [],
+  education: [],
+  projects: [],
+  certifications: [],
+  languages: [],
+} as TailoredCV;
 
 describe('matchResultViolations', () => {
   it('matchedSkills rỗng → không vi phạm', () => {

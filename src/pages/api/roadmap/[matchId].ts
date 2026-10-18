@@ -11,6 +11,7 @@ import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { generateRoadmap } from '@/lib/llm/generate-roadmap';
+import type { Roadmap } from '@/lib/schemas/roadmap';
 import { getOwnedMatch } from '@/lib/matches';
 import { getFreshRoadmap, getOwnedLatestRoadmap, saveRoadmap } from '@/lib/roadmaps';
 
