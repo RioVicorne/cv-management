@@ -7,6 +7,18 @@ import { resolveProviders, type LlmProvider, type LlmTier } from './providers';
 
 const REQUEST_TIMEOUT_MS = 60_000;
 
+// Cooldown ngắn sau lỗi (ADR-007 hứa retry/backoff): provider vừa 429/5xx/sai schema
+// không bị đập vào đầu tiên ở call kế tiếp — một run match có tới 25 call LLM liên tiếp.
+// Map sống trong isolate (best-effort): Cloudflare thu hồi isolate bất cứ lúc nào thì
+// chỉ mất tối ưu, không mất đúng đắn.
+const PROVIDER_COOLDOWN_MS = 60_000;
+const cooldownUntil = new Map<string, number>();
+
+/** Xóa mọi cooldown — chỉ để test độc lập nhau. */
+export function resetProviderCooldowns(): void {
+  cooldownUntil.clear();
+}
+
 export class LlmError extends Error {
   constructor(
     message: string,
@@ -94,7 +106,12 @@ export async function chatJson<T>(
   }
 
   const attempts: { provider: string; error: string }[] = [];
-  for (const provider of providers) {
+  // Bỏ qua provider đang cooldown; tất cả đang cooldown thì thử lại theo thứ tự cũ
+  // (thà tốn một call còn hơn fail cả request).
+  const now = Date.now();
+  const available = providers.filter((p) => (cooldownUntil.get(p.id) ?? 0) <= now);
+  const candidates = available.length > 0 ? available : providers;
+  for (const provider of candidates) {
     const apiKey = env[provider.apiKeyEnv] as string;
     try {
       const json = await callProvider(provider, apiKey, options);
@@ -106,8 +123,10 @@ export async function chatJson<T>(
       if (violations.length > 0) {
         throw new Error(`vi phạm ràng buộc nghiệp vụ: ${violations[0]}`);
       }
+      cooldownUntil.delete(provider.id);
       return { data: parsed.data, provider: `${provider.id}/${provider.defaultModel}` };
     } catch (err) {
+      cooldownUntil.set(provider.id, Date.now() + PROVIDER_COOLDOWN_MS);
       const message = err instanceof Error ? err.message : String(err);
       attempts.push({ provider: provider.id, error: message });
       console.warn(`[llm] provider ${provider.id} thất bại: ${message}`);

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chatJson, LlmError } from './client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chatJson, LlmError, resetProviderCooldowns } from './client';
 
 const ENV_WITH_PROVIDERS = {
   GEMINI_API_KEY: 'gemini-key',
@@ -12,6 +12,12 @@ function jsonResponse(body: unknown, status = 200) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+beforeEach(() => {
+  // cooldown là state module-level — reset để test không ảnh hưởng nhau
+  resetProviderCooldowns();
 });
 
 describe('chatJson rotation (ADR-007)', () => {
@@ -134,5 +140,89 @@ describe('chatJson rotation (ADR-007)', () => {
         validate: () => ['luôn vi phạm'],
       })
     ).rejects.toThrow(LlmError);
+  });
+});
+
+describe('provider cooldown (ADR-007: retry/backoff)', () => {
+  const schema = (zInstance: typeof import('zod').z) => zInstance.object({ ok: zInstance.number() });
+
+  beforeEach(() => {
+    resetProviderCooldowns();
+  });
+
+  it('provider lỗi → call kế tiếp trong isolate bỏ qua provider đó', async () => {
+    const z = (await import('zod')).z;
+    // mockImplementation (không mockResolvedValue) để mỗi fetch nhận Response MỚI —
+    // body của một Response chỉ đọc được một lần
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'rate limited' }, 429))
+      .mockImplementation(() => Promise.resolve(jsonResponse({ choices: [{ message: { content: '{"ok":1}' } }] })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Call 1: gemini 429 → rotate groq thành công
+    await chatJson(ENV_WITH_PROVIDERS, { tier: 'bulk', system: 's', user: 'u', schema: schema(z) });
+    // Call 2: gemini đang cooldown → thẳng groq, chỉ 1 fetch
+    const { provider } = await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: schema(z),
+    });
+    expect(provider).toContain('groq');
+    expect(fetchMock).toHaveBeenCalledTimes(3); // 2 (call 1) + 1 (call 2)
+  });
+
+  it('hết cooldown → provider cũ được thử lại theo thứ tự ưu tiên', async () => {
+    const z = (await import('zod')).z;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'rate limited' }, 429))
+      .mockImplementation(() => Promise.resolve(jsonResponse({ choices: [{ message: { content: '{"ok":1}' } }] })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await chatJson(ENV_WITH_PROVIDERS, { tier: 'bulk', system: 's', user: 'u', schema: schema(z) });
+    // giả lập hơn 60s trôi qua
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 61_000);
+    const { provider } = await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: schema(z),
+    });
+    expect(provider).toContain('gemini'); // ưu tiên trở lại
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('tất cả provider đang cooldown → vẫn thử (thà tốn call còn hơn fail)', async () => {
+    const z = (await import('zod')).z;
+    const alwaysInvalid = vi
+      .fn()
+      .mockImplementation(() => Promise.resolve(jsonResponse({ choices: [{ message: { content: '{"ok":1}' } }] })));
+    vi.stubGlobal('fetch', alwaysInvalid);
+    // trải qua một vòng fail toàn bộ (validate luôn sai) → cả hai provider vào cooldown
+    await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: schema(z),
+      validate: () => ['vi phạm'],
+    }).catch(() => undefined);
+
+    // call kế: available rỗng → vẫn thử lại cả hai theo thứ tự cũ; gemini đầu tiên thành công
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() => Promise.resolve(jsonResponse({ choices: [{ message: { content: '{"ok":2}' } }] })));
+    vi.stubGlobal('fetch', fetchMock);
+    const { data, provider } = await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: schema(z),
+    });
+    expect(data).toEqual({ ok: 2 });
+    expect(provider).toContain('gemini');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
