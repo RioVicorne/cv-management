@@ -86,8 +86,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const formTitle = mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : 'Đặt mật khẩu mới';
 
   return (
-    <main className="flex min-h-svh flex-col justify-start bg-background px-0 py-0 sm:grid sm:place-items-center sm:bg-neutral-100 sm:px-6 sm:py-10 sm:dark:bg-neutral-950">
-      <section className="min-h-svh w-full bg-background sm:min-h-0 sm:max-w-md sm:rounded-2xl sm:border sm:border-border sm:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] sm:overflow-hidden lg:min-h-[650px] lg:max-w-5xl lg:grid lg:grid-cols-[1.04fr_.96fr]">
+    <main className="flex min-h-svh flex-col justify-start bg-background px-0 py-0 md:grid md:place-items-center md:bg-neutral-100 md:px-6 md:py-10 md:dark:bg-neutral-950">
+      <section className="min-h-svh w-full bg-background md:min-h-0 md:max-w-md md:rounded-2xl md:border md:border-border md:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] md:overflow-hidden lg:min-h-[650px] lg:max-w-5xl lg:grid lg:grid-cols-[1.04fr_.96fr]">
         <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-neutral-950 p-6 text-white sm:p-9 lg:p-11">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-12 size-56 rounded-full border border-white/10" />
@@ -115,8 +115,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </div>
         </aside>
 
-        <div className="flex min-h-svh flex-col justify-start pt-[max(env(safe-area-inset-top),1.5rem)] pb-8 sm:min-h-[500px] sm:justify-center sm:p-9 lg:px-12 lg:py-12">
-          <div className="mx-auto w-full max-w-sm px-5 sm:px-0 lg:hidden">
+        <div className="flex min-h-svh flex-col justify-start pt-[max(env(safe-area-inset-top),1.5rem)] pb-8 md:min-h-[500px] md:justify-center md:p-9 lg:px-12 lg:py-12">
+          <div className="mx-auto w-full max-w-md px-5 md:max-w-sm md:px-0 lg:hidden">
             <div className="mb-6 flex items-center justify-between">
               <a
                 href="/"
@@ -139,7 +139,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
             </div>
           </div>
 
-          <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-5 sm:px-0">
+          <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 md:max-w-sm md:px-0">
             {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground">
               <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
               Quay lại đăng nhập
