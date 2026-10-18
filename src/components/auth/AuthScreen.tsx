@@ -86,9 +86,9 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const formTitle = mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : 'Đặt mật khẩu mới';
 
   return (
-    <main className="min-h-svh bg-background sm:grid sm:place-items-center sm:bg-neutral-100 sm:px-6 sm:py-10 sm:dark:bg-neutral-950">
-      <section className="grid min-h-svh w-full overflow-hidden bg-background sm:min-h-0 sm:max-w-5xl sm:rounded-2xl sm:border sm:border-border sm:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] lg:min-h-[650px] lg:grid-cols-[1.04fr_.96fr]">
-        <aside className="relative flex min-h-[240px] flex-col justify-between overflow-hidden bg-neutral-950 p-6 text-white sm:p-9 lg:p-11">
+    <main className="min-h-svh bg-background flex flex-col justify-center px-4 py-8 sm:grid sm:place-items-center sm:bg-neutral-100 sm:px-6 sm:py-10 sm:dark:bg-neutral-950">
+      <section className="w-full bg-background sm:max-w-md sm:rounded-2xl sm:border sm:border-border sm:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] sm:overflow-hidden lg:min-h-[650px] lg:max-w-5xl lg:grid lg:grid-cols-[1.04fr_.96fr]">
+        <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-neutral-950 p-6 text-white sm:p-9 lg:p-11">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-12 size-56 rounded-full border border-white/10" />
           <a href="/" className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-sm text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
@@ -115,8 +115,29 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </div>
         </aside>
 
-        <div className="flex flex-col justify-center p-5 sm:min-h-[500px] sm:p-9 lg:px-12 lg:py-12">
+        <div className="flex flex-col justify-center py-2 sm:min-h-[500px] sm:p-9 lg:px-12 lg:py-12">
           <div className="mx-auto w-full max-w-sm">
+            <div className="mb-6 flex items-center justify-between lg:hidden">
+              <a
+                href="/"
+                className="inline-flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span className="grid size-7 place-items-center rounded-lg bg-foreground text-[10px] font-black tracking-tight text-background">
+                  RF
+                </span>
+                <span className="text-sm font-black tracking-tight">
+                  RESU<span className="font-light text-muted-foreground">FORGE</span>
+                </span>
+              </a>
+              <a
+                href="/"
+                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+                <span>Trang chủ</span>
+              </a>
+            </div>
+
             {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground">
               <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
               Quay lại đăng nhập
@@ -202,18 +223,18 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               </div>
             </>}
 
-            <div className="mt-8 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-5 text-muted-foreground">
+            <div className="mt-8 hidden items-start gap-2 border-t border-border pt-4 text-[11px] leading-5 text-muted-foreground sm:flex">
               <BriefcaseBusinessIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span>Đăng nhập để lưu hồ sơ, theo dõi việc phù hợp và quản lý lộ trình kỹ năng.</span>
             </div>
           </div>
-          <Button href="/" variant="outline" className="mx-auto mt-8 h-10 px-4 text-xs font-semibold">
+          <Button href="/" variant="outline" className="mx-auto mt-8 hidden h-10 px-4 text-xs font-semibold lg:inline-flex">
             <ArrowLeftIcon className="size-4" aria-hidden="true" />
             Về trang chủ
           </Button>
         </div>
       </section>
-      <p className="mt-4 text-center font-mono text-[10px] tracking-wide text-muted-foreground/70">RESUFORGE · AUTHENTICATION</p>
+      <p className="mt-4 hidden text-center font-mono text-[10px] tracking-wide text-muted-foreground/70 sm:block">RESUFORGE · AUTHENTICATION</p>
     </main>
   );
 }

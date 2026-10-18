@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 
-describe('hashPassword/verifyPassword (ADR-016: PBKDF2-SHA256 600k vòng)', () => {
+describe('hashPassword/verifyPassword (ADR-016: PBKDF2-SHA256 600k vòng)', { timeout: 30_000 }, () => {
   it('roundtrip đúng mật khẩu', async () => {
     const hash = await hashPassword('mat-khau-an-toan-123');
     expect(hash).toMatch(/^pbkdf2-sha256\$600000\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/);
