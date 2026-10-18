@@ -76,7 +76,7 @@ const STEPS = [
 <Base title="Quản lý CV & Hồ sơ — RESUFORGE">
   <div class="space-y-10 sm:space-y-12">
     <!-- Hero -->
-    <section class="rise border-y border-border py-6 sm:py-8" style="--i: 0">
+    <section class="folio-panel overflow-hidden p-6 sm:p-8">
       <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
         <div class="max-w-2xl">
           <p class="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -125,11 +125,10 @@ const STEPS = [
       </div>
     </section>
 
-    <!-- Empty state: getting-started 2 cột — trái là lời kêu gọi hành động, phải là 3 bước hoạt động -->
+    <!-- Empty state: giới thiệu nhanh cách bắt đầu và mở Ví hồ sơ -->
     {
       profiles.length === 0 ? (
-        <div class="rise relative overflow-hidden rounded-lg border border-dashed border-border bg-muted/10 shadow-none" style="--i: 1">
-          <div class="dot-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
+        <div class="folio-panel overflow-hidden">
           <div class="relative grid gap-10 p-6 sm:p-10 lg:grid-cols-2 lg:gap-12 lg:p-12">
             <div class="flex flex-col items-start lg:pr-4">
               <div class="flex size-12 items-center justify-center rounded-lg bg-foreground text-background">
@@ -186,7 +185,7 @@ const STEPS = [
         </div>
       ) : (
         <section class="space-y-4">
-          <div class="rise flex flex-wrap items-end justify-between gap-3" style="--i: 1">
+          <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 class="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Hồ sơ đã lưu</h2>
               <p class="mt-1 text-sm text-muted-foreground">
@@ -200,11 +199,11 @@ const STEPS = [
 
           <ul class="flex flex-col gap-4">
             {profiles.map((p, i) => (
-              <li class="rise" style={`--i: ${i + 2}`}>
+              <li>
                 <article
                   data-inverted={p.active ? '' : undefined}
                   class={cn(
-                    'group relative overflow-hidden rounded-lg border transition-colors duration-200',
+                    'group relative overflow-hidden rounded-2xl border transition-colors duration-200',
                     p.active
                       ? 'border-foreground bg-foreground text-background'
                       : 'border-border bg-card hover:border-foreground/40'
@@ -358,33 +357,6 @@ const STEPS = [
   </div>
 
   <style is:global>
-    /* Nền chấm bi cho hero & empty panel — tạo chiều sâu mà vẫn giữ ngôn ngữ đen trắng */
-    .dot-grid {
-      background-image: radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0);
-      background-size: 22px 22px;
-      opacity: 0.6;
-      -webkit-mask-image: radial-gradient(90% 130% at 88% 0%, black 25%, transparent 72%);
-      mask-image: radial-gradient(90% 130% at 88% 0%, black 25%, transparent 72%);
-    }
-
-    /* Vào trang: các khối trượt lên lần lượt (transform + opacity) */
-    @media (prefers-reduced-motion: no-preference) {
-      .rise {
-        animation: profiles-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-        animation-delay: calc(var(--i, 0) * 70ms);
-      }
-      @keyframes profiles-rise {
-        from {
-          opacity: 0;
-          transform: translateY(14px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-    }
-
     /* Xóa 2 bước: lần 1 chuyển nút sang trạng thái "Xác nhận xóa?" màu destructive */
     .delete-profile[data-armed] {
       background-color: color-mix(in oklab, var(--destructive) 12%, transparent);

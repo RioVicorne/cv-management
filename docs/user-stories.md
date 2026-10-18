@@ -120,18 +120,17 @@ AC:
 - [ ] Merge main → deploy `--env staging` + apply D1 migrations staging.
 - [ ] Production deploy cần duyệt tay (environment protection).
 
-## US-14 — Redesign UI/UX toàn diện: Theme Đen Trắng kỹ thuật & Tối ưu hóa layout (FDD 6.6)
-**Là** người tìm việc, **tôi muốn** giao diện hiện đại, chuyên nghiệp, phong cách đơn sắc đen/trắng kỹ thuật, loại bỏ AI Slop và tối ưu hóa bố cục, **để** tìm kiếm việc làm và theo dõi lộ trình kỹ năng tập trung, tiện lợi nhất.
+## US-14 — Career Folio Design System: làm mới toàn bộ UI/UX (FDD 6.6, ADR-042)
+**Là** người tìm việc, **tôi muốn** RESUFORGE có một không gian quản lý nghề nghiệp hoàn chỉnh với Ví hồ sơ, việc làm và kết quả đối chiếu dễ phân biệt, **để** tôi nhanh chóng cập nhật bằng chứng năng lực và hành động trên cơ hội phù hợp.
 
 AC:
-- [ ] Bộ token OKLCH đơn sắc đen/trắng độ tương phản cao, typography Geist, dứt điểm loại bỏ mọi gradient chuyển màu tím/indigo, radial blur, ping animation thừa thãi.
-- [ ] Nút `ThemeToggle` chuyển đổi Dark/Light mode tức thì, lưu `localStorage` và chống giật nhấp nháy trên SSR.
-- [ ] Landing page (`/`) thiết kế theo phong cách technical precision, có bảng mô phỏng Terminal/Inspector luồng đối chiếu và ma trận sàn dữ liệu thời gian thực.
-- [ ] Trang việc làm (`/jobs`) có tìm kiếm, lọc nguồn đơn sắc và danh sách tin responsive dạng card bo tròn; lương & kỹ năng dễ quét.
-- [ ] Trang chi tiết việc làm (`/jobs/[id]`) tối ưu bố cục 2 cột trên desktop (`lg:grid-cols-12`): cột trái hiển thị JD đầy đủ, cột phải ghim cố định (sticky sidebar) hiển thị fit score, phân tích kỹ năng, nút tạo CV và checklist lộ trình học `Roadmap.tsx` (lưu tiến độ vào localStorage).
-- [ ] Dashboard (`/dashboard`) hiển thị thẻ hồ sơ mặc định, 4 card chỉ số KPI dạng số mono khổ lớn, bộ lọc linh hoạt và thẻ việc làm phù hợp kèm điểm fit tương phản cao.
-- [ ] Quản lý CV (`/profiles`) tinh gọn, nổi bật trạng thái CV chính; xem và in CV (`/cv/[id]`) giữ nguyên chuẩn in ấn A4.
-- [ ] Menu responsive: desktop hiển thị inline các liên kết Home/việc làm/dashboard/CV của tôi ở giữa header, không nằm trong card nhóm; desktop và mobile/tablet dùng pill nền tương phản cho trang hiện tại; mobile/tablet đặt các liên kết trong thanh cố định dưới màn hình, chừa safe area và khoảng trống cho nội dung, đồng thời dành `MobileNav` dạng sheet drawer cho tải CV, thông tin tài khoản, icon đăng xuất màu đỏ và xác nhận trước khi thoát; desktop có nút đổi giao diện và dropdown tài khoản hiển thị tên/email, tải CV và đăng xuất.
+- [ ] Hệ token Career Folio dùng nền giấy ấm, bề mặt giấy, xanh rừng và xanh chanh; dark mode tương ứng, contrast đủ dùng, Geist Sans + Geist Mono cho metadata.
+- [ ] Desktop dùng rail điều hướng dọc; mobile/tablet dùng header gọn và bottom navigation có safe area, trạng thái active và chừa khoảng trống cuối trang.
+- [ ] Trang chủ có hero chia đôi với minh họa folio, CTA vào Ví hồ sơ/Việc làm và giải thích rõ luồng sản phẩm.
+- [ ] Ví hồ sơ trình bày bảy loại mục thành lưới dossier có số mục, preview, trạng thái hoàn thiện; giữ form mở sẵn cho onboarding, khu tài liệu và bảo mật.
+- [ ] Trang chi tiết giấy tờ, việc làm, chi tiết việc làm, đối chiếu, hồ sơ đã lưu, xác thực và CV dùng chung hệ màu, hierarchy và trạng thái; không đổi API hoặc luồng nghiệp vụ.
+- [ ] Chi tiết việc làm giữ layout mô tả + sidebar đối chiếu ghim ở desktop; CV vẫn xem/in đúng khổ A4, các thành phần app ẩn khi in.
+- [ ] Nút, input, menu, chip, điểm số và thông báo có trạng thái hover/focus/disabled/error/empty rõ ràng; keyboard focus và `prefers-reduced-motion` được hỗ trợ.
 
 ## US-15 — Onboarding: điền hồ sơ thủ công khi tạo tài khoản (FDD 1.5) — SUPERSEDED bởi US-17 (ADR-041)
 

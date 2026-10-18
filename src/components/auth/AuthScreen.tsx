@@ -87,9 +87,9 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const formTitle = mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : 'Đặt mật khẩu mới';
 
   return (
-    <main className="flex min-h-svh w-full flex-col justify-start bg-background px-0 py-0 md:items-center md:justify-center md:bg-zinc-100 md:px-6 md:py-10 md:dark:bg-zinc-900">
-      <section className="min-h-svh w-full bg-background md:min-h-0 md:max-w-md md:rounded-lg md:border md:border-border md:shadow-2xs md:overflow-hidden lg:min-h-[700px] lg:max-w-[68rem] lg:grid lg:grid-cols-[1.08fr_.92fr]">
-        <aside className="relative hidden lg:flex flex-col overflow-hidden bg-zinc-950 p-8 text-zinc-50 sm:p-9 xl:p-14">
+    <main className="flex min-h-svh w-full flex-col justify-start bg-background px-0 py-0 md:items-center md:justify-center md:px-6 md:py-10">
+      <section className="min-h-svh w-full bg-card md:min-h-0 md:max-w-md md:rounded-2xl md:border md:border-border md:shadow-md md:overflow-hidden lg:min-h-[700px] lg:max-w-[68rem] lg:grid lg:grid-cols-[1.08fr_.92fr]">
+        <aside className="relative hidden lg:flex flex-col overflow-hidden bg-sidebar p-8 text-sidebar-foreground sm:p-9 xl:p-14">
           <a href="/" className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-sm text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
             <span className="grid size-8 place-items-center rounded-lg bg-white text-[11px] font-black tracking-tight text-black">RF</span>
             <span className="text-sm font-black tracking-tight">RESU<span className="font-light text-white/65">FORGE</span></span>

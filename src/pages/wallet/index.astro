@@ -11,6 +11,7 @@ import {
 } from '@/lib/wallet-ui';
 import ChangePasswordForm from '@/components/profile/ChangePasswordForm';
 import WalletSectionEditor, { type BasicInfoDefaults } from '@/components/wallet/WalletSectionEditor';
+import { FileTextIcon } from 'lucide-react';
 
 // US-17 (ADR-041): Ví hồ sơ — "xấp giấy tờ" một cột: mỗi loại thông tin là một dòng
 // phân tách hairline, KHÔNG grid, KHÔNG Card. Khu Tài liệu + Bảo mật ở cuối
@@ -124,175 +125,94 @@ const sections = WALLET_SECTIONS.map((section, index) => {
 ---
 
 <Base title="Ví hồ sơ — RESUFORGE">
-  <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 md:gap-10">
-    <header class="flex flex-col gap-6 border-b border-border pb-7 sm:gap-7 sm:pb-9">
-      <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p class="font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-muted-foreground">Bộ giấy tờ nghề nghiệp · 01</p>
-          <h1 class="mt-2 text-3xl font-semibold tracking-[-.04em] text-foreground sm:text-4xl">Ví hồ sơ</h1>
-          <p class="mt-2 max-w-[58ch] text-sm leading-6 text-muted-foreground">
-            Mỗi mục là một giấy tờ riêng. Nội dung đã lưu sẽ cập nhật Hồ sơ hiện hành cho việc đối chiếu và tạo CV.
-          </p>
-        </div>
-        {!onboardingMode && (
-          <a href="/dashboard" class="inline-flex h-10 w-fit shrink-0 items-center gap-2 border border-border bg-background px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            Mở kết quả đối chiếu <span aria-hidden="true">↗</span>
-          </a>
-        )}
-      </div>
-
-      <div class="flex items-center gap-4">
-        <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-          {user.avatarUrl ? (
-            <img src={user.avatarUrl} alt={name} referrerpolicy="no-referrer" class="size-full object-cover" />
-          ) : (
-            <span class="font-mono text-sm font-semibold text-foreground">{name.charAt(0).toUpperCase()}</span>
-          )}
-        </div>
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-sm font-semibold text-foreground">{name}</p>
-          <p class="truncate font-mono text-[11px] text-muted-foreground">{user.email}</p>
-        </div>
-        <div class="shrink-0 text-right">
-          <p class="font-mono text-xl font-semibold tracking-tight tabular-nums text-foreground">{String(filled).padStart(2, '0')}<span class="text-muted-foreground">/{String(total).padStart(2, '0')}</span></p>
-          <p class="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">mục đã có dữ liệu</p>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-          <span>Mức hoàn thiện</span>
-          <span class="tabular-nums">{pct}%</span>
-        </div>
-        <div class="h-1 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label="Mức hoàn thiện ví">
-          <div class="h-full rounded-full bg-foreground transition-[width]" style={`width: ${pct}%`}></div>
-        </div>
-        {lastUpdated && <p class="font-mono text-[10px] text-muted-foreground">Cập nhật lần cuối · {lastUpdated} UTC</p>}
-      </div>
-    </header>
-
-    <!-- Onboarding: Hồ sơ cơ bản mở form sẵn (ADR-041, wallet-first) -->
-    {onboardingMode && (
-      <div class="grid gap-2 border-y border-border py-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-5">
-        <p class="font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-muted-foreground">Bắt đầu tại đây</p>
-        <p class="text-sm leading-relaxed text-foreground">
-          Điền <span class="font-semibold">Hồ sơ cơ bản</span> bên dưới. Chỉ cần họ tên để bắt đầu đối chiếu; các mục khác có thể thêm sau.
+  <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-8 lg:gap-10">
+    <section class="grid overflow-hidden rounded-[26px] bg-sidebar text-sidebar-foreground lg:grid-cols-[minmax(0,1fr)_21rem]" aria-labelledby="wallet-title">
+      <div class="flex flex-col justify-center p-6 sm:p-9 lg:p-11">
+        <p class="inline-flex w-fit items-center gap-2 rounded-full border border-sidebar-border bg-sidebar-accent/60 px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[.16em] text-sidebar-primary">
+          <span class="size-1.5 rounded-full bg-sidebar-primary"></span> Hồ sơ nghề nghiệp · bản của bạn
         </p>
+        <h1 id="wallet-title" class="mt-5 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">Ví hồ sơ</h1>
+        <p class="mt-2 max-w-[54ch] text-sm leading-6 text-sidebar-foreground/70">Thêm từng mảnh thông tin một lần. Dùng lại chúng để đối chiếu việc làm và tạo CV phù hợp cho mỗi cơ hội.</p>
+        <div class="mt-6 flex items-center gap-3">
+          <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full border border-sidebar-border bg-sidebar-accent font-mono text-sm font-semibold text-sidebar-primary">
+            {user.avatarUrl ? <img src={user.avatarUrl} alt={name} referrerpolicy="no-referrer" class="size-full object-cover" /> : name.charAt(0).toUpperCase()}
+          </span>
+          <div class="min-w-0"><p class="truncate text-sm font-semibold">{name}</p><p class="truncate font-mono text-[10px] text-sidebar-foreground/55">{user.email}</p></div>
+        </div>
+        {!onboardingMode && <a href="/dashboard" class="mt-6 inline-flex h-10 w-fit items-center gap-2 rounded-xl bg-sidebar-primary px-4 text-xs font-semibold text-sidebar-primary-foreground transition-transform hover:-translate-y-0.5">Mở kết quả đối chiếu <span aria-hidden="true">↗</span></a>}
       </div>
-    )}
-
-    <!-- Xấp giấy tờ: mỗi loại một dòng, phân tách hairline -->
-    <section aria-label="Giấy tờ trong ví">
-      <div class="border-t border-border">
-        {sections.map((s) => s.kind === 'basic_info' && onboardingMode ? (
-          <div class="border-b border-border py-5">
-            <div class="flex items-baseline justify-between gap-4 pb-4">
-              <div class="flex items-baseline gap-3 sm:gap-4">
-                <span class="font-mono text-xs tabular-nums text-muted-foreground">{String(s.index).padStart(2, '0')}</span>
-                <p class="text-sm font-semibold text-foreground">{s.label}</p>
-              </div>
-              <span class="font-mono text-[11px] uppercase text-muted-foreground">Đang mở</span>
-            </div>
-            <WalletSectionEditor
-              client:load
-              kind="basic_info"
-              items={bundle.basicInfo ? [{ id: bundle.basicInfo.id, updatedAt: bundle.basicInfo.updatedAt, data: bundle.basicInfo.data as unknown as Record<string, unknown> }] : []}
-              onboarding
-              defaults={basicDefaults}
-              next={next}
-            />
+      <aside class="flex flex-col justify-between border-t border-sidebar-border bg-sidebar-accent/45 p-6 sm:p-8 lg:border-l lg:border-t-0">
+        <div>
+          <p class="font-mono text-[9px] font-semibold uppercase tracking-[.18em] text-sidebar-foreground/55">Mức hoàn thiện</p>
+          <p class="mt-3 font-mono text-5xl font-semibold leading-none tabular-nums text-sidebar-primary">{pct}<span class="ml-1 text-lg text-sidebar-foreground/60">%</span></p>
+          <p class="mt-2 text-xs text-sidebar-foreground/65">{filled} trên {total} mục đã có thông tin</p>
+          <div class="mt-5 h-2 overflow-hidden rounded-full bg-black/20" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label="Mức hoàn thiện ví">
+            <div class="h-full rounded-full bg-sidebar-primary transition-[width]" style={`width: ${pct}%`}></div>
           </div>
-        ) : (
-          <a href={`/wallet/${s.slug}`} class="group block border-b border-border py-5 transition-colors hover:bg-muted/40">
-            <div class="flex items-baseline justify-between gap-4">
-              <div class="flex min-w-0 items-baseline gap-3 sm:gap-4">
-                <span class="font-mono text-xs tabular-nums text-muted-foreground">{String(s.index).padStart(2, '0')}</span>
-                <div class="min-w-0">
-                  <p class="text-sm font-semibold text-foreground underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-border">{s.label}</p>
-                  {s.preview.length > 0 ? (
-                    <div class="mt-1.5 flex flex-col gap-0.5">
-                      {s.preview.map((line) => (
-                        <p class="truncate text-xs text-muted-foreground">{line}</p>
-                      ))}
-                    </div>
-                  ) : (
-                    <p class="mt-1.5 text-xs text-muted-foreground/70">Chưa có — nhấn để thêm</p>
-                  )}
-                </div>
-              </div>
-              <div class="flex shrink-0 items-baseline gap-2">
-                {s.count > 0 && s.kind !== 'basic_info' && (
-                  <span class="font-mono text-xs tabular-nums text-muted-foreground">{s.count} mục</span>
-                )}
-                <span class:list={['font-mono text-[10px] uppercase tracking-wide', s.hasContent ? 'text-muted-foreground' : 'text-muted-foreground/60']}>{s.hasContent ? 'Đã lưu' : 'Thêm'}</span>
-                <span aria-hidden="true" class="font-mono text-xs text-muted-foreground transition-colors group-hover:text-foreground">↗</span>
-              </div>
+        </div>
+        <div class="mt-7 border-t border-sidebar-border pt-4">
+          <p class="text-xs font-semibold">Một nền hồ sơ, nhiều cơ hội</p>
+          <p class="mt-1 text-[11px] leading-5 text-sidebar-foreground/60">Thông tin đã lưu sẽ cập nhật Hồ sơ hiện hành cho việc đối chiếu.</p>
+          {lastUpdated && <p class="mt-3 font-mono text-[9px] text-sidebar-foreground/45">Cập nhật · {lastUpdated} UTC</p>}
+        </div>
+      </aside>
+    </section>
+
+    {onboardingMode && <div class="flex flex-col gap-2 rounded-2xl border border-primary/15 bg-accent/65 px-5 py-4 sm:flex-row sm:items-center sm:gap-5"><span class="rounded-full bg-primary px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-wide text-primary-foreground">Bắt đầu ở đây</span><p class="text-sm leading-6 text-accent-foreground">Điền Hồ sơ cơ bản bên dưới. Chỉ cần họ tên để bắt đầu; các giấy tờ khác có thể thêm sau.</p></div>}
+
+    <section aria-labelledby="documents-heading">
+      <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div><p class="folio-kicker">Tài liệu nghề nghiệp</p><h2 id="documents-heading" class="mt-1 text-2xl font-semibold sm:text-3xl">Các mục trong ví</h2></div>
+        <p class="text-xs text-muted-foreground">{filled} mục đã có thông tin <span class="mx-1.5 text-border">·</span> {total} loại giấy tờ</p>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {sections.map((s) => s.kind === 'basic_info' && onboardingMode ? (
+          <article class="folio-panel sm:col-span-2 xl:col-span-3" aria-labelledby="basic-info-heading">
+            <div class="flex flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-7">
+              <div class="flex items-start gap-3"><span class="grid size-9 place-items-center rounded-xl bg-accent font-mono text-xs font-bold text-accent-foreground">{String(s.index).padStart(2, '0')}</span><div><h3 id="basic-info-heading" class="text-sm font-semibold">{s.label}</h3><p class="mt-1 text-xs text-muted-foreground">Thông tin giúp nhận diện và liên hệ với bạn</p></div></div>
+              <span class="rounded-full bg-accent px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-wide text-accent-foreground">Đang thiết lập</span>
             </div>
+            <div class="p-5 sm:p-7"><WalletSectionEditor client:load kind="basic_info" items={bundle.basicInfo ? [{ id: bundle.basicInfo.id, updatedAt: bundle.basicInfo.updatedAt, data: bundle.basicInfo.data as unknown as Record<string, unknown> }] : []} onboarding defaults={basicDefaults} next={next} /></div>
+          </article>
+        ) : (
+          <a href={`/wallet/${s.slug}`} class="folio-paper group flex min-h-[174px] flex-col p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-3">
+              <span class="grid size-9 place-items-center rounded-xl bg-secondary font-mono text-xs font-semibold text-secondary-foreground">{String(s.index).padStart(2, '0')}</span>
+              <span class:list={['rounded-full px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-wide', s.hasContent ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-400/10 dark:text-emerald-200' : 'bg-orange-100 text-orange-950 dark:bg-orange-400/10 dark:text-orange-200']}>{s.hasContent ? 'Đã có' : 'Cần thêm'}</span>
+            </div>
+            <div class="mt-4 flex items-baseline justify-between gap-3">
+              <h3 class="text-base font-semibold transition-colors group-hover:text-primary">{s.label}</h3>
+              {s.kind !== 'basic_info' && <span class="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">{s.count} mục</span>}
+            </div>
+            {s.preview.length > 0 ? <div class="mt-2 space-y-1">{s.preview.map((line) => <p class="truncate text-xs text-muted-foreground">{line}</p>)}</div> : <p class="mt-2 text-xs text-muted-foreground">Chưa có dữ liệu — mở để thêm mục đầu tiên.</p>}
+            <span class="mt-auto flex items-center justify-between pt-4 text-xs font-semibold text-primary"><span>{s.hasContent ? 'Xem và cập nhật' : 'Thêm thông tin'}</span><span aria-hidden="true" class="transition-transform group-hover:translate-x-1">→</span></span>
           </a>
         ))}
       </div>
     </section>
 
-    <!-- Tài liệu: CV tối ưu đã tạo + CV gốc -->
-    <section aria-label="Tài liệu">
-      <div class="border-t border-b border-border">
-        <div class="flex items-baseline justify-between gap-4 border-b border-border py-4">
-          <div class="flex items-baseline gap-3 sm:gap-4">
-            <span class="font-mono text-xs tabular-nums text-muted-foreground">08</span>
-            <p class="text-sm font-semibold text-foreground">Tài liệu</p>
-          </div>
-          <span class="font-mono text-xs tabular-nums text-muted-foreground">{documents.tailored.length + (documents.sourceCv ? 1 : 0)} mục</span>
+    <section class="folio-panel overflow-hidden" aria-labelledby="saved-docs-heading">
+      <header class="flex flex-col gap-2 border-b border-border px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-7">
+        <div><p class="folio-kicker">Thư mục đầu ra</p><h2 id="saved-docs-heading" class="mt-1 text-xl font-semibold">Tài liệu đã lưu</h2></div>
+        <span class="font-mono text-[10px] text-muted-foreground">{documents.tailored.length + (documents.sourceCv ? 1 : 0)} tài liệu</span>
+      </header>
+      {documents.tailored.length === 0 && !documents.sourceCv ? (
+        <div class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-7"><p class="max-w-xl text-sm leading-6 text-muted-foreground">CV tối ưu sẽ nằm ở đây sau khi bạn đối chiếu một công việc. CV gốc đã tải lên cũng được giữ trong thư mục này.</p><a href="/jobs" class="inline-flex h-10 w-fit items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-semibold hover:border-primary/30">Khám phá việc làm <span aria-hidden="true">↗</span></a></div>
+      ) : (
+        <div class="grid sm:grid-cols-2">
+          {documents.tailored.map((doc) => <a href={`/cv/${doc.id}`} class="flex items-center gap-4 border-b border-border p-5 transition-colors hover:bg-secondary/60 sm:px-7"><span class="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><FileTextIcon className="size-4" /></span><span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold">{doc.jobTitle ?? 'CV tối ưu'}</span><span class="mt-1 block font-mono text-[10px] text-muted-foreground">{doc.score !== null ? `Fit ${doc.score}` : 'CV đã lưu'}{doc.createdAt ? ` · ${doc.createdAt}` : ''}</span></span><span aria-hidden="true" class="text-primary">↗</span></a>)}
+          {documents.sourceCv && <div class="flex items-center gap-4 border-b border-border p-5 sm:px-7"><span class="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground"><FileTextIcon className="size-4" /></span><span class="min-w-0"><span class="block truncate text-sm font-semibold">{documents.sourceCv.fileName}</span><span class="mt-1 block font-mono text-[10px] text-muted-foreground">CV gốc · {documents.sourceCv.createdAt}</span></span></div>}
         </div>
-
-        {documents.tailored.length === 0 && !documents.sourceCv ? (
-          <p class="py-4 text-xs text-muted-foreground/70">
-            Chưa có tài liệu nào — đối chiếu một việc làm rồi tạo CV riêng tại <a href="/dashboard" class="underline decoration-border underline-offset-4 hover:decoration-foreground">trung tâm đối chiếu</a>.
-          </p>
-        ) : (
-          <div>
-            {documents.tailored.map((doc) => (
-              <a href={`/cv/${doc.id}`} class="group flex items-baseline justify-between gap-4 border-b border-border py-3.5 transition-colors last:border-b-0 hover:bg-muted/40">
-                <div class="flex min-w-0 items-baseline gap-3">
-                  <span class="font-mono text-[11px] uppercase text-muted-foreground">CV</span>
-                  <p class="truncate text-sm text-foreground underline decoration-transparent underline-offset-4 group-hover:decoration-border">{doc.jobTitle ?? 'CV tối ưu'}</p>
-                </div>
-                <p class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-                  {doc.score !== null ? `fit ${doc.score}` : ''}{doc.createdAt ? ` · ${doc.createdAt}` : ''}
-                </p>
-              </a>
-            ))}
-            {documents.sourceCv && (
-              <div class="flex items-baseline justify-between gap-4 py-3.5">
-                <div class="flex min-w-0 items-baseline gap-3">
-                  <span class="font-mono text-[11px] uppercase text-muted-foreground">CV gốc</span>
-                  <p class="truncate text-sm text-muted-foreground">{documents.sourceCv.fileName}</p>
-                </div>
-                <p class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{documents.sourceCv.createdAt}</p>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      )}
     </section>
 
-    <!-- Bảo mật: dời từ /profile (ADR-034) -->
-    <section aria-label="Bảo mật">
-      <div class="border-t border-b border-border">
-        <div class="flex items-baseline gap-3 py-4 sm:gap-4">
-          <span class="font-mono text-xs tabular-nums text-muted-foreground">09</span>
-          <p class="text-sm font-semibold text-foreground">Bảo mật</p>
-        </div>
-        <div class="pb-6">
-          {hasPassword ? (
-            <ChangePasswordForm client:visible />
-          ) : (
-            <p class="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              Tài khoản này đăng nhập bằng Google/GitHub nên không dùng mật khẩu. Email đăng nhập
-              <span class="font-mono text-xs"> {user.email} </span>
-              do nhà cung cấp quản lý. Để bảo vệ tài khoản, hãy bật xác minh hai bước trên nhà cung cấp đăng nhập của bạn.
-            </p>
-          )}
-        </div>
+    <section class="folio-panel p-5 sm:p-7" aria-labelledby="security-heading">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div><p class="folio-kicker">Tài khoản</p><h2 id="security-heading" class="mt-1 text-xl font-semibold">Bảo mật</h2></div>
+        {hasPassword && <span class="rounded-full bg-accent px-2.5 py-1 font-mono text-[9px] font-semibold uppercase text-accent-foreground">Email &amp; mật khẩu</span>}
+      </div>
+      <div class="mt-4 border-t border-border pt-4">
+        {hasPassword ? <ChangePasswordForm client:visible /> : <p class="max-w-prose text-sm leading-relaxed text-muted-foreground">Tài khoản này đăng nhập bằng Google/GitHub nên không dùng mật khẩu. Email <span class="font-mono text-xs">{user.email}</span> do nhà cung cấp quản lý. Hãy bật xác minh hai bước trên nhà cung cấp đăng nhập của bạn.</p>}
       </div>
     </section>
   </div>

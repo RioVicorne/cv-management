@@ -21,6 +21,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   Building2Icon,
+  FilterIcon,
 } from 'lucide-react';
 
 // Trang public danh sách việc làm (US-04/US-05) — server-render thuần, không island.
@@ -147,121 +148,79 @@ const sourceUrl = (value: string): string => {
 ---
 
 <Base title="Khám phá việc làm freelance — RESUFORGE">
-  <div class="-mx-4 -my-6 bg-background px-4 py-7 text-foreground sm:-mx-6 sm:px-6 sm:py-10">
-    <div class="mx-auto flex max-w-7xl flex-col gap-7 sm:gap-9">
-      <header class="border-y border-border py-5 sm:py-7">
-        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Việc làm <span class="text-border">/</span> Đối chiếu với Ví hồ sơ</p>
-            <h1 class="mt-3 text-4xl leading-tight font-semibold tracking-[-.045em] sm:text-6xl">Cơ hội <span class="italic">đang mở.</span></h1>
-            <p class="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Việc làm freelance từ nhiều sàn. Mở một tin để đối chiếu với hồ sơ và xem kỹ năng cần bổ sung.</p>
-          </div>
-          <div class="inline-flex w-fit shrink-0 items-center gap-3 rounded-lg border border-border bg-card px-4 py-3">
-            <span class="text-4xl leading-none font-semibold tabular-nums tracking-tight text-foreground">{formatNumber(total)}</span>
-            <span class="flex flex-col font-mono text-[10px] uppercase leading-4 tracking-[0.12em] text-muted-foreground"><span>Việc làm</span><span>đang mở</span></span>
-          </div>
-        </div>
-      </header>
+  <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-7 sm:gap-9">
+    <section class="grid gap-6 rounded-[26px] border border-border bg-card p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-end lg:p-10" aria-labelledby="jobs-title">
+      <div>
+        <p class="folio-kicker">Khám phá · cơ hội mới</p>
+        <h1 id="jobs-title" class="mt-3 text-4xl font-semibold leading-[1.02] tracking-[-.05em] sm:text-5xl">Việc đang mở<span class="text-primary">.</span></h1>
+        <p class="mt-3 max-w-[58ch] text-sm leading-6 text-muted-foreground">Việc freelance và remote từ nhiều sàn. Mở một dossier để xem yêu cầu, đối chiếu với Ví hồ sơ và biết kỹ năng cần bổ sung.</p>
+      </div>
+      <div class="flex items-center gap-4 rounded-2xl bg-secondary/70 p-4 lg:justify-center lg:p-5">
+        <span class="font-mono text-4xl font-semibold leading-none tracking-tight tabular-nums text-primary">{formatNumber(total)}</span>
+        <span class="font-mono text-[9px] uppercase leading-4 tracking-[.13em] text-muted-foreground">việc làm<br />đang mở</span>
+      </div>
+    </section>
 
-      <form method="get" action="/jobs" class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+    <section class="folio-panel p-4 sm:p-5" aria-label="Tìm kiếm và lọc việc làm">
+      <form method="get" action="/jobs" class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <input type="hidden" name="source" value={source} />
-        <FieldGroup>
-          <Field>
-            <Input type="search" name="q" value={q} placeholder="Chức danh, kỹ năng hoặc từ khóa" aria-label="Tìm việc làm theo chức danh, kỹ năng hoặc từ khóa" className="h-12 rounded-lg px-4 text-base placeholder:text-sm" />
-          </Field>
-        </FieldGroup>
-        <Button type="submit" className="h-12 rounded-lg px-6 font-mono text-xs uppercase tracking-wider">Tìm việc <ArrowRightIcon className="ml-2 size-4" /></Button>
+        <FieldGroup><Field><Input type="search" name="q" value={q} placeholder="Chức danh, kỹ năng hoặc từ khóa" aria-label="Tìm việc làm theo chức danh, kỹ năng hoặc từ khóa" className="h-12 rounded-xl bg-background px-4 text-sm placeholder:text-muted-foreground/75" /></Field></FieldGroup>
+        <Button type="submit" className="h-12 gap-2 rounded-xl px-6 text-sm font-semibold">Tìm cơ hội <ArrowRightIcon className="size-4" /></Button>
       </form>
-
-      <nav class="flex flex-wrap items-center gap-2 border-b border-border pb-3" aria-label="Lọc theo nguồn tuyển dụng">
-        <span class="mr-1 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Nguồn</span>
-        <a href={sourceUrl('')} aria-current={!source ? 'page' : undefined} class:list={['rounded-full px-3 py-1.5 text-sm transition-colors', !source ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>Tất cả</a>
-        {JOB_SOURCES.map((s) => (
-          <a href={sourceUrl(s)} aria-current={source === s ? 'page' : undefined} class:list={['rounded-full px-3 py-1.5 text-sm transition-colors', source === s ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground']}>{sourceLabel(s)}</a>
-        ))}
+      <nav class="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4" aria-label="Lọc theo nguồn tuyển dụng">
+        <span class="mr-1 flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[.15em] text-muted-foreground"><FilterIcon className="size-3.5" />Nguồn</span>
+        <a href={sourceUrl('')} aria-current={!source ? 'page' : undefined} class:list={['rounded-lg px-3 py-2 text-xs font-medium transition-colors', !source ? 'bg-primary text-primary-foreground' : 'bg-secondary/60 text-secondary-foreground hover:bg-secondary']}>Tất cả</a>
+        {JOB_SOURCES.map((s) => <a href={sourceUrl(s)} aria-current={source === s ? 'page' : undefined} class:list={['rounded-lg px-3 py-2 text-xs font-medium transition-colors', source === s ? 'bg-primary text-primary-foreground' : 'bg-secondary/60 text-secondary-foreground hover:bg-secondary']}>{sourceLabel(s)}</a>)}
       </nav>
+    </section>
 
-      <section class="min-w-0" aria-labelledby="jobs-heading">
-        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p class="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{q ? `Tìm kiếm / “${q}”` : source ? `Nguồn / ${sourceLabel(source)}` : 'Danh sách / mới nhất'}</p>
-            <h2 id="jobs-heading" class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Việc làm mới nhất</h2>
-          </div>
-          <div class="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
-            <span>{formatNumber(total)} kết quả</span>
-            {hasFilters && <a href="/jobs" class="inline-flex items-center gap-1 text-foreground hover:underline"><RotateCcwIcon className="size-3" />Xóa lọc</a>}
-          </div>
+    <section class="min-w-0" aria-labelledby="latest-jobs-heading">
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div><p class="folio-kicker">{q ? `Tìm kiếm / “${q}”` : source ? `Nguồn / ${sourceLabel(source)}` : 'Hồ sơ cơ hội'}</p><h2 id="latest-jobs-heading" class="mt-1 text-2xl font-semibold sm:text-3xl">Việc làm mới nhất</h2></div>
+        <div class="flex items-center justify-between gap-4 sm:justify-end">
+          <span class="font-mono text-[10px] text-muted-foreground">{formatNumber(total)} kết quả</span>
+          {hasFilters && <a href="/jobs" class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"><RotateCcwIcon className="size-3.5" />Xóa bộ lọc</a>}
+          <RefreshJobsButton client:load lastSyncAt={lastSync?.last ?? null} />
         </div>
-
-        <RefreshJobsButton client:load lastSyncAt={lastSync?.last ?? null} />
+      </div>
 
       {jobs.length === 0 ? (
-        <div class="rounded-lg border border-border bg-card py-10">
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon"><BriefcaseIcon className="size-6 text-muted-foreground" /></EmptyMedia>
-              <EmptyTitle>Không tìm thấy việc làm phù hợp</EmptyTitle>
-              <EmptyDescription>{hasFilters ? 'Hãy thử thay đổi từ khóa tìm kiếm hoặc chọn tất cả nguồn tuyển dụng.' : 'Chưa có việc làm nào trong cơ sở dữ liệu. Hệ thống tự đồng bộ từ các nguồn freelance theo lịch (mỗi 6 giờ) — quay lại sau hoặc nhấn "Làm mới" để kiểm tra.'}</EmptyDescription>
-            </EmptyHeader>
-            {hasFilters && <EmptyContent><Button variant="outline" size="sm" href="/jobs">Xem tất cả việc làm</Button></EmptyContent>}
-          </Empty>
+        <div class="folio-panel py-10">
+          <Empty><EmptyHeader><EmptyMedia variant="icon"><BriefcaseIcon className="size-6 text-muted-foreground" /></EmptyMedia><EmptyTitle>Chưa tìm thấy cơ hội phù hợp</EmptyTitle><EmptyDescription>{hasFilters ? 'Thử đổi từ khóa hoặc chọn nguồn khác để mở rộng kết quả.' : 'Dữ liệu việc làm đang được đồng bộ theo lịch. Hãy quay lại sau hoặc làm mới danh sách.'}</EmptyDescription></EmptyHeader>{hasFilters && <EmptyContent><Button variant="outline" size="sm" href="/jobs">Xem tất cả việc làm</Button></EmptyContent>}</Empty>
         </div>
       ) : (
-        <ol class="border-t border-border">
+        <ol class="grid gap-3">
           {jobs.map((job, index) => (
-            <li class="grid gap-x-4 gap-y-3 border-b border-border py-5 transition-colors hover:bg-muted/20 sm:grid-cols-[2rem_minmax(0,1fr)] sm:py-6">
-              <span class="pt-1 font-mono text-xs tabular-nums text-muted-foreground">{String(offset + index + 1).padStart(2, '0')}</span>
-              <article class="min-w-0">
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                  <span class="text-foreground">{job.sourceLabel}</span>
-                  {job.remote && <span class="inline-flex items-center gap-1"><WifiIcon className="size-3" />Remote</span>}
-                  {job.location && <span class="inline-flex items-center gap-1"><MapPinIcon className="size-3" />{job.location}</span>}
-                  <span class="ml-auto inline-flex items-center gap-1 normal-case tracking-normal text-foreground">{job.budget ? <><BanknoteIcon className="size-3" />{job.budget}</> : 'Lương thỏa thuận'}</span>
-                  {job.postedAt && <span class="inline-flex items-center gap-1"><CalendarDaysIcon className="size-3" />{job.postedAt}</span>}
+            <li>
+              <article class="folio-paper grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_200px] lg:gap-8 lg:p-7">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+                    <span class="rounded-md bg-accent/70 px-2.5 py-1 font-mono font-semibold text-accent-foreground">{job.sourceLabel}</span>
+                    {job.remote && <span class="inline-flex items-center gap-1 rounded-md bg-secondary px-2.5 py-1"><WifiIcon className="size-3" />Remote</span>}
+                    {job.location && <span class="inline-flex items-center gap-1 rounded-md bg-secondary px-2.5 py-1"><MapPinIcon className="size-3" />{job.location}</span>}
+                    {job.postedAt && <span class="inline-flex items-center gap-1 font-mono"><CalendarDaysIcon className="size-3" />{job.postedAt}</span>}
+                    <span class="ml-auto font-mono text-[9px] tabular-nums text-muted-foreground/70">#{String(offset + index + 1).padStart(2, '0')}</span>
+                  </div>
+                  <h3 class="mt-3 text-xl font-semibold leading-tight sm:text-2xl"><a href={`/jobs/${job.id}`} class="underline decoration-transparent underline-offset-4 transition-colors hover:text-primary hover:decoration-primary/35">{job.title}</a></h3>
+                  {job.company && <p class="mt-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Building2Icon className="size-3.5" />{job.company}</p>}
+                  <p class="mt-3 max-w-4xl text-sm leading-6 text-muted-foreground">{job.excerpt}{job.excerpt.length >= 180 ? '…' : ''}</p>
+                  {job.skills.length > 0 && <div class="mt-4 flex flex-wrap items-center gap-2">{job.skills.slice(0, 5).map((skill) => <Badge variant="outline" className="rounded-lg border-border bg-background px-2.5 py-1 text-[10px] font-medium text-secondary-foreground">{skill}</Badge>)}{job.skillsHidden > 0 && <span class="font-mono text-[9px] text-muted-foreground">+{job.skillsHidden}</span>}</div>}
                 </div>
-                <h3 class="mt-2 text-xl leading-tight font-semibold tracking-tight sm:text-2xl"><a href={`/jobs/${job.id}`} class="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:underline">{job.title}</a></h3>
-                {job.company && <p class="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Building2Icon className="size-3" />{job.company}</p>}
-                <p class="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">{job.excerpt}{job.excerpt.length >= 180 ? '…' : ''}</p>
-                <div class="mt-4 flex flex-wrap items-center gap-2">
-                  {job.skills.slice(0, 5).map((skill) => <Badge variant="outline" className="rounded-md bg-transparent px-2.5 py-1 text-[11px] font-normal">{skill}</Badge>)}
-                  {job.skillsHidden > 0 && <span class="font-mono text-[10px] text-muted-foreground">+{job.skillsHidden} kỹ năng khác</span>}
-                  <Button variant="outline" size="sm" href={`/jobs/${job.id}`} className="ml-auto h-9 gap-1 rounded-md px-4 font-mono text-[10px] uppercase tracking-wider">Chi tiết <ArrowRightIcon className="size-3.5" /></Button>
-                </div>
+                <aside class="flex flex-row items-center justify-between gap-4 rounded-xl bg-secondary/60 p-4 sm:p-5 lg:flex-col lg:items-stretch lg:justify-center">
+                  <div><p class="font-mono text-[9px] uppercase tracking-[.13em] text-muted-foreground">Ngân sách dự kiến</p><p class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold"><BanknoteIcon className="size-4 text-primary" />{job.budget || 'Thỏa thuận'}</p></div>
+                  <Button variant="outline" size="sm" href={`/jobs/${job.id}`} className="h-10 shrink-0 gap-2 rounded-xl bg-card px-4 text-xs font-semibold lg:w-full">Mở dossier <ArrowRightIcon className="size-3.5" /></Button>
+                </aside>
               </article>
             </li>
           ))}
         </ol>
       )}
 
-    <!-- Pagination -->
-    {
-      totalPages > 1 && (
-        <nav class="flex items-center justify-between gap-3 border-t border-border pt-4" aria-label="Phân trang">
-          {page > 1 ? (
-            <Button variant="outline" size="sm" href={pageUrl(page - 1)} className="gap-1 text-xs">
-              <ChevronLeftIcon data-icon="inline-start" />
-              Trang trước
-            </Button>
-          ) : (
-            <div />
-          )}
-
-          <span class="font-mono text-xs text-muted-foreground">
-            Trang <strong class="text-foreground">{page}</strong> trên <strong class="text-foreground">{totalPages}</strong>
-          </span>
-
-          {page < totalPages ? (
-            <Button variant="outline" size="sm" href={pageUrl(page + 1)} className="gap-1 text-xs">
-              Trang sau
-              <ChevronRightIcon data-icon="inline-end" />
-            </Button>
-          ) : (
-            <div />
-          )}
-        </nav>
-      )
-    }
-      </section>
-    </div>
+      {totalPages > 1 && <nav class="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3" aria-label="Phân trang">
+        {page > 1 ? <Button variant="outline" size="sm" href={pageUrl(page - 1)} className="gap-1 rounded-lg text-xs"><ChevronLeftIcon data-icon="inline-start" />Trang trước</Button> : <div />}
+        <span class="font-mono text-[10px] text-muted-foreground">Trang <strong class="text-foreground">{page}</strong> / <strong class="text-foreground">{totalPages}</strong></span>
+        {page < totalPages ? <Button variant="outline" size="sm" href={pageUrl(page + 1)} className="gap-1 rounded-lg text-xs">Trang sau<ChevronRightIcon data-icon="inline-end" /></Button> : <div />}
+      </nav>}
+    </section>
   </div>
 </Base>

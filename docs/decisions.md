@@ -557,3 +557,20 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Ví trở thành nguồn sự thật duy nhất của thông tin user; chỉnh wallet tự động cập nhật "Hồ sơ hiện hành" dùng cho matching/tailoring. Upload CV qua API (ADR-028 giữ backend) vẫn tạo profile riêng — nếu user set CV upload làm active thì wallet projection sẽ ghi đè `structured_json` của CV đó (chấp nhận, ghi nhận). Wizard onboarding (`OnboardingWizard.tsx`, `profile-draft.ts`) và trang `/onboarding` retire khi bước wallet-first onboarding hoàn tất; `/profiles` giữ làm danh sách CV legacy + Hồ sơ hiện hành.
 
 **Supersedes:** ADR-015 (wizard 4 bước — thay bằng wallet-first onboarding), ADR-029 (trang `/profile` read-only + edit wizard — thay bằng `/wallet`). **Cập nhật:** ADR-028 (lối tạo hồ sơ duy nhất trong UI giờ là Ví thay vì form onboarding).
+
+## ADR-042 — 2026-10-18 — accepted — Thay toàn bộ hình ảnh sản phẩm bằng Career Folio
+
+**Bối cảnh:** Sau khi wallet-first hoàn tất (ADR-041), giao diện vẫn kế thừa bố cục cũ: điều hướng desktop ngang, nền zinc lạnh, các hàng hồ sơ một cột và trang chủ marketing kiểu cũ. Yêu cầu mới là làm lại toàn bộ UI để sản phẩm trông như một không gian nghề nghiệp mới, trong đó Ví hồ sơ là trung tâm trực quan.
+
+**Quyết định:** Dùng hệ thống **Career Folio** theo đặc tả `docs/design-redesign-v2.md`:
+- Chuyển nền sang màu giấy ấm, bề mặt trắng ngà, màu chủ đạo xanh rừng, điểm nhấn xanh chanh và gạch đất cho cảnh báo; light/dark mode dùng cùng ngôn ngữ.
+- Desktop dùng rail điều hướng dọc; tablet/mobile dùng header gọn và bottom nav. Logo, account, theme switch và menu giữ chức năng hiện tại.
+- Trang chủ dùng hero chia đôi với folio minh họa; `/wallet` dùng lưới dossier cho bảy loại giấy tờ, có preview, trạng thái và onboarding form mở sẵn; các route còn lại cập nhật cùng token/hierarchy.
+- Việc làm và match được trình bày như các dossier dễ quét; trang chi tiết việc làm vẫn có cột phân tích ghim; CV giữ nguyên canvas in A4 và ẩn app chrome khi in.
+- **ADR này chỉ thay visual presentation** của các quyết định giao diện trước đây (ADR-009/010/012/038/041 và US-14 cũ). Không đổi schema `wallet_items`, write-through projection, route, API, quyền sở hữu dữ liệu, matching, xác thực hay xuất CV đã nêu ở ADR-041 và các ADR nghiệp vụ.
+
+**Phương án đã loại:** tiếp tục chỉ chỉnh token của layout cũ; giữ nav ngang và ví một cột như bản cũ; thêm gradient/đồ họa trang trí không mang nghĩa.
+
+**Hệ quả:** mọi màn hình dùng chung hệ token và app shell mới; thay đổi HTML/CSS được giới hạn ở trình bày để không ảnh hưởng contract dữ liệu. `docs/design-redesign-v2.md` là nguồn tham chiếu cho màu, typography, responsive, components và nghiệm thu.
+
+**Supersedes:** phần quyết định palette, bố cục, nav và trình bày trong ADR-009/010/012/038/041; phần data model/CRUD/write-through/onboarding của ADR-041 vẫn accepted.

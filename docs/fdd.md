@@ -48,7 +48,7 @@ graph TD
     F6 --> F63[6.3 Secrets & cấu hình LLM]
     F6 --> F64[6.4 CI/CD deploy]
     F6 --> F65[6.5 Google, GitHub, email auth & session<br/>(login form first, provider icons below — ADR-030)]
-    F6 --> F66[6.6 Design System & UI/UX<br/>shadcn/ui + monochrome, centered desktop nav + fixed bottom mobile nav with active state + account drawer/dropdown]
+    F6 --> F66[6.6 Career Folio Design System<br/>warm paper + forest green, desktop side rail + mobile bottom nav (ADR-042)]
 ```
 
 ## 2. Bản tree text
@@ -88,7 +88,7 @@ CV-Match
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
     ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile)
-    └── 6.6 Design System & UI/UX (Tailwind v4 + shadcn/ui, monochrome; centered desktop nav + fixed bottom mobile nav with active state + account drawer/dropdown)
+    └── 6.6 Career Folio Design System (Tailwind v4 + shadcn/ui, warm paper/forest palette; desktop side rail + mobile bottom nav; docs/design-redesign-v2.md, ADR-042)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
