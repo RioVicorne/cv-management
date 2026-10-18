@@ -11,6 +11,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { cn } from '@/lib/utils';
 import {
   UserRoundIcon,
+  WalletIcon,
   TargetIcon,
   TrendingUpIcon,
   PuzzleIcon,
@@ -121,10 +122,16 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
           Tìm công việc phù hợp với hồ sơ, xem khoảng trống kỹ năng và tạo CV riêng cho từng vị trí.
         </p>
       </div>
-      <Button variant="outline" size="default" href="/profiles" className="h-10 w-full gap-2 rounded-lg px-4 sm:w-auto">
-        <UserRoundIcon className="size-4" />
-        <span>Quản lý CV</span>
-      </Button>
+      <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <Button size="default" href="/wallet" className="h-10 w-full gap-2 rounded-lg px-4 sm:w-auto">
+          <WalletIcon className="size-4" />
+          <span>Ví hồ sơ</span>
+        </Button>
+        <Button variant="outline" size="default" href="/profiles" className="h-10 w-full gap-2 rounded-lg px-4 sm:w-auto">
+          <UserRoundIcon className="size-4" />
+          <span>Quản lý CV</span>
+        </Button>
+      </div>
     </section>
 
     {
@@ -154,6 +161,9 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                   <span class="inline-flex items-center gap-1.5"><BriefcaseIcon className="size-3.5" />{activeProfile.experiences.length} kinh nghiệm</span>
                   {activeRow?.file_name && <span class="max-w-full truncate border-l border-border pl-3 sm:max-w-64">{activeRow.file_name}</span>}
                 </div>
+                <a href="/wallet" class="mt-2.5 inline-flex w-fit items-center gap-1.5 font-mono text-[11px] uppercase tracking-wide text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground">
+                  Xem &amp; chỉnh tại Ví hồ sơ →
+                </a>
               </div>
             </div>
 
