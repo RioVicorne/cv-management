@@ -1,9 +1,11 @@
+import { randomHex, sha256Hex } from './codec';
+
+// Token ngẫu nhiên 32 byte; D1 chỉ lưu SHA-256 hash (giá trị raw chỉ tồn tại
+// trong email gửi đi — xem email-flow.ts, ADR-016).
 export function newAuthToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return randomHex(32);
 }
 
-export async function hashAuthToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+export function hashAuthToken(token: string): Promise<string> {
+  return sha256Hex(token);
 }

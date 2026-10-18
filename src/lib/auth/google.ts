@@ -3,6 +3,8 @@
 // id_token nhận trực tiếp từ token endpoint của Google qua HTTPS backchannel
 // (confidential client) nên không cần verify chữ ký JWT — chỉ decode payload.
 
+import { fromBase64Url } from './codec';
+
 export interface GoogleProfile {
   sub: string;
   email: string;
@@ -33,9 +35,8 @@ export function buildAuthUrl(options: {
 function decodeJwtPayload(idToken: string): Record<string, unknown> {
   const part = idToken.split('.')[1];
   if (!part) throw new Error('id_token không đúng định dạng JWT');
-  const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
-  const json = atob(b64);
-  return JSON.parse(new TextDecoder().decode(Uint8Array.from(json, (c) => c.charCodeAt(0))));
+  const json = new TextDecoder().decode(fromBase64Url(part));
+  return JSON.parse(json);
 }
 
 export async function exchangeCode(options: {
