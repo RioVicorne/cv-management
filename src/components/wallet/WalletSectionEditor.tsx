@@ -17,9 +17,21 @@ export interface WalletItemProp {
   data: Record<string, unknown>;
 }
 
+export interface BasicInfoDefaults {
+  fullName: string;
+  email: string;
+  githubUrl: string;
+  website: string;
+  location: string;
+}
+
 interface Props {
   kind: WalletKind;
   items: WalletItemProp[];
+  /** Onboarding mode (ADR-041): prefill, nút Bỏ qua, redirect sau lần lưu đầu. */
+  onboarding?: boolean;
+  defaults?: BasicInfoDefaults;
+  next?: string;
 }
 
 // Đồng bộ kiểu input với ChangePasswordForm / AuthScreen cho nhất quán hệ thống
@@ -434,11 +446,34 @@ const BASIC_FIELDS: FieldDef[] = [
   { key: 'summary', label: 'Giới thiệu bản thân', type: 'textarea' },
 ];
 
-function BasicInfoEditor({ item }: { item: WalletItemProp | null }) {
+function BasicInfoEditor({
+  item,
+  onboarding = false,
+  defaults,
+  next = '',
+}: {
+  item: WalletItemProp | null;
+  onboarding?: boolean;
+  defaults?: BasicInfoDefaults;
+  next?: string;
+}) {
+  const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '';
   const [draft, setDraft] = useState<Draft>(() =>
-    item ? itemToDraft(item.data) : { fullName: '', headline: '', summary: '', email: '', phone: '', location: '', githubUrl: '', website: '' }
+    item
+      ? itemToDraft(item.data)
+      : {
+          fullName: defaults?.fullName ?? '',
+          headline: '',
+          summary: '',
+          email: defaults?.email ?? '',
+          phone: '',
+          location: defaults?.location ?? '',
+          githubUrl: defaults?.githubUrl ?? '',
+          website: defaults?.website ?? '',
+        }
   );
   const [busy, setBusy] = useState(false);
+  const [skipping, setSkipping] = useState(false);
   // dateOfBirth UI không hỏi nhưng phải gửi lại nguyên giá trị để không mất dữ liệu backfill (ADR-041)
   const dateOfBirth = typeof item?.data.dateOfBirth === 'string' && item.data.dateOfBirth ? item.data.dateOfBirth : undefined;
 
@@ -463,24 +498,61 @@ function BasicInfoEditor({ item }: { item: WalletItemProp | null }) {
       if (item) {
         await callWalletApi(`/api/wallet/items/${item.id}`, 'PATCH', { data });
         toast.success('Đã lưu Hồ sơ cơ bản.');
+        window.location.reload();
       } else {
         await callWalletApi('/api/wallet/items', 'POST', { kind: 'basic_info', data });
-        toast.success('Đã tạo Hồ sơ cơ bản trong ví.');
+        if (onboarding) {
+          toast.success('Hồ sơ cơ bản đã sẵn sàng — bắt đầu matching!');
+          window.location.href = safeNext || '/dashboard?welcome=1';
+        } else {
+          toast.success('Đã tạo Hồ sơ cơ bản trong ví.');
+          window.location.reload();
+        }
       }
-      window.location.reload();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể lưu lúc này.');
       setBusy(false);
     }
   };
 
+  const skip = async () => {
+    if (busy || skipping) return;
+    setSkipping(true);
+    try {
+      await callWalletApi('/api/wallet/skip', 'POST');
+      window.location.href = safeNext || '/dashboard';
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể bỏ qua lúc này.');
+      setSkipping(false);
+    }
+  };
+
   return (
     <div className="border-t border-border pt-5">
-      <ItemForm fields={BASIC_FIELDS} draft={draft} onDraftChange={setDraftValue} onSave={save} busy={busy} saveLabel="Lưu" />
-      <p className="mt-4 text-[11px] leading-4 text-muted-foreground">
-        Họ tên và liên hệ ở đây dùng cho CV tối ưu và cách hệ thống gọi tên bạn. Ngày sinh (nếu đã có từ dữ liệu cũ) được
-        giữ nguyên mà không hiển thị.
-      </p>
+      <ItemForm
+        fields={BASIC_FIELDS}
+        draft={draft}
+        onDraftChange={setDraftValue}
+        onSave={save}
+        busy={busy}
+        saveLabel={onboarding ? 'Lưu & bắt đầu' : 'Lưu'}
+      />
+      {onboarding && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button size="sm" variant="ghost" onClick={skip} disabled={busy || skipping}>
+            {skipping ? 'Đang bỏ qua…' : 'Bỏ qua lúc này'}
+          </Button>
+          <p className="text-[11px] leading-4 text-muted-foreground">
+            Chỉ cần họ tên là đủ bắt đầu — các giấy tờ khác bổ sung sau bất cứ lúc nào.
+          </p>
+        </div>
+      )}
+      {!onboarding && (
+        <p className="mt-4 text-[11px] leading-4 text-muted-foreground">
+          Họ tên và liên hệ ở đây dùng cho CV tối ưu và cách hệ thống gọi tên bạn. Ngày sinh (nếu đã có từ dữ liệu cũ) được
+          giữ nguyên mà không hiển thị.
+        </p>
+      )}
     </div>
   );
 }
@@ -569,8 +641,9 @@ function SkillEditor({ items }: { items: WalletItemProp[] }) {
   );
 }
 
-export default function WalletSectionEditor({ kind, items }: Props) {
-  if (kind === 'basic_info') return <BasicInfoEditor item={items[0] ?? null} />;
+export default function WalletSectionEditor({ kind, items, onboarding, defaults, next }: Props) {
+  if (kind === 'basic_info')
+    return <BasicInfoEditor item={items[0] ?? null} onboarding={onboarding} defaults={defaults} next={next} />;
   if (kind === 'skill') return <SkillEditor items={items} />;
   return <ListEditor kind={kind} items={items} />;
 }

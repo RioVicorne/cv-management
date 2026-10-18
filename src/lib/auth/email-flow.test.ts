@@ -123,7 +123,7 @@ describe('handleEmailAction — login', () => {
     const res = await call(db, cookies, 'login', { email: EMAIL, password: PASSWORD });
 
     expect(res.status).toBe(200);
-    expect(res.body.redirect).toBe('/onboarding?next=%2Fdashboard');
+    expect(res.body.redirect).toBe('/wallet?next=%2Fdashboard');
     const sessions = await db.prepare('SELECT COUNT(*) AS n FROM sessions').first<{ n: number }>();
     expect(sessions?.n).toBe(1);
     expect(store.get('cvm_session')).toMatch(/^[a-f0-9]{64}$/);

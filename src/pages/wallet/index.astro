@@ -10,10 +10,12 @@ import {
   walletSectionFilled,
 } from '@/lib/wallet-ui';
 import ChangePasswordForm from '@/components/profile/ChangePasswordForm';
+import WalletSectionEditor, { type BasicInfoDefaults } from '@/components/wallet/WalletSectionEditor';
 
 // US-17 (ADR-041): Ví hồ sơ — "xấp giấy tờ" một cột: mỗi loại thông tin là một dòng
 // phân tách hairline, KHÔNG grid, KHÔNG Card. Khu Tài liệu + Bảo mật ở cuối
 // (dời từ /profile — trang này giờ redirect sang /wallet).
+// Chưa onboarded (middleware ép về đây): Hồ sơ cơ bản mở form inline sẵn prefill.
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 
@@ -22,6 +24,30 @@ const documents = await listWalletDocuments(env.DB, user.id);
 const name = bundle.basicInfo?.data.fullName.trim() || displayName(user.name, user.email);
 const { filled, total } = walletFilledCount(bundle);
 const pct = Math.round((filled / total) * 100);
+const next = Astro.url.searchParams.get('next') ?? '';
+const onboardingMode = !user.onboarded;
+
+// Prefill từ metadata provider OAuth (ADR-040): login GitHub → điền sẵn URL/website/location.
+let basicDefaults: BasicInfoDefaults | undefined;
+if (onboardingMode) {
+  const identity = await env.DB
+    .prepare(`SELECT profile_json FROM auth_identities WHERE user_id = ? AND provider = 'github'`)
+    .bind(user.id)
+    .first<{ profile_json: string | null }>();
+  let githubProfile: { profileUrl?: string; website?: string; location?: string } = {};
+  try {
+    githubProfile = identity?.profile_json ? JSON.parse(identity.profile_json) : {};
+  } catch {
+    githubProfile = {};
+  }
+  basicDefaults = {
+    fullName: displayName(user.name, user.email),
+    email: user.email,
+    githubUrl: githubProfile.profileUrl ?? '',
+    website: githubProfile.website ?? '',
+    location: githubProfile.location ?? '',
+  };
+}
 
 const lastUpdated = [
   bundle.basicInfo?.updatedAt,
@@ -136,10 +162,39 @@ const sections = WALLET_SECTIONS.map((section, index) => {
       </div>
     </header>
 
+    <!-- Onboarding: Hồ sơ cơ bản mở form sẵn (ADR-041, wallet-first) -->
+    {onboardingMode && (
+      <div class="border border-border bg-muted/30 px-4 py-3.5 sm:px-5">
+        <p class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Bước cuối cùng</p>
+        <p class="mt-1 text-sm leading-relaxed text-foreground">
+          Điền <span class="font-semibold">Hồ sơ cơ bản</span> bên dưới — chỉ cần họ tên là đủ để hệ thống bắt đầu
+          matching việc làm.
+        </p>
+      </div>
+    )}
+
     <!-- Xấp giấy tờ: mỗi loại một dòng, phân tách hairline -->
     <section aria-label="Giấy tờ trong ví">
       <div class="border-t border-border">
-        {sections.map((s) => (
+        {sections.map((s) => s.kind === 'basic_info' && onboardingMode ? (
+          <div class="border-b border-border py-5">
+            <div class="flex items-baseline justify-between gap-4 pb-4">
+              <div class="flex items-baseline gap-3 sm:gap-4">
+                <span class="font-mono text-xs tabular-nums text-muted-foreground">{String(s.index).padStart(2, '0')}</span>
+                <p class="text-sm font-semibold text-foreground">{s.label}</p>
+              </div>
+              <span class="font-mono text-[11px] uppercase text-muted-foreground">Đang mở</span>
+            </div>
+            <WalletSectionEditor
+              client:load
+              kind="basic_info"
+              items={bundle.basicInfo ? [{ id: bundle.basicInfo.id, updatedAt: bundle.basicInfo.updatedAt, data: bundle.basicInfo.data as unknown as Record<string, unknown> }] : []}
+              onboarding
+              defaults={basicDefaults}
+              next={next}
+            />
+          </div>
+        ) : (
           <a href={`/wallet/${s.slug}`} class="group block border-b border-border py-5 transition-colors hover:bg-muted/40">
             <div class="flex items-baseline justify-between gap-4">
               <div class="flex min-w-0 items-baseline gap-3 sm:gap-4">

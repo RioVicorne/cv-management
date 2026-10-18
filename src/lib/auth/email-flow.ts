@@ -202,7 +202,7 @@ export async function handleEmailAction(options: {
     const target = sanitizeRedirect(typeof payload.redirect === 'string' ? payload.redirect : null);
     return {
       status: 200,
-      body: { redirect: user.onboarded ? target : `/onboarding?next=${encodeURIComponent(target)}` },
+      body: { redirect: user.onboarded ? target : `/wallet?next=${encodeURIComponent(target)}` },
     };
   }
 

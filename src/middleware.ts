@@ -2,14 +2,15 @@ import { defineMiddleware } from 'astro:middleware';
 import { getEnv } from '@/lib/env';
 import { getSessionUser, SESSION_COOKIE } from '@/lib/auth/session';
 
-// Route riêng tư: chưa đăng nhập → bắt đăng nhập (ADR-006). /onboarding nằm đây
-// để khách vãng lai không vào được form. /profile là tiền tố của /profiles và
-// giờ redirect sang /wallet (ADR-041) — giữ ở lại cho link cũ còn hoạt động.
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles', '/onboarding', '/wallet'];
-// Route ép onboarding (ADR-015): đã đăng nhập mà chưa điền form thì đẩy về /onboarding.
-// KHÔNG chứa /onboarding (tránh vòng lặp redirect); /api/* không khớp prefix nào trong
-// cả hai danh sách nên API route tự kiểm tra requireUser.
-const FORCE_ONBOARDING_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles', '/wallet'];
+// Route riêng tư: chưa đăng nhập → bắt đăng nhập (ADR-006). /profile là tiền tố
+// của /profiles và giờ redirect sang /wallet (ADR-041) — giữ ở lại cho link cũ
+// còn hoạt động.
+const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles', '/wallet'];
+// Route ép onboarding (ADR-041, wallet-first): đã đăng nhập mà chưa onboarded thì
+// đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
+// /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra
+// requireUser.
+const FORCE_ONBOARDING_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const env = getEnv(context.locals);
@@ -22,13 +23,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return context.redirect(`/login?redirect=${encodeURIComponent(path)}`);
   }
 
-  // Chưa onboarding (ADR-015) → ép qua form. Đã onboarding thì VÀO LẠI /onboarding
-  // được bất cứ lúc nào (ADR-028) — sau khi bỏ UI upload, form là lối tạo profile
-  // thủ công duy nhất; hoàn tất lại chỉ tạo profile mới, không đè active profile.
+  // Chưa onboarding (ADR-041, wallet-first) → ép về /wallet điền Hồ sơ cơ bản.
   if (user && !user.onboarded) {
     const needsOnboarding = FORCE_ONBOARDING_PREFIXES.some((p) => path.startsWith(p));
     if (needsOnboarding) {
-      return context.redirect(`/onboarding?next=${encodeURIComponent(path)}`);
+      return context.redirect(`/wallet?next=${encodeURIComponent(path)}`);
     }
   }
 

@@ -222,38 +222,40 @@ export async function rebuildActiveProfile(db: D1Database, userId: string): Prom
 
   if (!activeId) {
     if (!bundleHasAnyItem(bundle)) return;
-    const profile = walletBundleToProfile(bundle);
+  }
+
+  const profile = walletBundleToProfile(bundle);
+  const json = JSON.stringify(profile);
+  const text = profileToText(profile);
+
+  if (activeId) {
+    await db
+      .prepare(
+        `UPDATE profiles SET
+           structured_json = ?,
+           raw_text = ?,
+           file_name = CASE
+             WHEN file_key IS NULL AND (file_name IS NULL OR file_name LIKE ?) THEN ?
+             ELSE file_name
+           END,
+           updated_at = datetime('now')
+         WHERE id = ?`
+      )
+      .bind(json, text, `${PERSONAL_FILE_NAME_PREFIX}%`, personalFileName(profile.fullName, fallbackName), activeId)
+      .run();
+  } else {
     const id = crypto.randomUUID();
     await db.batch([
       db
         .prepare('INSERT INTO profiles (id, user_id, file_name, raw_text, structured_json) VALUES (?, ?, ?, ?, ?)')
-        .bind(id, userId, personalFileName(profile.fullName, fallbackName), profileToText(profile), JSON.stringify(profile)),
-      db.prepare('UPDATE users SET active_profile_id = ?, onboarded = 1 WHERE id = ?').bind(id, userId),
+        .bind(id, userId, personalFileName(profile.fullName, fallbackName), text, json),
+      db.prepare('UPDATE users SET active_profile_id = ? WHERE id = ?').bind(id, userId),
     ]);
-    return;
   }
 
-  const profile = walletBundleToProfile(bundle);
-  await db
-    .prepare(
-      `UPDATE profiles SET
-         structured_json = ?,
-         raw_text = ?,
-         file_name = CASE
-           WHEN file_key IS NULL AND (file_name IS NULL OR file_name LIKE ?) THEN ?
-           ELSE file_name
-         END,
-         updated_at = datetime('now')
-       WHERE id = ?`
-    )
-    .bind(
-      JSON.stringify(profile),
-      profileToText(profile),
-      `${PERSONAL_FILE_NAME_PREFIX}%`,
-      personalFileName(profile.fullName, fallbackName),
-      activeId
-    )
-    .run();
+  // Bất kỳ hoạt động ví nào cũng coi như đã onboarding (ADR-041, wallet-first) —
+  // tránh kẹt user có active profile nhưng onboarded = 0 ở vòng middleware.
+  await db.prepare('UPDATE users SET onboarded = 1 WHERE id = ?').bind(userId).run();
 }
 
 export interface WalletTailoredDoc {

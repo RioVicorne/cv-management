@@ -50,7 +50,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
     const sessionId = await createSession(env.DB, user.id);
     cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
     const target = sanitizeRedirect(statePayload.redirect);
-    if (!user.onboarded) return redirect(`/onboarding?next=${encodeURIComponent(target)}`);
+    if (!user.onboarded) return redirect(`/wallet?next=${encodeURIComponent(target)}`);
     return redirect(target);
   } catch (error) {
     console.error('[auth] GitHub sign-in failed:', error);

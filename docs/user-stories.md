@@ -133,7 +133,9 @@ AC:
 - [ ] Quản lý CV (`/profiles`) tinh gọn, nổi bật trạng thái CV chính; xem và in CV (`/cv/[id]`) giữ nguyên chuẩn in ấn A4.
 - [ ] Menu responsive: desktop hiển thị inline các liên kết Home/việc làm/dashboard/CV của tôi ở giữa header, không nằm trong card nhóm; desktop và mobile/tablet dùng pill nền tương phản cho trang hiện tại; mobile/tablet đặt các liên kết trong thanh cố định dưới màn hình, chừa safe area và khoảng trống cho nội dung, đồng thời dành `MobileNav` dạng sheet drawer cho tải CV, thông tin tài khoản, icon đăng xuất màu đỏ và xác nhận trước khi thoát; desktop có nút đổi giao diện và dropdown tài khoản hiển thị tên/email, tải CV và đăng xuất.
 
-## US-15 — Onboarding: điền hồ sơ thủ công khi tạo tài khoản (FDD 1.5)
+## US-15 — Onboarding: điền hồ sơ thủ công khi tạo tài khoản (FDD 1.5) — SUPERSEDED bởi US-17 (ADR-041)
+
+> **Superseded 2026-10-18 (ADR-041):** wizard 4 bước và `/onboarding` đã retire — onboarding giờ là wallet-first tại `/wallet` (điền Hồ sơ cơ bản, tối thiểu họ tên; các mục khác thêm dần). Nội dung dưới đây giữ làm lịch sử.
 **Là** người tìm việc mới đăng ký, **tôi muốn** được hướng dẫn điền form thông tin cá nhân và nghề nghiệp (họ tên, ngày sinh, địa chỉ, GitHub, kinh nghiệm, kỹ năng...) ngay sau khi tạo tài khoản, **để** hệ thống có hồ sơ chạy matching/gợi ý lộ trình/tối ưu CV mà tôi không cần có sẵn file CV.
 
 AC:
@@ -145,7 +147,9 @@ AC:
 - [ ] User đã onboarded vào lại `/onboarding` bị redirect về `/dashboard`; user cũ (backfill `onboarded = 1`) không bị hỏi onboarding.
 
 
-## US-16 — Thông tin cá nhân: xem & sửa hồ sơ đã điền lúc onboarding (FDD 1.6)
+## US-16 — Thông tin cá nhân: xem & sửa hồ sơ đã điền lúc onboarding (FDD 1.6) — SUPERSEDED bởi US-17 (ADR-041)
+
+> **Superseded 2026-10-18 (ADR-041):** `/profile` giờ redirect sang `/wallet`; xem/sửa từng loại thông tin thực hiện tại Ví hồ sơ (`/wallet`, `/wallet/[slug]`). Phần Bảo mật (đổi mật khẩu) dời vào cuối trang `/wallet`. Nội dung dưới đây giữ làm lịch sử.
 **Là** người dùng đã thiết lập tài khoản, **tôi muốn** mở mục "Thông tin cá nhân" trong menu tài khoản để xem lại toàn bộ thông tin đã điền lúc onboarding và chỉnh sửa tại chỗ, **để** matching/lộ trình/CV tối ưu luôn dùng dữ liệu cập nhật nhất mà tôi không cần tạo lại hồ sơ.
 
 AC:

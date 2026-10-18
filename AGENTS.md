@@ -51,7 +51,7 @@ src/
   components/    Astro components + React islands
   lib/           api.ts (error envelope + Origin check, ADR-037),
                  json.ts (parse *_json columns), labels.ts (SOURCE_LABELS),
-                 profiles.ts / matches.ts / roadmaps.ts / tailored.ts (D1 service layer),
+                 profiles.ts / wallet.ts (wallet_items + projection, ADR-041) / matches.ts / roadmaps.ts / tailored.ts (D1 service layer), wallet-ui.ts (section meta),
                  auth/ (hand-rolled auth; codec.ts = shared crypto helpers),
                  llm/ (provider rotation + fabrication.ts anti-hallucination checks),
                  matching/ (prefilter + TTL constants), parsers/ (pdf, docx),
@@ -67,7 +67,7 @@ Notes:
 - There is NO `src/lib/db.ts` — D1 queries live in the service modules listed above plus ingest adapters.
 - `src/lib/utils.ts` is the standard shadcn/ui `cn` re-export — keep it.
 - Unused GET endpoints kept as future API surface (no client calls them today): `GET /api/jobs`, `GET /api/cv` (list), `GET /api/cv/active`, `GET /api/cv/[id]`. `POST /api/cv` (upload) is kept per ADR-028 even without UI.
-- Naming trap: `/api/cv/*` maps to the `profiles` table; page `/cv/[id]` is the tailored-CV preview; `/profile` is account info, `/profiles` is the CV list (ADR-029).
+- Naming trap: `/api/cv/*` maps to the `profiles` table; page `/cv/[id]` is the tailored-CV preview; `/wallet` is the document wallet (wallet_items + write-through projection, ADR-041) — `/profile` redirects there; `/profiles` is the legacy CV list. Onboarding is wallet-first at `/wallet` (no more wizard/`/onboarding`, ADR-041).
 
 ## Hard constraints
 

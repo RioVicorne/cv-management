@@ -163,7 +163,11 @@ describe('wallet service', () => {
   it('saveWalletItem danh sách: sort tăng dần + chiếu walletBundleToProfile khớp cvProfileSchema', async () => {
     const db = createAuthDb();
     await seedUser(db, USER);
+    // onboarded=0 → bất kỳ mutation ví nào cũng hoàn tất onboarding (ADR-041)
+    await db.prepare('UPDATE users SET onboarded = 0 WHERE id = ?').bind(USER).run();
     await saveWalletItem(db, USER, 'basic_info', { fullName: 'An', email: 'an@x.test' });
+    const mid = await db.prepare('SELECT onboarded FROM users WHERE id = ?').bind(USER).first<{ onboarded: number }>();
+    expect(mid!.onboarded).toBe(1);
     await saveWalletItem(db, USER, 'skill', { name: 'React' });
     await saveWalletItem(db, USER, 'skill', { name: 'Node.js' });
     await saveWalletItem(db, USER, 'experience', { company: 'FPT', title: 'Dev' });

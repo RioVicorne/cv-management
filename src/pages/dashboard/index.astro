@@ -181,8 +181,8 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button href="/onboarding" className="gap-2">
-                  <span>Điền hồ sơ ngay</span>
+                <Button href="/wallet" className="gap-2">
+                  <span>Mở Ví hồ sơ</span>
                   <ArrowRightIcon className="size-4" />
                 </Button>
               </EmptyContent>
@@ -285,7 +285,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                   {hasFilters ? (
                     <Button variant="outline" size="sm" href="/dashboard">Xem tất cả kết quả</Button>
                   ) : !activeProfile ? (
-                    <Button href="/onboarding" size="sm">Điền hồ sơ</Button>
+                    <Button href="/wallet" size="sm">Mở Ví hồ sơ</Button>
                   ) : null}
                 </EmptyContent>
               </Empty>
