@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createSession, deleteSession, getSessionUser, newSessionId, sessionCookieOptions, SESSION_COOKIE } from '@/lib/auth/session';
+import { createSession, deleteOtherSessionsStmt, deleteSession, getSessionUser, newSessionId, sessionCookieOptions, SESSION_COOKIE } from '@/lib/auth/session';
+import { sha256Hex } from '@/lib/auth/codec';
 import { createAuthDb, testEnv } from '@/testing/d1';
 
 const USER_ID = 'u-123';
@@ -29,6 +30,29 @@ describe('session D1 (ADR-006/008)', () => {
       avatarUrl: null,
       onboarded: true,
     });
+  });
+
+  it('D1 chỉ lưu SHA-256 hash của session id — raw id không nằm ở DB (ADR-036)', async () => {
+    const db = createAuthDb();
+    await seedUser(db);
+    const sessionId = await createSession(db, USER_ID);
+    const row = await db.prepare('SELECT id FROM sessions').first<{ id: string }>();
+    expect(row?.id).toBe(await sha256Hex(sessionId));
+    expect(row?.id).not.toBe(sessionId);
+  });
+
+  it('deleteOtherSessionsStmt giữ session hiện tại, xóa nốt mọi session khác (ADR-034)', async () => {
+    const db = createAuthDb();
+    await seedUser(db);
+    const keep = await createSession(db, USER_ID);
+    const other = await createSession(db, USER_ID);
+    await db.batch([await deleteOtherSessionsStmt(db, USER_ID, keep)]);
+    expect(await getSessionUser(db, keep)).not.toBeNull();
+    expect(await getSessionUser(db, other)).toBeNull();
+    // cookie thiếu (undefined) → hash của '' không khớp session nào → xóa hết
+    const fresh = await createSession(db, USER_ID);
+    await db.batch([await deleteOtherSessionsStmt(db, USER_ID, undefined)]);
+    expect(await getSessionUser(db, fresh)).toBeNull();
   });
 
   it('session hết hạn → null (format expires_at là YYYY-MM-DD HH:MM:SSZ)', async () => {

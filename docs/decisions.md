@@ -476,3 +476,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** Giữ sync do user kích hoạt với cooldown (ADR-031 — vẫn đang giao việc hệ thống cho user); island fetch `GET /api/jobs` rồi render lại danh sách client-side (nhân bản markup card sang React, không cần thiết vì reload là đủ).
 
 **Hệ quả:** Độ tươi data phụ thuộc hoàn toàn cron (≤ 6h) — muốn tươi hơn thì chỉnh lịch cron thay vì mở đường fetch cho user. UI đơn giản hơn hẳn: không cần đăng nhập, không cooldown, skeleton chỉ là hiệu ứng trong lúc reload.
+
+## ADR-036 — 2026-10-18 — accepted — Session id lưu SHA-256 hash trong D1 (supersedes phần lưu raw session id của ADR-006/008)
+
+**Bối cảnh:** Architecture review 2026-10-18 (P1-1): `auth_tokens` từ ADR-016 chỉ lưu SHA-256 hash, nhưng `sessions.id` vẫn lưu session id raw — bất nhất trong discipline bảo mật của codebase. D1 bị lộ (dump/backup/SQL injection) thì kẻ xấu có ngay session dùng được mà không cần crack.
+
+**Quyết định:** `sessions.id` lưu SHA-256 hex của session id; cookie `cvm_session` giữ giá trị raw. `createSession`/`getSessionUser`/`deleteSession` hash tự động; mọi chỗ so session id với cột `sessions.id` phải đi qua helper ở `src/lib/auth/session.ts` / `src/lib/auth/codec.ts` (`sha256Hex`). Không cần migration — hash đặt thẳng vào cột `id` TEXT có sẵn. Session sinh trước ngày áp dụng vô hiệu (mọi user đăng nhập lại) — chấp nhận được vì chưa có database staging/production nào được provision (`database_id` vẫn là TODO trong wrangler config).
+
+**Phương án đã loại:** thêm cột `id_hash` riêng + dual-read để giữ session cũ (giữ sống session sinh từ dữ liệu raw vốn đã nghi ngờ, thêm phức tạn vô ích khi chưa có DB deploy); chuyển sang JWT/stateless session (thay đổi kiến trúc lớn, mất khả năng thu hồi tức thời theo row — ADR-034 dựa vào DELETE).
+
+**Hệ quả:** D1 bị lộ không còn dùng được session nào; ADR-034 (đổi mật khẩu giữ phiên hiện tại) phải hash cookie value trước khi so — đã gói vào `deleteOtherSessionsStmt`; session id trong DB không còn khớp giá trị cookie — debug bằng cách hash giá trị cookie trước khi tra.

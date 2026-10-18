@@ -1,5 +1,10 @@
 // Session quản lý trong D1 (ADR-006): cookie httpOnly chỉ chứa session id ngẫu nhiên,
 // lookup sang bảng sessions JOIN users. Không dùng Astro session API (xem AGENTS.md).
+// Từ ADR-036, D1 chỉ lưu SHA-256 hash của session id — giá trị raw trong cookie không
+// bao giờ nằm ở DB, D1 bị lộ cũng không dùng được session nào. Mọi chỗ so session id
+// với cột sessions.id phải đi qua hashSessionId.
+
+import { randomHex, sha256Hex } from './codec';
 
 const SESSION_TTL_DAYS = 30;
 
@@ -19,9 +24,7 @@ function toIso(d: Date): string {
 }
 
 export function newSessionId(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return randomHex(32);
 }
 
 export async function createSession(db: D1Database, userId: string): Promise<string> {
@@ -29,7 +32,7 @@ export async function createSession(db: D1Database, userId: string): Promise<str
   const expires = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
   await db
     .prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)')
-    .bind(id, userId, toIso(expires))
+    .bind(await sha256Hex(id), userId, toIso(expires))
     .run();
   return id;
 }
@@ -42,7 +45,7 @@ export async function getSessionUser(db: D1Database, sessionId: string | undefin
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.id = ? AND s.expires_at > datetime('now')`
     )
-    .bind(sessionId)
+    .bind(await sha256Hex(sessionId))
     .first<{ id: string; email: string; name: string | null; avatar_url: string | null; onboarded: number }>();
   if (!row) return null;
   return { id: row.id, email: row.email, name: row.name, avatarUrl: row.avatar_url, onboarded: !!row.onboarded };
@@ -50,7 +53,19 @@ export async function getSessionUser(db: D1Database, sessionId: string | undefin
 
 export async function deleteSession(db: D1Database, sessionId: string | undefined): Promise<void> {
   if (!sessionId) return;
-  await db.prepare('DELETE FROM sessions WHERE id = ?').bind(sessionId).run();
+  await db.prepare('DELETE FROM sessions WHERE id = ?').bind(await sha256Hex(sessionId)).run();
+}
+
+/** Statement xóa mọi session khác của user, GIỮ session raw id truyền vào (ADR-034:
+ *  đổi mật khẩu giữ phiên hiện tại). Dùng trong db.batch để atom với thay đổi khác. */
+export async function deleteOtherSessionsStmt(
+  db: D1Database,
+  userId: string,
+  keepRawSessionId: string | undefined
+): Promise<D1PreparedStatement> {
+  return db
+    .prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?')
+    .bind(userId, await sha256Hex(keepRawSessionId ?? ''));
 }
 
 export function sessionCookieOptions(env: CloudflareEnv) {

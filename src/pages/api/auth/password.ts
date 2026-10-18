@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
-import { requireUser, SESSION_COOKIE } from '@/lib/auth/session';
+import { deleteOtherSessionsStmt, requireUser, SESSION_COOKIE } from '@/lib/auth/session';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 
@@ -53,12 +53,11 @@ export const POST: APIRoute = async ({ cookies, locals, request, url }) => {
     }
 
     const passwordHash = await hashPassword(next);
-    // Giữ session hiện tại (id đọc từ cookie — locals.user không chứa sessionId),
-    // thu hồi mọi session khác: thiết bị khác phải đăng nhập lại sau khi đổi mật khẩu.
-    const currentSessionId = cookies.get(SESSION_COOKIE)?.value ?? '';
+    // Giữ session hiện tại (raw id từ cookie, helper tự hash — ADR-036; locals.user
+    // không chứa sessionId), thu hồi mọi session khác: thiết bị khác phải đăng nhập lại.
     await env.DB.batch([
       env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(passwordHash, user.id),
-      env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').bind(user.id, currentSessionId),
+      await deleteOtherSessionsStmt(env.DB, user.id, cookies.get(SESSION_COOKIE)?.value),
     ]);
     return Response.json({ message: 'Đã đổi mật khẩu. Các phiên đăng nhập khác đã bị đăng xuất.' });
   } catch (error) {
