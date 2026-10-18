@@ -22,6 +22,9 @@ export interface ChatJsonOptions<T> {
   system: string;
   user: string;
   schema: z.ZodType<T>;
+  /** Kiểm chứng ngữ nghĩa sau zod (chống bịa CV — ADR-005, fabrication.ts). Trả về
+   *  danh sách vi phạm; khác rỗng → coi như dữ liệu hỏng, rotate provider kế tiếp. */
+  validate?: (data: T) => string[];
   maxTokens?: number;
   temperature?: number;
 }
@@ -98,6 +101,10 @@ export async function chatJson<T>(
       const parsed = options.schema.safeParse(json);
       if (!parsed.success) {
         throw new Error(`schema mismatch: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
+      }
+      const violations = options.validate?.(parsed.data) ?? [];
+      if (violations.length > 0) {
+        throw new Error(`vi phạm ràng buộc nghiệp vụ: ${violations[0]}`);
       }
       return { data: parsed.data, provider: `${provider.id}/${provider.defaultModel}` };
     } catch (err) {

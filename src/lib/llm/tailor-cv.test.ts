@@ -92,7 +92,8 @@ describe('tailorCvForJob', () => {
       contact: { fullName: 'Nguyễn Văn A', email: 'a@example.com' },
       headline: 'Web Developer định hướng React Native',
       summary: 'Nhấn mạnh kinh nghiệm React từ ABC Tech.',
-      coreSkills: ['React', 'TypeScript'],
+      // chỉ gồm kỹ năng profile CÓ (TypeScript của JD bịa vào đây sẽ bị validate chặn)
+      coreSkills: ['React', 'Node.js'],
       experiences: [
         {
           company: 'ABC Tech',
@@ -105,7 +106,7 @@ describe('tailorCvForJob', () => {
       projects: [],
       certifications: [],
       languages: [],
-      gapNote: 'JD cần React Native — profile chưa có, nên làm quen Expo.',
+      gapNote: 'JD cần React Native và TypeScript — profile chưa có, nên làm quen Expo.',
     };
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

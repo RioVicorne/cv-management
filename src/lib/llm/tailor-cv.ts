@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import { chatJson } from './client';
+import { tailoredCvViolations } from './fabrication';
 import { tailoredCvSchema, type TailoredCV } from '@/lib/schemas/tailored';
 import type { CVProfile } from '@/lib/schemas/profile';
 
@@ -76,6 +77,8 @@ export async function tailorCvForJob(
     user: buildTailorPrompt(input.profile, input.job),
     // schema có .default() nên input/output khác kiểu — ép như extract-profile.ts
     schema: tailoredCvSchema as z.ZodType<TailoredCV>,
+    // coreSkills không nằm trong profile → rotate provider thay vì lưu CV bịa (ADR-005)
+    validate: (cv) => tailoredCvViolations(cv, input.profile),
     temperature: 0.3,
     maxTokens: 4096,
   });

@@ -62,6 +62,20 @@ describe('roadmapSchema', () => {
     expect(result.success).toBe(false);
   });
 
+  it('từ chối resourceHint chứa URL (chống bịa — ADR-005)', () => {
+    for (const hint of ['https://udemy.com/course/aws', 'xem www.example.com/hoc-aws', 'http://docs.aws.amazon.com']) {
+      const result = roadmapSchema.safeParse({ steps: [{ ...validStep, resourceHint: hint }] });
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it('resourceHint là từ khóa/tên tài nguyên thì hợp lệ', () => {
+    for (const hint of ['khóa AWS Cloud Practitioner trên Udemy', 'tài liệu chính thức React docs']) {
+      const result = roadmapSchema.safeParse({ steps: [{ ...validStep, resourceHint: hint }] });
+      expect(result.success).toBe(true);
+    }
+  });
+
   it('coerce số trả dạng chuỗi từ LLM ("12" → 12)', () => {
     const roadmap = roadmapSchema.parse({
       steps: [{ ...validStep, estimatedHours: '12', order: '2' }],

@@ -96,4 +96,43 @@ describe('chatJson rotation (ADR-007)', () => {
     });
     expect(data).toEqual({ ok: 3 });
   });
+
+  it('validate hook báo vi phạm → rotate provider kế tiếp (chống bịa — ADR-005)', async () => {
+    const z = (await import('zod')).z;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ choices: [{ message: { content: '{"ok":10}' } }] }))
+      .mockResolvedValueOnce(jsonResponse({ choices: [{ message: { content: '{"ok":20}' } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    // ok=10 vi phạm, ok=20 đạt
+    const validate = (data: { ok: number }): string[] => (data.ok < 20 ? ['số quá nhỏ'] : []);
+    const { data, provider } = await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: z.object({ ok: z.number() }),
+      validate,
+    });
+    expect(data).toEqual({ ok: 20 });
+    expect(provider).toContain('groq');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('mọi provider đều vi phạm validate → LlmError (không trả kết quả bẩn)', async () => {
+    const z = (await import('zod')).z;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ choices: [{ message: { content: '{"ok":1}' } }] }))
+    );
+    await expect(
+      chatJson(ENV_WITH_PROVIDERS, {
+        tier: 'bulk',
+        system: 's',
+        user: 'u',
+        schema: z.object({ ok: z.number() }),
+        validate: () => ['luôn vi phạm'],
+      })
+    ).rejects.toThrow(LlmError);
+  });
 });
