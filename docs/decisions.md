@@ -449,3 +449,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** Chỉ dựa vào menu avatar dropdown để mở hồ sơ.
 
 **Hệ quả:** Có lối vào `/profiles` hiển thị trực tiếp, không phụ thuộc thao tác mở dropdown.
+
+---
+
+## ADR-034 — 2026-10-18 — accepted — Đổi mật khẩu cho tài khoản email tại /profile
+
+**Bối cảnh:** ADR-016 đưa email/password vào hệ thống nhưng chưa có nơi nào cho người dùng **đã đăng nhập** đổi mật khẩu — chỉ có luồng "quên mật khẩu" qua email. Cần một UI/API đổi mật khẩu chuẩn, kèm chính sách session rõ ràng.
+
+**Quyết định:**
+- `POST /api/auth/password`: yêu cầu đăng nhập (session), Origin check và rate limit `password` (10 lần/15 phút, dùng lại bảng `auth_rate_limits`). Xác thực `currentPassword` bằng PBKDF2 hiện có rồi ghi `password_hash` mới. So sánh sớm "mật khẩu mới == mật khẩu hiện tại" → 400 trước khi chạy PBKDF2; tài khoản không có `password_hash` (OAuth-only) → 400 với thông báo rõ ràng, không hỗ trợ "đặt mật khẩu" cho tài khoản OAuth.
+- Chính sách session: giữ nguyên session hiện tại (id đọc trực tiếp từ cookie `cvm_session` vì `locals.user` không chứa sessionId), thu hồi mọi session khác của user (`DELETE FROM sessions WHERE user_id = ? AND id != ?`) — thiết bị khác phải đăng nhập lại, người dùng không bị văng khỏi phiên vừa đổi.
+- UI: mục "Bảo mật" cuối trang `/profile`; chỉ render form `ChangePasswordForm` cho user có `password_hash`, user OAuth-only thấy ghi chú dẫn về xác minh hai bước của nhà cung cấp.
+
+**Phương án đã loại:** Trang `/account` riêng (chỉ có một tác vụ, thêm route + điều hướng thừa); thu hồi cả session hiện tại (bắt đăng nhập lại ngay sau khi đổi — phiền vô lý); cho đặt mật khẩu cho tài khoản OAuth-only (mở thêm luồng liên kết/backup-code chưa cần thiết); đổi email (email đăng nhập do nhà cung cấp quản lý — ngoài phạm vi).
+
+**Hệ quả:** Người dùng email tự quản được mật khẩu; sau khi đổi, mọi phiên khác chết ngay (hành vi an toàn chuẩn, cùng tinh thần với reset mật khẩu ở ADR-016 nhưng dịu hơn: giữ phiên hiện tại). US-12 thêm AC tương ứng; FDD 6.5 mở rộng tham chiếu ADR-034.

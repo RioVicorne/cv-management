@@ -137,6 +137,7 @@ https://<production-domain>/api/auth/github/callback
 2. Lưu key thành secret `RESEND_API_KEY` per environment.
 3. Đặt `AUTH_EMAIL_FROM` (ví dụ `RESUFORGE <no-reply@yourdomain.com>`) và `AUTH_BASE_URL` trong `.dev.vars` local hoặc `vars` đúng environment trong `wrangler.jsonc`. `AUTH_BASE_URL` phải là origin HTTPS chính xác; local dùng `http://localhost:4321`.
 4. Link xác minh có hạn 30 phút, chỉ dùng một lần. Email chưa xác minh không thể đăng nhập. Sau khi reset mật khẩu, các session cũ bị thu hồi.
+5. Người dùng đã đăng nhập tự đổi mật khẩu tại `/profile` (ADR-034): bắt buộc mật khẩu hiện tại, rate limit 10 lần/15 phút; đổi xong thu hồi mọi session khác, giữ session hiện tại. Tài khoản Google/GitHub không có mật khẩu (không dùng luồng này).
 
 ## 6. Freelancer.com API
 

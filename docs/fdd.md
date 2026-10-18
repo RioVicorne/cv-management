@@ -85,7 +85,7 @@ CV-Match
     ├── 6.2 D1 migrations + R2 bindings
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
-    ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030; login form first, provider icons below)
+    ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile)
     └── 6.6 Design System & UI/UX (Tailwind v4 + shadcn/ui, monochrome; centered desktop nav + fixed bottom mobile nav with active state + account drawer/dropdown)
 ```
 
@@ -106,6 +106,6 @@ CV-Match
 | 5.1, 5.2 | US-10 | F5 — Tailored CV & Export |
 | 5.3 | US-11 | F5 — Tailored CV & Export |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
-| 6.5 | US-12 | Auth đa provider — ADR-016/030 |
+| 6.5 | US-12 | Auth đa provider — ADR-016/030/034 |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |
 | 6.6 | US-14 | Bước 9 — Redesign UI/UX |

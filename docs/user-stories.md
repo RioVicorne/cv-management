@@ -110,6 +110,7 @@ AC:
 - [ ] Provider chỉ tự liên kết với user có cùng email đã xác minh; không cho đăng nhập email chưa xác minh.
 - [ ] Route private (dashboard, cv, profile, profiles) redirect về login nếu chưa đăng nhập; logout xóa session.
 - [ ] Google và GitHub redirect URI cấu hình riêng cho staging và production.
+- [ ] Người dùng có mật khẩu đổi được mật khẩu tại `/profile` (mục Bảo mật): bắt buộc mật khẩu hiện tại, mật khẩu mới 12–128 ký tự và khác mật khẩu cũ; thành công thì mọi session khác bị thu hồi, session hiện tại giữ nguyên (ADR-034). Tài khoản Google/GitHub không có mật khẩu không thấy form.
 
 ## US-13 — Deploy CI/CD (FDD 6.4)
 **Là** maintainer, **tôi muốn** CI/CD tự build + test trên PR, deploy staging khi merge main và production khi được duyệt tay, **để** phát hành an toàn.

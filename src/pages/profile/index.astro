@@ -11,10 +11,12 @@ import {
   BriefcaseBusinessIcon,
   FolderGit2Icon,
   GraduationCapIcon,
+  KeyRoundIcon,
   PenLineIcon,
   SparklesIcon,
   UserRoundIcon,
 } from 'lucide-react';
+import ChangePasswordForm from '@/components/profile/ChangePasswordForm';
 
 // US-16 (ADR-029): trang Thông tin cá nhân — xem + sửa hồ sơ user điền lúc onboarding
 // (row profiles được trỏ bởi users.active_profile_id, dữ liệu trong structured_json).
@@ -30,6 +32,13 @@ const row = await env.DB.prepare(
   .first<{ id: string; structured_json: string; updated_at: string }>();
 
 const profile: CVProfile | null = row ? parseCVProfile(row.structured_json) : null;
+
+// ADR-034: chỉ user có mật khẩu (đăng ký bằng email) mới thấy form đổi mật khẩu;
+// tài khoản Google/GitHub không có password_hash.
+const passwordRow = await env.DB.prepare('SELECT password_hash IS NOT NULL AS has_password FROM users WHERE id = ?')
+  .bind(user.id)
+  .first<{ has_password: number }>();
+const hasPassword = !!passwordRow?.has_password;
 
 // Giá trị trống hiển thị gạch ngang thay vì bỏ trống
 const v = (value?: string | null) => (value && value.trim()) || '—';
@@ -108,7 +117,9 @@ const period = (start?: string, end?: string) => [start, end].filter(Boolean).jo
                 ))}
               </dl>
               <p class="mt-4 border-t border-border/60 pt-3 font-mono text-[11px] text-muted-foreground">
-                Email đăng nhập (Google): {user.email} — quản lý bởi Google, không đổi được tại đây.
+                {hasPassword
+                  ? `Email đăng nhập: ${user.email}.`
+                  : `Email đăng nhập: ${user.email} — do nhà cung cấp (Google/GitHub) quản lý, không đổi được tại đây.`}
               </p>
             </CardContent>
           </Card>
@@ -308,6 +319,24 @@ const period = (start?: string, end?: string) => [start, end].filter(Boolean).jo
       )
     }
 
+    <!-- Bảo mật: đổi mật khẩu cho tài khoản email (ADR-034); OAuth-only chỉ thấy ghi chú -->
+    <Card id="profile-security" className="shadow-none">
+      <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6">
+        <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <KeyRoundIcon className="size-4 text-muted-foreground" />
+          Bảo mật
+        </h2>
+        {hasPassword ? (
+          <ChangePasswordForm client:visible />
+        ) : (
+          <p class="mt-4 max-w-prose text-sm text-muted-foreground">
+            Tài khoản này đăng nhập bằng Google/GitHub nên không dùng mật khẩu. Để bảo vệ tài khoản,
+            hãy bật xác minh hai bước trên nhà cung cấp đăng nhập của bạn.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+
     <!-- Wizard: edit mode (có hồ sơ) hoặc create mode (điền bù, xong redirect lại /profile) -->
     <div id="profile-wizard" hidden>
       {
@@ -325,11 +354,13 @@ const period = (start?: string, end?: string) => [start, end].filter(Boolean).jo
     // Huỷ (edit) hay Hoàn tất/Bỏ qua (create) đều kết thúc bằng reload/redirect về /profile.
     const overview = document.getElementById('profile-overview');
     const empty = document.getElementById('profile-empty');
+    const security = document.getElementById('profile-security');
     const wizard = document.getElementById('profile-wizard');
 
     const showWizard = () => {
       overview?.setAttribute('hidden', '');
       empty?.setAttribute('hidden', '');
+      security?.setAttribute('hidden', '');
       wizard?.removeAttribute('hidden');
       window.scrollTo(0, 0);
     };
