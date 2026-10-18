@@ -68,6 +68,8 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 ## ADR-006 — 2026-10-17 — accepted — Auth: anonymous session cookie → Google OAuth login
 
+> **Cập nhật:** phần thư viện `arctic` đã bị thay bằng OAuth flow tự viết (ADR-008); phạm vi "Google-only, không email/password" đã được mở rộng thành Google + GitHub + email (ADR-016). Trạng thái hiện hành xem tại hai ADR đó.
+
 **Bối cảnh:** Kế hoạch đầu đề xuất MVP không đăng nhập, dùng anonymous session cookie. User yêu cầu đổi sang đăng nhập Google để dữ liệu bảo toàn giữa các phiên và không cần mật khẩu riêng.
 
 **Quyết định:** Google OAuth 2.0 bằng thư viện `arctic` (nhẹ, tương thích Workers): `/api/auth/login` → consent → `/api/auth/callback` (verify state chống CSRF, upsert `users`, tạo session trong D1, cookie httpOnly); middleware chặn route private; logout xóa session; redirect URI cấu hình riêng per env.
@@ -242,40 +244,9 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** ADR này supersedes riêng phương án `google_sub` nullable trong ADR-016. Không cần xóa/rebuild user, session, profile hoặc dữ liệu phụ thuộc; migration dùng `ALTER TABLE RENAME COLUMN` được D1 hỗ trợ. Cần tiếp tục ghi `primary_auth_key` khi tạo user mới và không dùng cột này để xác thực provider.
 
-
 ---
 
-## ADR-016 — 2026-10-17 — accepted — Đổi tên định vị thương hiệu thành RESUFORGE
-
-**Bối cảnh:** Tên cũ "CV-Match" mang tính năng đơn thuần và giao diện trước đây có cảm giác generic AI. Sau khi tái thiết kế toàn bộ hệ thống sang phong cách kỹ thuật cao cấp, monochrome đơn sắc trắng/đen và bố cục tối ưu, người dùng mong muốn một thương hiệu sắc bén, uy lực và chuyên nghiệp hơn.
-
-**Quyết định:**
-- Đổi tên ứng dụng chính thức thành **RESUFORGE** (từ ghép của Resume + Forge — tôi luyện và may đo CV theo từng vị trí tuyển dụng).
-- Bộ nhận diện: Monogram `RF` trong khung tương phản cao, tag kỹ thuật `CORE`, khẩu hiệu: "Nền tảng tôi luyện & may đo CV theo việc làm freelance".
-- Cập nhật favicon (`public/favicon.svg`), layout header/footer, mobile drawer nav, các thẻ `<title>`, metadata và nhãn mô phỏng hệ thống (`resuforge // inspect --match-preview`).
-- Giữ nguyên các định danh mã nguồn nội bộ (biến môi trường, database bindings, D1 migrations) để đảm bảo tính ổn định và tương thích ngược.
-
-**Phương án đã loại:**
-- Giữ tên "CV-Match" (ít tính nhận diện và cá tính thương hiệu).
-- Các phương án khác: VECTOCV, FORGECV, SKILLCRUCIBLE.
-
-**Hệ quả:** Nhận diện thương hiệu nhất quán với ngôn ngữ thiết kế monochrome kỹ thuật cao; trải nghiệm người dùng hiện đại, sắc sảo và rõ ràng định vị sản phẩm.
-
----
-
-## ADR-017 — 2026-10-17 — accepted — Đặt lối vào hồ sơ rõ ràng cạnh hành động tài khoản
-
-**Bối cảnh:** Ảnh giao diện cho thấy người dùng khó nhận ra hoặc truy cập hồ sơ từ khu vực tài khoản trên desktop.
-
-**Quyết định:** Giữ lối vào hồ sơ dưới nhãn `CV của tôi`, nhưng đặt thành liên kết trực tiếp cạnh nút `Tải CV` ở cụm hành động desktop; menu điều hướng chính giữ các khu vực cấp cao như việc làm và dashboard. `MobileNav` tiếp tục giữ lối vào hồ sơ trong menu sheet.
-
-**Phương án đã loại:** Chỉ dựa vào menu avatar dropdown để mở hồ sơ.
-
-**Hệ quả:** Có lối vào `/profiles` hiển thị trực tiếp, không phụ thuộc thao tác mở dropdown.
-
----
-
-## ADR-018 — 2026-10-17 — accepted — Giữ menu hồ sơ và hiển thị danh tính tài khoản trên desktop (supersedes ADR-017)
+## ADR-018 — 2026-10-17 — accepted — Giữ menu hồ sơ và hiển thị danh tính tài khoản trên desktop (supersedes ADR-033)
 
 **Bối cảnh:** Người dùng cần nhận biết account đang đăng nhập và giữ lối vào hồ sơ trong menu chính; chỉ đặt nút hồ sơ cạnh `Tải CV` không thể hiện rõ danh tính account.
 
@@ -444,3 +415,37 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** Expose `INGEST_TOKEN` xuống client (đưa secret ra public — cấm theo hard constraint); cho phép sync không cần đăng nhập (abuse: ép sync liên tục, tốn subrequest tới nguồn ngoài); cooldown đếm theo từng user (sync không phải thao tác per-user); island render toàn bộ danh sách job phía client (phá thiết kế server-render của trang).
 
 **Hệ quả:** Mọi user đăng nhập đều kích hoạt được sync nhưng tối đa 1 lần/5 phút toàn hệ thống (kể cả khi cron vừa chạy); cron 6h và endpoint `INGEST_TOKEN` giữ nguyên vai trò ops. Request sync có thể kéo dài hàng chục giây — skeleton giữ trạng thái tới khi xong rồi mới reload.
+
+---
+
+## ADR-032 — 2026-10-17 — accepted — Đổi tên định vị thương hiệu thành RESUFORGE
+
+> Đổi số từ "ADR-016" (trùng số với ADR-016 auth ngày 2026-10-18) — nội dung giữ nguyên.
+
+**Bối cảnh:** Tên cũ "CV-Match" mang tính năng đơn thuần và giao diện trước đây có cảm giác generic AI. Sau khi tái thiết kế toàn bộ hệ thống sang phong cách kỹ thuật cao cấp, monochrome đơn sắc trắng/đen và bố cục tối ưu, người dùng mong muốn một thương hiệu sắc bén, uy lực và chuyên nghiệp hơn.
+
+**Quyết định:**
+- Đổi tên ứng dụng chính thức thành **RESUFORGE** (từ ghép của Resume + Forge — tôi luyện và may đo CV theo từng vị trí tuyển dụng).
+- Bộ nhận diện: Monogram `RF` trong khung tương phản cao, tag kỹ thuật `CORE`, khẩu hiệu: "Nền tảng tôi luyện & may đo CV theo việc làm freelance".
+- Cập nhật favicon (`public/favicon.svg`), layout header/footer, mobile drawer nav, các thẻ `<title>`, metadata và nhãn mô phỏng hệ thống (`resuforge // inspect --match-preview`).
+- Giữ nguyên các định danh mã nguồn nội bộ (biến môi trường, database bindings, D1 migrations) để đảm bảo tính ổn định và tương thích ngược.
+
+**Phương án đã loại:**
+- Giữ tên "CV-Match" (ít tính nhận diện và cá tính thương hiệu).
+- Các phương án khác: VECTOCV, FORGECV, SKILLCRUCIBLE.
+
+**Hệ quả:** Nhận diện thương hiệu nhất quán với ngôn ngữ thiết kế monochrome kỹ thuật cao; trải nghiệm người dùng hiện đại, sắc sảo và rõ ràng định vị sản phẩm.
+
+---
+
+## ADR-033 — 2026-10-17 — accepted — Đặt lối vào hồ sơ rõ ràng cạnh hành động tài khoản
+
+> Đổi số từ "ADR-017" (trùng số với ADR-017 auth ngày 2026-10-18) — nội dung giữ nguyên; ADR-018 supersedes ADR này.
+
+**Bối cảnh:** Ảnh giao diện cho thấy người dùng khó nhận ra hoặc truy cập hồ sơ từ khu vực tài khoản trên desktop.
+
+**Quyết định:** Giữ lối vào hồ sơ dưới nhãn `CV của tôi`, nhưng đặt thành liên kết trực tiếp cạnh nút `Tải CV` ở cụm hành động desktop; menu điều hướng chính giữ các khu vực cấp cao như việc làm và dashboard. `MobileNav` tiếp tục giữ lối vào hồ sơ trong menu sheet.
+
+**Phương án đã loại:** Chỉ dựa vào menu avatar dropdown để mở hồ sơ.
+
+**Hệ quả:** Có lối vào `/profiles` hiển thị trực tiếp, không phụ thuộc thao tác mở dropdown.

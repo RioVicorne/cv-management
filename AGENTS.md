@@ -4,7 +4,7 @@
 
 ## Project overview
 
-CV-Match is a web app that helps job seekers: log in with Google → upload a CV → the system ingests freelance job postings from public sources → an LLM matches the CV against jobs (score 0–100 + matched/missing skills + reasons) → generates a learning roadmap for skill gaps → produces a tailored CV per position, exported as PDF.
+CV-Match is a web app that helps job seekers: log in (Google, GitHub or email with verified address) → upload a CV → the system ingests freelance job postings from public sources → an LLM matches the CV against jobs (score 0–100 + matched/missing skills + reasons) → generates a learning roadmap for skill gaps → produces a tailored CV per position, exported as PDF.
 
 - **Full plan (approved):** `docs/plan.md`
 - **Functional Decomposition Diagram:** `docs/fdd.md`
@@ -20,7 +20,7 @@ CV-Match is a web app that helps job seekers: log in with Google → upload a CV
 | Object storage | Cloudflare R2 — binding `STORAGE` (CV files, exports) |
 | Styling | Tailwind CSS; React islands for interactive parts |
 | LLM | Hybrid tiers in `src/lib/llm/` (ADR-007): `bulk` tasks (extract/match/roadmap) → free-tier rotation Gemini → Groq → Mistral/Cerebras (OpenAI-compatible endpoints); `premium` task (CV tailoring) → paid provider via `PREMIUM_LLM_*` secrets, falls back to `bulk`. Structured outputs via zod |
-| Auth | Google OAuth 2.0, hand-rolled in `src/lib/auth/` — arctic was deprecated and removed (ADR-008); sessions in D1, httpOnly cookie (ADR-006) |
+| Auth | Google + GitHub OAuth and email/password (mandatory email verification), hand-rolled in `src/lib/auth/` (ADR-006/008, ADR-016/017/030); sessions in D1, httpOnly cookie |
 | IaC | `wrangler.jsonc` (main app) + `wrangler.ingest.jsonc` (cron worker), each with `env.staging` + `env.production` |
 
 ## Commands

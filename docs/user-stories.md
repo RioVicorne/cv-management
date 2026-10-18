@@ -108,7 +108,7 @@ AC:
 - [ ] Email/password được hash bằng PBKDF2-HMAC-SHA256; tài khoản phải xác minh email trước đăng nhập.
 - [ ] Email xác minh và đặt lại mật khẩu dùng token một lần, hết hạn, chỉ lưu hash; email gửi qua Resend.
 - [ ] Provider chỉ tự liên kết với user có cùng email đã xác minh; không cho đăng nhập email chưa xác minh.
-- [ ] Route private (dashboard, upload, tailor) redirect về login nếu chưa đăng nhập; logout xóa session.
+- [ ] Route private (dashboard, cv, profile, profiles) redirect về login nếu chưa đăng nhập; logout xóa session.
 - [ ] Google và GitHub redirect URI cấu hình riêng cho staging và production.
 
 ## US-13 — Deploy CI/CD (FDD 6.4)
@@ -136,7 +136,7 @@ AC:
 **Là** người tìm việc mới đăng ký, **tôi muốn** được hướng dẫn điền form thông tin cá nhân và nghề nghiệp (họ tên, ngày sinh, địa chỉ, GitHub, kinh nghiệm, kỹ năng...) ngay sau khi tạo tài khoản, **để** hệ thống có hồ sơ chạy matching/gợi ý lộ trình/tối ưu CV mà tôi không cần có sẵn file CV.
 
 AC:
-- [ ] User mới tạo tài khoản Google lần đầu (cờ `users.onboarded = 0`, migration 0003) bị redirect tới `/onboarding`; mọi trang riêng tư (`/dashboard`, `/upload`, `/cv/`, `/profiles`) đều bị middleware đẩy về `/onboarding?next=<path>` cho tới khi điền xong hoặc bấm "Bỏ qua".
+- [ ] User mới tạo tài khoản (Google, GitHub hoặc email) lần đầu (cờ `users.onboarded = 0`, migration 0003) bị redirect tới `/onboarding`; mọi trang riêng tư (`/dashboard`, `/cv/`, `/profile`, `/profiles`) đều bị middleware đẩy về `/onboarding?next=<path>` cho tới khi điền xong hoặc bấm "Bỏ qua".
 - [ ] Form onboarding là wizard 4 bước: (1) Thông tin cá nhân — họ tên\*, ngày sinh, địa chỉ, SĐT, email (prefill từ Google), GitHub, website; (2) Nghề nghiệp — headline, giới thiệu, kỹ năng; (3) Kinh nghiệm làm việc + học vấn (thêm/xóa nhiều mục); (4) Dự án, chứng chỉ, ngoại ngữ.
 - [ ] Bấm "Hoàn tất" → POST `/api/onboarding` validate bằng `cvProfileSchema` (có thêm `dateOfBirth`, `githubUrl`) → tạo row `profiles` (`file_key` NULL, `file_name` = "Hồ sơ cá nhân — <Tên>", `raw_text` sinh từ `profileToText`) → thành `active_profile_id` + `onboarded = 1` trong một batch D1.
 - [ ] Sau khi hoàn tất, user được về `/dashboard?welcome=1` — dashboard tự chạy matching đầu tiên (gỡ param trước khi click để tránh lặp); user bấm "Bỏ qua" thì về dashboard bình thường, không tự chạy matching.
