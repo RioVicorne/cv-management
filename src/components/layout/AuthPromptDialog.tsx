@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LockIcon } from 'lucide-react';
+import { ArrowRightIcon, LockKeyholeIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -46,35 +46,49 @@ export default function AuthPromptDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && setHref(null)}>
-      <DialogContent showCloseButton={false} className="gap-0 p-0 sm:max-w-[22rem]">
-        <div className="flex flex-col items-center px-6 pt-7 pb-6 text-center">
-          <div className="mb-4 flex size-11 items-center justify-center rounded-xl border border-border/70 bg-muted/40">
-            <LockIcon className="size-4 text-foreground/70" aria-hidden="true" />
+      <DialogContent
+        showCloseButton={false}
+        className="gap-0 overflow-hidden rounded-2xl border-border/60 p-0 shadow-2xl shadow-black/10 sm:max-w-[25rem]"
+      >
+        <div className="flex flex-col px-6 pb-5 pt-6 sm:px-7 sm:pb-6 sm:pt-7">
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <div className="flex size-12 items-center justify-center rounded-2xl bg-foreground text-background shadow-sm">
+              <LockKeyholeIcon className="size-5" strokeWidth={1.8} aria-hidden="true" />
+            </div>
+            <span className="rounded-full border border-border/70 bg-muted/35 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              Thành viên
+            </span>
           </div>
 
-          <DialogHeader className="items-center gap-2 sm:text-center">
-            <DialogTitle className="text-base font-semibold tracking-tight">
-              Cần đăng nhập để tiếp tục
+          <DialogHeader className="gap-2 text-left">
+            <DialogTitle className="max-w-[19rem] text-[1.35rem] font-semibold leading-tight tracking-[-0.025em]">
+              Đăng nhập để mở {label}
             </DialogTitle>
-            <DialogDescription className="max-w-[18rem] text-pretty text-[13px] leading-relaxed text-muted-foreground">
-              Trang <span className="font-medium text-foreground">{label}</span> chỉ dành cho thành viên đã
-              đăng nhập. Chọn Google, GitHub hoặc email để tiếp tục.
+            <DialogDescription className="max-w-[21rem] text-pretty text-sm leading-6 text-muted-foreground">
+              Khu vực này dành cho thành viên đã đăng nhập. Chọn phương thức phù hợp để tiếp tục.
             </DialogDescription>
           </DialogHeader>
+
+          <div className="mt-5 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-3 text-xs leading-5 text-muted-foreground">
+            <span className="border-l-2 border-foreground/20 pl-3">
+              Bạn đang truy cập <span className="font-semibold text-foreground">{label}</span>
+            </span>
+          </div>
 
           <DialogFooter className="mt-6 w-full flex-col gap-2 sm:flex-col sm:justify-center">
             <Button
               href={`/login?redirect=${encodeURIComponent(href ?? '/')}`}
               size="lg"
-              className="h-10 w-full gap-2 text-sm font-semibold"
+              className="h-11 w-full gap-2 rounded-xl text-sm font-semibold shadow-sm transition-transform active:scale-[0.99]"
             >
-              <LockIcon className="size-4 shrink-0" aria-hidden="true" />
-              Chọn cách đăng nhập
+              <LockKeyholeIcon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              Đăng nhập
+              <ArrowRightIcon className="ml-auto size-4" strokeWidth={1.8} aria-hidden="true" />
             </Button>
             <Button
               type="button"
               variant="ghost"
-              className="h-9 w-full text-sm text-muted-foreground hover:text-foreground"
+              className="h-9 w-full rounded-xl text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
               onClick={() => setHref(null)}
             >
               Để sau
