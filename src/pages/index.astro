@@ -83,7 +83,7 @@ const PLATFORMS = [
       <span>Tự động hóa đối chiếu việc làm</span>
     </div>
 
-    <h1 class="max-w-4xl text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl md:text-6xl text-foreground text-balance">
+    <h1 class="max-w-4xl text-3xl leading-tight font-semibold tracking-tight sm:text-4xl md:text-6xl text-foreground text-balance">
       Đối chiếu CV với việc làm freelance
     </h1>
 
@@ -113,95 +113,95 @@ const PLATFORMS = [
     <!-- Technical Specs Strip -->
     <div class="mt-4 grid w-full max-w-4xl grid-cols-2 gap-2 border-y border-border py-4 font-mono text-xs text-muted-foreground sm:grid-cols-4">
       <div class="flex flex-col items-center">
-        <span class="text-base font-bold text-foreground">4 Nguồn</span>
+        <span class="text-base font-semibold tabular-nums text-foreground">4 Nguồn</span>
         <span class="text-[11px]">Đồng bộ liên tục</span>
       </div>
       <div class="flex flex-col items-center">
-        <span class="text-base font-bold text-foreground">0–100 Fit</span>
+        <span class="text-base font-semibold tabular-nums text-foreground">0–100 Fit</span>
         <span class="text-[11px]">Chấm điểm chuẩn xác</span>
       </div>
       <div class="flex flex-col items-center">
-        <span class="text-base font-bold text-foreground">0% Bịa đặt</span>
+        <span class="text-base font-semibold tabular-nums text-foreground">0% Bịa đặt</span>
         <span class="text-[11px]">Cam kết ADR-005</span>
       </div>
       <div class="flex flex-col items-center">
-        <span class="text-base font-bold text-foreground">A4 Ready</span>
+        <span class="text-base font-semibold tabular-nums text-foreground">A4 Ready</span>
         <span class="text-[11px]">In PDF trực tiếp</span>
       </div>
     </div>
   </section>
 
-  <!-- Match Preview (macOS Window Frame + Colorful Showcase) -->
+  <!-- Match Preview (Window Frame Showcase — phẳng, trung tính) -->
   <section class="py-6 md:py-10">
     <div class="relative mx-auto max-w-5xl">
-      <!-- Ambient Colorful Background Glow -->
-      <div class="pointer-events-none absolute -inset-2 -z-10 rounded-[2.5rem] bg-gradient-to-r from-violet-600/25 via-indigo-500/20 to-cyan-500/25 opacity-75 blur-2xl dark:opacity-50"></div>
+      <!-- Ambient glow đã lược bỏ theo hướng dẫn flat minimal -->
+      <div class="pointer-events-none absolute -inset-2 -z-10 hidden rounded-[2.5rem]"></div>
 
-      <!-- macOS Window Container -->
-      <div class="overflow-hidden rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md shadow-2xl shadow-indigo-500/10 ring-1 ring-black/5 dark:ring-white/10">
+      <!-- Window Container -->
+      <div class="overflow-hidden rounded-lg border border-border bg-card shadow-2xs">
         
-        <!-- macOS Window Titlebar -->
-        <div class="flex items-center justify-between border-b border-border/70 bg-muted/60 px-4 py-3 sm:px-6">
-          <!-- macOS Traffic Lights Buttons -->
-          <div class="flex items-center gap-2">
-            <span class="size-3 rounded-full bg-[#ff5f56] border border-[#e0443e]/70 shadow-2xs transition-transform hover:scale-110 cursor-pointer" title="Đóng"></span>
-            <span class="size-3 rounded-full bg-[#ffbd2e] border border-[#dea123]/70 shadow-2xs transition-transform hover:scale-110 cursor-pointer" title="Thu nhỏ"></span>
-            <span class="size-3 rounded-full bg-[#27c93f] border border-[#1aab29]/70 shadow-2xs transition-transform hover:scale-110 cursor-pointer" title="Mở rộng"></span>
-          </div>
+          <!-- Window Titlebar -->
+          <div class="flex items-center justify-between border-b border-border bg-muted/60 px-4 py-3 sm:px-6">
+            <!-- Window Control Dots (trung tính) -->
+            <div class="flex items-center gap-2">
+              <span class="size-3 rounded-full border border-border bg-background" title="Đóng"></span>
+              <span class="size-3 rounded-full border border-border bg-background" title="Thu nhỏ"></span>
+              <span class="size-3 rounded-full border border-border bg-background" title="Mở rộng"></span>
+            </div>
 
-          <!-- macOS Centered Window Pill -->
-          <div class="flex items-center gap-2 rounded-lg border border-border/60 bg-background/90 px-3 py-1 font-mono text-xs shadow-2xs">
-            <SparklesIcon className="size-3.5 text-indigo-500 animate-pulse" />
-            <span class="font-bold text-foreground">resuforge</span>
-            <span class="text-muted-foreground/60">/</span>
-            <span class="text-muted-foreground">match-inspector</span>
-            <span class="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9px] font-bold text-indigo-600 dark:text-indigo-400">v1.2</span>
-          </div>
+            <!-- Centered Window Pill -->
+            <div class="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1 font-mono text-xs">
+              <SparklesIcon className="size-3.5 text-muted-foreground" />
+              <span class="font-semibold text-foreground">resuforge</span>
+              <span class="text-muted-foreground/60">/</span>
+              <span class="text-muted-foreground">match-inspector</span>
+              <span class="rounded bg-muted px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-muted-foreground">v1.2</span>
+            </div>
 
-          <!-- Window Status Indicator -->
-          <div class="flex items-center">
-            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 shadow-2xs">
-              <span class="relative flex size-2">
-                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                <span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
+            <!-- Window Status Indicator -->
+            <div class="flex items-center">
+              <span class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-400">
+                <span class="relative flex size-2">
+                  <span class="absolute inline-flex h-full w-full rounded-full bg-emerald-400/50"></span>
+                  <span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
+                </span>
+                Đã đối chiếu
               </span>
-              Đã đối chiếu
-            </span>
+            </div>
           </div>
-        </div>
 
         <!-- Window Body -->
         <div class="grid gap-6 p-5 sm:p-7 md:grid-cols-[minmax(14rem,0.78fr)_1.8fr] md:gap-8">
           
-          <!-- Left: Fit Score Card (flat dark surface) -->
-          <div class="relative flex flex-col justify-between overflow-hidden rounded-xl border border-indigo-500/30 bg-slate-950 p-6 text-white shadow-xl shadow-indigo-950/40">
+          <!-- Left: Fit Score Card (dark zinc surface, phẳng) -->
+          <div class="relative flex flex-col justify-between overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 p-6 text-zinc-50">
 
             <div class="relative z-10">
               <div class="flex items-center justify-between">
-                <span class="font-mono text-xs font-bold uppercase tracking-wider text-indigo-300">Mức độ tương thích</span>
-                <span class="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-300 border border-indigo-400/30">MATCH FIT</span>
+                <span class="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-400">Mức độ tương thích</span>
+                <span class="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-300">MATCH FIT</span>
               </div>
 
               <div class="mt-5 flex items-baseline gap-2">
-                <span class="font-mono text-6xl font-black leading-none tracking-tight text-emerald-400">92</span>
-                <span class="font-mono text-sm font-semibold text-slate-400">/ 100</span>
+                <span class="font-mono text-6xl font-semibold leading-none tracking-tight text-zinc-50 tabular-nums">92</span>
+                <span class="font-mono text-sm font-medium text-zinc-500 tabular-nums">/ 100</span>
               </div>
 
               <!-- Solid Progress Bar -->
-              <div role="progressbar" aria-label="Mức độ tương thích" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92" class="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-800/80 p-0.5">
-                <div class="h-full w-[92%] rounded-full bg-emerald-400"></div>
+              <div role="progressbar" aria-label="Mức độ tương thích" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92" class="mt-4 h-2 w-full overflow-hidden rounded-full bg-zinc-800 p-0.5">
+                <div class="h-full w-[92%] rounded-full bg-zinc-50"></div>
               </div>
             </div>
 
-            <div class="relative z-10 mt-8 border-t border-indigo-500/20 pt-4">
+            <div class="relative z-10 mt-8 border-t border-zinc-800 pt-4">
               <div class="flex items-center justify-between">
-                <span class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
+                <span class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-400">
                   <CheckIcon className="size-3 text-emerald-400" />
                   RẤT PHÙ HỢP
                 </span>
-                <span class="font-mono text-[11px] text-slate-400">Top 5% Fit</span>
+                <span class="font-mono text-[11px] text-zinc-500 tabular-nums">Top 5% Fit</span>
               </div>
-              <p class="mt-2 text-xs leading-relaxed text-slate-300">
+              <p class="mt-2 text-xs leading-relaxed text-zinc-400">
                 Phân tích sâu từ kỹ năng, số năm kinh nghiệm và dự án thực chiến trong hồ sơ của bạn.
               </p>
             </div>
@@ -212,18 +212,18 @@ const PLATFORMS = [
             <!-- Job Header -->
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                <span class="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2.5 py-0.5 font-mono text-xs font-medium text-foreground">
                   Freelancer.com
                 </span>
-                <span class="inline-flex items-center gap-1 rounded-md border border-purple-500/30 bg-purple-500/10 px-2.5 py-0.5 text-xs font-semibold text-purple-700 dark:text-purple-300">
+                <span class="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">
                   Remote Global
                 </span>
-                <span class="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
+                <span class="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-muted-foreground">
                   1,200 – 1,800 USD
                 </span>
               </div>
 
-              <h3 class="mt-3 text-xl font-extrabold leading-tight tracking-tight text-foreground sm:text-2xl">
+              <h3 class="mt-3 text-xl font-semibold leading-tight tracking-tight text-foreground sm:text-2xl">
                 Senior Frontend & TypeScript Engineer
               </h3>
             </div>
@@ -233,17 +233,17 @@ const PLATFORMS = [
               <!-- Matched Skills -->
               <div>
                 <div class="mb-2 flex items-center justify-between">
-                  <p class="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                  <p class="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     <CheckIcon className="size-3.5" />
                     Kỹ năng phù hợp
                   </p>
-                  <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-400">
                     4 / 6 kỹ năng
                   </span>
                 </div>
                 <div class="flex flex-wrap gap-2">
                   {['React', 'TypeScript', 'Tailwind CSS', 'REST API'].map((skill) => (
-                    <Badge variant="outline" className="gap-1.5 rounded-lg border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs transition-colors hover:bg-emerald-500/20">
+                    <Badge variant="outline" className="gap-1.5 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20">
                       <CheckIcon className="size-3 text-emerald-600 dark:text-emerald-400" />
                       {skill}
                     </Badge>
@@ -254,17 +254,17 @@ const PLATFORMS = [
               <!-- Missing Skills (Skill Gaps) -->
               <div>
                 <div class="mb-2 flex items-center justify-between">
-                  <p class="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">
+                  <p class="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
                     <PlusIcon className="size-3.5" />
                     Kỹ năng cần bổ sung (Khoảng trống)
                   </p>
-                  <span class="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                  <span class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-400">
                     2 kỹ năng
                   </span>
                 </div>
                 <div class="flex flex-wrap gap-2">
                   {['Cloudflare Workers', 'GraphQL'].map((skill) => (
-                    <Badge variant="outline" className="gap-1.5 rounded-lg border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-1 font-semibold text-amber-800 dark:text-amber-300 shadow-2xs transition-colors hover:bg-amber-500/20">
+                    <Badge variant="outline" className="gap-1.5 border-dashed border-amber-300 bg-amber-50 text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/20">
                       <PlusIcon className="size-3 text-amber-600 dark:text-amber-400" />
                       {skill}
                     </Badge>
@@ -273,14 +273,14 @@ const PLATFORMS = [
               </div>
             </div>
 
-            <!-- AI Assessment / Insight (Colorful Gradient Card) -->
-            <div class="relative overflow-hidden rounded-xl border border-indigo-500/30 bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-pink-500/10 p-4 sm:p-5 shadow-sm">
-              <div class="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                <SparklesIcon className="size-3.5 text-indigo-500" />
+            <!-- AI Assessment / Insight (phẳng, viền mảnh) -->
+            <div class="relative overflow-hidden rounded-lg border border-border bg-muted/40 p-4 sm:p-5">
+              <div class="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <SparklesIcon className="size-3.5 text-muted-foreground" />
                 <span>Nhận định từ Resuforge Engine</span>
               </div>
               <p class="mt-2 text-sm leading-relaxed text-foreground/90">
-                Hồ sơ đáp ứng <span class="font-bold text-emerald-600 dark:text-emerald-400">92%</span> yêu cầu công việc. Bạn chỉ cần bổ sung <span class="font-bold text-amber-600 dark:text-amber-400">Cloudflare Workers</span> (lộ trình học ~4 giờ) để đạt 100% độ sẵn sàng trước khi xuất bản CV tối ưu.
+                Hồ sơ đáp ứng <span class="font-semibold text-emerald-600 dark:text-emerald-400">92%</span> yêu cầu công việc. Bạn chỉ cần bổ sung <span class="font-semibold text-amber-600 dark:text-amber-400">Cloudflare Workers</span> (lộ trình học ~4 giờ) để đạt 100% độ sẵn sàng trước khi xuất bản CV tối ưu.
               </p>
             </div>
           </div>
@@ -295,7 +295,7 @@ const PLATFORMS = [
   <section class="py-10 md:py-14">
     <div class="border-b border-border pb-4">
       <span class="font-mono text-xs text-muted-foreground">WORKFLOW ARCHITECTURE</span>
-      <h2 class="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      <h2 class="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
         Quy trình xử lý khép kín
       </h2>
     </div>
@@ -308,7 +308,7 @@ const PLATFORMS = [
               <span class="font-mono text-2xl font-bold text-muted-foreground/60">
                 {item.step}
               </span>
-              <h3 class="mt-2 text-sm font-bold text-foreground sm:text-base">
+              <h3 class="mt-2 text-sm font-semibold text-foreground sm:text-base">
                 {item.title}
               </h3>
               <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
@@ -327,7 +327,7 @@ const PLATFORMS = [
       <div class="flex flex-col justify-between gap-6 md:flex-row md:items-center">
         <div>
           <span class="font-mono text-xs text-muted-foreground">DATA PIPELINE</span>
-          <h3 class="mt-1 text-lg font-bold tracking-tight sm:text-xl">Thu thập và chuẩn hóa dữ liệu</h3>
+          <h3 class="mt-1 text-lg font-semibold tracking-tight sm:text-xl">Thu thập và chuẩn hóa dữ liệu</h3>
           <p class="mt-1 text-xs text-muted-foreground sm:text-sm">
             Tự động đồng bộ tin tuyển dụng từ các sàn quốc tế và nội địa về cơ sở dữ liệu D1.
           </p>
@@ -358,7 +358,7 @@ const PLATFORMS = [
         <div class="rounded-xl border border-border bg-card p-6 text-center sm:p-10">
           <div class="mx-auto max-w-xl space-y-3">
             <span class="font-mono text-xs text-muted-foreground">[GET STARTED]</span>
-            <h2 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            <h2 class="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
               Bắt đầu đối chiếu CV của bạn
             </h2>
             <p class="text-xs text-muted-foreground sm:text-sm">

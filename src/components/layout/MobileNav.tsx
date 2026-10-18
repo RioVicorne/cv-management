@@ -46,7 +46,7 @@ export default function MobileNav({ user }: MobileNavProps) {
         </SheetTrigger>
         <SheetContent side="right" className="flex w-[85vw] max-w-xs flex-col gap-0 p-0">
           <SheetHeader className="border-b border-border/70 p-4 pr-14 text-left">
-            <SheetTitle className="flex items-center gap-2 text-sm font-bold tracking-tight">
+            <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
               <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs">
                 RF
               </div>

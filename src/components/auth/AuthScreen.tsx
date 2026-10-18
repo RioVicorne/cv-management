@@ -86,9 +86,9 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const formTitle = mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : 'Đặt mật khẩu mới';
 
   return (
-    <main className="flex min-h-svh w-full flex-col justify-start bg-background px-0 py-0 md:items-center md:justify-center md:bg-neutral-100 md:px-6 md:py-10 md:dark:bg-neutral-950">
-      <section className="min-h-svh w-full bg-background md:min-h-0 md:max-w-md md:rounded-2xl md:border md:border-border md:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] md:overflow-hidden lg:min-h-[700px] lg:max-w-[68rem] lg:grid lg:grid-cols-[1.08fr_.92fr]">
-        <aside className="relative hidden lg:flex flex-col overflow-hidden bg-neutral-950 p-8 text-white sm:p-9 xl:p-14">
+    <main className="flex min-h-svh w-full flex-col justify-start bg-background px-0 py-0 md:items-center md:justify-center md:bg-zinc-100 md:px-6 md:py-10 md:dark:bg-zinc-900">
+      <section className="min-h-svh w-full bg-background md:min-h-0 md:max-w-md md:rounded-lg md:border md:border-border md:shadow-2xs md:overflow-hidden lg:min-h-[700px] lg:max-w-[68rem] lg:grid lg:grid-cols-[1.08fr_.92fr]">
+        <aside className="relative hidden lg:flex flex-col overflow-hidden bg-zinc-950 p-8 text-zinc-50 sm:p-9 xl:p-14">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-12 size-56 rounded-full border border-white/10" />
           <a href="/" className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-sm text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">

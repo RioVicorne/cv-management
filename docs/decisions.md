@@ -500,3 +500,21 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** giữ prose tiếng Việt trong field `error` (client không phân biệt được loại lỗi); tự viết CSRF token riêng (chưa cần thiết — app không có authform cross-site, Origin check + SameSite=Lax là đủ cho MVP); middleware chặn Origin tập trung (Astro middleware chạy cả với GET/page — filter trong từng route rõ ràng hơn).
 
 **Hệ quả:** client mới parse lỗi một cách thống nhất; thêm route mới phải dùng `apiError`/`apiUnauthorized`/`assertSameOrigin` từ `@/lib/api` (AGENTS.md sẽ ghi); test hiện có giữ nguyên hành vi vì assertion đã tách status khỏi message.
+
+## ADR-038 — 2026-10-18 — accepted — Visual style hệ thống chuyển sang zinc trung tính tối giản (cảm hứng jevtracks.com)
+
+**Bối cảnh:** Người dùng yêu cầu cập nhật toàn bộ Visual Style (màu, font, viền, đổ bóng) theo thẩm mỹ tối giản sắc nét kiểu jevtracks.com — zinc/neutral thay cho đơn sắc thuần, font cặp Sans (Geist) + Mono (Geist Mono) cho số liệu, bề mặt phẳng không đổ bóng dày, viền mảnh 1px, bo góc vừa phải. Thay đổi chỉ đụng class định dạng và CSS token, không đổi cấu trúc HTML/DOM/logic.
+
+**Quyết định:**
+- Palette chuyển từ đơn sắc achromatic (ADR-010/012) sang **zinc nhạt tông**: Light mode nền `zinc-50` (#FAFAFA), card trắng thuần #FFFFFF, chữ `zinc-900`; Dark mode nền `zinc-950` (#09090B), card `zinc-900`, viền `zinc-800`; `muted-foreground` = `zinc-500` (light) / `zinc-400` (dark). Token định nghĩa bằng OKLCH trong `src/styles/global.css`.
+- **Màu trạng thái** (success/warning/danger) dùng độ bão hòa vừa phải, nền nhạt + viền mảnh (emerald/amber/red 50–100 light, /10 dark); điểm số fit vẫn đảo đen/trắng theo ADR-012.
+- **Typography:** toàn hệ thống dùng Geist Sans (bỏ font-serif editorial ở tiêu đề `/jobs`); thêm `@fontsource-variable/geist-mono`; số liệu (% fit, điểm, ngày, tiền) và badge kỹ năng dùng `font-mono` + `tabular-nums`; tiêu đề h1–h4 chuẩn `font-semibold tracking-tight`.
+- **Bề mặt phẳng:** bỏ mọi `shadow-md/lg/xl/2xl` còn sót (card, dialog, dropdown, select, sheet, tooltip, panel hero); overlay chỉ giữ `shadow-2xs` + viền 1px; hover tương tác nhấn mạnh bằng viền đậm lên thay vì bóng.
+- **Bo góc:** giữ `--radius: 0.5rem`, siết thang (`xl` = 1.25×, `2xl` = 1.5×) và đổi bề mặt card về `rounded-lg`.
+- Loại bỏ nốt gradient tím/indigo/violet còn lại ở showcase trang chủ; cục bộ scope chỉ qua CSS variables + class màu/font/border/shadow.
+
+**Supersedes:** ADR-013 (toàn bộ — bỏ typography serif editorial của `/jobs`), phần "giữ typography editorial" của ADR-014. **Cập nhật** ADR-010/012: đơn sắc thuần → zinc nhạt tông, bổ sung màu trạng thái vừa phải.
+
+**Phương án đã loại:** giữ serif/italic editorial ở `/jobs` (không nhất quán với font sans toàn hệ thống theo yêu cầu mới); giữ shadow lớn cho overlay (phá ngôn ngữ phẳng); đổi cấu trúc DOM/layout (ngoài phạm vi yêu cầu).
+
+**Hệ quả:** mọi component mới phải bám token zinc + font mono cho số liệu; không dùng gradient màu hay shadow > `shadow-2xs`; trạng thái thêm mới (success/warning/danger/info) dùng class `.badge-*` trong `global.css` thay vì màu raw.

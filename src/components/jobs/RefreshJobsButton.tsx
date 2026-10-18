@@ -22,9 +22,9 @@ function formatLastSync(raw: string): string {
 }
 
 function SkeletonJobCard(): React.JSX.Element {
-  const line = 'animate-pulse rounded bg-neutral-200 dark:bg-neutral-800';
+  const line = 'animate-pulse rounded bg-muted';
   return (
-    <li className="grid gap-x-4 gap-y-3 rounded-2xl border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-neutral-900 sm:grid-cols-[2rem_minmax(0,1fr)] sm:p-6">
+    <li className="grid gap-x-4 gap-y-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-[2rem_minmax(0,1fr)] sm:p-6">
       <div className={`${line} h-4 w-6`} />
       <div className="min-w-0 space-y-3">
         <div className="flex gap-3">
@@ -59,7 +59,7 @@ export default function RefreshJobsButton({ lastSyncAt }: RefreshJobsButtonProps
     <div>
       <div className="mb-4 flex items-center justify-end gap-3">
         {label && (
-          <span className="font-mono text-[11px] text-neutral-500">
+          <span className="font-mono text-[11px] text-muted-foreground">
             Cập nhật <span className="tabular-nums text-foreground">{label}</span> (UTC)
           </span>
         )}
@@ -69,7 +69,7 @@ export default function RefreshJobsButton({ lastSyncAt }: RefreshJobsButtonProps
           disabled={reloading}
           variant="outline"
           size="sm"
-          className="gap-1.5 rounded-xl border-black/15 bg-white font-mono text-[10px] uppercase tracking-wider text-neutral-900 shadow-sm hover:bg-neutral-100 disabled:opacity-100 dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+          className="gap-1.5 rounded-lg font-mono text-[10px] uppercase tracking-wider"
         >
           <RefreshCwIcon className={`size-3.5${reloading ? ' animate-spin' : ''}`} />
           {reloading ? 'Đang tải…' : 'Làm mới'}

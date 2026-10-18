@@ -42,7 +42,7 @@ export default function UserNav({ user }: UserNavProps) {
         <Button
           variant="outline"
           aria-label={`Tài khoản ${user.email}`}
-          className="group h-10 max-w-60 gap-2 rounded-xl border-border/70 bg-background px-2 shadow-2xs hover:bg-muted"
+          className="group h-10 max-w-60 gap-2 rounded-lg border-border/70 bg-background px-2 hover:bg-muted"
         >
           <Avatar className="size-8 shrink-0 ring-1 ring-border/80">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name ?? user.email} referrerPolicy="no-referrer" />}
@@ -55,7 +55,7 @@ export default function UserNav({ user }: UserNavProps) {
           <ChevronDownIcon className="size-3 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-56 p-1.5 shadow-xl" align="end" sideOffset={6}>
+      <DropdownMenuContent className="w-56 p-1.5" align="end" sideOffset={6}>
         <DropdownMenuLabel className="font-normal px-2.5 py-2">
           <div className="flex flex-col space-y-0.5">
             <p className="truncate text-sm font-semibold text-foreground">{user.name ?? 'Người dùng'}</p>

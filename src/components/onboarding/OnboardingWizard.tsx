@@ -314,7 +314,7 @@ export default function OnboardingWizard({
             )}
           </div>
         </div>
-        <CardTitle className="mt-2 text-lg font-bold sm:text-xl">{STEPS[step]}</CardTitle>
+        <CardTitle className="mt-2 text-lg font-semibold sm:text-xl">{STEPS[step]}</CardTitle>
         <CardDescription className="text-xs sm:text-sm">{STEP_DESCRIPTIONS[step]}</CardDescription>
       </CardHeader>
 
