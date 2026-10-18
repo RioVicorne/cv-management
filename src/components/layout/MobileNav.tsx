@@ -58,7 +58,7 @@ export default function MobileNav({ user }: MobileNavProps) {
               </div>
             </SheetTitle>
             <SheetDescription className="text-xs leading-relaxed text-muted-foreground">
-              Hệ thống tôi luyện & may đo CV theo việc làm freelance
+              Ví hồ sơ nghề nghiệp · Đối chiếu việc làm
             </SheetDescription>
           </SheetHeader>
 

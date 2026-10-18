@@ -5,6 +5,7 @@ import {
   CheckIcon,
   LockKeyholeIcon,
   ShieldCheckIcon,
+  WalletCardsIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -89,8 +90,6 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     <main className="flex min-h-svh w-full flex-col justify-start bg-background px-0 py-0 md:items-center md:justify-center md:bg-zinc-100 md:px-6 md:py-10 md:dark:bg-zinc-900">
       <section className="min-h-svh w-full bg-background md:min-h-0 md:max-w-md md:rounded-lg md:border md:border-border md:shadow-2xs md:overflow-hidden lg:min-h-[700px] lg:max-w-[68rem] lg:grid lg:grid-cols-[1.08fr_.92fr]">
         <aside className="relative hidden lg:flex flex-col overflow-hidden bg-zinc-950 p-8 text-zinc-50 sm:p-9 xl:p-14">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-white/10" />
-          <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-12 size-56 rounded-full border border-white/10" />
           <a href="/" className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-sm text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
             <span className="grid size-8 place-items-center rounded-lg bg-white text-[11px] font-black tracking-tight text-black">RF</span>
             <span className="text-sm font-black tracking-tight">RESU<span className="font-light text-white/65">FORGE</span></span>
@@ -98,27 +97,43 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
           <div className="relative z-10 flex flex-1 flex-col justify-center py-12">
             <div className="max-w-md">
-              <p className="mb-5 font-mono text-[10px] uppercase tracking-[.24em] text-white/55">Hồ sơ · Việc làm · Kỹ năng</p>
+              <p className="mb-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.24em] text-white/55">
+                <WalletCardsIcon className="size-3.5" aria-hidden="true" /> Ví hồ sơ nghề nghiệp
+              </p>
               <h1 className="max-w-[11ch] text-[clamp(2.7rem,4.5vw,3.5rem)] font-semibold leading-[1.04] tracking-[-.055em]">
-              Tìm công việc phù hợp với năng lực của bạn.
+              Một bộ hồ sơ. Nhiều cơ hội đúng hơn.
               </h1>
               <p className="mt-5 max-w-[38ch] text-sm leading-7 text-white/70 sm:text-base">
-                Đối chiếu CV với việc freelance, xem kỹ năng còn thiếu và lên lộ trình cải thiện.
+                Lưu từng phần nghề nghiệp trong Ví hồ sơ, rồi dùng chúng để tìm việc và tạo CV phù hợp.
               </p>
             </div>
 
-            <ol aria-label="Luồng từ hồ sơ đến lộ trình" className="mt-10 grid max-w-md grid-cols-3 divide-x divide-white/15 border-y border-white/15 py-4">
+            <div className="mt-9 max-w-md border border-white/15 bg-white/[.04] p-4">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
+                <span className="font-mono text-[10px] uppercase tracking-[.16em] text-white/55">Ví hồ sơ · giấy tờ nghề nghiệp</span>
+                <span className="font-mono text-[10px] tabular-nums text-white/45">01—07</span>
+              </div>
+              <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/10 py-3 text-xs">
+                <span className="font-mono text-white/40">01</span><span className="text-white/90">Hồ sơ cơ bản</span><CheckIcon className="size-3.5 text-white/70" />
+              </div>
+              <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/10 py-3 text-xs">
+                <span className="font-mono text-white/40">02</span><span className="text-white/90">Kinh nghiệm & dự án</span><span className="font-mono text-[10px] text-white/45">CỦA BẠN</span>
+              </div>
+              <p className="pt-3 text-[11px] leading-5 text-white/55">Thêm hoặc cập nhật từng mục bất cứ lúc nào.</p>
+            </div>
+
+            <ol aria-label="Luồng từ hồ sơ đến lộ trình" className="mt-8 grid max-w-md grid-cols-3 divide-x divide-white/15 border-y border-white/15 py-4">
               <li className="flex flex-col gap-1.5 pr-3">
                 <span className="font-mono text-[10px] tracking-[.16em] text-white/40">01</span>
-                <span className="text-sm font-medium text-white/85">Hồ sơ</span>
+                <span className="text-sm font-medium text-white/85">Lưu hồ sơ</span>
               </li>
               <li className="flex flex-col gap-1.5 px-4">
                 <span className="font-mono text-[10px] tracking-[.16em] text-white/40">02</span>
-                <span className="text-sm font-medium text-white/85">Việc làm</span>
+                <span className="text-sm font-medium text-white/85">Đối chiếu</span>
               </li>
               <li className="flex flex-col gap-1.5 pl-4">
                 <span className="font-mono text-[10px] tracking-[.16em] text-white/40">03</span>
-                <span className="text-sm font-medium text-white/85">Lộ trình</span>
+                <span className="text-sm font-medium text-white/85">Tạo CV</span>
               </li>
             </ol>
           </div>
@@ -164,8 +179,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
             <p className="font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">XÁC THỰC TÀI KHOẢN</p>
             <h2 className="mt-2 text-[1.85rem] font-semibold tracking-[-.04em] sm:text-[2rem]">{formTitle}</h2>
             <p className="mt-2 max-w-[38ch] text-sm leading-6 text-muted-foreground">
-              {mode === 'login' && 'Đăng nhập để tiếp tục đến hồ sơ và dashboard của bạn.'}
-              {mode === 'register' && 'Tạo tài khoản email. Bạn cần xác minh email trước khi đăng nhập.'}
+              {mode === 'login' && 'Đăng nhập để mở Ví hồ sơ và tiếp tục theo dõi các cơ hội phù hợp.'}
+              {mode === 'register' && 'Tạo tài khoản để bắt đầu lưu hồ sơ nghề nghiệp của bạn.'}
               {mode === 'forgot' && 'Nhập email đã đăng ký. Nếu tài khoản hợp lệ, chúng tôi sẽ gửi liên kết khôi phục.'}
               {mode === 'reset' && 'Chọn mật khẩu mới có ít nhất 12 ký tự.'}
             </p>

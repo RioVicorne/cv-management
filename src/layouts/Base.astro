@@ -13,16 +13,16 @@ interface Props {
 
 const {
   title = 'RESUFORGE — Nền tảng Tôi luyện CV & Đối chiếu Việc làm Freelance',
-  description = 'RESUFORGE — Đối chiếu hồ sơ với việc làm freelance từ Freelancer, vLance, RemoteOK, Remotive; chấm điểm fit 0–100, lập lộ trình bù kỹ năng và tôi luyện CV tối ưu chuẩn A4.',
+  description = 'RESUFORGE — Ví hồ sơ nghề nghiệp để lưu kỹ năng, kinh nghiệm, học vấn và dự án; đối chiếu với việc làm freelance và tạo CV riêng chuẩn A4.',
 } = Astro.props;
 
 const user = Astro.locals.user;
 const currentPath = Astro.url.pathname;
 const MOBILE_NAV_ITEMS = [
-  { href: '/', label: 'Home' },
-  { href: '/jobs', label: 'Việc làm' },
-  { href: '/dashboard', label: 'Dashboard' },
   { href: '/wallet', label: 'Ví hồ sơ' },
+  { href: '/jobs', label: 'Việc làm' },
+  { href: '/dashboard', label: 'Đối chiếu' },
+  { href: '/', label: 'Trang chủ' },
 ];
 const isActive = (href: string): boolean => href === '/' ? currentPath === '/' : currentPath.startsWith(href);
 // Link private đánh dấu data-requires-auth để khách chọn cách đăng nhập trước khi tiếp tục.
@@ -54,18 +54,21 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
     </script>
   </head>
   <body class="flex min-h-svh flex-col bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary pb-[calc(3rem_+_env(safe-area-inset-bottom))] lg:pb-0">
+    <a href="#main-content" class="sr-only z-[60] rounded-md bg-background px-4 py-2 text-sm font-semibold text-foreground shadow focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+      Bỏ qua đến nội dung
+    </a>
     <!-- Header -->
     <header class="sticky top-0 z-50 w-full border-b border-border/70 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
-      <div class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)_auto] grid-rows-[3.5rem] items-center px-4 sm:px-6 lg:flex lg:h-14 lg:justify-between lg:gap-4">
+      <div class="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] grid-rows-[4rem] items-center px-4 sm:px-6 lg:flex lg:h-16 lg:justify-between lg:gap-4">
         <!-- Brand -->
         <div class="col-start-1 row-start-1 flex min-w-0 items-center">
           <a href="/" class="group flex items-center gap-2.5 transition-opacity hover:opacity-90">
-            <div class="flex size-8 items-center justify-center rounded-xl bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs ring-1 ring-border/40 transition-transform group-hover:scale-105">
+            <div class="flex size-8 items-center justify-center rounded-md bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs ring-1 ring-border/40 transition-transform group-hover:scale-105">
               RF
             </div>
             <div class="flex items-center gap-2">
               <span class="text-base sm:text-lg font-black tracking-tight text-foreground">RESU<span class="font-light text-muted-foreground">FORGE</span></span>
-              <span class="rounded bg-muted/80 px-1.5 py-0.5 text-[9px] font-mono font-bold text-muted-foreground uppercase border border-border/60">CORE</span>
+              <span class="hidden rounded border border-border/70 bg-background px-1.5 py-0.5 text-[9px] font-mono font-semibold text-muted-foreground uppercase sm:inline-flex">VÍ HỒ SƠ</span>
             </div>
           </a>
         </div>
@@ -111,34 +114,29 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
     </nav>
 
     <!-- Main Content -->
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 md:py-8">
+    <main id="main-content" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 md:py-8">
       <slot />
     </main>
 
     <!-- Footer -->
     <footer class="mt-auto border-t border-border bg-card/50 py-6">
-      <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
+      <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
         <div class="flex flex-col gap-1">
           <div class="flex items-center justify-center gap-2 sm:justify-start">
             <span class="flex size-4.5 items-center justify-center rounded bg-foreground text-background text-[10px] font-mono font-black">
               RF
             </span>
             <span class="text-xs font-black tracking-wider text-foreground">RESUFORGE</span>
-            <span class="text-xs text-muted-foreground">— Nền tảng tôi luyện & may đo CV theo việc làm freelance</span>
+            <span class="text-xs text-muted-foreground">— Ví hồ sơ và đối chiếu việc làm freelance</span>
           </div>
         </div>
 
         <div class="flex items-center gap-3 font-mono text-xs text-muted-foreground">
-          <div class="flex items-center gap-1.5">
-            <span class="inline-block size-1.5 rounded-full bg-foreground"></span>
-            <span>Hệ thống trực tuyến</span>
-          </div>
+          <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground hover:underline">Ví hồ sơ</a>
           <span>·</span>
           <a href="/jobs" class="hover:text-foreground hover:underline">Việc làm</a>
           <span>·</span>
-          <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground hover:underline">Dashboard</a>
-          <span>·</span>
-          <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground hover:underline">Ví hồ sơ</a>
+          <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground hover:underline">Đối chiếu</a>
         </div>
       </div>
     </footer>

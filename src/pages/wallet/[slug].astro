@@ -41,24 +41,25 @@ const items: WalletItemProp[] = (() => {
 ---
 
 <Base title={`${section.label} — Ví hồ sơ — RESUFORGE`}>
-  <div class="mx-auto w-full max-w-3xl">
+  <div class="mx-auto w-full max-w-4xl">
     <a
       href="/wallet"
-      class="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+      class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
     >
       <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-      Ví hồ sơ
+      Quay lại Ví hồ sơ
     </a>
 
-    <header class="mt-3 flex flex-col gap-2 border-b border-border pb-6">
-      <div class="flex items-baseline gap-3 sm:gap-4">
-        <span class="font-mono text-sm tabular-nums text-muted-foreground">{String(index).padStart(2, '0')}</span>
-        <h1 class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{section.label}</h1>
+    <header class="mt-5 flex flex-col gap-3 border-y border-border py-6 sm:py-8">
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <div class="flex items-baseline gap-3 sm:gap-4">
+          <span class="font-mono text-xs tabular-nums text-muted-foreground">GIẤY TỜ {String(index).padStart(2, '0')}</span>
+          <h1 class="text-2xl font-semibold tracking-[-.04em] text-foreground sm:text-4xl">{section.label}</h1>
+        </div>
+        {section.kind !== 'basic_info' && <span class="font-mono text-xs tabular-nums text-muted-foreground">{String(items.length).padStart(2, '0')} mục</span>}
       </div>
-      <p class="max-w-prose text-xs leading-relaxed text-muted-foreground sm:text-sm">{section.description}</p>
-      {section.kind !== 'basic_info' && (
-        <p class="font-mono text-[11px] tabular-nums text-muted-foreground">{items.length} mục</p>
-      )}
+      <p class="max-w-[62ch] text-sm leading-6 text-muted-foreground">{section.description}</p>
+      <p class="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">Thay đổi được đồng bộ vào Hồ sơ hiện hành</p>
     </header>
 
     <div class="mt-2">

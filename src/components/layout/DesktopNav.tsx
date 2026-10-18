@@ -14,17 +14,17 @@ interface DesktopNavProps {
 }
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Home', icon: HomeIcon },
-  { href: '/jobs', label: 'Việc làm', icon: BriefcaseIcon },
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboardIcon, auth: true },
   { href: '/wallet', label: 'Ví hồ sơ', icon: WalletIcon, auth: true },
+  { href: '/jobs', label: 'Việc làm', icon: BriefcaseIcon },
+  { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon, auth: true },
+  { href: '/', label: 'Trang chủ', icon: HomeIcon },
 ];
 
 export default function DesktopNav({ user, currentPath }: DesktopNavProps) {
   return (
     <>
       <nav
-        className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-3 lg:flex"
+        className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 lg:flex"
         aria-label="Điều hướng chính"
       >
         {NAV_ITEMS.map((item) => {
@@ -35,10 +35,10 @@ export default function DesktopNav({ user, currentPath }: DesktopNavProps) {
               data-requires-auth={!user && item.auth ? '' : undefined}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm transition-colors',
+                'flex items-center gap-1.5 rounded-md px-3 py-2 text-[13px] transition-colors',
                 active
-                  ? 'bg-foreground font-semibold text-background shadow-xs'
-                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                  ? 'bg-foreground font-semibold text-background'
+                  : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
               )}
               key={item.href}
             >
@@ -55,7 +55,7 @@ export default function DesktopNav({ user, currentPath }: DesktopNavProps) {
         {user ? (
           <UserNav user={user} />
         ) : (
-          <Button size="sm" href="/login" className="h-9 gap-2 rounded-xl px-3 text-xs font-semibold">
+          <Button size="sm" href="/login" className="h-9 gap-2 rounded-md px-4 text-xs font-semibold">
             <span>Đăng nhập</span>
           </Button>
         )}

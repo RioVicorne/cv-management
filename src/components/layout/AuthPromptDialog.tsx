@@ -13,9 +13,9 @@ import {
 // Khách bấm link private → hỏi chọn cách đăng nhập trước khi tiếp tục.
 // href gốc vẫn giữ trên <a> nên mở tab mới / JS tắt vẫn qua middleware.
 const PAGE_LABELS: ReadonlyArray<readonly [string, string]> = [
-  ['/dashboard', 'Dashboard'],
+  ['/dashboard', 'trung tâm đối chiếu'],
   ['/wallet', 'ví hồ sơ'],
-  ['/profiles', 'CV của tôi'],
+  ['/profiles', 'CV đã lưu'],
   ['/cv/', 'bản in CV'],
   ['/profile', 'ví hồ sơ'],
 ];

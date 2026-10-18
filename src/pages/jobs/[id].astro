@@ -251,10 +251,10 @@ function scoreLabel(score: number): string {
                   <span class="flex size-7 items-center justify-center rounded-md bg-foreground text-background font-mono text-xs font-bold">
                     AI
                   </span>
-                  <CardTitle className="text-base font-semibold">Kiểm tra mức độ phù hợp</CardTitle>
+                <CardTitle className="text-base font-semibold">Đối chiếu với Ví hồ sơ</CardTitle>
                 </div>
                 <CardDescription className="text-xs">
-                  Đăng nhập để hệ thống tự động đối chiếu hồ sơ CV với vị trí này, chấm điểm fit 0–100 và tạo lộ trình học.
+                  Dùng hồ sơ nghề nghiệp đã lưu để xem điểm phù hợp, kỹ năng còn thiếu và lộ trình học cho vị trí này.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -336,7 +336,7 @@ function scoreLabel(score: number): string {
 
                   <!-- Tailor CV CTA Button -->
                   <Button type="button" id="tailor-generate" data-job-id={job.id} className="w-full gap-2 font-semibold">
-                    <span>Tạo CV tối ưu cho vị trí này</span>
+                    <span>Tạo CV riêng cho Ví hồ sơ</span>
                   </Button>
                 </CardContent>
               </Card>
@@ -351,11 +351,11 @@ function scoreLabel(score: number): string {
           ) : (
             <Card className="border-dashed bg-muted/10 shadow-none">
               <CardContent className="py-6 text-center text-xs text-muted-foreground">
-                Chưa có kết quả đối chiếu cho CV đang hoạt động của bạn. Mở{' '}
+                Chưa có kết quả đối chiếu cho Ví hồ sơ hiện hành. Mở{' '}
                 <a href="/dashboard" class="font-medium text-foreground underline hover:no-underline">
-                  Dashboard
+                  Đối chiếu
                 </a>{' '}
-                để chạy matching với AI.
+                để bắt đầu đối chiếu.
               </CardContent>
             </Card>
           )
@@ -401,7 +401,7 @@ function scoreLabel(score: number): string {
       if (!res.ok || !body.id) {
         throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
       }
-      toast.success('Đã tạo CV tối ưu thành công! Đang chuyển hướng…');
+      toast.success('CV tối ưu đã được lưu trong Ví hồ sơ. Đang mở bản xem trước…');
       window.location.href = `/cv/${body.id}`;
     } catch (err) {
       toast.error(`Tạo CV thất bại: ${(err as Error).message}`);

@@ -132,9 +132,24 @@
   html {
     @apply font-sans;
   }
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
   /* Tiêu đề phân cấp bằng độ đậm + màu, thu gọn nhẹ khoảng cách chữ */
   h1, h2, h3, h4 {
     @apply font-semibold tracking-tight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

@@ -107,19 +107,19 @@ const uniqueMissing = new Set(matches.flatMap((m) => m.missing));
 const hasFilters = Boolean(filterSource || filterMinScore > 0);
 ---
 
-<Base title="Dashboard Đối chiếu — RESUFORGE">
+<Base title="Đối chiếu việc làm — RESUFORGE">
   <div class="space-y-10 sm:space-y-12">
-    <section class="flex flex-col justify-between gap-6 rounded-2xl border border-border bg-muted/20 p-5 sm:p-7 lg:flex-row lg:items-end">
+    <section class="flex flex-col justify-between gap-6 border-b border-border pb-7 sm:pb-9 lg:flex-row lg:items-end">
       <div class="max-w-2xl">
         <div class="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           <span class="size-1.5 rounded-full bg-foreground"></span>
-          Bảng điều khiển cá nhân
+          Ví hồ sơ <span class="text-border">/</span> Đối chiếu
         </div>
         <h1 class="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
-          Dashboard đối chiếu
+          Đối chiếu việc làm
         </h1>
         <p class="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Tìm công việc phù hợp với hồ sơ, xem khoảng trống kỹ năng và tạo CV riêng cho từng vị trí.
+          So sánh hồ sơ hiện hành với việc làm, xem kỹ năng còn thiếu và lưu một bản CV cho từng cơ hội.
         </p>
       </div>
       <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -129,7 +129,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
         </Button>
         <Button variant="outline" size="default" href="/profiles" className="h-10 w-full gap-2 rounded-lg px-4 sm:w-auto">
           <UserRoundIcon className="size-4" />
-          <span>Quản lý CV</span>
+          <span>CV đã lưu</span>
         </Button>
       </div>
     </section>
@@ -143,7 +143,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                 {(activeProfile.fullName || 'U').charAt(0).toUpperCase()}
               </div>
               <div class="min-w-0 flex-1">
-                <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Hồ sơ đang sử dụng</p>
+                <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Giấy tờ nền đang dùng</p>
                 <div class="mt-1.5 flex flex-wrap items-center gap-2">
                   <h2 class="break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl">
                     {activeProfile.fullName || '(Chưa có tên)'}
@@ -171,7 +171,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
               <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Cập nhật mức độ phù hợp</p>
               <Button id="run-match" type="button" size="default" className="h-10 w-full gap-2 font-semibold shadow-none">
                 <SparklesIcon className="size-4" />
-                <span>Chạy matching với AI</span>
+                <span>Chạy đối chiếu</span>
               </Button>
               <p id="match-status" class="hidden max-w-full break-words text-xs leading-relaxed text-muted-foreground" role="status"></p>
             </div>
@@ -207,7 +207,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
         <section class="space-y-4">
           <div>
             <h2 class="text-lg font-semibold tracking-tight text-foreground sm:text-xl">Tổng quan kết quả</h2>
-            <p class="mt-1 text-sm text-muted-foreground">Các chỉ số từ danh sách công việc đã được đối chiếu.</p>
+            <p class="mt-1 text-sm text-muted-foreground">Tóm tắt các kết quả đối chiếu từ Ví hồ sơ hiện hành.</p>
           </div>
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             <Card className="min-w-0 border-border p-4 shadow-none sm:p-5">
@@ -235,7 +235,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
       <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div class="flex flex-wrap items-center gap-2.5">
-            <h2 class="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Việc làm phù hợp</h2>
+            <h2 class="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Cơ hội trong tệp của bạn</h2>
             {matches.length > 0 && <span class="rounded-full border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px] font-semibold text-muted-foreground">{matches.length} kết quả</span>}
           </div>
           {matches.length > 0 && <p class="mt-1.5 text-sm text-muted-foreground">Được sắp xếp theo điểm tương thích từ cao xuống thấp.</p>}
@@ -282,13 +282,13 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
                   <EmptyMedia variant="icon">
                     <TargetIcon className="size-6 text-muted-foreground" />
                   </EmptyMedia>
-                  <EmptyTitle>{hasFilters ? 'Không tìm thấy kết quả phù hợp bộ lọc' : 'Chưa có kết quả matching'}</EmptyTitle>
+              <EmptyTitle>{hasFilters ? 'Không tìm thấy kết quả phù hợp bộ lọc' : 'Chưa có kết quả đối chiếu'}</EmptyTitle>
                   <EmptyDescription>
                     {hasFilters
                       ? 'Hãy thử thay đổi hoặc xóa bộ lọc nguồn và điểm số.'
                       : activeProfile
-                        ? 'Chạy matching với AI để đối chiếu hồ sơ với các công việc mới.'
-                        : 'Vui lòng điền hồ sơ trước khi bắt đầu matching.'}
+                      ? 'Chạy đối chiếu để so sánh Hồ sơ hiện hành với các công việc mới.'
+                      : 'Điền các mục cơ bản trong Ví hồ sơ trước khi bắt đầu đối chiếu.'}
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
@@ -365,7 +365,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
 
                         <div class="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
                           <Button type="button" size="default" className="tailor-btn h-10 w-full gap-2 font-semibold shadow-none sm:w-auto" data-job-id={m.jobId}>
-                            <span>Tạo CV tối ưu cho vị trí này</span>
+                            <span>Tạo CV riêng cho vị trí này</span>
                           </Button>
                           <Button variant="outline" size="default" href={`/jobs/${m.jobId}`} className="h-10 w-full gap-2 sm:w-auto">
                             <span>Chi tiết & Lộ trình học</span>
@@ -404,7 +404,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
           if (!res.ok || !body.id) {
             throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
           }
-          toast.success('Đã tạo CV tối ưu thành công! Đang chuyển hướng…');
+          toast.success('CV tối ưu đã được lưu trong Ví hồ sơ. Đang mở bản xem trước…');
           window.location.href = `/cv/${body.id}`;
         } catch (err) {
           toast.error(`Tạo CV thất bại: ${(err as Error).message}`);
@@ -421,7 +421,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
     button?.addEventListener('click', async () => {
       const originalHtml = button.innerHTML;
       button.disabled = true;
-      button.innerHTML = `<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent inline-block mr-1"></span> Đang chạy matching…`;
+      button.innerHTML = `<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent inline-block mr-1"></span> Đang đối chiếu…`;
       if (status) {
         status.classList.remove('hidden');
         status.textContent = 'Đang phân tích và chấm điểm CV với các vị trí tuyển dụng…';
@@ -440,7 +440,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
           failed?: number;
         };
         if (!res.ok) {
-          toast.error(data.message ?? data.error ?? 'Matching thất bại — vui lòng thử lại sau.');
+          toast.error(data.message ?? data.error ?? 'Không thể đối chiếu lúc này — vui lòng thử lại sau.');
           button.disabled = false;
           button.innerHTML = originalHtml;
           if (status) status.textContent = 'Đã có lỗi xảy ra.';
@@ -448,14 +448,14 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
         }
         if ((data.updated ?? 0) === 0 && (data.failed ?? 0) > 0) {
           toast.warning(
-            `Matching không chấm được điểm nào (${data.failed} job bị bỏ qua do lỗi AI). Kiểm tra API key rồi thử lại.`
+            `Chưa chấm được điểm nào (${data.failed} việc làm bị bỏ qua do lỗi AI). Vui lòng thử lại sau.`
           );
           button.disabled = false;
           button.innerHTML = originalHtml;
           if (status) status.textContent = 'AI provider gặp lỗi tạm thời.';
           return;
         }
-        toast.success(`Đã hoàn tất matching! Cập nhật ${data.updated ?? 0} vị trí.`);
+        toast.success(`Đã đối chiếu ${data.updated ?? 0} việc làm.`);
         setTimeout(() => location.reload(), 600);
       } catch {
         toast.error('Lỗi kết nối tới máy chủ — hãy kiểm tra mạng rồi thử lại.');

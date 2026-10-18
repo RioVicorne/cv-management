@@ -36,10 +36,10 @@ interface Props {
 
 // Đồng bộ kiểu input với ChangePasswordForm / AuthScreen cho nhất quán hệ thống
 const inputClass =
-  'h-11 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none transition-shadow placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60';
+  'h-11 w-full rounded-md border border-input bg-background px-3.5 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/60 focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60';
 const labelClass = 'text-xs font-semibold text-foreground';
 const iconBtnClass =
-  'flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground disabled:opacity-50';
+  'flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50';
 
 async function callWalletApi(url: string, method: string, body?: unknown): Promise<void> {
   const response = await fetch(url, {
@@ -355,7 +355,7 @@ function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }
           const { title, meta: metaText } = meta.summary(item.data);
           const isEditing = editing?.id === item.id;
           return (
-            <div key={item.id} className="border-b border-border py-4">
+            <div key={item.id} className="border-b border-border py-5">
               {isEditing && editing ? (
                 <ItemForm
                   fields={meta.fields}
@@ -373,8 +373,8 @@ function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }
                       {String(i + 1).padStart(2, '0')}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{title}</p>
-                      {metaText && <p className="truncate font-mono text-[11px] text-muted-foreground">{metaText}</p>}
+                      <p className="truncate text-sm font-semibold text-foreground">{title}</p>
+                      {metaText && <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">{metaText}</p>}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -502,7 +502,7 @@ function BasicInfoEditor({
       } else {
         await callWalletApi('/api/wallet/items', 'POST', { kind: 'basic_info', data });
         if (onboarding) {
-          toast.success('Hồ sơ cơ bản đã sẵn sàng — bắt đầu matching!');
+          toast.success('Hồ sơ cơ bản đã sẵn sàng — bạn có thể bắt đầu đối chiếu.');
           window.location.href = safeNext || '/dashboard?welcome=1';
         } else {
           toast.success('Đã tạo Hồ sơ cơ bản trong ví.');
