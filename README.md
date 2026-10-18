@@ -1,6 +1,6 @@
 # CV-Match
 
-CV-Match là web app hỗ trợ người tìm việc: đăng nhập bằng Google → upload CV (PDF/DOCX/txt) → hệ thống thu thập job freelance từ các nguồn public (Freelancer.com API, vLance crawler, RemoteOK/Remotive API, import JSON/CSV thủ công) → LLM đối chiếu CV với từng vị trí (điểm 0–100, kỹ năng khớp/thiếu, lý do) → sinh lộ trình học cho kỹ năng còn thiếu → viết lại CV tối ưu theo từng vị trí và xuất PDF. Chạy hoàn toàn trên Cloudflare Workers, không có server riêng.
+CV-Match là web app hỗ trợ người tìm việc: đăng nhập bằng Google, GitHub hoặc email → upload CV (PDF/DOCX/txt) → hệ thống thu thập job freelance từ các nguồn public (Freelancer.com API, vLance crawler, RemoteOK/Remotive API, import JSON/CSV thủ công) → LLM đối chiếu CV với từng vị trí (điểm 0–100, kỹ năng khớp/thiếu, lý do) → sinh lộ trình học cho kỹ năng còn thiếu → viết lại CV tối ưu theo từng vị trí và xuất PDF. Chạy hoàn toàn trên Cloudflare Workers, không có server riêng.
 
 ## Kiến trúc
 
@@ -11,7 +11,7 @@ CV-Match là web app hỗ trợ người tìm việc: đăng nhập bằng Googl
 | Object storage | Cloudflare R2 — binding `STORAGE` (file CV gốc + file xuất ra) |
 | Styling / UI | Tailwind CSS 4 + React islands |
 | LLM | 2 tier (ADR-007): `bulk` = free tier rotation Gemini → Groq → Mistral/Cerebras (OpenAI-compatible); `premium` (viết CV) = `PREMIUM_LLM_*`, thiếu key thì fallback về bulk. Structured output ép bằng zod |
-| Auth | Google OAuth 2.0 tự viết trên Workers, session trong D1, cookie httpOnly (ADR-006/008) |
+| Auth | Google/GitHub OAuth + email/password đã xác minh; session trong D1, cookie httpOnly (ADR-016) |
 | IaC | `wrangler.jsonc` (app chính) + `wrangler.ingest.jsonc` (cron worker, mỗi 6h) — mỗi file có env `staging` + `production` |
 | CI/CD | GitHub Actions: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml` |
 
@@ -19,12 +19,12 @@ CV-Match là web app hỗ trợ người tìm việc: đăng nhập bằng Googl
 
 ```bash
 npm install
-cp .dev.vars.example .dev.vars   # điền secrets local (Google OAuth, LLM keys, INGEST_TOKEN...)
+cp .dev.vars.example .dev.vars   # điền secrets local (OAuth, Resend, LLM keys, INGEST_TOKEN...)
 npm run migrate:local            # apply D1 migrations vào database local
 npm run dev                      # http://localhost:4321
 ```
 
-Hướng dẫn lấy từng key/secret (Google OAuth client, Freelancer.com API, Gemini/Groq...) xem `docs/runbook.md`.
+Hướng dẫn cấu hình OAuth, email xác minh, Freelancer.com API và LLM keys xem `docs/runbook.md`.
 
 ## Deploy
 

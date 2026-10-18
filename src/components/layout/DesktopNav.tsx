@@ -16,8 +16,8 @@ interface DesktopNavProps {
 const NAV_ITEMS = [
   { href: '/', label: 'Home', icon: HomeIcon },
   { href: '/jobs', label: 'Việc làm', icon: BriefcaseIcon },
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboardIcon },
-  { href: '/profiles', label: 'CV của tôi', icon: FileTextIcon },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboardIcon, auth: true },
+  { href: '/profiles', label: 'CV của tôi', icon: FileTextIcon, auth: true },
 ];
 
 export default function DesktopNav({ user, currentPath }: DesktopNavProps) {
@@ -32,6 +32,7 @@ export default function DesktopNav({ user, currentPath }: DesktopNavProps) {
           return (
             <a
               href={item.href}
+              data-requires-auth={!user && item.auth ? '' : undefined}
               aria-current={active ? 'page' : undefined}
               className={cn(
                 'flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm transition-colors',
@@ -54,8 +55,8 @@ export default function DesktopNav({ user, currentPath }: DesktopNavProps) {
         {user ? (
           <UserNav user={user} />
         ) : (
-          <Button size="sm" href="/api/auth/login" className="h-9 gap-2 rounded-xl px-3 text-xs font-semibold">
-            <span>Đăng nhập Google</span>
+          <Button size="sm" href="/login" className="h-9 gap-2 rounded-xl px-3 text-xs font-semibold">
+            <span>Đăng nhập</span>
           </Button>
         )}
       </div>

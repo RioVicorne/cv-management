@@ -269,13 +269,13 @@ function scoreLabel(score: number): string {
                   <CardTitle className="text-base font-bold">Kiểm tra mức độ phù hợp</CardTitle>
                 </div>
                 <CardDescription className="text-xs">
-                  Đăng nhập với Google để hệ thống tự động đối chiếu hồ sơ CV của bạn với vị trí này, chấm điểm fit 0–100 và tạo lộ trình học.
+                  Đăng nhập để hệ thống tự động đối chiếu hồ sơ CV với vị trí này, chấm điểm fit 0–100 và tạo lộ trình học.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <Button href={`/api/auth/login?redirect=${encodeURIComponent(`/jobs/${job.id}`)}`} className="w-full gap-2">
+                <Button href={`/login?redirect=${encodeURIComponent(`/jobs/${job.id}`)}`} className="w-full gap-2">
                   <LogInIcon className="size-4" />
-                  <span>Đăng nhập Google</span>
+                  <span>Đăng nhập</span>
                 </Button>
               </CardContent>
             </Card>

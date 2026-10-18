@@ -1,0 +1,15 @@
+---
+import AuthLayout from '@/layouts/Auth.astro';
+import AuthScreen from '@/components/auth/AuthScreen';
+import { sanitizeRedirect } from '@/lib/auth/index';
+
+const next = sanitizeRedirect(Astro.url.searchParams.get('redirect'));
+if (Astro.locals.user) return Astro.redirect(next);
+const mode = Astro.url.searchParams.get('mode') ?? 'choose';
+const token = Astro.url.searchParams.get('token') ?? '';
+const error = Astro.url.searchParams.get('error') ?? '';
+---
+
+<AuthLayout>
+  <AuthScreen client:load redirectTo={next} initialMode={mode} token={token} authError={error} />
+</AuthLayout>

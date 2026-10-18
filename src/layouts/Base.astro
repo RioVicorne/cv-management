@@ -3,6 +3,7 @@ import '../styles/global.css';
 import { Toaster } from '@/components/ui/sonner';
 import DesktopNav from '@/components/layout/DesktopNav';
 import MobileNav from '@/components/layout/MobileNav';
+import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
 import { BriefcaseIcon, FileTextIcon, HomeIcon, LayoutDashboardIcon } from 'lucide-react';
 
 interface Props {
@@ -24,6 +25,9 @@ const MOBILE_NAV_ITEMS = [
   { href: '/profiles', label: 'CV của tôi' },
 ];
 const isActive = (href: string): boolean => href === '/' ? currentPath === '/' : currentPath.startsWith(href);
+// Link private đánh dấu data-requires-auth để khách chọn cách đăng nhập trước khi tiếp tục.
+const PRIVATE_HREFS = new Set(['/dashboard', '/profiles']);
+const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 ---
 
 <!doctype html>
@@ -87,6 +91,7 @@ const isActive = (href: string): boolean => href === '/' ? currentPath === '/' :
         return (
           <a
             href={item.href}
+            data-requires-auth={requiresAuth(item.href) ? '' : null}
             aria-current={active ? 'page' : undefined}
             class:list={[
               'flex min-h-10 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-[11px] transition-colors',
@@ -134,15 +139,17 @@ const isActive = (href: string): boolean => href === '/' ? currentPath === '/' :
           <span>·</span>
           <a href="/jobs" class="hover:text-foreground hover:underline">Việc làm</a>
           <span>·</span>
-          <a href="/dashboard" class="hover:text-foreground hover:underline">Dashboard</a>
+          <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground hover:underline">Dashboard</a>
           <span>·</span>
-          <a href="/profiles" class="hover:text-foreground hover:underline">CV của tôi</a>
+          <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} class="hover:text-foreground hover:underline">CV của tôi</a>
         </div>
       </div>
     </footer>
 
     <!-- Sonner Toaster -->
     <Toaster client:load position="top-right" richColors closeButton />
+    <!-- Popup hỏi đăng nhập khi khách bấm link private (data-requires-auth) -->
+    {!user && <AuthPromptDialog client:load />}
     <script>
       document.addEventListener('submit', (event) => {
         if (!(event.target instanceof HTMLFormElement) || !event.target.hasAttribute('data-confirm-logout')) return;

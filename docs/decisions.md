@@ -217,6 +217,31 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** User mới dùng được toàn bộ tính năng ngay sau khi điền form; profile onboarding sống chung với các profile từ CV upload (upload sau không tự đổi active). Hạn chế đã biết: draft form không lưu khi user bỏ dở giữa chừng; upload CV sau không tự kế thừa dateOfBirth/GitHub từ profile onboarding.
 
+## ADR-016 — 2026-10-18 — accepted — Mở rộng đăng nhập Google thành Google, GitHub và email
+
+**Bối cảnh:** Người dùng yêu cầu trang đăng nhập theo mẫu có lựa chọn Google, GitHub và email, đồng thời cả ba cách phải đăng nhập thực sự. ADR-006 trước đây chỉ cho phép Google và loại email/password; yêu cầu mới thay đổi phạm vi đó.
+
+**Quyết định:** Giữ session D1 và OAuth state tự viết của ADR-006/008, mở rộng thành ba provider:
+- Google OAuth và GitHub OAuth dùng authorization-code flow, state HMAC chống CSRF, identity lưu ở `auth_identities`.
+- Email/password dùng PBKDF2-HMAC-SHA256 qua Web Crypto trên Workers; bắt buộc xác minh email và hỗ trợ đặt lại mật khẩu bằng token ngẫu nhiên, một lần dùng, chỉ lưu hash trong D1.
+- `user_emails` lưu email chuẩn hóa và trạng thái xác minh để provider chỉ liên kết với tài khoản có email đã xác minh. Các tài khoản Google hiện có được giữ nguyên; migration thêm identity Google và cho `google_sub` nhận NULL với provider mới.
+- Resend gửi email xác minh/đặt lại; config qua `RESEND_API_KEY` và `AUTH_EMAIL_FROM`. GitHub OAuth dùng `GITHUB_CLIENT_ID` và `GITHUB_CLIENT_SECRET`; Google giữ config hiện tại.
+- Trang `/login` hiển thị lựa chọn provider trước; form email mở trong cùng màn hình. Thiết kế theo layout tách đôi trong ảnh tham khảo, vẫn dùng palette đơn sắc của ADR-012.
+
+**Phương án đã loại:** Auth framework mới (không cần thiết với ba flow nhỏ, codebase đã có state/session); lưu mật khẩu dạng rõ hoặc chỉ hash nhanh; tự liên kết tài khoản theo email chưa xác minh.
+
+**Hệ quả:** ADR này supersedes phạm vi “Google-only” và quyết định loại email/password trong ADR-006, đồng thời mở rộng yêu cầu adapter riêng của ADR-008. Cần cấu hình GitHub OAuth callback `/api/auth/github/callback`, Resend API key và sender hợp lệ cho từng môi trường. Email chưa xác minh không thể đăng nhập; các tài khoản cũ tiếp tục truy cập bằng Google và chỉ có thể liên kết provider mới sau khi xác minh email.
+
+## ADR-017 — 2026-10-18 — accepted — Giữ nguyên khóa user khi mở rộng auth trên D1
+
+**Bối cảnh:** Khi áp dụng migration trên D1 local, `ALTER COLUMN ... DROP NOT NULL` bị từ chối (`sqlite_drop_constraint` chưa được engine cho phép). Rebuild `users` theo cách thông thường sẽ kích hoạt `ON DELETE CASCADE` trên `sessions` và `profiles`, có thể xóa dữ liệu người dùng. Cần thay đổi migration của ADR-016 trước khi triển khai.
+
+**Quyết định:** Giữ bảng `users` và các foreign key hiện tại. Đổi tên cột khóa lịch sử `google_sub` thành `primary_auth_key`, giữ ràng buộc `NOT NULL UNIQUE`, và chuẩn hóa giá trị thành `provider:subject` (ví dụ `google:<sub>`, `github:<id>`, `email:<normalized-email>`). `auth_identities` vẫn là nguồn chuẩn cho ánh xạ provider; `primary_auth_key` chỉ bảo đảm khóa duy nhất tương thích với schema cũ. Backfill Google identities trước khi chuẩn hóa khóa.
+
+**Phương án đã loại:** Sửa trực tiếp sqlite schema; rebuild bảng `users` (rủi ro cascade); dùng ID Google giả cho user khác provider.
+
+**Hệ quả:** ADR này supersedes riêng phương án `google_sub` nullable trong ADR-016. Không cần xóa/rebuild user, session, profile hoặc dữ liệu phụ thuộc; migration dùng `ALTER TABLE RENAME COLUMN` được D1 hỗ trợ. Cần tiếp tục ghi `primary_auth_key` khi tạo user mới và không dùng cột này để xác thực provider.
+
 
 ---
 

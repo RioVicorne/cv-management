@@ -10,7 +10,8 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
   try {
     config = requireGoogleConfig(env);
   } catch (err) {
-    return new Response((err as Error).message, { status: 500 });
+    console.error('[auth] Google OAuth is not configured:', err);
+    return redirect('/login?error=google_unconfigured');
   }
 
   const redirectTarget = sanitizeRedirect(url.searchParams.get('redirect'));

@@ -3,6 +3,7 @@ import { getEnv, isLocal } from '@/lib/env';
 import { exchangeCode } from '@/lib/auth/google';
 import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '@/lib/auth/index';
 import { verifyStateToken } from '@/lib/auth/state';
+import { resolveOAuthUser } from '@/lib/auth/identity';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
 
 export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
@@ -10,7 +11,8 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
 
   const oauthError = url.searchParams.get('error');
   if (oauthError) {
-    return redirect(`/?auth_error=${encodeURIComponent(oauthError)}`);
+    cookies.delete(STATE_COOKIE, { path: '/' });
+    return redirect(`/login?error=${encodeURIComponent(oauthError)}`);
   }
 
   const code = url.searchParams.get('code');
@@ -18,7 +20,8 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
   const stateFromCookie = cookies.get(STATE_COOKIE)?.value;
 
   if (!code || !stateFromQuery || !stateFromCookie || stateFromQuery !== stateFromCookie) {
-    return redirect('/?auth_error=state_mismatch');
+    cookies.delete(STATE_COOKIE, { path: '/' });
+    return redirect('/login?error=state_mismatch');
   }
 
   let config;
@@ -30,7 +33,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
 
   const verified = await verifyStateToken(config.authSecret, stateFromQuery);
   if (!verified) {
-    return redirect('/?auth_error=state_invalid');
+    return redirect('/login?error=state_invalid');
   }
 
   let profile;
@@ -43,27 +46,28 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
     });
   } catch (err) {
     console.error('[auth] token exchange failed:', err);
-    return redirect('/?auth_error=exchange_failed');
+    cookies.delete(STATE_COOKIE, { path: '/' });
+    return redirect('/login?error=exchange_failed');
   }
 
-  // upsert theo google_sub
-  const row = await env.DB.prepare(
-    `INSERT INTO users (id, google_sub, email, name, avatar_url)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(google_sub) DO UPDATE SET
-       email = excluded.email, name = excluded.name, avatar_url = excluded.avatar_url
-     RETURNING id, onboarded`
-  )
-    .bind(
-      crypto.randomUUID(),
-      profile.sub,
-      profile.email,
-      profile.name,
-      profile.picture
-    )
-    .first<{ id: string; onboarded: number }>();
-
-  if (!row) return redirect('/?auth_error=user_upsert_failed');
+  let row;
+  try {
+    row = await resolveOAuthUser(env.DB, {
+      provider: 'google',
+      subject: profile.sub,
+      email: profile.email,
+      name: profile.name,
+      avatarUrl: profile.picture,
+    });
+  } catch (err) {
+    console.error('[auth] Google identity resolution failed:', err);
+    cookies.delete(STATE_COOKIE, { path: '/' });
+    return redirect('/login?error=account_conflict');
+  }
+  if (!row) {
+    cookies.delete(STATE_COOKIE, { path: '/' });
+    return redirect('/login?error=account_conflict');
+  }
 
   const sessionId = await createSession(env.DB, row.id);
   cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));

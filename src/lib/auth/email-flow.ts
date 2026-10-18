@@ -1,0 +1,222 @@
+import { sendAuthEmail } from '@/lib/auth/email';
+import { hashPassword, verifyPassword } from '@/lib/auth/password';
+import { newAuthToken, hashAuthToken } from '@/lib/auth/tokens';
+import { allowAuthAttempt } from '@/lib/auth/rate-limit';
+import { sanitizeRedirect } from '@/lib/auth/index';
+import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
+
+export type EmailAction = 'register' | 'login' | 'forgot' | 'reset';
+
+export interface EmailActionResult {
+  status: number;
+  body: { message?: string; error?: string; redirect?: string };
+}
+
+type Payload = { email?: unknown; password?: unknown; redirect?: unknown; token?: unknown };
+
+function normalizedEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const email = value.trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  return email;
+}
+
+function passwordValue(value: unknown): string | null {
+  return typeof value === 'string' && value.length >= 12 && value.length <= 128 ? value : null;
+}
+
+function tokenValue(value: unknown): string | null {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value) ? value : null;
+}
+
+function configuredBaseUrl(env: CloudflareEnv): string {
+  if (!env.AUTH_BASE_URL) throw new Error('Thiếu AUTH_BASE_URL');
+  const url = new URL(env.AUTH_BASE_URL);
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('AUTH_BASE_URL phải là origin HTTPS hợp lệ (localhost có thể dùng HTTP)');
+  }
+  return url.origin;
+}
+
+function configuredEmailOrigin(env: CloudflareEnv): string {
+  const origin = configuredBaseUrl(env);
+  if (!env.RESEND_API_KEY || !env.AUTH_EMAIL_FROM) throw new Error('Thiếu cấu hình gửi email');
+  return origin;
+}
+
+async function sendTokenEmail(options: {
+  db: D1Database;
+  env: CloudflareEnv;
+  email: string;
+  userId: string;
+  purpose: 'verify_email' | 'reset_password';
+}): Promise<void> {
+  const baseUrl = configuredEmailOrigin(options.env);
+  const token = newAuthToken();
+  const tokenHash = await hashAuthToken(token);
+  await options.db
+    .prepare('DELETE FROM auth_tokens WHERE user_id = ? AND purpose = ?')
+    .bind(options.userId, options.purpose)
+    .run();
+  await options.db
+    .prepare("INSERT INTO auth_tokens (token_hash, user_id, purpose, expires_at) VALUES (?, ?, ?, datetime('now', '+30 minutes'))")
+    .bind(tokenHash, options.userId, options.purpose)
+    .run();
+
+  const url = options.purpose === 'verify_email'
+    ? `${baseUrl}/api/auth/email/verify?token=${token}`
+    : `${baseUrl}/login?mode=reset&token=${token}`;
+  try {
+    await sendAuthEmail({
+      env: options.env,
+      to: options.email,
+      subject: options.purpose === 'verify_email' ? 'Xác minh email RESUFORGE' : 'Đặt lại mật khẩu RESUFORGE',
+      title: options.purpose === 'verify_email' ? 'Xác minh email của bạn' : 'Đặt lại mật khẩu',
+      message: options.purpose === 'verify_email'
+        ? 'Xác minh địa chỉ email để hoàn tất tạo tài khoản RESUFORGE.'
+        : 'Bạn vừa yêu cầu đặt lại mật khẩu. Liên kết này có hiệu lực trong 30 phút.',
+      actionLabel: options.purpose === 'verify_email' ? 'Xác minh email' : 'Đặt lại mật khẩu',
+      actionUrl: url,
+    });
+  } catch (error) {
+    await options.db.prepare('DELETE FROM auth_tokens WHERE token_hash = ?').bind(tokenHash).run();
+    throw error;
+  }
+}
+
+export async function handleEmailAction(options: {
+  action: EmailAction;
+  payload: Payload;
+  request: Request;
+  env: CloudflareEnv;
+  cookies: AstroCookies;
+}): Promise<EmailActionResult> {
+  const { action, payload, request, env, cookies } = options;
+  if (action === 'register' || action === 'forgot') {
+    try {
+      configuredEmailOrigin(env);
+    } catch (error) {
+      console.error('[auth] Email delivery is not configured:', error);
+      return { status: 503, body: { error: 'Đăng nhập email chưa được cấu hình. Vui lòng dùng Google hoặc GitHub.' } };
+    }
+  }
+  const email = normalizedEmail(payload.email);
+  const limit = action === 'login' ? 10 : action === 'reset' ? 8 : 4;
+  if (!(await allowAuthAttempt(env.DB, action, request, limit))) {
+    return { status: 429, body: { error: 'Bạn thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.' } };
+  }
+
+  if (action === 'register') {
+    const password = passwordValue(payload.password);
+    if (!email || !password) {
+      return { status: 400, body: { error: 'Nhập email hợp lệ và mật khẩu từ 12 đến 128 ký tự.' } };
+    }
+    const existing = await env.DB.prepare(
+      `SELECT u.id, u.password_hash, e.verified_at
+       FROM users u LEFT JOIN user_emails e ON e.user_id = u.id
+       WHERE lower(u.email) = ? LIMIT 1`
+    ).bind(email).first<{ id: string; password_hash: string | null; verified_at: string | null }>();
+
+    if (existing) {
+      if (existing.password_hash && !existing.verified_at) {
+        await sendTokenEmail({ db: env.DB, env, email, userId: existing.id, purpose: 'verify_email' });
+        return { status: 202, body: { message: 'Nếu có thể xác minh tài khoản này, chúng tôi đã gửi email hướng dẫn.' } };
+      }
+      return { status: 409, body: { error: 'Email đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.' } };
+    }
+
+    const id = crypto.randomUUID();
+    const passwordHash = await hashPassword(password);
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO users (id, primary_auth_key, email, name, password_hash, onboarded) VALUES (?, ?, ?, NULL, ?, 0)')
+        .bind(id, `email:${email}`, email, passwordHash),
+      env.DB.prepare('INSERT INTO auth_identities (provider, subject, user_id) VALUES (\'email\', ?, ?)')
+        .bind(email, id),
+      env.DB.prepare('INSERT INTO user_emails (email, user_id) VALUES (?, ?)')
+        .bind(email, id),
+    ]);
+    await sendTokenEmail({ db: env.DB, env, email, userId: id, purpose: 'verify_email' });
+    return { status: 202, body: { message: 'Đã gửi email xác minh. Mở hộp thư và xác minh để hoàn tất đăng ký.' } };
+  }
+
+  if (action === 'login') {
+    const password = typeof payload.password === 'string' && payload.password.length <= 128 ? payload.password : '';
+    if (!email || !password) return { status: 400, body: { error: 'Email hoặc mật khẩu chưa đúng.' } };
+    const user = await env.DB.prepare(
+      `SELECT u.id, u.password_hash, u.onboarded, e.verified_at
+       FROM user_emails e JOIN users u ON u.id = e.user_id WHERE e.email = ? COLLATE NOCASE`
+    ).bind(email).first<{ id: string; password_hash: string | null; onboarded: number; verified_at: string | null }>();
+    const valid = await verifyPassword(password, user?.password_hash ?? null);
+    if (!user || !user.verified_at || !valid) return { status: 401, body: { error: 'Email hoặc mật khẩu chưa đúng, hoặc email chưa được xác minh.' } };
+
+    const sessionId = await createSession(env.DB, user.id);
+    cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
+    const target = sanitizeRedirect(typeof payload.redirect === 'string' ? payload.redirect : null);
+    return {
+      status: 200,
+      body: { redirect: user.onboarded ? target : `/onboarding?next=${encodeURIComponent(target)}` },
+    };
+  }
+
+  if (action === 'forgot') {
+    if (!email) return { status: 400, body: { error: 'Nhập địa chỉ email hợp lệ.' } };
+    const user = await env.DB.prepare(
+      `SELECT u.id FROM users u JOIN user_emails e ON e.user_id = u.id
+       WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NOT NULL LIMIT 1`
+    ).bind(email).first<{ id: string }>();
+    if (user) {
+      await sendTokenEmail({ db: env.DB, env, email, userId: user.id, purpose: 'reset_password' });
+    }
+    return { status: 202, body: { message: 'Nếu email thuộc tài khoản đã xác minh, hướng dẫn đặt lại mật khẩu sẽ được gửi đến hộp thư.' } };
+  }
+
+  const token = tokenValue(payload.token);
+  const password = passwordValue(payload.password);
+  if (!token || !password) return { status: 400, body: { error: 'Liên kết không hợp lệ hoặc mật khẩu chưa đạt 12 ký tự.' } };
+  const tokenHash = await hashAuthToken(token);
+  const row = await env.DB.prepare(
+    `SELECT user_id FROM auth_tokens WHERE token_hash = ? AND purpose = 'reset_password'
+     AND used_at IS NULL AND expires_at > datetime('now')`
+  ).bind(tokenHash).first<{ user_id: string }>();
+  if (!row) return { status: 400, body: { error: 'Liên kết đã hết hạn hoặc đã được sử dụng. Hãy yêu cầu liên kết mới.' } };
+
+  const passwordHash = await hashPassword(password);
+  const consumedAt = new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, 'Z');
+  const results = await env.DB.batch([
+    env.DB.prepare("UPDATE auth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now')")
+      .bind(consumedAt, tokenHash),
+    env.DB.prepare(
+      `UPDATE users SET password_hash = ? WHERE id = ? AND EXISTS (
+        SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?
+      )`
+    ).bind(passwordHash, row.user_id, tokenHash, consumedAt),
+    env.DB.prepare(
+      `DELETE FROM sessions WHERE user_id = ? AND EXISTS (
+        SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?
+      )`
+    ).bind(row.user_id, tokenHash, consumedAt),
+  ]);
+  if (!results[0]?.meta.changes) return { status: 400, body: { error: 'Liên kết đã được sử dụng. Hãy yêu cầu liên kết mới.' } };
+  return { status: 200, body: { message: 'Đã đặt lại mật khẩu. Bạn có thể đăng nhập.' } };
+}
+
+export async function verifyEmailToken(db: D1Database, token: string): Promise<string | null> {
+  const tokenHash = await hashAuthToken(token);
+  const row = await db.prepare(
+    `SELECT user_id FROM auth_tokens WHERE token_hash = ? AND purpose = 'verify_email'
+     AND used_at IS NULL AND expires_at > datetime('now')`
+  ).bind(tokenHash).first<{ user_id: string }>();
+  if (!row) return null;
+
+  const consumedAt = new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, 'Z');
+  const results = await db.batch([
+    db.prepare("UPDATE auth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now')")
+      .bind(consumedAt, tokenHash),
+    db.prepare(
+      `UPDATE user_emails SET verified_at = COALESCE(verified_at, ?)
+       WHERE user_id = ? AND EXISTS (SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?)`
+    ).bind(consumedAt, row.user_id, tokenHash, consumedAt),
+  ]);
+  return results[0]?.meta.changes ? row.user_id : null;
+}

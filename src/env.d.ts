@@ -9,9 +9,14 @@ interface CloudflareEnv {
   ASSETS: Fetcher;
   ENVIRONMENT: string;
 
-  // 6.5 Google Auth (ADR-006)
+  // Auth providers (ADR-016)
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  RESEND_API_KEY?: string;
+  AUTH_EMAIL_FROM?: string;
+  AUTH_BASE_URL?: string;
   AUTH_SECRET?: string;
 
   // ADR-007 — LLM tier bulk (free tier rotation, điền ít nhất 1)

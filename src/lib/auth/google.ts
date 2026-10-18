@@ -6,6 +6,7 @@
 export interface GoogleProfile {
   sub: string;
   email: string;
+  emailVerified: boolean;
   name: string | null;
   picture: string | null;
 }
@@ -61,12 +62,21 @@ export async function exchangeCode(options: {
   const token = (await res.json()) as { id_token?: string };
   if (!token.id_token) throw new Error('Google trả về response không có id_token');
   const payload = decodeJwtPayload(token.id_token);
-  if (typeof payload.sub !== 'string' || typeof payload.email !== 'string') {
-    throw new Error('id_token thiếu sub/email — kiểm tra scope openid email profile');
+  const issuer = payload.iss;
+  if (
+    typeof payload.sub !== 'string' ||
+    typeof payload.email !== 'string' ||
+    payload.aud !== options.clientId ||
+    (issuer !== 'accounts.google.com' && issuer !== 'https://accounts.google.com') ||
+    typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now() ||
+    payload.email_verified !== true
+  ) {
+    throw new Error('Google id_token không hợp lệ hoặc email chưa được xác minh');
   }
   return {
     sub: payload.sub,
     email: payload.email,
+    emailVerified: true,
     name: typeof payload.name === 'string' ? payload.name : null,
     picture: typeof payload.picture === 'string' ? payload.picture : null,
   };

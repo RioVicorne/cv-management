@@ -19,7 +19,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname;
   const isPrivate = PRIVATE_PREFIXES.some((p) => path.startsWith(p));
   if (isPrivate && !user) {
-    return context.redirect(`/api/auth/login?redirect=${encodeURIComponent(path)}`);
+    return context.redirect(`/login?redirect=${encodeURIComponent(path)}`);
   }
 
   // Chưa onboarding (ADR-015) → ép qua form. Đã onboarding thì VÀO LẠI /onboarding

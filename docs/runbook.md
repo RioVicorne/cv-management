@@ -9,11 +9,12 @@
 1. [Tạo tài nguyên Cloudflare](#1-tạo-tài-nguyên-cloudflare)
 2. [Apply D1 migrations](#2-apply-d1-migrations)
 3. [Set secrets per environment](#3-set-secrets-per-environment)
-4. [Google OAuth client](#4-google-oauth-client)
-5. [Freelancer.com API](#5-freelancercom-api)
-6. [LLM keys](#6-llm-keys)
-7. [Deploy](#7-deploy)
-8. [Pipeline phát hành (CI/CD)](#8-pipeline-phát-hành-cicd)
+4. [OAuth providers](#4-oauth-providers)
+5. [Email xác minh và đặt lại mật khẩu](#5-email-xác-minh-và-đặt-lại-mật-khẩu)
+6. [Freelancer.com API](#6-freelancercom-api)
+7. [LLM keys](#7-llm-keys)
+8. [Deploy](#8-deploy)
+9. [Pipeline phát hành (CI/CD)](#9-pipeline-phát-hành-cicd)
 
 ---
 
@@ -66,19 +67,23 @@ Môi trường deploy: set bằng `wrangler secret put`. Danh sách đầy đủ
 | Secret | Dùng để | Bắt buộc |
 |---|---|---|
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth login (mục 4) | Có |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth login (mục 4) | Cần để bật GitHub |
+| `RESEND_API_KEY` | Email xác minh / đặt lại mật khẩu (mục 5) | Cần để bật email/password |
 | `AUTH_SECRET` | Ký/mã hóa OAuth state + session — chuỗi ngẫu nhiên ≥ 32 ký tự | Có |
 | `GEMINI_API_KEY` | LLM bulk — primary (Gemini AI Studio) | Ít nhất 1 key bulk |
 | `GROQ_API_KEY` | LLM bulk — fallback (console.groq.com) | Ít nhất 1 key bulk |
 | `MISTRAL_API_KEY` | LLM bulk — fallback tuỳ chọn | Tuỳ chọn |
 | `CEREBRAS_API_KEY` | LLM bulk — fallback tuỳ chọn | Tuỳ chọn |
-| `PREMIUM_LLM_BASE_URL` / `PREMIUM_LLM_API_KEY` / `PREMIUM_LLM_MODEL` | LLM premium viết CV (mục 6); thiếu → fallback về bulk | Tuỳ chọn |
-| `FREELANCER_CLIENT_ID` / `FREELANCER_CLIENT_SECRET` | Freelancer.com API (mục 5) | Cần cho nguồn freelancer |
+| `PREMIUM_LLM_BASE_URL` / `PREMIUM_LLM_API_KEY` / `PREMIUM_LLM_MODEL` | LLM premium viết CV (mục 7); thiếu → fallback về bulk | Tuỳ chọn |
+| `FREELANCER_CLIENT_ID` / `FREELANCER_CLIENT_SECRET` | Freelancer.com API (mục 6) | Cần cho nguồn freelancer |
 | `INGEST_TOKEN` | Bảo vệ endpoint `POST /api/jobs/sync` | Có |
+
+`AUTH_EMAIL_FROM` và `AUTH_BASE_URL` không phải secret; cấu hình trong `vars` của từng environment trong `wrangler.jsonc`. Dùng đúng origin public đang chạy app.
 
 ### App chính (`wrangler.jsonc`)
 
 ```bash
-for SECRET in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET AUTH_SECRET GEMINI_API_KEY GROQ_API_KEY FREELANCER_CLIENT_ID FREELANCER_CLIENT_SECRET INGEST_TOKEN; do
+for SECRET in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET RESEND_API_KEY AUTH_SECRET GEMINI_API_KEY GROQ_API_KEY FREELANCER_CLIENT_ID FREELANCER_CLIENT_SECRET INGEST_TOKEN; do
   npx wrangler secret put "$SECRET" --env staging
   npx wrangler secret put "$SECRET" --env production
 done
@@ -98,7 +103,7 @@ npx wrangler secret put INGEST_TOKEN --config wrangler.ingest.jsonc --env produc
 
 Khuyến nghị bảo mật: `AUTH_SECRET` và `INGEST_TOKEN` nên **khác nhau** giữa staging và production.
 
-## 4. Google OAuth client
+## 4. OAuth providers
 
 1. Vào [console.cloud.google.com](https://console.cloud.google.com) → tạo/chọn project.
 2. **APIs & Services → OAuth consent screen**: cấu hình (External), thêm email test user nếu app ở chế độ Testing.
@@ -113,13 +118,33 @@ https://cv-match-production.<your-subdomain>.workers.dev/api/auth/callback   # p
 
 5. Copy **Client ID** / **Client secret** → secrets `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (mục 3) và `.dev.vars` cho local.
 
-## 5. Freelancer.com API
+### GitHub OAuth App
+
+1. Tạo OAuth App tại GitHub Developer Settings → OAuth Apps.
+2. Đặt callback URL theo từng môi trường:
+
+```text
+http://localhost:4321/api/auth/github/callback
+https://<staging-domain>/api/auth/github/callback
+https://<production-domain>/api/auth/github/callback
+```
+
+3. Lưu Client ID và Client secret vào `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` cho local, staging và production. App chỉ xin quyền đọc hồ sơ và email; tài khoản phải có email chính đã xác minh.
+
+## 5. Email xác minh và đặt lại mật khẩu
+
+1. Tạo API key tại [Resend](https://resend.com/api-keys) và thêm domain gửi đã xác minh.
+2. Lưu key thành secret `RESEND_API_KEY` per environment.
+3. Đặt `AUTH_EMAIL_FROM` (ví dụ `RESUFORGE <no-reply@yourdomain.com>`) và `AUTH_BASE_URL` trong `.dev.vars` local hoặc `vars` đúng environment trong `wrangler.jsonc`. `AUTH_BASE_URL` phải là origin HTTPS chính xác; local dùng `http://localhost:4321`.
+4. Link xác minh có hạn 30 phút, chỉ dùng một lần. Email chưa xác minh không thể đăng nhập. Sau khi reset mật khẩu, các session cũ bị thu hồi.
+
+## 6. Freelancer.com API
 
 1. Đăng ký app tại [developers.freelancer.com](https://developers.freelancer.com) (miễn phí) — tạo OAuth 2.0 application.
 2. Lấy client id / client secret → secrets `FREELANCER_CLIENT_ID` / `FREELANCER_CLIENT_SECRET` (mục 3).
 3. Các nguồn còn lại không cần key: RemoteOK + Remotive là API public; vLance là crawler best-effort (tôn trọng robots.txt); import JSON/CSV thủ công trong app.
 
-## 6. LLM keys
+## 7. LLM keys
 
 Tier **bulk** (extract profile, matching, roadmap) — free tier rotation, điền ít nhất 1:
 
@@ -137,7 +162,7 @@ PREMIUM_LLM_MODEL    = <tên model, ví dụ model GLM hiện hành>
 
 Thiếu bộ `PREMIUM_LLM_*` → adapter tự fallback về tier bulk (ADR-007).
 
-## 7. Deploy
+## 8. Deploy
 
 ### 7.1 App chính
 
@@ -171,7 +196,7 @@ curl -X POST https://<staging-host>/api/jobs/sync \
 
 Xem log tại Dashboard → Workers → chọn worker → Logs (hoặc `npx wrangler tail`).
 
-## 8. Pipeline phát hành (CI/CD)
+## 9. Pipeline phát hành (CI/CD)
 
 Luồng chuẩn:
 

@@ -99,13 +99,16 @@ AC:
 - [ ] MVP: nút In/Lưu PDF dùng print dialog của trình duyệt (layout không vỡ khi in).
 - [ ] Tiếng Việt hiển thị đúng dấu; không bị cắt trang.
 
-## US-12 — Đăng nhập Google (FDD 6.5)
-**Là** người dùng, **tôi muốn** đăng nhập bằng tài khoản Google, **để** không cần tạo mật khẩu mới và dữ liệu được bảo toàn giữa các phiên.
+## US-12 — Đăng nhập Google, GitHub hoặc email (FDD 6.5, ADR-016/017)
+**Là** người dùng, **tôi muốn** chọn Google, GitHub hoặc email/password để đăng nhập, **để** truy cập hồ sơ và giữ dữ liệu giữa các phiên.
 
 AC:
-- [ ] `/api/auth/login` → Google consent → `/api/auth/callback` verify state (chống CSRF), upsert `users`, tạo session trong D1, set cookie httpOnly.
+- [ ] `/login` hiển thị lựa chọn Google, GitHub và Email; callback OAuth kiểm tra state, lưu identity, tạo session D1 và cookie httpOnly.
+- [ ] Email/password được hash bằng PBKDF2-HMAC-SHA256; tài khoản phải xác minh email trước đăng nhập.
+- [ ] Email xác minh và đặt lại mật khẩu dùng token một lần, hết hạn, chỉ lưu hash; email gửi qua Resend.
+- [ ] Provider chỉ tự liên kết với user có cùng email đã xác minh; không cho đăng nhập email chưa xác minh.
 - [ ] Route private (dashboard, upload, tailor) redirect về login nếu chưa đăng nhập; logout xóa session.
-- [ ] Redirect URI cấu hình riêng cho staging và production.
+- [ ] Google và GitHub redirect URI cấu hình riêng cho staging và production.
 
 ## US-13 — Deploy CI/CD (FDD 6.4)
 **Là** maintainer, **tôi muốn** CI/CD tự build + test trên PR, deploy staging khi merge main và production khi được duyệt tay, **để** phát hành an toàn.

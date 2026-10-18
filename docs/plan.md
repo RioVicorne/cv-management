@@ -3,7 +3,7 @@
 > Trạng thái: **ĐÃ DUYỆT** (2026-10-17). Mọi thay đổi quyết định sau khi duyệt phải được ghi vào `docs/decisions.md` (ADR).
 
 ## Mục tiêu sản phẩm
-User đăng nhập bằng Google → upload CV → hệ thống thu thập job từ các nền tảng freelance (nguồn public) → LLM đối chiếu CV với từng vị trí → gợi ý kỹ năng còn thiếu + lộ trình học → xuất CV đã tối ưu theo vị trí chọn.
+User đăng nhập bằng Google, GitHub hoặc email → upload CV → hệ thống thu thập job từ các nền tảng freelance (nguồn public) → LLM đối chiếu CV với từng vị trí → gợi ý kỹ năng còn thiếu + lộ trình học → xuất CV đã tối ưu theo vị trí chọn.
 
 ## Quy tắc làm việc với git
 - **Bước 0 (việc đầu tiên khi được duyệt)**: `git init` + `.gitignore` + commit đầu tiên chứa docs nền tảng.
@@ -15,7 +15,7 @@ User đăng nhập bằng Google → upload CV → hệ thống thu thập job t
 3. **Stack**: Astro 5 SSR (`@astrojs/cloudflare`) chạy trên **Cloudflare Workers**; **D1** = database; **R2** = lưu file CV gốc + file xuất ra; Tailwind + React islands cho phần tương tác.
 4. **IaC**: `wrangler.jsonc` (app chính) + `wrangler.ingest.jsonc` (cron worker), **mỗi file đều có 2 env: staging + production** (tên worker, D1 database, R2 bucket, cron, secrets riêng).
 5. **Output**: CV tailored theo vị trí, xuất PDF — MVP dùng client-side print (template in chuẩn, font tiếng Việt); nâng cấp Cloudflare Browser Rendering (server-side PDF) khi có Workers Paid.
-6. **Auth: đăng nhập bằng Google (Google OAuth 2.0)** — *(thay quyết định ban đầu "anonymous session cookie", ghi ADR riêng)*: dùng thư viện `arctic` (nhẹ, chạy tốt trên Workers) + bảng `sessions` trong D1 + cookie httpOnly; redirect URI cấu hình riêng cho staging/production.
+6. **Auth: Google, GitHub và email/password** — theo ADR-016; OAuth state tự ký bằng HMAC, mật khẩu PBKDF2, email phải xác minh; session D1 + cookie httpOnly.
 
 ## Bước 0 — Git + Tài liệu nền tảng (viết trước, commit ngay)
 1. `git init`, tạo `.gitignore`.
@@ -52,7 +52,7 @@ CV-Match
     ├── 6.2 D1 migrations + R2 bindings
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
-    └── 6.5 Google Auth & session management
+    └── 6.5 Google/GitHub/email auth & session management
 ```
 
 3. `docs/user-stories.md` — user stories + acceptance criteria suy ra từ từng nút lá của FDD.
@@ -68,10 +68,10 @@ CV-Match
 - `wrangler.jsonc`: default + `env.staging` + `env.production` — mỗi env có `name`, `d1_databases` (binding `DB`, database id riêng), `r2_buckets` (binding `STORAGE`), `vars`, `compatibility_date`.
 - `wrangler.ingest.jsonc`: worker nhỏ chạy Cron Trigger (sync job định kỳ, ví dụ mỗi 6h), cùng bindings D1/R2, 2 env tương ứng.
 - `migrations/` — D1 SQL: `users`, `sessions`, `profiles`, `jobs` (UNIQUE `source+external_id`), `matches`, `roadmaps`, `tailored_cvs` — các bảng dữ liệu user đều khóa bởi `user_id`.
-- Secrets per env (`wrangler secret put`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `FREELANCER_CLIENT_ID`, `FREELANCER_CLIENT_SECRET`, `INGEST_TOKEN`. Redirect URI Google OAuth khai báo theo domain staging/production.
+- Secrets per env (`wrangler secret put`): Google/GitHub OAuth credentials, `AUTH_SECRET`, Resend API key, LLM keys, Freelancer.com credentials và `INGEST_TOKEN`. `AUTH_BASE_URL` + `AUTH_EMAIL_FROM` cấu hình theo domain từng môi trường.
 
-## Bước 2 — Google Auth (6.5)
-Flow OAuth 2.0 bằng `arctic`: `/api/auth/login` → Google consent → `/api/auth/callback` (verify state, upsert `users`, tạo session trong D1, set cookie httpOnly) + middleware bảo vệ các route private (dashboard, upload, tailor) + logout. Trang login + hiển thị avatar/tên ở header.
+## Bước 2 — Auth đa provider (6.5, ADR-016)
+Trang `/login` chọn Google, GitHub hoặc email. OAuth callback kiểm tra state, identity/email đã xác minh được lưu ở D1; email/password dùng PBKDF2, email xác minh và đặt lại mật khẩu qua Resend. Session cookie httpOnly dùng chung; middleware bảo vệ route private.
 
 ## Bước 3 — F1 CV Ingestion
 API `POST /api/cv` (upload → R2 → parse → LLM extract structured profile: skills, kinh nghiệm, học vấn, dự án → D1, khóa `user_id`) + trang upload wizard + quản lý profile.
@@ -96,7 +96,7 @@ Từ match: LLM sinh lộ trình học cho kỹ năng thiếu (bước, tài ngu
 - vLance có thể chặn crawler → fallback là manual import; crawl giới hạn tần suất, tuân thủ robots.txt.
 - Chi phí LLM: prefilter SQL trước khi gọi LLM, cache kết quả match, giới hạn số job mỗi lần chạy.
 - D1 giới hạn ~1MB/row: mô tả job lưu rút gọn, full text đẩy R2 khi quá dài.
-- Cần tạo Google OAuth client (Web application) với redirect URI của staging + production trước khi test auth.
+- Cần tạo Google OAuth client, GitHub OAuth App và cấu hình Resend sender/base URL cho staging + production trước khi thử đầy đủ các luồng auth.
 - Freelancer.com API cần đăng ký app OAuth2 miễn phí trước khi adapter chạy thật.
 - PDF server-side cần Workers Paid — MVP không phụ thuộc.
 
