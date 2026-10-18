@@ -1,15 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import {
   ArrowLeftIcon,
-  ArrowRightIcon,
   BriefcaseBusinessIcon,
   CheckIcon,
   LockKeyholeIcon,
-  MailIcon,
   ShieldCheckIcon,
 } from 'lucide-react';
 
-type Mode = 'choose' | 'login' | 'register' | 'forgot' | 'reset';
+type Mode = 'login' | 'register' | 'forgot' | 'reset';
 
 interface Props {
   redirectTo: string;
@@ -19,7 +17,7 @@ interface Props {
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  state_mismatch: 'Phiên đăng nhập hết hạn. Hãy chọn nhà cung cấp và thử lại.',
+  state_mismatch: 'Phiên đăng nhập hết hạn. Hãy thử lại.',
   state_invalid: 'Không thể xác thực phiên đăng nhập. Hãy thử lại.',
   exchange_failed: 'Google không thể hoàn tất đăng nhập. Hãy thử lại.',
   account_conflict: 'Email này đã gắn với một tài khoản. Hãy đăng nhập bằng phương thức ban đầu để xác minh và liên kết.',
@@ -31,9 +29,9 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export default function AuthScreen({ redirectTo, initialMode, token, authError }: Props) {
-  const validMode = (['choose', 'login', 'register', 'forgot', 'reset'] as string[]).includes(initialMode)
+  const validMode = (['login', 'register', 'forgot', 'reset'] as string[]).includes(initialMode)
     ? initialMode as Mode
-    : 'choose';
+    : 'login';
   const [mode, setMode] = useState<Mode>(validMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -118,48 +116,18 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
         <div className="flex min-h-[500px] flex-col justify-center p-5 sm:p-9 lg:px-12 lg:py-12">
           <div className="mx-auto w-full max-w-sm">
-            {mode === 'choose' ? (
-              <>
-                <p className="font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">Tài khoản RESUFORGE</p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[28px]">Đăng nhập hoặc tạo tài khoản</h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">Chọn cách bạn muốn tiếp tục.</p>
-
-                <div className="mt-7 grid gap-3">
-                  <a href={`/api/auth/login${oauthQuery}`} className="flex h-12 items-center gap-3 rounded-lg border border-border px-4 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                    <span className="grid size-6 place-items-center rounded-full border border-border font-bold">G</span>
-                    Tiếp tục với Google
-                    <ArrowRightIcon className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
-                  </a>
-                  <a href={`/api/auth/github/login${oauthQuery}`} className="flex h-12 items-center gap-3 rounded-lg border border-border px-4 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                    <span aria-hidden="true" className="grid size-6 place-items-center rounded-full border border-border font-mono text-[10px] font-bold">GH</span>
-                    Tiếp tục với GitHub
-                    <ArrowRightIcon className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
-                  </a>
-                  <button type="button" onClick={() => switchMode('login')} className="flex h-12 items-center gap-3 rounded-lg border border-border px-4 text-left text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                    <MailIcon className="size-5" aria-hidden="true" />
-                    Tiếp tục với email
-                    <ArrowRightIcon className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
-                  </button>
-                </div>
-                <p className="mt-6 text-center text-xs leading-5 text-muted-foreground">
-                  Tạo tài khoản email mới?{' '}
-                  <button type="button" onClick={() => switchMode('register')} className="font-semibold text-foreground underline underline-offset-4">Đăng ký</button>
-                </p>
-              </>
-            ) : (
-              <>
-                <button type="button" onClick={() => switchMode('choose')} className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground">
-                  <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-                  Các cách đăng nhập
-                </button>
-                <p className="font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">XÁC THỰC TÀI KHOẢN</p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[28px]">{formTitle}</h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  {mode === 'login' && 'Đăng nhập để tiếp tục đến hồ sơ và dashboard của bạn.'}
-                  {mode === 'register' && 'Tạo tài khoản email. Bạn cần xác minh email trước khi đăng nhập.'}
-                  {mode === 'forgot' && 'Nhập email đã đăng ký. Nếu tài khoản hợp lệ, chúng tôi sẽ gửi liên kết khôi phục.'}
-                  {mode === 'reset' && 'Chọn mật khẩu mới có ít nhất 12 ký tự.'}
-                </p>
+            {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+              Quay lại đăng nhập
+            </button>}
+            <p className="font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">XÁC THỰC TÀI KHOẢN</p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[28px]">{formTitle}</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              {mode === 'login' && 'Đăng nhập để tiếp tục đến hồ sơ và dashboard của bạn.'}
+              {mode === 'register' && 'Tạo tài khoản email. Bạn cần xác minh email trước khi đăng nhập.'}
+              {mode === 'forgot' && 'Nhập email đã đăng ký. Nếu tài khoản hợp lệ, chúng tôi sẽ gửi liên kết khôi phục.'}
+              {mode === 'reset' && 'Chọn mật khẩu mới có ít nhất 12 ký tự.'}
+            </p>
 
                 <form onSubmit={submit} className="mt-6 space-y-4">
                   {mode !== 'reset' && (
@@ -206,19 +174,33 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                   </button>
                 </form>
 
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
-                  {mode === 'login' && <>
-                    <button type="button" onClick={() => switchMode('forgot')} className="hover:text-foreground">Quên mật khẩu?</button>
-                    <button type="button" onClick={() => switchMode('register')} className="font-semibold text-foreground hover:underline">Tạo tài khoản mới</button>
-                  </>}
-                  {mode === 'register' && <button type="button" onClick={() => switchMode('login')} className="font-semibold text-foreground hover:underline">Đã có tài khoản? Đăng nhập</button>}
-                  {mode === 'forgot' && <button type="button" onClick={() => switchMode('login')} className="font-semibold text-foreground hover:underline">Quay lại đăng nhập</button>}
-                  {mode === 'reset' && <button type="button" onClick={() => switchMode('login')} className="font-semibold text-foreground hover:underline">Quay lại đăng nhập</button>}
-                </div>
-              </>
-            )}
+            {mode === 'login' && <>
+              <div className="mt-5 flex items-center gap-3 text-[11px] text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                <span>Hoặc tiếp tục với</span>
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              <div role="group" aria-label="Đăng nhập với nhà cung cấp khác" className="mt-3 flex justify-center gap-3">
+                <a href={`/api/auth/login${oauthQuery}`} aria-label="Tiếp tục với Google" title="Tiếp tục với Google" className="grid size-11 place-items-center rounded-lg border border-border bg-background transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <svg aria-hidden="true" viewBox="0 0 48 48" className="size-[19px]">
+                    <path fill="#4285F4" d="M48 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h13.48c-.6 2.96-2.3 5.47-4.84 7.17v5.95h7.85C45.08 37.92 48 31.7 48 24.55z" />
+                    <path fill="#34A853" d="M24 49c6.48 0 11.92-2.15 15.9-5.81l-7.85-5.95c-2.18 1.46-4.96 2.33-8.05 2.33-6.2 0-11.45-4.18-13.32-9.8H2.58v6.13C6.54 43.95 14.68 49 24 49z" />
+                    <path fill="#FBBC05" d="M10.68 29.77A14.76 14.76 0 0 1 9.9 24c0-2 .35-3.93.78-5.77V12.1H2.58A24.93 24.93 0 0 0 0 24c0 3.9.93 7.59 2.58 10.9l8.1-6.13z" />
+                    <path fill="#EA4335" d="M24 9.43c3.53 0 6.7 1.22 9.2 3.6l6.9-6.9C35.9 2.28 30.46 0 24 0 14.68 0 6.54 5.05 2.58 12.1l8.1 6.13c1.87-5.62 7.12-9.8 13.32-9.8z" />
+                  </svg>
+                </a>
+                <a href={`/api/auth/github/login${oauthQuery}`} aria-label="Tiếp tục với GitHub" title="Tiếp tục với GitHub" className="grid size-11 place-items-center rounded-lg border border-border bg-background transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[21px] fill-current">
+                    <path d="M12 .297a12 12 0 0 0-3.797 23.383c.6.11.82-.26.82-.577v-2.234c-3.338.726-4.043-1.416-4.043-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.084 1.84 1.237 1.84 1.237 1.07 1.835 2.807 1.305 3.492.998.108-.776.42-1.305.763-1.605-2.665-.304-5.467-1.334-5.467-5.93 0-1.31.468-2.38 1.235-3.22-.135-.303-.54-1.524.117-3.176 0 0 1.005-.322 3.3 1.23.957-.266 1.983-.398 3.003-.403 1.02.005 2.046.137 3.006.403 2.292-1.552 3.295-1.23 3.295-1.23.659 1.652.254 2.873.12 3.176.77.84 1.233 1.91 1.233 3.22 0 4.61-2.807 5.624-5.48 5.92.431.372.815 1.102.815 2.222v3.293c0 .319.216.69.825.573A12.001 12.001 0 0 0 12 .297" />
+                  </svg>
+                </a>
+              </div>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                <button type="button" onClick={() => switchMode('forgot')} className="hover:text-foreground">Quên mật khẩu?</button>
+                <button type="button" onClick={() => switchMode('register')} className="font-semibold text-foreground hover:underline">Tạo tài khoản mới</button>
+              </div>
+            </>}
 
-            {mode === 'choose' && error && <p role="alert" className="mt-5 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs leading-5 text-destructive">{error}</p>}
             <div className="mt-8 flex items-start gap-2 border-t border-border pt-4 text-[11px] leading-5 text-muted-foreground">
               <BriefcaseBusinessIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span>Đăng nhập để lưu hồ sơ, theo dõi việc phù hợp và quản lý lộ trình kỹ năng.</span>

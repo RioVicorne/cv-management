@@ -421,3 +421,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** Sửa inline trực tiếp trên view (phải nhân bản toàn bộ form của wizard); lưu thông tin cá nhân vào bảng `users` (ADR-015 đã loại từ trước — matching đọc `structured_json`); link empty-state sang `/onboarding` (trùng lặp với wizard nhúng tại trang).
 
 **Hệ quả:** User chỉnh được mọi thứ họ từng điền mà matching/tailoring dùng ngay (cùng row active profile). `raw_text` không còn lệch `structured_json` sau khi sửa. Profile paste-text/LLM giữ nguyên tên file khi bị sửa nội dung.
+
+## ADR-030 — 2026-10-18 — accepted — Mở form đăng nhập làm màn hình mặc định
+
+**Bối cảnh:** Người dùng muốn vào thẳng form email/password và đặt lựa chọn Google, GitHub bên dưới form dưới dạng nút icon có nhận diện thương hiệu. Màn hình chọn provider trước trong ADR-016 thêm một bước không cần thiết.
+
+**Quyết định:** `/login` mặc định hiển thị form email/password; Google và GitHub là nút icon bên dưới form. Các luồng OAuth, xác minh email, đăng ký và khôi phục mật khẩu giữ nguyên.
+
+**Phương án đã loại:** Bắt đầu bằng màn hình chọn provider rồi mới mở form email.
+
+**Hệ quả:** Đăng nhập email dùng ngay khi mở trang; người dùng vẫn có thể chuyển qua Google/GitHub bằng icon. Quyết định này supersedes phần thứ tự hiển thị provider của ADR-016.

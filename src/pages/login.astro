@@ -5,7 +5,7 @@ import { sanitizeRedirect } from '@/lib/auth/index';
 
 const next = sanitizeRedirect(Astro.url.searchParams.get('redirect'));
 if (Astro.locals.user) return Astro.redirect(next);
-const mode = Astro.url.searchParams.get('mode') ?? 'choose';
+const mode = Astro.url.searchParams.get('mode') ?? 'login';
 const token = Astro.url.searchParams.get('token') ?? '';
 const error = Astro.url.searchParams.get('error') ?? '';
 ---
