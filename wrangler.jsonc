@@ -42,7 +42,7 @@
         {
           "binding": "DB",
           "database_name": "cvmatch-staging",
-          "database_id": "TODO_REPLACE_AFTER_wrangler_d1_create"
+          "database_id": "55cbebd1-c836-4573-a03c-56a320aadb5c"
         }
       ],
       "r2_buckets": [
