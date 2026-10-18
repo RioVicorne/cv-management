@@ -67,8 +67,9 @@ export default function RefreshJobsButton({ lastSyncAt }: RefreshJobsButtonProps
           type="button"
           onClick={handleClick}
           disabled={reloading}
+          variant="outline"
           size="sm"
-          className="gap-1.5 rounded-xl border-black/15 bg-white font-mono text-[10px] uppercase tracking-wider shadow-sm hover:bg-neutral-100 dark:border-white/15 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+          className="gap-1.5 rounded-xl border-black/15 bg-white font-mono text-[10px] uppercase tracking-wider text-neutral-900 shadow-sm hover:bg-neutral-100 disabled:opacity-100 dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <RefreshCwIcon className={`size-3.5${reloading ? ' animate-spin' : ''}`} />
           {reloading ? 'Đang tải…' : 'Làm mới'}
