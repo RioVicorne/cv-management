@@ -1,0 +1,44 @@
+# Bản mẫu .dev.vars — copy thành .dev.vars cho local dev (KHÔNG commit .dev.vars)
+# Xem ADR-007 cho chiến lược LLM.
+
+# Google OAuth (6.5) — tạo OAuth client tại https://console.cloud.google.com
+# Authorized redirect URI local: http://localhost:4321/api/auth/callback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# GitHub OAuth App callback local: http://localhost:4321/api/auth/github/callback
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+# chuỗi ngẫu nhiên >= 32 ký tự để ký/mã hóa state + session
+AUTH_SECRET=
+# Resend gửi email xác minh và đặt lại mật khẩu; sender phải thuộc domain đã xác minh.
+RESEND_API_KEY=
+AUTH_EMAIL_FROM=RESUFORGE <no-reply@example.com>
+AUTH_BASE_URL=http://localhost:4321
+
+# LLM tier bulk — free tier rotation (ADR-007). Điền ít nhất 1.
+# Gemini (AI Studio): https://aistudio.google.com/apikey
+GEMINI_API_KEY=
+# Groq: https://console.groq.com/keys
+GROQ_API_KEY=
+# Tuỳ chọn:
+MISTRAL_API_KEY=
+CEREBRAS_API_KEY=
+
+# Provider tuỳ chỉnh cho tier bulk (ADR-010) — bất kỳ endpoint OpenAI-compatible nào
+# (proxy riêng, OpenRouter, Ollama...). Điền đủ 3 biến để bật;
+# được ưu tiên trước các free provider ở trên, lỗi thì rotate xuống free tier như cũ.
+BULK_LLM_BASE_URL=
+BULK_LLM_API_KEY=
+BULK_LLM_MODEL=
+
+# LLM tier premium — provider trả phí cho tác vụ viết CV (tuỳ chọn).
+# Mặc định GLM OpenAI-compatible: https://api.z.ai/api/paas/v4
+PREMIUM_LLM_BASE_URL=
+PREMIUM_LLM_API_KEY=
+PREMIUM_LLM_MODEL=
+
+# Nguồn job (F2)
+FREELANCER_CLIENT_ID=
+FREELANCER_CLIENT_SECRET=
+# Token bảo vệ endpoint POST /api/jobs/sync
+INGEST_TOKEN=

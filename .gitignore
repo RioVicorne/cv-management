@@ -9,10 +9,13 @@ dist/
 .wrangler/
 .dev.vars
 .dev.vars.*
+# bản mẫu chỉ chứa tên biến (placeholder rỗng) — track để người mới biết cần secrets gì
+!.dev.vars.example
 
 # env
 .env
 .env.*
+!.env.example
 
 # editor / os
 .DS_Store
