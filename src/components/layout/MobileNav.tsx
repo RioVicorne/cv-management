@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ThemeToggle from '@/components/layout/ThemeToggle';
+import { displayName } from '@/lib/utils';
 
 export interface NavUser {
   name?: string | null;
@@ -28,7 +29,8 @@ interface MobileNavProps {
 }
 
 export default function MobileNav({ user }: MobileNavProps) {
-  const initials = (user?.name || user?.email || 'U')
+  const name = user ? displayName(user.name, user.email) : '';
+  const initials = name
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
@@ -82,14 +84,14 @@ export default function MobileNav({ user }: MobileNavProps) {
                 <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
                   <Avatar className="size-9 ring-1 ring-border">
                     {user.avatarUrl && (
-                      <AvatarImage src={user.avatarUrl} alt={user.name ?? user.email} referrerPolicy="no-referrer" />
+                      <AvatarImage src={user.avatarUrl} alt={name} referrerPolicy="no-referrer" />
                     )}
                     <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
                       {initials}
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{user.name ?? user.email}</p>
+                    <p className="truncate text-sm font-medium text-foreground">{name}</p>
                     <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                   </div>
                   <form method="post" action="/api/auth/logout" data-confirm-logout>

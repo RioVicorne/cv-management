@@ -1,6 +1,7 @@
 ---
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
+import { displayName } from '@/lib/utils';
 import { parseCVProfile, type CVProfile } from '@/lib/schemas/profile';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -343,7 +344,7 @@ const period = (start?: string, end?: string) => [start, end].filter(Boolean).jo
         profile && row ? (
           <OnboardingWizard client:load mode="edit" initialProfile={profile} profileId={row.id} />
         ) : (
-          <OnboardingWizard client:load next="/profile" defaultName={user.name ?? ''} defaultEmail={user.email} />
+          <OnboardingWizard client:load next="/profile" defaultName={displayName(user.name, user.email)} defaultEmail={user.email} />
         )
       }
     </div>

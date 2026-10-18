@@ -1,6 +1,7 @@
 ---
 import Base from '@/layouts/Base.astro';
 import OnboardingWizard from '@/components/onboarding/OnboardingWizard';
+import { displayName } from '@/lib/utils';
 
 const user = Astro.locals.user!;
 // target sau khi hoàn tất/bỏ qua — island sẽ tự sanitize lại trước khi dùng
@@ -17,6 +18,6 @@ const next = Astro.url.searchParams.get('next') ?? '';
         Điền thông tin một lần để hệ thống so khớp việc làm, gợi ý lộ trình học và tối ưu CV — không cần tải file CV lên.
       </p>
     </div>
-    <OnboardingWizard client:load defaultName={user.name ?? ''} defaultEmail={user.email} next={next} />
+    <OnboardingWizard client:load defaultName={displayName(user.name, user.email)} defaultEmail={user.email} next={next} />
   </div>
 </Base>
