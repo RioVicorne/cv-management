@@ -320,8 +320,8 @@ export default function OnboardingWizard({
 
       <CardContent className="space-y-4">
         {step === 0 && (
-          <FieldGroup className="gap-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+          <FieldGroup className="gap-5">
+            <div className="grid gap-5 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="ob-fullname">Họ và tên *</FieldLabel>
                 <Input
