@@ -116,8 +116,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         </aside>
 
         <div className="flex min-h-svh flex-col justify-start pt-[max(env(safe-area-inset-top),1.5rem)] pb-8 sm:min-h-[500px] sm:justify-center sm:p-9 lg:px-12 lg:py-12">
-          <div className="mx-auto w-full max-w-sm px-5 sm:px-0">
-            <div className="mb-6 flex items-center justify-between lg:hidden">
+          <div className="mx-auto w-full max-w-sm px-5 sm:px-0 lg:hidden">
+            <div className="mb-6 flex items-center justify-between">
               <a
                 href="/"
                 className="inline-flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -137,7 +137,9 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                 <span>Trang chủ</span>
               </a>
             </div>
+          </div>
 
+          <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-5 sm:px-0">
             {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground">
               <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
               Quay lại đăng nhập
