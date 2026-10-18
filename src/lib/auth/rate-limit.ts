@@ -1,4 +1,7 @@
 const WINDOW_MINUTES = 15;
+// modifier datetime() truyền qua BIND param (không interpolate chuỗi SQL — convention
+// của cleanup.ts; SQLite chấp nhận modifier dạng ?)
+const WINDOW_MODIFIER = `+${WINDOW_MINUTES} minutes`;
 
 export async function allowAuthAttempt(db: D1Database, action: string, request: Request, limit: number): Promise<boolean> {
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
@@ -6,15 +9,16 @@ export async function allowAuthAttempt(db: D1Database, action: string, request: 
   const result = await db
     .prepare(
       `INSERT INTO auth_rate_limits (bucket, attempts, reset_at)
-       VALUES (?, 1, datetime('now', '+${WINDOW_MINUTES} minutes'))
+       VALUES (?, 1, datetime('now', ?))
        ON CONFLICT(bucket) DO UPDATE SET
          attempts = CASE WHEN auth_rate_limits.reset_at <= datetime('now') THEN 1 ELSE auth_rate_limits.attempts + 1 END,
          reset_at = CASE WHEN auth_rate_limits.reset_at <= datetime('now')
-           THEN datetime('now', '+${WINDOW_MINUTES} minutes') ELSE auth_rate_limits.reset_at END
+           THEN datetime('now', ?) ELSE auth_rate_limits.reset_at END
        RETURNING attempts`
     )
-    .bind(bucket)
+    .bind(bucket, WINDOW_MODIFIER, WINDOW_MODIFIER)
     .first<{ attempts: number }>();
-  await db.prepare("DELETE FROM auth_rate_limits WHERE reset_at < datetime('now', '-1 day')").run();
+  // Dọn rác rate-limit hết hạn là việc của cron purgeExpiredAuthData (FDD 2.6) —
+  // trước đây hàm này còn chạy DELETE mỗi auth request, thừa một write/request.
   return (result?.attempts ?? limit + 1) <= limit;
 }
