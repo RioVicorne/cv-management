@@ -86,7 +86,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const formTitle = mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : 'Đặt mật khẩu mới';
 
   return (
-    <main className="flex min-h-svh flex-col justify-start bg-background px-0 py-0 md:grid md:place-items-center md:bg-neutral-100 md:px-6 md:py-10 md:dark:bg-neutral-950">
+    <main className="flex min-h-svh w-full flex-col justify-start bg-background px-0 py-0 md:items-center md:justify-center md:bg-neutral-100 md:px-6 md:py-10 md:dark:bg-neutral-950">
       <section className="min-h-svh w-full bg-background md:min-h-0 md:max-w-md md:rounded-2xl md:border md:border-border md:shadow-[0_24px_80px_-36px_rgba(0,0,0,.35)] md:overflow-hidden lg:min-h-[650px] lg:max-w-5xl lg:grid lg:grid-cols-[1.04fr_.96fr]">
         <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-neutral-950 p-6 text-white sm:p-9 lg:p-11">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-white/10" />
