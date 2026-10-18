@@ -156,3 +156,16 @@ AC:
 - [ ] Họ tên bắt buộc: lưu khi rỗng → nhảy về bước 1 kèm thông báo lỗi; "Huỷ" không lưu gì và trở lại view.
 - [ ] Chưa có hồ sơ (đã từng "Bỏ qua" onboarding): `/profile` hiển thị empty state với nút "Nhập thông tin thủ công" mở wizard create mode tại trang (`next="/profile"`); hoàn tất tạo profile mới, `active_profile_id` được trỏ (COALESCE) và trang reload hiển thị hồ sơ.
 - [ ] Việc sửa chỉ ảnh hưởng profile active; các profile khác trong `/profiles` không bị đụng tới.
+
+## US-17 — Ví hồ sơ: tích hợp từng loại thông tin như giấy tờ trong ví (FDD 1.7, ADR-041)
+**Là** người tìm việc, **tôi muốn** một trang "Ví hồ sơ" nơi tôi thêm/sửa/xóa từng loại thông tin (thông tin cơ bản, kinh nghiệm, học vấn, chứng chỉ, kỹ năng, ngoại ngữ, dự án) như những tờ giấy tờ xếp chồng trong ví, **để** tôi tích hợp hồ sơ dần dần mà matching/lộ trình/CV tối ưu luôn dùng dữ liệu mới nhất.
+
+AC:
+- [ ] Bảng `wallet_items` (migration 0006) lưu từng mục theo `kind`; dữ liệu active profile hiện có được backfill thành các mục ví; `basic_info` là mục đơn (1 row/user).
+- [ ] Sau mỗi thêm/sửa/xóa, service sinh lại `structured_json` + `raw_text` của active profile từ ví (write-through) — matching/roadmap/tailoring không đổi; user chưa có active profile lưu mục đầu tiên → tự tạo "Hồ sơ hiện hành" + `onboarded = 1`.
+- [ ] `POST /api/wallet/items`, `PATCH/DELETE /api/wallet/items/[id]` theo envelope + Origin check của ADR-037; chỉ chủ sở hữu sửa/xóa được mục của mình; `basic_info` không xóa được.
+- [ ] Trang `/wallet` layout một cột "xấp giấy tờ": các loại thông tin full-width phân tách bằng hairline, số thứ tự mono, KHÔNG grid, KHÔNG Card; header hiển thị mức hoàn thiện (n/7 loại đã có thông tin) và thời điểm cập nhật.
+- [ ] Trang `/wallet/[kind]` liệt kê các mục của một loại, thêm/sửa bằng form inline ngay tại chỗ, xóa có xác nhận; kỹ năng thao tác dạng chip.
+- [ ] Khu "Tài liệu" trong ví: danh sách CV tối ưu đã tạo (tên job + điểm match, link `/cv/[id]`) và CV gốc (tên file + ngày, nếu có file R2).
+- [ ] Nav "CV của tôi" đổi thành "Ví hồ sơ" trỏ `/wallet`; `/profile` redirect sang `/wallet`.
+- [ ] Onboarding (thay US-15): user mới vào `/wallet`, điền thẻ thông tin cơ bản (tối thiểu họ tên; prefill Google/GitHub theo ADR-040), các thẻ khác thêm dần tùy chọn — không còn wizard 4 bước.

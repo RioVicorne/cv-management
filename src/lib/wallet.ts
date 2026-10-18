@@ -1,0 +1,306 @@
+// Service Ví hồ sơ (ADR-041) — CRUD wallet_items + bản chiếu write-through sang
+// active profile: sau mỗi mutation, structured_json + raw_text của active profile
+// được sinh lại từ ví (walletBundleToProfile + profileToText) để matching/roadmap/
+// tailor (đang đọc structured_json) không phải đổi. Việc validate dữ liệu mục
+// nằm trong service để route mỏng và test phủ tận chỗ.
+
+import { getActiveProfileId } from '@/lib/profiles';
+import { PERSONAL_FILE_NAME_PREFIX, personalFileName, profileToText } from '@/lib/profile-text';
+import {
+  emptyWalletBundle,
+  isWalletKind,
+  parseWalletItemData,
+  walletBundleToProfile,
+  walletKindSchemas,
+  type WalletBasic,
+  type WalletBundle,
+  type WalletCertification,
+  type WalletLanguage,
+  type WalletSkill,
+} from '@/lib/schemas/wallet';
+import type { Education, Experience, Project } from '@/lib/schemas/profile';
+
+export type WalletMutationResult =
+  | { ok: true; id: string }
+  | { ok: false; status: number; code: string; message: string; issues?: unknown };
+
+interface WalletItemRow {
+  id: string;
+  kind: string;
+  data_json: string;
+  sort_order: number;
+  updated_at: string;
+}
+
+/** Đọc toàn bộ ví của user, nhóm theo kind; row data_json hỏng bị bỏ qua. */
+export async function getWalletBundle(db: D1Database, userId: string): Promise<WalletBundle> {
+  const rows = await db
+    .prepare(
+      'SELECT id, kind, data_json, sort_order, updated_at FROM wallet_items WHERE user_id = ? ORDER BY sort_order, created_at'
+    )
+    .bind(userId)
+    .all<WalletItemRow>();
+
+  const bundle = emptyWalletBundle();
+  for (const row of rows.results) {
+    if (!isWalletKind(row.kind)) continue;
+    const data = parseWalletItemData(row.kind, row.data_json);
+    if (data === null) continue;
+    switch (row.kind) {
+      case 'basic_info':
+        if (!bundle.basicInfo) {
+          bundle.basicInfo = { id: row.id, data: data as WalletBasic, updatedAt: row.updated_at };
+        }
+        break;
+      case 'experience':
+        bundle.experiences.push({ id: row.id, data: data as Experience, updatedAt: row.updated_at });
+        break;
+      case 'education':
+        bundle.education.push({ id: row.id, data: data as Education, updatedAt: row.updated_at });
+        break;
+      case 'certification':
+        bundle.certifications.push({ id: row.id, data: data as WalletCertification, updatedAt: row.updated_at });
+        break;
+      case 'skill':
+        bundle.skills.push({ id: row.id, data: data as WalletSkill, updatedAt: row.updated_at });
+        break;
+      case 'language':
+        bundle.languages.push({ id: row.id, data: data as WalletLanguage, updatedAt: row.updated_at });
+        break;
+      case 'project':
+        bundle.projects.push({ id: row.id, data: data as Project, updatedAt: row.updated_at });
+        break;
+    }
+  }
+  return bundle;
+}
+
+function validateItemData(kind: string, data: unknown): { ok: true; data: unknown } | { ok: false; issues: unknown } {
+  if (!isWalletKind(kind)) return { ok: false, issues: 'invalid kind' };
+  const parsed = walletKindSchemas[kind].safeParse(data);
+  return parsed.success ? { ok: true, data: parsed.data } : { ok: false, issues: parsed.error.issues.slice(0, 5) };
+}
+
+const invalidKindResult: WalletMutationResult = {
+  ok: false,
+  status: 400,
+  code: 'invalid_kind',
+  message: 'Loại mục ví không hợp lệ.',
+};
+
+/** Thêm mục mới (basic_info = upsert singleton). Xong tự chiếu sang active profile. */
+export async function saveWalletItem(
+  db: D1Database,
+  userId: string,
+  kind: string,
+  data: unknown
+): Promise<WalletMutationResult> {
+  const validated = validateItemData(kind, data);
+  if (!validated.ok) {
+    if (!isWalletKind(kind)) return invalidKindResult;
+    return { ok: false, status: 400, code: 'item_invalid', message: 'Dữ liệu mục ví không hợp lệ.', issues: validated.issues };
+  }
+  const json = JSON.stringify(validated.data);
+
+  if (kind === 'basic_info') {
+    const existing = await db
+      .prepare("SELECT id FROM wallet_items WHERE user_id = ? AND kind = 'basic_info'")
+      .bind(userId)
+      .first<{ id: string }>();
+    if (existing) {
+      await db
+        .prepare("UPDATE wallet_items SET data_json = ?, updated_at = datetime('now') WHERE id = ?")
+        .bind(json, existing.id)
+        .run();
+      await rebuildActiveProfile(db, userId);
+      return { ok: true, id: existing.id };
+    }
+    const id = crypto.randomUUID();
+    await db
+      .prepare("INSERT INTO wallet_items (id, user_id, kind, data_json, sort_order) VALUES (?, ?, 'basic_info', ?, 0)")
+      .bind(id, userId, json)
+      .run();
+    await rebuildActiveProfile(db, userId);
+    return { ok: true, id };
+  }
+
+  // Mục danh sách: sort_order = cuối kind đó để giữ thứ tự user thêm vào.
+  const next = await db
+    .prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM wallet_items WHERE user_id = ? AND kind = ?')
+    .bind(userId, kind)
+    .first<{ next: number }>();
+  const id = crypto.randomUUID();
+  await db
+    .prepare('INSERT INTO wallet_items (id, user_id, kind, data_json, sort_order) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, userId, kind, json, next?.next ?? 0)
+    .run();
+  await rebuildActiveProfile(db, userId);
+  return { ok: true, id };
+}
+
+/** Sửa mục theo id (ownership qua WHERE user_id). Xong tự chiếu sang active profile. */
+export async function updateWalletItem(
+  db: D1Database,
+  userId: string,
+  itemId: string,
+  data: unknown
+): Promise<WalletMutationResult> {
+  const row = await db
+    .prepare('SELECT kind FROM wallet_items WHERE id = ? AND user_id = ?')
+    .bind(itemId, userId)
+    .first<{ kind: string }>();
+  if (!row) return { ok: false, status: 404, code: 'item_not_found', message: 'Không tìm thấy mục ví.' };
+
+  const validated = validateItemData(row.kind, data);
+  if (!validated.ok) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'item_invalid',
+      message: 'Dữ liệu mục ví không hợp lệ.',
+      issues: validated.issues,
+    };
+  }
+  await db
+    .prepare("UPDATE wallet_items SET data_json = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?")
+    .bind(JSON.stringify(validated.data), itemId, userId)
+    .run();
+  await rebuildActiveProfile(db, userId);
+  return { ok: true, id: itemId };
+}
+
+/** Xóa mục danh sách (basic_info không xóa được — chỉ sửa). Xong tự chiếu lại. */
+export async function deleteWalletItem(
+  db: D1Database,
+  userId: string,
+  itemId: string
+): Promise<WalletMutationResult> {
+  const row = await db
+    .prepare('SELECT kind FROM wallet_items WHERE id = ? AND user_id = ?')
+    .bind(itemId, userId)
+    .first<{ kind: string }>();
+  if (!row) return { ok: false, status: 404, code: 'item_not_found', message: 'Không tìm thấy mục ví.' };
+  if (row.kind === 'basic_info') {
+    return {
+      ok: false,
+      status: 400,
+      code: 'basic_info_not_deletable',
+      message: 'Thông tin cơ bản không thể xóa — hãy chỉnh sửa nội dung thay vì xóa.',
+    };
+  }
+  await db.prepare('DELETE FROM wallet_items WHERE id = ? AND user_id = ?').bind(itemId, userId).run();
+  await rebuildActiveProfile(db, userId);
+  return { ok: true, id: itemId };
+}
+
+function bundleHasAnyItem(bundle: WalletBundle): boolean {
+  return (
+    !!bundle.basicInfo ||
+    bundle.experiences.length > 0 ||
+    bundle.education.length > 0 ||
+    bundle.certifications.length > 0 ||
+    bundle.skills.length > 0 ||
+    bundle.languages.length > 0 ||
+    bundle.projects.length > 0
+  );
+}
+
+/**
+ * Sinh lại structured_json + raw_text cho active profile từ ví. Chưa có active
+ * profile mà ví đã có dữ liệu → tạo row mới (file_key NULL, tên "Hồ sơ cá nhân — …"),
+ * gắn active_profile_id và đánh dấu onboarded (wallet-first onboarding, ADR-041).
+ * Rename file_name theo cùng guard của PATCH /api/cv/[id] để không đụng CV upload.
+ */
+export async function rebuildActiveProfile(db: D1Database, userId: string): Promise<void> {
+  const bundle = await getWalletBundle(db, userId);
+  const activeId = await getActiveProfileId(db, userId);
+  const user = await db
+    .prepare('SELECT name, email FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ name: string | null; email: string }>();
+  const fallbackName = user?.name || user?.email || 'Người dùng';
+
+  if (!activeId) {
+    if (!bundleHasAnyItem(bundle)) return;
+    const profile = walletBundleToProfile(bundle);
+    const id = crypto.randomUUID();
+    await db.batch([
+      db
+        .prepare('INSERT INTO profiles (id, user_id, file_name, raw_text, structured_json) VALUES (?, ?, ?, ?, ?)')
+        .bind(id, userId, personalFileName(profile.fullName, fallbackName), profileToText(profile), JSON.stringify(profile)),
+      db.prepare('UPDATE users SET active_profile_id = ?, onboarded = 1 WHERE id = ?').bind(id, userId),
+    ]);
+    return;
+  }
+
+  const profile = walletBundleToProfile(bundle);
+  await db
+    .prepare(
+      `UPDATE profiles SET
+         structured_json = ?,
+         raw_text = ?,
+         file_name = CASE
+           WHEN file_key IS NULL AND (file_name IS NULL OR file_name LIKE ?) THEN ?
+           ELSE file_name
+         END,
+         updated_at = datetime('now')
+       WHERE id = ?`
+    )
+    .bind(
+      JSON.stringify(profile),
+      profileToText(profile),
+      `${PERSONAL_FILE_NAME_PREFIX}%`,
+      personalFileName(profile.fullName, fallbackName),
+      activeId
+    )
+    .run();
+}
+
+export interface WalletTailoredDoc {
+  id: string;
+  jobTitle: string | null;
+  score: number | null;
+  createdAt: string;
+}
+
+export interface WalletSourceCv {
+  fileName: string;
+  createdAt: string;
+}
+
+/** Khu "Tài liệu" của ví: CV tối ưu đã tạo + CV gốc (file upload) của active profile. */
+export async function listWalletDocuments(
+  db: D1Database,
+  userId: string
+): Promise<{ tailored: WalletTailoredDoc[]; sourceCv: WalletSourceCv | null }> {
+  const tailoredRows = await db
+    .prepare(
+      `SELECT t.id, j.title AS job_title, m.score AS score, t.created_at
+       FROM tailored_cvs t
+       JOIN profiles p ON p.id = t.profile_id AND p.user_id = ?
+       LEFT JOIN jobs j ON j.id = t.job_id
+       LEFT JOIN matches m ON m.profile_id = t.profile_id AND m.job_id = t.job_id
+       ORDER BY t.created_at DESC`
+    )
+    .bind(userId)
+    .all<{ id: string; job_title: string | null; score: number | null; created_at: string }>();
+
+  const sourceRow = await db
+    .prepare(
+      `SELECT p.file_name, p.created_at
+       FROM profiles p JOIN users u ON u.active_profile_id = p.id
+       WHERE u.id = ? AND p.file_key IS NOT NULL`
+    )
+    .bind(userId)
+    .first<{ file_name: string; created_at: string }>();
+
+  return {
+    tailored: tailoredRows.results.map((r) => ({
+      id: r.id,
+      jobTitle: r.job_title,
+      score: r.score,
+      createdAt: r.created_at,
+    })),
+    sourceCv: sourceRow ? { fileName: sourceRow.file_name, createdAt: sourceRow.created_at } : null,
+  };
+}

@@ -538,3 +538,22 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** fetch lại profile GitHub lúc render `/onboarding` bằng access token (phải lưu token OAuth — thêm bề mặt bảo mật chỉ để lấy dữ liệu tĩnh); lưu metadata vào bảng `users` (trộn dữ liệu provider vào bảng user chung, sai chuẩn hoá khi user link nhiều provider); truyền login qua query/cookie (dữ liệu không bền, mất khi user mở thẳng `/onboarding`).
 
 **Hệ quả:** user đăng nhập GitHub lần đầu thấy GitHub URL/website/location điền sẵn; metadata được refresh mỗi lần login và giữ giá trị cũ khi một lần nào đó provider trả NULL (COALESCE). Dữ liệu chỉ là thông tin công khai profile — không chứa token; cột cho phép NULL nên provider khác không bị ép cung cấp.
+
+## ADR-041 — 2026-10-18 — accepted — Mô hình Ví hồ sơ: `wallet_items` là nguồn sự thật, active profile thành bản chiếu write-through
+
+**Bối cảnh:** Thông tin nghề nghiệp của user nằm gọn trong một JSON monolithic (`profiles.structured_json` của active profile), chỉnh sửa phải đi qua wizard 4 bước (ADR-015/029) và trang `/profile` đọc-only — không có nơi nào để user "tích hợp dần" từng loại thông tin (cơ bản, kinh nghiệm, bằng cấp, chứng chỉ...) như một ví giấy tờ. Yêu cầu mới: làm lại UI/UX theo mô hình ví (cảm hứng VNeID) nơi user thêm/sửa từng mục độc lập; rebuild từ đầu tầng dữ liệu thay vì vá trên JSON blob.
+
+**Quyết định:**
+- Bảng mới `wallet_items` (migration 0006): mỗi "giấy tờ" một row — `kind ∈ {basic_info (singleton 1 row/user, partial unique index), experience, education, certification, skill, language, project}` + `data_json` (zod schema per-kind trong `src/lib/schemas/wallet.ts`) + `sort_order`. Backfill migration tách `structured_json` của active profile hiện có thành các mục ví bằng `json_each` (profile không active và user bỏ onboarding không backfill).
+- **Write-through projection:** sau mỗi mutation ví, service (`src/lib/wallet.ts`) sinh lại `structured_json` + `raw_text` (`walletBundleToProfile` + `profileToText`) cho active profile — matching/roadmap/tailoring (đang đọc `structured_json`) không đổi gì. Chưa có active profile mà ví đã có dữ liệu → tạo row mới (file_key NULL, tên "Hồ sơ cá nhân — …", guard rename như PATCH `/api/cv/[id]`), gắn `active_profile_id` và `onboarded = 1`.
+- Thông tin cơ bản là thẻ nhẹ theo yêu cầu user: họ tên + liên hệ + headline/summary; KHÔNG bắt buộc ngày sinh — UI ví không hỏi `dateOfBirth` nhưng schema/backfill giữ trường để không mất dữ liệu cũ.
+- Route `/wallet` (một cột dọc) là trung tâm; `/profile` redirect sang `/wallet`; nav "CV của tôi" → "Ví hồ sơ". Layout **một cột kiểu "xấp giấy tờ"**: các mục full-width phân tách hairline `border-b`, số thứ tự mono, KHÔNG grid, KHÔNG bọc Card (giữ token zinc của ADR-038).
+- Ví có khu "Tài liệu": CV tối ưu đã tạo (`tailored_cvs` JOIN jobs/matches lấy tiêu đề + điểm) và CV gốc (file R2 của active profile, hiển thị thông tin).
+- API: `POST /api/wallet/items`, `PATCH/DELETE /api/wallet/items/[id]` — validate trong service, envelope + `assertSameOrigin` theo ADR-037. `basic_info` không xóa được (chỉ sửa).
+- Onboarding chuyển sang wallet-first (thay wizard 4 bước của ADR-015): user mới vào `/wallet`, điền thẻ thông tin cơ bản (tối thiểu họ tên, prefill Google/GitHub như ADR-040) → lưu là `onboarded = 1`; các thẻ khác thêm dần tùy chọn.
+
+**Phương án đã loại:** giữ JSON monolithic và chỉ thêm UI (không rebuild — ngược yêu cầu user); tách bảng per-document kèm trạng thái xác minh riêng từng giấy tờ (quá phạm vi MVP, chưa có nguồn xác thực); lưu thông tin cơ bản vào bảng `users` (matching đọc `structured_json` — đã loại từ ADR-015); grid card kiểu VNeID gốc (user yêu cầu một cột, không card).
+
+**Hệ quả:** Ví trở thành nguồn sự thật duy nhất của thông tin user; chỉnh wallet tự động cập nhật "Hồ sơ hiện hành" dùng cho matching/tailoring. Upload CV qua API (ADR-028 giữ backend) vẫn tạo profile riêng — nếu user set CV upload làm active thì wallet projection sẽ ghi đè `structured_json` của CV đó (chấp nhận, ghi nhận). Wizard onboarding (`OnboardingWizard.tsx`, `profile-draft.ts`) và trang `/onboarding` retire khi bước wallet-first onboarding hoàn tất; `/profiles` giữ làm danh sách CV legacy + Hồ sơ hiện hành.
+
+**Supersedes:** ADR-015 (wizard 4 bước — thay bằng wallet-first onboarding), ADR-029 (trang `/profile` read-only + edit wizard — thay bằng `/wallet`). **Cập nhật:** ADR-028 (lối tạo hồ sơ duy nhất trong UI giờ là Ví thay vì form onboarding).

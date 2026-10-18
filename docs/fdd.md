@@ -22,6 +22,7 @@ graph TD
     F1 --> F14[1.4 Quản lý profile<br/>xem/sửa/xóa]
     F1 --> F15[1.5 Onboarding form<br/>profile thủ công → D1]
     F1 --> F16[1.6 Thông tin cá nhân<br/>xem/sửa hồ sơ onboarding]
+    F1 --> F17[1.7 Ví hồ sơ wallet<br/>wallet_items + projection (ADR-041)]
 
     F2 --> F21[2.1 Adapter Freelancer.com API]
     F2 --> F22[2.2 Adapter vLance crawler]
@@ -60,7 +61,8 @@ CV-Match
 │   ├── 1.3 LLM trích xuất structured profile → D1
 │   ├── 1.4 Quản lý profile (xem/sửa/xóa)
 │   ├── 1.5 Onboarding form → tạo profile thủ công (không cần file, US-15)
-│   └── 1.6 Thông tin cá nhân: xem/sửa hồ sơ onboarding tại /profile (US-16)
+│   ├── 1.6 Thông tin cá nhân: xem/sửa hồ sơ onboarding tại /profile (US-16)
+│   └── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041)
 ├── 2. Job Ingestion
 │   ├── 2.1 Adapter Freelancer.com API
 │   ├── 2.2 Adapter vLance crawler
@@ -97,6 +99,7 @@ CV-Match
 | 1.4 | US-03 | F1 — CV Ingestion |
 | 1.5 | US-15 | F1 — CV Ingestion (onboarding) |
 | 1.6 | US-16 | F1 — CV Ingestion (thông tin cá nhân) |
+| 1.7 | US-17 | F1 — CV Ingestion (ví hồ sơ, ADR-041) |
 | 2.1, 2.2, 2.3, 2.4 | US-04 (admin/ops) | F2 — Job Ingestion |
 | 2.5, 2.6 | US-05 | F2 — Job Ingestion |
 | 3.1, 3.2 | US-06 | F3 — Matching |
