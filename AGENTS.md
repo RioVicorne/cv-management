@@ -44,19 +44,30 @@ Secrets are **never** committed. For local dev put them in `.dev.vars` (gitignor
 ## Repository layout
 
 ```
-docs/            plan.md, fdd.md, user-stories.md, decisions.md
+docs/            plan.md, fdd.md, user-stories.md, decisions.md, architecture-review-*.md
 migrations/      D1 SQL migrations (numbered, append-only)
 src/
-  pages/         Astro pages + API routes (src/pages/api/)
+  pages/         Astro pages + API routes (src/pages/api/ — errors via lib/api.ts)
   components/    Astro components + React islands
-  lib/           db.ts (D1 queries), llm/ (provider adapter + zod schemas),
-                 parsers/ (pdf, docx), session.ts (auth session helpers)
+  lib/           api.ts (error envelope + Origin check, ADR-037),
+                 json.ts (parse *_json columns), labels.ts (SOURCE_LABELS),
+                 profiles.ts / matches.ts / roadmaps.ts / tailored.ts (D1 service layer),
+                 auth/ (hand-rolled auth; codec.ts = shared crypto helpers),
+                 llm/ (provider rotation + fabrication.ts anti-hallucination checks),
+                 matching/ (prefilter + TTL constants), parsers/ (pdf, docx),
+                 schemas/ (zod — single source for LLM output AND D1 reads)
   ingest/        adapters/ (freelancer, vlance, remoteok, remotive, manual),
                  normalize.ts, sync.ts (shared by API endpoint + cron worker)
 workers/         ingest worker entry (cron trigger)
 wrangler.jsonc          main app IaC (env.staging, env.production)
 wrangler.ingest.jsonc   ingest cron worker IaC (env.staging, env.production)
 ```
+
+Notes:
+- There is NO `src/lib/db.ts` — D1 queries live in the service modules listed above plus ingest adapters.
+- `src/lib/utils.ts` is the standard shadcn/ui `cn` re-export — keep it.
+- Unused GET endpoints kept as future API surface (no client calls them today): `GET /api/jobs`, `GET /api/cv` (list), `GET /api/cv/active`, `GET /api/cv/[id]`. `POST /api/cv` (upload) is kept per ADR-028 even without UI.
+- Naming trap: `/api/cv/*` maps to the `profiles` table; page `/cv/[id]` is the tailored-CV preview; `/profile` is account info, `/profiles` is the CV list (ADR-029).
 
 ## Hard constraints
 
@@ -69,6 +80,8 @@ wrangler.ingest.jsonc   ingest cron worker IaC (env.staging, env.production)
 7. **Sessions are NOT Astro sessions** — auth sessions live in the D1 `sessions` table (ADR-006). Never use `Astro.session` / session APIs; the `@astrojs/cloudflare` adapter prints a harmless "Enabling sessions with Cloudflare KV" notice at build time because there is no disable switch — the `SESSION` KV binding intentionally does not exist and is never called.
 8. **Imports use the `@/` alias** — configured as `paths: {"@/*": ["src/*"]}` in tsconfig. Always `import { x } from '@/lib/...'`, never multi-level relatives (`../../lib/...`): this codebase hit wrong relative-depth import bugs 3× in one day before adopting the alias.
 9. **Astro + React UI components (No `asChild` in `.astro` files)** — Radix `Slot.Root` (`asChild`) breaks when crossing the Astro-React boundary because Astro injects synthetic slot wrappers (`astro-slot`), causing Radix to drop all merged styles and render raw, unstyled HTML tags. For links, use `<Button href="...">` directly (supported natively in `src/components/ui/button.tsx`). When passing styles to React components from `.astro` files, always use `className`; `class` is for native HTML elements and has been silently dropped at this boundary. Shared React UI components should follow the normal React `className` API and must not add a separate `class` prop alias.
+10. **API conventions (ADR-037)** — every JSON API error goes through `apiError`/`apiUnauthorized` from `@/lib/api` (`{ error: <machine code>, message?: <Vietnamese prose> }`; 401 is always `{ error: 'unauthorized' }`); every session-authenticated mutating route (POST/PATCH/DELETE) calls `assertSameOrigin` (exception: token-authed ops routes like `/api/jobs/sync`). Never store raw session ids in D1 — they are stored SHA-256 hashed; any code comparing a cookie value against `sessions.id` must hash it first via `src/lib/auth/session.ts` / `codec.ts` (ADR-036).
+11. **LLM output integrity (ADR-005 enforced in code)** — task modules in `src/lib/llm/` pass a `validate` hook to `chatJson` (see `fabrication.ts`); claimed skills must reconcile with the profile and `resourceHint` must never contain a URL. New LLM task = new validate hook, not just prompt text.
 
 ## Git rules
 
