@@ -1,0 +1,44 @@
+// Dọn dữ liệu auth hết hạn — chạy trong cron ingest worker mỗi 6h.
+// Trước đây không có chỗ nào purge: session/token hết hạn chỉ bị IGNORED khi
+// lookup (expires_at trong WHERE) chứ không bao giờ bị xóa khỏi D1.
+
+// Định dạng thời gian thực tế của từng cột (đối chiếu với lúc INSERT):
+// - sessions.expires_at: 'YYYY-MM-DD HH:MM:SSZ' — ghi từ JS (toIso trong
+//   session.ts), CÓ hậu tố Z. Điều kiện còn hạn trong getSessionUser là
+//   `expires_at > datetime('now')` (so sánh chuỗi với 'YYYY-MM-DD HH:MM:SS'
+//   không có Z), nên mốc cắt dưới đây cũng KHÔNG có Z để `expires_at <= mốc`
+//   là phủ định chính xác của "còn hạn" — không xóa sớm hơn 1 giây nào.
+// - auth_tokens.expires_at, auth_rate_limits.reset_at: ghi bằng
+//   datetime('now', '+N minutes') trong SQL → 'YYYY-MM-DD HH:MM:SS' thuần.
+// Mọi mốc được truyền qua tham số ? thay vì nhúng datetime('now') vào SQL
+// để inject được thời gian trong test và format được cố tường minh tại một chỗ.
+
+function sqliteNow(date = new Date()): string {
+  return date.toISOString().replace('T', ' ').replace(/\.\d+Z$/, '');
+}
+
+export interface PurgedAuthData {
+  sessions: number;
+  tokens: number;
+  rateLimits: number;
+}
+
+export async function purgeExpiredAuthData(
+  db: D1Database,
+  now: Date = new Date()
+): Promise<PurgedAuthData> {
+  const cutoff = sqliteNow(now);
+  const [sessions, tokens, rateLimits] = await Promise.all([
+    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(cutoff).run(),
+    db
+      .prepare('DELETE FROM auth_tokens WHERE used_at IS NOT NULL OR expires_at <= ?')
+      .bind(cutoff)
+      .run(),
+    db.prepare('DELETE FROM auth_rate_limits WHERE reset_at <= ?').bind(cutoff).run(),
+  ]);
+  return {
+    sessions: sessions.meta.changes ?? 0,
+    tokens: tokens.meta.changes ?? 0,
+    rateLimits: rateLimits.meta.changes ?? 0,
+  };
+}

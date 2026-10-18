@@ -5,6 +5,7 @@
 
 import { syncAll } from '../src/ingest/sync';
 import type { SyncResult } from '../src/ingest/sync';
+import { purgeExpiredAuthData } from '../src/lib/auth/cleanup';
 
 interface Env {
   DB: D1Database;
@@ -16,11 +17,25 @@ export default {
     ctx.waitUntil(
       (async () => {
         console.log(`[ingest] cron fired — env=${env.ENVIRONMENT}`);
-        const results: SyncResult[] = await syncAll(env);
-        for (const r of results) {
+        try {
+          const results: SyncResult[] = await syncAll(env);
+          for (const r of results) {
+            console.log(
+              `[ingest] ${r.source}: ${r.status} fetched=${r.fetched} inserted=${r.inserted}${r.error ? ` error="${r.error}"` : ''}`,
+            );
+          }
+        } catch (error) {
+          console.error('[ingest] syncAll failed:', error);
+        }
+        // Dọn dữ liệu auth hết hạn (ADR không cần — bảo trì schema) — khối try/catch
+        // ĐỘC LẬP để sync lỗi thì dọn dẹp vẫn chạy, và ngược lại.
+        try {
+          const purged = await purgeExpiredAuthData(env.DB);
           console.log(
-            `[ingest] ${r.source}: ${r.status} fetched=${r.fetched} inserted=${r.inserted}${r.error ? ` error="${r.error}"` : ''}`,
+            `[ingest] auth cleanup: sessions=${purged.sessions} tokens=${purged.tokens} rate_limits=${purged.rateLimits}`,
           );
+        } catch (error) {
+          console.error('[ingest] auth cleanup failed:', error);
         }
       })()
     );
