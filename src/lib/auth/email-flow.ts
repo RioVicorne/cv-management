@@ -7,6 +7,15 @@ import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/
 
 export type EmailAction = 'register' | 'login' | 'forgot' | 'reset';
 
+// Chính sách rate limit theo action (bảng auth_rate_limits, cửa sổ 15 phút — rate-limit.ts)
+const ACTION_LIMITS: Record<EmailAction, number> = { login: 10, reset: 8, register: 4, forgot: 4 };
+// Chính sách mật khẩu dùng chung mọi luồng (register + reset)
+const PASSWORD_MIN_LENGTH = 12;
+const PASSWORD_MAX_LENGTH = 128;
+// TTL token xác minh/đặt lại mật khẩu —bind modifier qua param (convention của cleanup.ts)
+const TOKEN_TTL_MINUTES = 30;
+const TOKEN_TTL_MODIFIER = `+${TOKEN_TTL_MINUTES} minutes`;
+
 export interface EmailActionResult {
   status: number;
   body: { message?: string; error?: string; redirect?: string };
@@ -22,7 +31,9 @@ function normalizedEmail(value: unknown): string | null {
 }
 
 function passwordValue(value: unknown): string | null {
-  return typeof value === 'string' && value.length >= 12 && value.length <= 128 ? value : null;
+  return typeof value === 'string' && value.length >= PASSWORD_MIN_LENGTH && value.length <= PASSWORD_MAX_LENGTH
+    ? value
+    : null;
 }
 
 function tokenValue(value: unknown): string | null {
@@ -60,8 +71,8 @@ async function sendTokenEmail(options: {
     .bind(options.userId, options.purpose)
     .run();
   await options.db
-    .prepare("INSERT INTO auth_tokens (token_hash, user_id, purpose, expires_at) VALUES (?, ?, ?, datetime('now', '+30 minutes'))")
-    .bind(tokenHash, options.userId, options.purpose)
+    .prepare('INSERT INTO auth_tokens (token_hash, user_id, purpose, expires_at) VALUES (?, ?, ?, datetime(\'now\', ?))')
+    .bind(tokenHash, options.userId, options.purpose, TOKEN_TTL_MODIFIER)
     .run();
 
   const url = options.purpose === 'verify_email'
@@ -102,8 +113,7 @@ export async function handleEmailAction(options: {
     }
   }
   const email = normalizedEmail(payload.email);
-  const limit = action === 'login' ? 10 : action === 'reset' ? 8 : 4;
-  if (!(await allowAuthAttempt(env.DB, action, request, limit))) {
+  if (!(await allowAuthAttempt(env.DB, action, request, ACTION_LIMITS[action]))) {
     return { status: 429, body: { error: 'Bạn thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.' } };
   }
 
@@ -141,7 +151,8 @@ export async function handleEmailAction(options: {
   }
 
   if (action === 'login') {
-    const password = typeof payload.password === 'string' && payload.password.length <= 128 ? payload.password : '';
+    const password =
+      typeof payload.password === 'string' && payload.password.length <= PASSWORD_MAX_LENGTH ? payload.password : '';
     if (!email || !password) return { status: 400, body: { error: 'Email hoặc mật khẩu chưa đúng.' } };
     const user = await env.DB.prepare(
       `SELECT u.id, u.password_hash, u.onboarded, e.verified_at

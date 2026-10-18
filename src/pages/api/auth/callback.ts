@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { exchangeCode } from '@/lib/auth/google';
 import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '@/lib/auth/index';
+import { timingSafeEqualString } from '@/lib/auth/codec';
 import { verifyStateToken } from '@/lib/auth/state';
 import { resolveOAuthUser } from '@/lib/auth/identity';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
@@ -19,7 +20,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
   const stateFromQuery = url.searchParams.get('state');
   const stateFromCookie = cookies.get(STATE_COOKIE)?.value;
 
-  if (!code || !stateFromQuery || !stateFromCookie || stateFromQuery !== stateFromCookie) {
+  if (!code || !stateFromQuery || !stateFromCookie || !timingSafeEqualString(stateFromQuery, stateFromCookie)) {
     cookies.delete(STATE_COOKIE, { path: '/' });
     return redirect('/login?error=state_mismatch');
   }
@@ -28,7 +29,10 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
   try {
     config = requireGoogleConfig(env);
   } catch (err) {
-    return new Response((err as Error).message, { status: 500 });
+    // Không trả message lỗi cấu hình ra response — tránh dò được secret nào đang thiếu
+    // (cùng pattern `github_unconfigured` của GitHub callback).
+    console.error('[auth] Google OAuth is not configured:', err);
+    return redirect('/login?error=google_unconfigured');
   }
 
   const verified = await verifyStateToken(config.authSecret, stateFromQuery);

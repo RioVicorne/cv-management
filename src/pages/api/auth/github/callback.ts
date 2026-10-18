@@ -3,6 +3,7 @@ import { getEnv } from '@/lib/env';
 import { exchangeGithubCode } from '@/lib/auth/github';
 import { requireGithubConfig, sanitizeRedirect } from '@/lib/auth/index';
 import { verifyStateToken } from '@/lib/auth/state';
+import { timingSafeEqualString } from '@/lib/auth/codec';
 import { resolveOAuthUser } from '@/lib/auth/identity';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
 
@@ -20,7 +21,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
   const state = url.searchParams.get('state');
   const cookieState = cookies.get(GITHUB_STATE_COOKIE)?.value;
   cookies.delete(GITHUB_STATE_COOKIE, { path: '/' });
-  if (!code || !state || !cookieState || state !== cookieState) {
+  if (!code || !state || !cookieState || !timingSafeEqualString(state, cookieState)) {
     return redirect('/login?error=state_mismatch');
   }
 
