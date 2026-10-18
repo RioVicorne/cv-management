@@ -1,6 +1,6 @@
 import {
   MenuIcon,
-  UserRoundIcon,
+  WalletIcon,
   LogOutIcon,
   LogInIcon,
 } from 'lucide-react';
@@ -66,11 +66,11 @@ export default function MobileNav({ user }: MobileNavProps) {
             <nav aria-label="Menu tài khoản" className="p-3">
               <SheetClose asChild>
                 <a
-                  href="/profile"
+                  href="/wallet"
                   className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
                 >
-                  <UserRoundIcon className="size-4 shrink-0" />
-                  <span>Thông tin cá nhân</span>
+                  <WalletIcon className="size-4 shrink-0" />
+                  <span>Ví hồ sơ</span>
                 </a>
               </SheetClose>
             </nav>

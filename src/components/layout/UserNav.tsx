@@ -10,7 +10,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { displayName } from '@/lib/utils';
-import { FileTextIcon, UserRoundIcon, LogOutIcon, ChevronDownIcon } from 'lucide-react';
+import { FileTextIcon, LogOutIcon, ChevronDownIcon, WalletIcon } from 'lucide-react';
 
 interface UserNavProps {
   user: {
@@ -67,9 +67,9 @@ export default function UserNav({ user }: UserNavProps) {
         <DropdownMenuSeparator />
         <DropdownMenuGroup className="space-y-0.5">
           <DropdownMenuItem asChild>
-            <a href="/profile" className="flex w-full cursor-pointer items-center gap-2.5">
-              <UserRoundIcon className="size-4 opacity-75" />
-              <span>Thông tin cá nhân</span>
+            <a href="/wallet" className="flex w-full cursor-pointer items-center gap-2.5">
+              <WalletIcon className="size-4 opacity-75" />
+              <span>Ví hồ sơ</span>
             </a>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>

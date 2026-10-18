@@ -14,9 +14,10 @@ import {
 // href gốc vẫn giữ trên <a> nên mở tab mới / JS tắt vẫn qua middleware.
 const PAGE_LABELS: ReadonlyArray<readonly [string, string]> = [
   ['/dashboard', 'Dashboard'],
+  ['/wallet', 'ví hồ sơ'],
   ['/profiles', 'CV của tôi'],
   ['/cv/', 'bản in CV'],
-  ['/profile', 'thông tin cá nhân'],
+  ['/profile', 'ví hồ sơ'],
   ['/onboarding', 'hồ sơ'],
 ];
 

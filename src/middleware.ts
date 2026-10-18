@@ -3,13 +3,13 @@ import { getEnv } from '@/lib/env';
 import { getSessionUser, SESSION_COOKIE } from '@/lib/auth/session';
 
 // Route riêng tư: chưa đăng nhập → bắt đăng nhập (ADR-006). /onboarding nằm đây
-// để khách vãng lai không vào được form. /profile là tiền tố của /profiles — vô hại
-// vì /profiles đã nằm trong cả hai danh sách.
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles', '/onboarding'];
+// để khách vãng lai không vào được form. /profile là tiền tố của /profiles và
+// giờ redirect sang /wallet (ADR-041) — giữ ở lại cho link cũ còn hoạt động.
+const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles', '/onboarding', '/wallet'];
 // Route ép onboarding (ADR-015): đã đăng nhập mà chưa điền form thì đẩy về /onboarding.
 // KHÔNG chứa /onboarding (tránh vòng lặp redirect); /api/* không khớp prefix nào trong
 // cả hai danh sách nên API route tự kiểm tra requireUser.
-const FORCE_ONBOARDING_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles'];
+const FORCE_ONBOARDING_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles', '/wallet'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const env = getEnv(context.locals);

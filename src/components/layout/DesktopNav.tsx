@@ -1,4 +1,4 @@
-import { BriefcaseIcon, FileTextIcon, HomeIcon, LayoutDashboardIcon } from 'lucide-react';
+import { BriefcaseIcon, HomeIcon, LayoutDashboardIcon, WalletIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import UserNav from '@/components/layout/UserNav';
@@ -17,7 +17,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'Home', icon: HomeIcon },
   { href: '/jobs', label: 'Việc làm', icon: BriefcaseIcon },
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboardIcon, auth: true },
-  { href: '/profiles', label: 'CV của tôi', icon: FileTextIcon, auth: true },
+  { href: '/wallet', label: 'Ví hồ sơ', icon: WalletIcon, auth: true },
 ];
 
 export default function DesktopNav({ user, currentPath }: DesktopNavProps) {

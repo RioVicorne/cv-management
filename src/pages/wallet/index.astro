@@ -1,0 +1,235 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { displayName } from '@/lib/utils';
+import { getWalletBundle, listWalletDocuments } from '@/lib/wallet';
+import {
+  WALLET_SECTIONS,
+  walletFilledCount,
+  walletSectionCount,
+  walletSectionFilled,
+} from '@/lib/wallet-ui';
+import ChangePasswordForm from '@/components/profile/ChangePasswordForm';
+
+// US-17 (ADR-041): Ví hồ sơ — "xấp giấy tờ" một cột: mỗi loại thông tin là một dòng
+// phân tách hairline, KHÔNG grid, KHÔNG Card. Khu Tài liệu + Bảo mật ở cuối
+// (dời từ /profile — trang này giờ redirect sang /wallet).
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+
+const bundle = await getWalletBundle(env.DB, user.id);
+const documents = await listWalletDocuments(env.DB, user.id);
+const name = bundle.basicInfo?.data.fullName.trim() || displayName(user.name, user.email);
+const { filled, total } = walletFilledCount(bundle);
+const pct = Math.round((filled / total) * 100);
+
+const lastUpdated = [
+  bundle.basicInfo?.updatedAt,
+  ...bundle.experiences.map((i) => i.updatedAt),
+  ...bundle.education.map((i) => i.updatedAt),
+  ...bundle.certifications.map((i) => i.updatedAt),
+  ...bundle.skills.map((i) => i.updatedAt),
+  ...bundle.languages.map((i) => i.updatedAt),
+  ...bundle.projects.map((i) => i.updatedAt),
+]
+  .filter(Boolean)
+  .sort()
+  .at(-1);
+
+// ADR-034: chỉ tài khoản email có form đổi mật khẩu; Google/GitHub chỉ ghi chú.
+const passwordRow = await env.DB.prepare('SELECT password_hash IS NOT NULL AS has_password FROM users WHERE id = ?')
+  .bind(user.id)
+  .first<{ has_password: number }>();
+const hasPassword = !!passwordRow?.has_password;
+
+const period = (start?: string, end?: string) => [start, end].filter(Boolean).join(' – ');
+
+// Dữ liệu hiển thị mỗi section: đếm mục + tối đa 2 dòng xem trước
+const sections = WALLET_SECTIONS.map((section, index) => {
+  const preview: string[] = [];
+  switch (section.kind) {
+    case 'basic_info': {
+      const b = bundle.basicInfo?.data;
+      if (b) {
+        const line1 = [b.fullName, b.headline].filter(Boolean).join(' · ');
+        if (line1) preview.push(line1);
+        const line2 = [b.location, b.email, b.githubUrl].filter(Boolean).join(' · ');
+        if (line2) preview.push(line2);
+      }
+      break;
+    }
+    case 'experience':
+      for (const e of bundle.experiences.slice(0, 2)) {
+        const who = [e.title, e.company].filter(Boolean).join(' @ ');
+        const when = e.current ? `${e.start ? `${e.start} – ` : ''}nay` : period(e.start, e.end);
+        preview.push([who || 'Kinh nghiệm', when].filter(Boolean).join(' · '));
+      }
+      break;
+    case 'education':
+      for (const e of bundle.education.slice(0, 2)) {
+        preview.push([e.school, e.degree].filter(Boolean).join(' — '));
+      }
+      break;
+    case 'certification':
+      for (const c of bundle.certifications.slice(0, 2)) {
+        preview.push([c.name, [c.issuer, c.year].filter(Boolean).join(' ')].filter(Boolean).join(' — '));
+      }
+      break;
+    case 'skill':
+      if (bundle.skills.length > 0) preview.push(bundle.skills.slice(0, 8).map((s) => s.data.name).join(', '));
+      break;
+    case 'language':
+      if (bundle.languages.length > 0) {
+        preview.push(bundle.languages.slice(0, 4).map((l) => [l.data.name, l.data.level].filter(Boolean).join(' ')).join(' · '));
+      }
+      break;
+    case 'project':
+      for (const p of bundle.projects.slice(0, 2)) preview.push(p.data.name);
+      break;
+  }
+  return {
+    ...section,
+    index: index + 1,
+    count: walletSectionCount(bundle, section.kind),
+    hasContent: walletSectionFilled(bundle, section.kind),
+    preview,
+  };
+});
+---
+
+<Base title="Ví hồ sơ — RESUFORGE">
+  <div class="mx-auto flex w-full max-w-3xl flex-col gap-8 md:gap-10">
+    <!-- Header: tên + mức hoàn thiện -->
+    <header class="flex flex-col gap-5">
+      <div>
+        <p class="font-mono text-xs uppercase tracking-wide text-muted-foreground">Ví hồ sơ — Wallet</p>
+        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Ví hồ sơ của bạn</h1>
+        <p class="mt-1.5 max-w-prose text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          Tích hợp từng loại thông tin như những tờ giấy tờ trong ví. Mọi thay đổi tự động đồng bộ
+          vào Hồ sơ hiện hành dùng cho matching, lộ trình học và CV tối ưu.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted">
+          {user.avatarUrl ? (
+            <img src={user.avatarUrl} alt={name} referrerpolicy="no-referrer" class="size-full object-cover" />
+          ) : (
+            <span class="font-mono text-sm font-semibold text-foreground">{name.charAt(0).toUpperCase()}</span>
+          )}
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-semibold text-foreground">{name}</p>
+          <p class="truncate font-mono text-[11px] text-muted-foreground">{user.email}</p>
+        </div>
+        <div class="shrink-0 text-right">
+          <p class="font-mono text-sm font-semibold tabular-nums text-foreground">{filled}/{total}</p>
+          <p class="text-[11px] text-muted-foreground">loại đã có thông tin</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <div class="h-1 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label="Mức hoàn thiện ví">
+          <div class="h-full rounded-full bg-foreground transition-[width]" style={`width: ${pct}%`}></div>
+        </div>
+        {lastUpdated && <p class="font-mono text-[11px] text-muted-foreground">Cập nhật {lastUpdated} UTC</p>}
+      </div>
+    </header>
+
+    <!-- Xấp giấy tờ: mỗi loại một dòng, phân tách hairline -->
+    <section aria-label="Giấy tờ trong ví">
+      <div class="border-t border-border">
+        {sections.map((s) => (
+          <a href={`/wallet/${s.slug}`} class="group block border-b border-border py-5 transition-colors hover:bg-muted/40">
+            <div class="flex items-baseline justify-between gap-4">
+              <div class="flex min-w-0 items-baseline gap-3 sm:gap-4">
+                <span class="font-mono text-xs tabular-nums text-muted-foreground">{String(s.index).padStart(2, '0')}</span>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-foreground underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-border">{s.label}</p>
+                  {s.preview.length > 0 ? (
+                    <div class="mt-1.5 flex flex-col gap-0.5">
+                      {s.preview.map((line) => (
+                        <p class="truncate text-xs text-muted-foreground">{line}</p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p class="mt-1.5 text-xs text-muted-foreground/70">Chưa có — nhấn để thêm</p>
+                  )}
+                </div>
+              </div>
+              <div class="flex shrink-0 items-baseline gap-2">
+                {s.count > 0 && s.kind !== 'basic_info' && (
+                  <span class="font-mono text-xs tabular-nums text-muted-foreground">{s.count} mục</span>
+                )}
+                <span class="font-mono text-xs text-muted-foreground transition-colors group-hover:text-foreground">→</span>
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Tài liệu: CV tối ưu đã tạo + CV gốc -->
+    <section aria-label="Tài liệu">
+      <div class="border-t border-b border-border">
+        <div class="flex items-baseline justify-between gap-4 border-b border-border py-4">
+          <div class="flex items-baseline gap-3 sm:gap-4">
+            <span class="font-mono text-xs tabular-nums text-muted-foreground">08</span>
+            <p class="text-sm font-semibold text-foreground">Tài liệu</p>
+          </div>
+          <span class="font-mono text-xs tabular-nums text-muted-foreground">{documents.tailored.length + (documents.sourceCv ? 1 : 0)} mục</span>
+        </div>
+
+        {documents.tailored.length === 0 && !documents.sourceCv ? (
+          <p class="py-4 text-xs text-muted-foreground/70">
+            Chưa có tài liệu nào — chạy matching và tạo CV tối ưu từ <a href="/dashboard" class="underline decoration-border underline-offset-4 hover:decoration-foreground">Dashboard</a>.
+          </p>
+        ) : (
+          <div>
+            {documents.tailored.map((doc) => (
+              <a href={`/cv/${doc.id}`} class="group flex items-baseline justify-between gap-4 border-b border-border py-3.5 transition-colors last:border-b-0 hover:bg-muted/40">
+                <div class="flex min-w-0 items-baseline gap-3">
+                  <span class="font-mono text-[11px] uppercase text-muted-foreground">CV</span>
+                  <p class="truncate text-sm text-foreground underline decoration-transparent underline-offset-4 group-hover:decoration-border">{doc.jobTitle ?? 'CV tối ưu'}</p>
+                </div>
+                <p class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+                  {doc.score !== null ? `fit ${doc.score}` : ''}{doc.createdAt ? ` · ${doc.createdAt}` : ''}
+                </p>
+              </a>
+            ))}
+            {documents.sourceCv && (
+              <div class="flex items-baseline justify-between gap-4 py-3.5">
+                <div class="flex min-w-0 items-baseline gap-3">
+                  <span class="font-mono text-[11px] uppercase text-muted-foreground">CV gốc</span>
+                  <p class="truncate text-sm text-muted-foreground">{documents.sourceCv.fileName}</p>
+                </div>
+                <p class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{documents.sourceCv.createdAt}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+
+    <!-- Bảo mật: dời từ /profile (ADR-034) -->
+    <section aria-label="Bảo mật">
+      <div class="border-t border-b border-border">
+        <div class="flex items-baseline gap-3 py-4 sm:gap-4">
+          <span class="font-mono text-xs tabular-nums text-muted-foreground">09</span>
+          <p class="text-sm font-semibold text-foreground">Bảo mật</p>
+        </div>
+        <div class="pb-6">
+          {hasPassword ? (
+            <ChangePasswordForm client:visible />
+          ) : (
+            <p class="max-w-prose text-sm leading-relaxed text-muted-foreground">
+              Tài khoản này đăng nhập bằng Google/GitHub nên không dùng mật khẩu. Email đăng nhập
+              <span class="font-mono text-xs"> {user.email} </span>
+              do nhà cung cấp quản lý. Để bảo vệ tài khoản, hãy bật xác minh hai bước trên nhà cung cấp đăng nhập của bạn.
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  </div>
+</Base>
