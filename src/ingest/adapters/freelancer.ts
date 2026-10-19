@@ -2,7 +2,6 @@
 // Docs: https://developers.freelancer.com — cần đăng ký app để có CLIENT_ID/SECRET.
 
 import type { NormalizedJob } from '../types';
-import { stripHtml, truncateDescription } from '../types';
 
 const TOKEN_URL = 'https://accounts.freelancer.com/oauth/2/token';
 const SEARCH_URL = 'https://www.freelancer.com/api/projects/0.1/projects/search/';
@@ -61,7 +60,7 @@ export function mapProject(p: FreelancerProject): NormalizedJob {
     externalId: String(p.id),
     title: p.title,
     url: `https://www.freelancer.com/projects/${p.id}.html`,
-    description: truncateDescription(stripHtml(p.description ?? '')),
+    description: p.description ?? '', // raw — normalize chuyển markdown-lite (ADR-052)
     skills: (p.jobs ?? []).map((j) => j.name).filter(Boolean),
     budgetMin: p.budget?.minimum,
     budgetMax: p.budget?.maximum,

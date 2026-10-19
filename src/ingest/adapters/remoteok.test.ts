@@ -36,8 +36,8 @@ describe('mapRemoteOkJob', () => {
     expect(job.title).toBe('Senior Frontend Engineer');
     expect(job.company).toBe('Acme Inc');
     expect(job.url).toBe('https://remoteok.com/remote-jobs/168700');
-    // description: strip HTML + entity, script bị cắt
-    expect(job.description).toBe('Build fast interfaces & ship weekly.');
+    // description trả THÔ — normalize lo htmlToMarkdownLite + truncate (ADR-052)
+    expect(job.description).toBe('<p>Build <b>fast</b> interfaces &amp; ship weekly.</p>\n<script>track()</script>');
     expect(job.skills).toEqual(['react', 'typescript', 'css']);
     expect(job.budgetMin).toBe(80000);
     expect(job.budgetMax).toBe(120000);

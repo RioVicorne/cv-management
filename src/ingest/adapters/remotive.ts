@@ -3,7 +3,6 @@
 // Docs: https://remotive.com/remote-jobs/api
 
 import type { NormalizedJob } from '../types';
-import { stripHtml, truncateDescription } from '../types';
 import { toIsoDate } from '../normalize';
 
 const API_URL = 'https://remotive.com/api/remote-jobs';
@@ -57,7 +56,7 @@ export function mapRemotiveJob(j: RemotiveJob): NormalizedJob {
     title: String(j.title ?? '').trim(),
     company: j.company_name ? String(j.company_name).trim() : undefined,
     url: String(j.url ?? '').trim(),
-    description: truncateDescription(stripHtml(String(j.description ?? ''))),
+    description: String(j.description ?? ''), // raw — normalize chuyển markdown-lite (ADR-052)
     skills: (j.tags ?? []).map((t) => String(t).trim()).filter(Boolean),
     budgetMin: budget.min,
     budgetMax: budget.max,

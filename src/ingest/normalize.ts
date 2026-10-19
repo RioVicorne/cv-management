@@ -3,8 +3,9 @@
 // dùng INSERT ... ON CONFLICT DO UPDATE để job cũ được làm mới thay vì trùng lặp.
 
 import type { NormalizedJob } from './types';
-import { stripHtml, truncateDescription } from './types';
+import { truncateDescription } from './types';
 import { enrichJobSkills } from './skill-extract';
+import { htmlToMarkdownLite } from '@/lib/markdown-lite';
 
 export interface UpsertResult {
   /** Số job đưa vào hàm (trước khi lọc dòng rác). */
@@ -80,8 +81,10 @@ export async function upsertJobs(db: D1Database, jobs: NormalizedJob[]): Promise
   const byKey = new Map<string, NormalizedJob>();
   for (const job of jobs) {
     // Bóc kỹ năng từ BẢN ĐẦY (chưa cắt 8k ký tự) — JD dài có mục Requirements
-    // nằm gần cuối, cắt sớm sẽ mất (ADR-051).
-    const rawText = stripHtml(job.description ?? '');
+    // nằm gần cuối, cắt sớm sẽ mất (ADR-051). HTML nguồn chuyển sang
+    // markdown-lite để GIỮ cấu trúc heading/bullet/link (ADR-052) — hiển thị
+    // qua renderMarkdownLite, đọc như text thường cho extract/prompt.
+    const rawText = htmlToMarkdownLite(job.description ?? '');
     const description = truncateDescription(rawText);
     const title = (job.title ?? '').trim();
     const url = (job.url ?? '').trim();

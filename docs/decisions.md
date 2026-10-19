@@ -718,3 +718,21 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** LLM extract skills từng job (đốt quota cho enrichment hàng loạt, vi phạm spirit của constraint #3); NLP library (Workers không có thick dependency); chỉ hiển thị JD mà không làm giàu skills (heuristic ADR-050 vẫn dựa skills_json nghèo).
 
 **Hệ quả:** khối "Kỹ năng yêu cầu" (user + admin) và prefilter overlap của matching trở nên giàu tín hiệu ngay từ dữ liệu nguồn; từ điển là dữ liệu nghèo cần bảo dưỡng thủ công (JD tiếng Việt ít match trừ alias đã thêm); false positive có thể xảy ra với từ thông thường trùng tên kỹ năng (`Research`, `Communication`) — chấp nhận được vì chỉ dùng cho gợi ý/hiển thị, điểm chính thức vẫn do LLM chấm. fdd 2.5 ghi chú enrichment, US-05 thêm AC.
+
+## ADR-052 — 2026-10-19 — accepted — Render JD bằng markdown-lite tự viết + typography plugin (thay bức tường chữ)
+
+**Bối cảnh:** Sau khi hiển thị JD đầy đủ (ADR-051), chủ project phản ánh nội dung xấu: JD của RemoteOK/Remotive là markdown thô (`##`, `**`, `-`, `[x](url)`) nhưng trang render bằng `{job.description}` + `whitespace-pre-line` → ký hiệu markdown hiện nguyên văn thành tường chữ; class `prose` cũng vô hiệu vì dự án chưa từng cài `@tailwindcss/typography`.
+
+**Quyết định:**
+- **`src/lib/markdown-lite.ts`:** renderer markdown nghèo chủ đích cho JD: escape HTML TOÀN BỘ trước (JD là nội dung ngoài — ADR-048), sau đó mới áp transform: heading 1–6, ul/ol (lồng tối đa 2 tầng, chấp nhận bullet `•`), bold/italic/code, `[text](url)` và autolink URL trần — href chỉ chấp nhận `http(s)`, thêm `target=_blank rel="noopener noreferrer nofollow"`. Dòng liền gộp 1 đoạn như markdown thật.
+- **`htmlToMarkdownLite` (cùng module) thay `stripHtml` trong `upsertJobs`:** mô tả nguồn là HTML có cấu trúc (h3/ul/li/a) — bóc tag thẳng như trước giết cấu trúc (bullet mất dấu, tiêu đề chìm vào đoạn văn). Giờ chuyển HTML → markdown-lite tại ingest: heading → `#`, li → `- `, a → `[text](url)` (lọc http(s)), strong/em/code → `**`/`*`/`` ` ``; cột `description` giờ lưu markdown dialect này — renderMarkdownLite hiển thị đẹp, skills-extract/prompt LLM vẫn đọc như text thường. Sync kế tiếp (`DO UPDATE`) tự chuyển đổi job cũ.
+- **Decode entity MỘT lượt trước khi convert** (`&lt;p&gt;` → `<p>`): RemoteOK escape-kép HTML trong payload JSON — không decode trước thì tag chết thành literal text. `&amp;` decode sau cùng để double-escape `&amp;lt;` còn lại đúng nghĩa text `&lt;`.
+- **5 adapter (freelancer/vlance/remoteok/remotive/manual) trả `description` THÔ** — bỏ `truncateDescription(stripHtml(...))` từng adapter: normalize là điểm chuyển đổi + cắt 8k duy nhất, khỏi 2 chỗ xử lý lệch nhau; đồng thời skills-extract được đọc BẢN ĐẦY chưa cắt (mục Requirements hay nằm cuối JD dài).
+- **Cài `@tailwindcss/typography`** (build-time, không JS runtime — an toàn Workers) + `@plugin` trong `global.css`; khối JD dùng `prose prose-sm prose-neutral dark:prose-invert` tinh chỉnh bằng modifier (`prose-a:`, `prose-code:`…) để khớp token zinc.
+- Áp dụng cho cả `/admin/jobs/[id]` và `/jobs/[id]` qua `<Fragment set:html={renderMarkdownLite(job.description)} />`.
+
+**Supersedes:** không — chi tiết hiển thị của ADR-051.
+
+**Phương án đã loại:** `marked`/`markdown-it` (dependency to hơn nhu cầu, vẫn phải viết lớp sanitize riêng nên không lời); render markdown→HTML tại ingest (đổi semantics cột `description` đang được skills-extract + prompt LLM đọc dạng text thuần); sanitize bằng DOMPurify (cần DOM, Workers không có).
+
+**Hệ quả:** JD đọc được như văn bản thật (heading đậm, bullet thụt lề, link bấm được mở tab mới); mặt tấn công XSS khép ở escape-first + whitelist scheme — có test riêng (script injection, `javascript:` URL); mọi nơi muốn render text nguồn ngoài đều tái dùng `renderMarkdownLite` thay vì `set:html` thô.

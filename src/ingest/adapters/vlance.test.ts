@@ -47,7 +47,7 @@ describe('mapVlancePosting', () => {
     expect(job.title).toBe('Freelance WordPress Developer');
     expect(job.company).toBe('Công ty ABC');
     expect(job.url).toBe('https://www.vlance.vn/viec-lam-freelance/freelance-wordpress-developer-12345');
-    expect(job.description).toBe('Xây dựng website WordPress & tối ưu tốc độ.');
+    expect(job.description).toBe('<p>Xây dựng <b>website</b> WordPress &amp; tối ưu tốc độ.</p>'); // raw — normalize lo convert (ADR-052)
     expect(job.postedAt).toBe('2026-10-10T00:00:00.000Z');
     expect(job.location).toBe('Hà Nội, VN');
     expect(job.budgetMin).toBe(10000000);

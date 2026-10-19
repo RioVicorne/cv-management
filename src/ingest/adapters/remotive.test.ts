@@ -39,7 +39,7 @@ describe('mapRemotiveJob', () => {
     expect(job.title).toBe('Senior React Engineer');
     expect(job.company).toBe('Gamma Corp');
     expect(job.url).toBe('https://remotive.com/remote-jobs/software-dev/senior-react-engineer');
-    expect(job.description).toBe('Join our remote team & build dashboards.');
+    expect(job.description).toBe('<p>Join our <strong>remote</strong> team &amp; build dashboards.</p>'); // raw — normalize lo convert (ADR-052)
     expect(job.skills).toEqual(['react', 'node.js']);
     expect(job.location).toBe('Vietnam');
     expect(job.remote).toBe(true);

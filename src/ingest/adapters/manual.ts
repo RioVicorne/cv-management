@@ -12,7 +12,7 @@
 // số dòng; dòng hợp lệ vẫn được import, dòng lỗi bỏ qua.
 
 import type { NormalizedJob } from '../types';
-import { normalizedJobSchema, stripHtml, truncateDescription } from '../types';
+import { normalizedJobSchema } from '../types';
 import { fnv1aHex, toIsoDate } from '../normalize';
 
 export interface ManualImportError {
@@ -58,10 +58,8 @@ function buildJob(input: Record<string, unknown>): { job?: NormalizedJob; messag
     cleaned.externalId = `auto-${fnv1aHex(url)}`;
   }
 
-  // guard mô tả TRƯỚC validate để lỗi "rỗng" phản ánh dữ liệu sau khi strip HTML
-  if (typeof cleaned.description === 'string') {
-    cleaned.description = truncateDescription(stripHtml(cleaned.description));
-  }
+  // description giữ nguyên dạng vào (HTML/markdown) — normalize sẽ chuyển
+  // markdown-lite + cắt 8k tập trung (ADR-052); guard "rỗng" của normalize đủ
   // ngày đăng: chuẩn hóa về ISO; sai định dạng → bỏ trường (cột tùy chọn) thay vì báo lỗi
   if (typeof cleaned.postedAt === 'string' && cleaned.postedAt.trim() !== '') {
     const iso = toIsoDate(cleaned.postedAt);
