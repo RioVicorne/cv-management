@@ -33,7 +33,8 @@ graph TD
 
     F3 --> F31[3.1 Prefilter SQL<br/>skills/keywords]
     F3 --> F32[3.2 LLM scoring<br/>0–100 + lý do]
-    F3 --> F33[3.3 UI kết quả match]
+    F3 --> F33[3.3 UI kết quả match<br/>readiness gate + tabs band 70 (ADR-044)]
+    F3 --> F34[3.4 Batch tailor: chọn nhiều vị trí →<br/>bộ CV + link nộp, cap 8 (ADR-044)]
 
     F4 --> F41[4.1 Phân tích kỹ năng thiếu]
     F4 --> F42[4.2 LLM sinh lộ trình học]
@@ -76,7 +77,8 @@ CV-Match
 ├── 3. Matching
 │   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N
 │   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do
-│   └── 3.3 UI kết quả match (sort score, lọc nguồn/khoảng điểm)
+│   ├── 3.3 UI kết quả match (readiness gate + tabs band 70 — ADR-044)
+│   └── 3.4 Batch tailor: chọn nhiều vị trí → bộ CV + link nộp, cap 8 (ADR-044)
 ├── 4. Gap Analysis & Roadmap
 │   ├── 4.1 Phân tích kỹ năng thiếu theo job
 │   ├── 4.2 LLM sinh lộ trình học (bước, tài nguyên, thời gian ước tính)
@@ -108,7 +110,8 @@ CV-Match
 | 2.1, 2.2, 2.3, 2.4 | US-04 (admin/ops) | F2 — Job Ingestion |
 | 2.5, 2.6 | US-05 | F2 — Job Ingestion |
 | 3.1, 3.2 | US-06 | F3 — Matching |
-| 3.3 | US-07 | F3 — Matching |
+| 3.3 | US-07, US-20 | F3 — Matching (band 70 + readiness gate, ADR-044) |
+| 3.4 | US-22 | F3 — Matching (batch tailor, ADR-044) |
 | 4.1, 4.2 | US-08 | F4 — Gap & Roadmap |
 | 4.3 | US-09 | F4 — Gap & Roadmap |
 | 5.1, 5.2 | US-10 | F5 — Tailored CV & Export |
