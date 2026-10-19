@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import { Toaster } from '@/components/ui/sonner';
 import MobileNav from '@/components/layout/MobileNav';
+import NavUser from '@/components/layout/NavUser';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import UserNav from '@/components/layout/UserNav';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
@@ -109,12 +110,7 @@ const NAV_SECTIONS = admin
             <p class="mt-2 text-[11px] leading-5 text-sidebar-foreground/65">{admin ? 'Số liệu tổng hợp từ D1 cho người vận hành; ingest chỉ chạy qua cron và API nội bộ.' : 'Hồ sơ nghề nghiệp chỉ dùng để đối chiếu cơ hội trong tài khoản của bạn.'}</p>
           </div>
           {user ? (
-            <a href="/wallet" class="mt-4 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-sidebar-accent/70">
-              <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground font-mono text-xs font-bold text-background">
-                {user.avatarUrl ? <img src={user.avatarUrl} alt="" referrerpolicy="no-referrer" class="size-full object-cover" /> : (user.name || user.email).charAt(0).toUpperCase()}
-              </span>
-              <span class="min-w-0"><span class="block truncate text-xs font-semibold">{user.name || user.email}</span><span class="mt-0.5 block truncate text-[10px] text-sidebar-foreground/55">Hồ sơ nghề nghiệp</span></span>
-            </a>
+            <NavUser client:load user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
           ) : (
             <a href="/login" class="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-sidebar-primary px-4 text-sm font-semibold text-sidebar-primary-foreground transition-transform hover:-translate-y-0.5">Tạo tài khoản</a>
           )}
