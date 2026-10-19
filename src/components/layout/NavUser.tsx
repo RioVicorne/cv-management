@@ -14,6 +14,7 @@ import { displayName } from '@/lib/utils';
 import {
   ChevronUpIcon,
   FileTextIcon,
+  GaugeIcon,
   KeyRoundIcon,
   LogOutIcon,
   UserRoundIcon,
@@ -22,15 +23,17 @@ import {
 
 // NavUser kiểu sidebar (shadcn): hàng tài khoản ở đáy rail, bấm mở menu HƯỚNG LÊN
 // với các mục dẫn tới từng section — "click vào mới ra section khác" (yêu cầu chủ project 2026-10-19).
+// variant="admin" (ADR-045): menu chỉ chứa mục quản trị + đăng xuất, không link user-space.
 interface NavUserProps {
   user: {
     name?: string | null;
     email: string;
     avatarUrl?: string | null;
   };
+  variant?: 'user' | 'admin';
 }
 
-export default function NavUser({ user }: NavUserProps) {
+export default function NavUser({ user, variant = 'user' }: NavUserProps) {
   const name = displayName(user.name, user.email);
   const initials = name
     .split(' ')
@@ -66,36 +69,49 @@ export default function NavUser({ user }: NavUserProps) {
           </Avatar>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-semibold text-sidebar-foreground">{name}</span>
-            <span className="mt-0.5 block truncate text-[10px] text-sidebar-foreground/55">{user.email}</span>
+            <span className="mt-0.5 block truncate text-[10px] text-sidebar-foreground/55">
+              {variant === 'admin' ? `Quản trị viên · ${user.email}` : user.email}
+            </span>
           </span>
           <ChevronUpIcon className="size-3.5 shrink-0 text-sidebar-foreground/60 transition-transform duration-200 group-data-[state=open]:rotate-180" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-60 p-1.5">
-        <DropdownMenuItem asChild>
-          <a href="/wallet/basic-info" className="flex w-full cursor-pointer items-center gap-2.5">
-            <UserRoundIcon className="size-4 opacity-75" />
-            <span>Thông tin cá nhân</span>
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <a href="/wallet" className="flex w-full cursor-pointer items-center gap-2.5">
-            <WalletCardsIcon className="size-4 opacity-75" />
-            <span>Ví hồ sơ</span>
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <a href="/profiles" className="flex w-full cursor-pointer items-center gap-2.5">
-            <FileTextIcon className="size-4 opacity-75" />
-            <span>CV đã lưu</span>
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <a href="/wallet#bao-mat" className="flex w-full cursor-pointer items-center gap-2.5">
-            <KeyRoundIcon className="size-4 opacity-75" />
-            <span>Bảo mật</span>
-          </a>
-        </DropdownMenuItem>
+        {variant === 'admin' ? (
+          <DropdownMenuItem asChild>
+            <a href="/admin" className="flex w-full cursor-pointer items-center gap-2.5">
+              <GaugeIcon className="size-4 opacity-75" />
+              <span>Tổng quan quản trị</span>
+            </a>
+          </DropdownMenuItem>
+        ) : (
+          <>
+            <DropdownMenuItem asChild>
+              <a href="/wallet/basic-info" className="flex w-full cursor-pointer items-center gap-2.5">
+                <UserRoundIcon className="size-4 opacity-75" />
+                <span>Thông tin cá nhân</span>
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href="/wallet" className="flex w-full cursor-pointer items-center gap-2.5">
+                <WalletCardsIcon className="size-4 opacity-75" />
+                <span>Ví hồ sơ</span>
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href="/profiles" className="flex w-full cursor-pointer items-center gap-2.5">
+                <FileTextIcon className="size-4 opacity-75" />
+                <span>CV đã lưu</span>
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href="/wallet#bao-mat" className="flex w-full cursor-pointer items-center gap-2.5">
+                <KeyRoundIcon className="size-4 opacity-75" />
+                <span>Bảo mật</span>
+              </a>
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={handleLogout} className="cursor-pointer gap-2.5">
           <LogOutIcon className="size-4" />

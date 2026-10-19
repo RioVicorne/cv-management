@@ -1,0 +1,133 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { isAdminEmail, likePattern, pageParam, pageUrl, paginationOf } from '@/lib/admin';
+import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
+import { Button } from '@/components/ui/button';
+import { BriefcaseIcon, SearchIcon } from 'lucide-react';
+
+const env = getEnv(Astro.locals);
+const user = Astro.locals.user;
+
+if (!user || !isAdminEmail(env, user.email)) {
+  return new Response(null, { status: 404 });
+}
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const source = Astro.url.searchParams.get('source') ?? '';
+const page = pageParam(Astro.url.searchParams.get('page'));
+
+interface JobRow {
+  id: string;
+  title: string;
+  company: string | null;
+  source: string;
+  posted_at: string | null;
+  fetched_at: string;
+  match_count: number;
+}
+
+// `?` tuần tự — build WHERE và binds song song để không lệch thứ tự
+const conditions: string[] = [];
+const binds: unknown[] = [];
+if (q) {
+  conditions.push("(j.title LIKE ? ESCAPE '\\' OR j.company LIKE ? ESCAPE '\\')");
+  binds.push(likePattern(q), likePattern(q));
+}
+if (source) {
+  conditions.push('j.source = ?');
+  binds.push(source);
+}
+const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS n FROM jobs j ${where}`).bind(...binds).first<{ n: number }>();
+const pager = paginationOf(page, totalRow?.n ?? 0);
+
+const { results: jobs } = await env.DB
+  .prepare(
+    `SELECT j.id, j.title, j.company, j.source, j.posted_at, j.fetched_at,
+            (SELECT COUNT(*) FROM matches m WHERE m.job_id = j.id) AS match_count
+     FROM jobs j ${where}
+     ORDER BY j.fetched_at DESC LIMIT ? OFFSET ?`
+  )
+  .bind(...binds, pager.pageSize, pager.offset)
+  .all<JobRow>();
+
+function fmtDay(s: string | null): string {
+  return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '—';
+}
+const filters: Record<string, string | undefined> = { q, source };
+---
+
+<Base admin title="Kho việc làm — Quản trị RESUFORGE">
+  <div class="space-y-4">
+    <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs text-muted-foreground">
+          <a href="/admin" class="transition-colors hover:text-foreground">Quản trị</a>
+          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
+          <span class="font-medium text-foreground">Kho việc làm</span>
+        </p>
+        <h1 class="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
+          <BriefcaseIcon className="size-6 text-muted-foreground" />
+          Kho việc làm
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">Database ngầm (ADR-044) — chỉ vận hành nhìn thấy nguồn và lịch cào.</p>
+      </div>
+      <span class="shrink-0 self-start rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground sm:self-auto">{pager.total} việc làm</span>
+    </section>
+
+    <form method="get" class="flex flex-col gap-2 sm:flex-row">
+      <div class="relative flex-1 sm:max-w-72">
+        <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <input type="search" name="q" value={q} placeholder="Tìm tiêu đề hoặc công ty…" aria-label="Tìm việc làm" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" />
+      </div>
+      <select name="source" class="select-native h-9 w-full rounded-md text-[13px] sm:w-44" aria-label="Lọc nguồn">
+        <option value="">Tất cả nguồn</option>
+        {Object.entries(SOURCE_LABELS).map(([value, label]) => (
+          <option value={value} selected={source === value}>{label}</option>
+        ))}
+      </select>
+      <Button type="submit" variant="outline" size="default" className="h-9 px-4 text-[13px]">Lọc</Button>
+      {(q || source) && <Button variant="ghost" size="default" href="/admin/jobs" className="h-9 px-3 text-[13px] text-muted-foreground hover:text-foreground">Xóa</Button>}
+    </form>
+
+    <div class="overflow-hidden rounded-lg border border-border bg-card">
+      <div class="grid grid-cols-[minmax(0,2.4fr)_7.5rem_5.5rem_6.5rem_6.5rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span>Việc làm</span>
+        <span>Nguồn</span>
+        <span class="text-right">Match</span>
+        <span class="text-right">Đăng</span>
+        <span class="text-right">Cào về</span>
+      </div>
+      <ul class="divide-y divide-border">
+        {jobs.map((j) => (
+          <li class="grid grid-cols-[minmax(0,2.4fr)_7.5rem_5.5rem_6.5rem_6.5rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium text-foreground">{j.title}</p>
+              <p class="mt-0.5 truncate text-muted-foreground">{j.company ?? '—'}</p>
+            </div>
+            <span class="w-fit rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-[10px] font-semibold text-muted-foreground">{sourceLabel(j.source)}</span>
+            <span class:list={['text-right font-mono tabular-nums', j.match_count > 0 ? 'font-semibold text-foreground' : 'text-muted-foreground']}>{j.match_count}</span>
+            <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(j.posted_at)}</span>
+            <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(j.fetched_at)}</span>
+          </li>
+        ))}
+        {jobs.length === 0 && (
+          <li class="px-4 py-10 text-center text-sm text-muted-foreground">
+            {q || source ? 'Không có việc làm khớp bộ lọc.' : 'Kho việc làm trống — chưa nguồn nào được đồng bộ.'}
+          </li>
+        )}
+      </ul>
+      {pager.totalPages > 1 && (
+        <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+          <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
+          <span class="flex gap-2">
+            {pager.page > 1 && <a href={pageUrl('/admin/jobs', filters, pager.page - 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
+            {pager.page < pager.totalPages && <a href={pageUrl('/admin/jobs', filters, pager.page + 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
+          </span>
+        </div>
+      )}
+    </div>
+  </div>
+</Base>

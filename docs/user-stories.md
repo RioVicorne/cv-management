@@ -216,3 +216,5 @@ AC:
 - [ ] Trang hiển thị tên nguồn cào (ngoại lệ ops của ADR-044 — nguồn vẫn ẩn trên UI người dùng).
 - [ ] Trang chỉ đọc: không có nút sync hay hành động ghi nào; mọi số liệu là COUNT/GROUP BY.
 - [ ] Khi deploy: `npx wrangler secret put ADMIN_EMAILS --env staging|production`; local: `.dev.vars`.
+- [ ] Console đa trang theo cấu trúc dashboard quản trị mẫu: `/admin` (tổng quan), `/admin/users` (tìm email/tên; trạng thái ví, mục ví, lượt match), `/admin/jobs` (tìm + lọc nguồn; lượt match, ngày đăng/cào), `/admin/matches` (tìm theo job; điểm + provider + người dùng), `/admin/sync` (lịch sử sync_runs + thời lượng) — đều read-only, tìm kiếm + phân trang 25 dòng, gate 404 như /admin.
+- [ ] Ở chế độ admin, app shell (sidebar, mobile nav, footer, menu tài khoản) chỉ chứa mục quản trị — không lộ menu user-space.

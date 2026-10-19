@@ -1,0 +1,107 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { isAdminEmail, pageParam, pageUrl, paginationOf } from '@/lib/admin';
+import { sourceLabel } from '@/lib/labels';
+import { RefreshCcwIcon } from 'lucide-react';
+
+const env = getEnv(Astro.locals);
+const user = Astro.locals.user;
+
+if (!user || !isAdminEmail(env, user.email)) {
+  return new Response(null, { status: 404 });
+}
+
+const page = pageParam(Astro.url.searchParams.get('page'));
+
+interface SyncRow {
+  source: string;
+  status: string;
+  jobs_fetched: number;
+  jobs_new: number;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
+const totalRow = await env.DB.prepare('SELECT COUNT(*) AS n FROM sync_runs').first<{ n: number }>();
+const pager = paginationOf(page, totalRow?.n ?? 0);
+
+const { results: runs } = await env.DB
+  .prepare('SELECT source, status, jobs_fetched, jobs_new, error, started_at, finished_at FROM sync_runs ORDER BY started_at DESC LIMIT ?1 OFFSET ?2')
+  .bind(pager.pageSize, pager.offset)
+  .all<SyncRow>();
+
+const okRuns = await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_runs WHERE status = 'ok'").first<{ n: number }>();
+const errRuns = await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_runs WHERE status != 'ok'").first<{ n: number }>();
+
+function fmtStamp(s: string): string {
+  return `${s.slice(8, 10)}/${s.slice(5, 7)} · ${s.slice(11, 16)}`;
+}
+function duration(start: string, end: string | null): string {
+  if (!end) return '—';
+  const ms = new Date(end.replace(' ', 'T') + 'Z').getTime() - new Date(start.replace(' ', 'T') + 'Z').getTime();
+  return Number.isFinite(ms) && ms >= 0 ? `${(ms / 1000).toFixed(1)}s` : '—';
+}
+---
+
+<Base admin title="Đồng bộ nguồn — Quản trị RESUFORGE">
+  <div class="space-y-4">
+    <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs text-muted-foreground">
+          <a href="/admin" class="transition-colors hover:text-foreground">Quản trị</a>
+          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
+          <span class="font-medium text-foreground">Đồng bộ nguồn</span>
+        </p>
+        <h1 class="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
+          <RefreshCcwIcon className="size-6 text-muted-foreground" />
+          Đồng bộ nguồn
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">Lịch sử ingest: cron 6h và các lần POST /api/jobs/sync (ADR-035/044).</p>
+      </div>
+      <div class="flex shrink-0 items-center gap-2 self-start sm:self-auto">
+        <span class="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">{pager.total} lần</span>
+        <span class="rounded-md px-2 py-1.5 font-mono text-[11px] font-semibold tabular-nums badge-success">{okRuns?.n ?? 0} ok</span>
+        {(errRuns?.n ?? 0) > 0 && <span class="rounded-md px-2 py-1.5 font-mono text-[11px] font-semibold tabular-nums badge-danger">{errRuns?.n} lỗi</span>}
+      </div>
+    </section>
+
+    <div class="overflow-hidden rounded-lg border border-border bg-card">
+      <div class="grid grid-cols-[7.5rem_7.5rem_minmax(0,1fr)_6rem_7.5rem_6rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span>Nguồn</span>
+        <span>Trạng thái</span>
+        <span>Chi tiết</span>
+        <span class="text-right">Job</span>
+        <span>Bắt đầu</span>
+        <span class="text-right">Thời lượng</span>
+      </div>
+      <ul class="divide-y divide-border">
+        {runs.map((r) => (
+          <li class="grid grid-cols-[7.5rem_7.5rem_minmax(0,1fr)_6rem_7.5rem_6rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
+            <span class="truncate font-medium text-foreground">{sourceLabel(r.source)}</span>
+            <span class:list={['w-fit rounded-md px-2 py-1 font-mono text-[10px] font-semibold', r.status === 'ok' ? 'badge-success' : 'badge-danger']}>
+              {r.status === 'ok' ? 'OK' : 'Lỗi'}
+            </span>
+            <span class="truncate text-muted-foreground" title={r.error ?? ''}>
+              {r.status === 'ok' ? `+${r.jobs_new} mới / ${r.jobs_fetched} cào về` : (r.error ?? 'Lỗi không rõ nguyên nhân')}
+            </span>
+            <span class="text-right font-mono tabular-nums text-foreground">{r.jobs_fetched}</span>
+            <span class="font-mono tabular-nums text-muted-foreground">{fmtStamp(r.started_at)}</span>
+            <span class="text-right font-mono tabular-nums text-muted-foreground">{duration(r.started_at, r.finished_at)}</span>
+          </li>
+        ))}
+        {runs.length === 0 && <li class="px-4 py-10 text-center text-sm text-muted-foreground">Chưa có lần đồng bộ nào được ghi nhận.</li>}
+      </ul>
+      {pager.totalPages > 1 && (
+        <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+          <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
+          <span class="flex gap-2">
+            {pager.page > 1 && <a href={pageUrl('/admin/sync', {}, pager.page - 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
+            {pager.page < pager.totalPages && <a href={pageUrl('/admin/sync', {}, pager.page + 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
+          </span>
+        </div>
+      )}
+    </div>
+  </div>
+</Base>

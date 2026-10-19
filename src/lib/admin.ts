@@ -14,3 +14,39 @@ export function isAdminEmail(env: { ADMIN_EMAILS?: string }, email: string | nul
   const normalized = email?.trim().toLowerCase() ?? '';
   return normalized.length > 0 && adminEmails(env).includes(normalized);
 }
+
+/** Chuẩn bị từ khóa tìm kiếm cho LIKE: thoát % _ \ và bao wildcard (dùng kèm ESCAPE '\'). */
+export function likePattern(needle: string): string {
+  return `%${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/** Đọc & kẹp số trang (bắt đầu từ 1) từ search params. */
+export function pageParam(value: string | null): number {
+  const n = Number(value ?? '1');
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+}
+
+export interface Pagination {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  offset: number;
+}
+
+export function paginationOf(page: number, total: number, pageSize = 25): Pagination {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  return { page: safePage, pageSize, total, totalPages, offset: (safePage - 1) * pageSize };
+}
+
+/** Giữ các tham số lọc khi đổi trang: ?q=..&source=..&page=N */
+export function pageUrl(path: string, params: Record<string, string | undefined>, page: number): string {
+  const sp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value) sp.set(key, value);
+  }
+  if (page > 1) sp.set('page', String(page));
+  const qs = sp.toString();
+  return qs ? `${path}?${qs}` : path;
+}
