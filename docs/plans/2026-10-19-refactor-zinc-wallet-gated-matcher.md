@@ -1,10 +1,8 @@
 # Plan — Refactor toàn diện: chuẩn hóa `shadcn/ui` Zinc + mô hình "Wallet-Gated Career Matcher"
 
-> Trạng thái: **proposal — đang thẩm định, CHƯA approved** (2026-10-19).
-> Plan do chủ project đề xuất; phần "Đánh giá thẩm định" là phản biện kỹ thuật của agent
-> theo trạng thái code tại commit `b453415`. Chưa viết ADR — các ADR bị ảnh hưởng được liệt
-> kê ở mục [ADR cần supersede](#adr-cần-supersede). Phải chốt 3 quyết định ở
-> [Mục 6](#6-quyết-định-cần-chốt-trước-khi-làm) trước khi bắt tay code.
+> Trạng thái: **approved — đang triển khai** (2026-10-19). Phần 1 (token Zinc) thực thi theo
+> **ADR-043**; Phần 2 (wallet-gated matcher) theo **ADR-044**. Ba quyết định ở Mục 6 đã được
+> chủ project chốt; Hạng mục 5 (seed jobs) tách làm giai đoạn riêng sau.
 
 ---
 
