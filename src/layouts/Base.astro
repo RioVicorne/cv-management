@@ -130,10 +130,12 @@ const MOBILE_ITEMS = admin ? ADMIN_MOBILE_NAV_ITEMS : MOBILE_NAV_ITEMS;
         ))}
 
         <div class="mt-auto">
-          <div class="rounded-lg border border-sidebar-border bg-sidebar-accent/60 p-4">
-            <p class="flex items-center gap-2 text-xs font-semibold"><span class:list={['size-2 rounded-full', admin ? 'bg-foreground' : 'bg-sidebar-primary']}></span> {admin ? 'Phiên quản trị — chỉ đọc' : 'Riêng tư theo mặc định'}</p>
-            <p class="mt-2 text-[11px] leading-5 text-sidebar-foreground/65">{admin ? 'Số liệu tổng hợp từ D1 cho người vận hành; ingest chỉ chạy qua cron và API nội bộ.' : 'Hồ sơ nghề nghiệp chỉ dùng để đối chiếu cơ hội trong tài khoản của bạn.'}</p>
-          </div>
+          {!admin && (
+            <div class="rounded-lg border border-sidebar-border bg-sidebar-accent/60 p-4">
+              <p class="flex items-center gap-2 text-xs font-semibold"><span class="size-2 rounded-full bg-sidebar-primary"></span> Riêng tư theo mặc định</p>
+              <p class="mt-2 text-[11px] leading-5 text-sidebar-foreground/65">Hồ sơ nghề nghiệp chỉ dùng để đối chiếu cơ hội trong tài khoản của bạn.</p>
+            </div>
+          )}
           {user ? (
             <NavUser client:load variant={admin ? 'admin' : 'user'} user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
           ) : cookieAdmin ? (
