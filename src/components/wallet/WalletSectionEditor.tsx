@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { PenLineIcon, PlusIcon, TrashIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import type { WalletKind } from '@/lib/schemas/wallet';
 
 // US-17 (ADR-041): editor cho một loại "giấy tờ" trong ví. Trang SSR truyền sẵn
@@ -35,8 +38,7 @@ interface Props {
 }
 
 // Đồng bộ kiểu input với ChangePasswordForm / AuthScreen cho nhất quán hệ thống
-const inputClass =
-  'h-11 w-full rounded-md border border-input bg-background px-3.5 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/60 focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60';
+const inputClass = 'h-10 bg-background px-3';
 const labelClass = 'text-xs font-semibold text-foreground';
 const iconBtnClass =
   'flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50';
@@ -231,12 +233,10 @@ function ItemForm({ fields, draft, onDraftChange, onSave, onCancel, busy, saveLa
           if (field.type === 'checkbox') {
             return (
               <label key={field.key} className="flex items-center gap-2.5 sm:col-span-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={!!draft[field.key]}
-                  onChange={(e) => onDraftChange(field.key, e.target.checked)}
+                  onCheckedChange={(checked) => onDraftChange(field.key, checked === true)}
                   disabled={busy}
-                  className="size-4 accent-foreground"
                 />
                 <span className={labelClass}>{field.label}</span>
               </label>
@@ -246,13 +246,13 @@ function ItemForm({ fields, draft, onDraftChange, onSave, onCancel, busy, saveLa
             return (
               <label key={field.key} className="block space-y-1.5 sm:col-span-2">
                 <span className={labelClass}>{field.label}</span>
-                <textarea
+                <Textarea
                   value={String(draft[field.key] ?? '')}
                   onChange={(e) => onDraftChange(field.key, e.target.value)}
                   disabled={busy}
                   rows={3}
                   placeholder={field.placeholder}
-                  className={`${inputClass} h-auto min-h-24 py-2.5`}
+                  className="min-h-24 bg-background"
                 />
                 {field.hint && <span className="block text-[11px] text-muted-foreground">{field.hint}</span>}
               </label>
@@ -261,7 +261,7 @@ function ItemForm({ fields, draft, onDraftChange, onSave, onCancel, busy, saveLa
           return (
             <label key={field.key} className="block space-y-1.5">
               <span className={labelClass}>{field.label}</span>
-              <input
+              <Input
                 type="text"
                 value={String(draft[field.key] ?? '')}
                 onChange={(e) => onDraftChange(field.key, e.target.value)}
@@ -615,7 +615,7 @@ function SkillEditor({ items }: { items: WalletItemProp[] }) {
       )}
 
       <div className="mt-5 flex max-w-md items-center gap-2.5">
-        <input
+        <Input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
