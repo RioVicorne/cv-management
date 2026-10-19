@@ -42,7 +42,8 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#17382f" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <script is:inline>
@@ -61,7 +62,7 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
     </a>
 
     <div class="app-frame min-h-svh lg:pl-[252px]">
-      <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col bg-sidebar px-5 py-6 text-sidebar-foreground lg:flex">
+      <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-sidebar-border bg-sidebar px-5 py-6 text-sidebar-foreground lg:flex">
         <a href="/" class="group flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring">
           <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-primary text-[11px] font-black tracking-tight text-sidebar-primary-foreground">RF</span>
           <span class="flex flex-col leading-tight">
@@ -100,7 +101,7 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
           </div>
           {user ? (
             <a href="/wallet" class="mt-4 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-sidebar-accent/70">
-              <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-sidebar-primary/20 font-mono text-xs font-bold text-sidebar-primary">
+              <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground font-mono text-xs font-bold text-background">
                 {user.avatarUrl ? <img src={user.avatarUrl} alt="" referrerpolicy="no-referrer" class="size-full object-cover" /> : (user.name || user.email).charAt(0).toUpperCase()}
               </span>
               <span class="min-w-0"><span class="block truncate text-xs font-semibold">{user.name || user.email}</span><span class="mt-0.5 block truncate text-[10px] text-sidebar-foreground/55">Hồ sơ nghề nghiệp</span></span>

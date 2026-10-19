@@ -574,3 +574,21 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** mọi màn hình dùng chung hệ token và app shell mới; thay đổi HTML/CSS được giới hạn ở trình bày để không ảnh hưởng contract dữ liệu. `docs/design-redesign-v2.md` là nguồn tham chiếu cho màu, typography, responsive, components và nghiệm thu.
 
 **Supersedes:** phần quyết định palette, bố cục, nav và trình bày trong ADR-009/010/012/038/041; phần data model/CRUD/write-through/onboarding của ADR-041 vẫn accepted.
+
+## ADR-043 — 2026-10-19 — accepted — Bỏ Career Folio, quay lại Zinc trung tính chuẩn admin dashboard
+
+**Bối cảnh:** Theo plan refactor 2026-10-19 (`docs/plans/2026-10-19-refactor-zinc-wallet-gated-matcher.md`) và bộ UI mẫu dashboard tham chiếu do chủ project cung cấp (dashboard admin trung tính sáng/tối: canvas xám kwạt, card trắng viền hairline, bảng dữ liệu dày, pill trạng thái), giao diện Career Folio (ADR-042 — nền giấy ấm, xanh rừng, bo góc lớn) bị đánh giá lệch tông so với hướng sản phẩm "career workspace" nghiêm túc. Toàn hệ thống cần về một nền trung tính sắc nét để các trang dữ liệu (dashboard đối chiếu, ví, danh sách) thống nhất ngôn ngữ.
+
+**Quyết định:**
+- Toàn bộ CSS token trong `src/styles/global.css` về **zinc trung tính** (OKLCH, palette shadcn/ui zinc): light mode canvas `--background` = zinc-50, card trắng tinh, `--primary` = zinc-900; dark mode canvas zinc-950, card zinc-900, `--primary` = zinc-50. `--border`/`--input` = zinc-200 (light) / zinc-800 (dark), viền hairline 1px.
+- Sidebar desktop về nền **sáng** (trắng light / zinc-900 dark) phân tách bằng viền phải; mục đang chọn là chip `sidebar-primary` (zinc-200 light / zinc-800 dark) — không còn rail màu đậm.
+- `--radius: 0.5rem` (thang suy `sm`–`4xl` giữ nguyên công thức nhân), siết toàn bộ bề mặt về bo góc nhỏ như UI mẫu.
+- Giữ nguyên font Geist Sans + Geist Mono (số liệu `font-mono tabular-nums`) theo ADR-038; giữ `.badge-*` màu trạng thái semantic (emerald/orange) cho pill trạng thái; giữ các class `.folio-*` như lớp component dùng chung (tên class không đổi, hình ảnh theo token mới).
+- `theme-color` meta đổi sang `#fafafa` / `#09090b` theo light/dark.
+- Phạm vi chỉ là **lớp trình bày**: không đổi route, API, schema, matching, auth. Các trang giữ nguyên markup dùng semantic token nên đổi hình ảnh tự động; Markup của từng trang được tinh chỉnh khi trang đó được refactor (bắt đầu từ `/dashboard`).
+
+**Supersedes:** ADR-042 (toàn bộ — Career Folio không còn là hình ảnh sản phẩm; `docs/design-redesign-v2.md` không còn là nguồn nghiệm thu visual). Quay lại hướng zinc của ADR-038 và mở rộng cho app shell.
+
+**Phương án đã loại:** giữ Career Folio và chỉ làm lại trang dashboard theo UI mẫu (dashboard sẽ lệch hệ với các trang còn lại); chọn palette màu thương hiệu riêng cho primary (UI mẫu dùng blue nhánh Pineapple — chỉ mượn layout, không mượn màu).
+
+**Hệ quả:** mọi màn hình mới phải bám token zinc + viền hairline + bo góc nhỏ; khi refactor từng trang, bỏ dần các class bo góc cứng (`rounded-[26px]`, `rounded-3xl`) về `rounded-lg/xl`. Phần 1 của plan (restyle) thực thi theo ADR này; các hạng mục wallet-gating/batch apply của plan cần ADR riêng khi làm.
