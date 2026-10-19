@@ -44,12 +44,9 @@ FREELANCER_CLIENT_SECRET=
 # Token bảo vệ endpoint POST /api/jobs/sync
 INGEST_TOKEN=
 
-# Cổng trang quản trị /admin (ADR-045) — danh sách email admin phân tách bởi dấu phẩy.
-# Khai báo bằng secret khi deploy: npx wrangler secret put ADMIN_EMAILS --env staging|production
-# Bỏ trống = trang /admin trả 404 với mọi người (đã tắt).
-ADMIN_EMAILS=
-
-# Đăng nhập quản trị riêng (ADR-046) — /admin/login dùng username + mật khẩu này.
+# Đăng nhập quản trị riêng (ADR-046/047) — LỐI VÀO DUY NHẤT của /admin qua
+# /admin/login với username + mật khẩu này. Phiên user thường không bao giờ mở
+# được /admin. Bỏ trống ADMIN_PASSWORD_HASH = console tắt hoàn toàn.
 # Hash cùng format users.password_hash (pbkdf2-sha256$600000$salt$hash). Sinh bằng:
 #   node -e "const c=require('crypto');const s=c.randomBytes(16);const d=c.pbkdf2Sync(process.argv[1],s,600000,32,'sha256');const b=u=>Buffer.from(u).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');console.log(\`pbkdf2-sha256\$600000\${b(s)}\${b(d)}\`)" 'MẬT-KHẨU-MẠNH'
 ADMIN_USERNAME=

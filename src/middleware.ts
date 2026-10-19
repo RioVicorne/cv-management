@@ -1,7 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { getEnv } from '@/lib/env';
 import { getSessionUser, SESSION_COOKIE } from '@/lib/auth/session';
-import { isAdminEmail } from '@/lib/admin';
 import { ADMIN_SESSION_COOKIE, verifyAdminSession } from '@/lib/auth/admin-session';
 
 // Route riêng tư: chưa đăng nhập → bắt đăng nhập (ADR-006). /profile là tiền tố
@@ -23,9 +22,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const path = context.url.pathname;
 
-  // Khu quản trị /admin* (ADR-045/046): cookie phiên quản trị hợp lệ → qua;
-  // user thường có email trong ADMIN_EMAILS → qua (đường vào phụ); guest →
-  // /admin/login; user không quyền → 404 (không lộ console).
+  // Khu quản trị /admin* (ADR-045/046, sửa bởi ADR-047): cookie phiên quản trị
+  // hợp lệ → qua. KHÔNG còn đường vào qua phiên user thường (dù email là ai) —
+  // guest và user thường đều về /admin/login để đăng nhập quản trị riêng.
   if (path.startsWith('/admin')) {
     if (path === '/admin/login') return next();
     const adminCookie = context.cookies.get(ADMIN_SESSION_COOKIE)?.value;
@@ -33,9 +32,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       context.locals.adminAuthed = true;
       return next();
     }
-    if (user && isAdminEmail(env, user.email)) return next();
-    if (!user) return context.redirect('/admin/login');
-    return new Response(null, { status: 404 });
+    return context.redirect('/admin/login');
   }
 
   const isPrivate = PRIVATE_PREFIXES.some((p) => path.startsWith(p));

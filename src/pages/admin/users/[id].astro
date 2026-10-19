@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 
 const env = getEnv(Astro.locals);
-if (!(await hasAdminAccess(env, Astro.locals.user, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
   return new Response(null, { status: 404 });
 }
 

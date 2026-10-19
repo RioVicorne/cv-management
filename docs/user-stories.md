@@ -211,11 +211,11 @@ AC:
 **Là** người vận hành hệ thống, **tôi muốn** một trang dashboard quản trị read-only tổng hợp sức khỏe nền tảng (kho việc làm theo nguồn, hoạt động đối chiếu, provider LLM, lịch sử sync, tài khoản mới), **để** theo dõi vận hành mà không phải truy D1 tay.
 
 AC:
-- [ ] `/admin` yêu cầu đăng nhập (middleware `PRIVATE_PREFIXES`) VÀ email nằm trong allowlist `ADMIN_EMAILS` (secret, phân tách dấu phẩy, so khớp bỏ qua hoa/thường qua `src/lib/admin.ts`); không khớp → 404 mặc nhiên; biến trống/không set → trang tắt hoàn toàn.
+- [ ] (ADR-047) `/admin` chỉ mở duy nhất qua cookie phiên quản trị `cvm_admin` từ `/admin/login` (ADR-046). Phiên user thường — Google/GitHub/email, kể cả email trùng người vận hành — KHÔNG bao giờ được qua; không cookie quản trị → redirect `/admin/login`. Bỏ trống `ADMIN_PASSWORD_HASH` = console tắt hoàn toàn. (Supersede allowlist `ADMIN_EMAILS` của ADR-045.)
 - [ ] Hiển thị: stat cards (users + % onboarded, jobs + nguồn lớn nhất, matches + điểm TB + % đạt `READY_SCORE`, tailored CVs + roadmaps); 2 area chart 14 ngày (job ingest, lượt match); donut nguồn; panel giai đoạn đối chiếu (≥80 / 70–79 / <70); provider LLM bars; 5 sync_runs gần nhất; bảng sức khỏe nguồn (tổng job, job mới 24h, lần sync gần nhất); bảng việc làm & người dùng mới nhất.
 - [ ] Trang hiển thị tên nguồn cào (ngoại lệ ops của ADR-044 — nguồn vẫn ẩn trên UI người dùng).
 - [ ] Trang chỉ đọc: không có nút sync hay hành động ghi nào; mọi số liệu là COUNT/GROUP BY.
-- [ ] Khi deploy: `npx wrangler secret put ADMIN_EMAILS --env staging|production`; local: `.dev.vars`.
+- [ ] Khi deploy: `npx wrangler secret put ADMIN_USERNAME --env staging|production` + `npx wrangler secret put ADMIN_PASSWORD_HASH --env staging|production`; local: `.dev.vars`.
 - [ ] Console đa trang theo cấu trúc dashboard quản trị mẫu: `/admin` (tổng quan), `/admin/users` (tìm email/tên; trạng thái ví, mục ví, lượt match), `/admin/jobs` (tìm + lọc nguồn; lượt match, ngày đăng/cào), `/admin/matches` (tìm theo job; điểm + provider + người dùng), `/admin/sync` (lịch sử sync_runs + thời lượng) — đều read-only, tìm kiếm + phân trang 25 dòng, gate 404 như /admin.
 - [ ] Ở chế độ admin, app shell (sidebar, mobile nav, footer, menu tài khoản) chỉ chứa mục quản trị — không lộ menu user-space.
 - [ ] Đăng nhập quản trị riêng (ADR-046): form `/admin/login` nhập `ADMIN_USERNAME` + mật khẩu (hash PBKDF2 cùng format user); sai → thông báo tiếng Việt; đúng → cookie `cvm_admin` HMAC AUTH_SECRET TTL 8h (HttpOnly/Secure/Lax) → vào console không cần tài khoản user.

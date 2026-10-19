@@ -52,7 +52,7 @@ graph TD
     F6 --> F66[6.6 Design system Zinc trung tính<br/>Geist Sans/Mono, hairline 1px (ADR-043, supersedes ADR-042)]
 
     ROOT --> F7[7. Quản trị]
-    F7 --> F71[7.1 Console /admin — read-only<br/>ADMIN_EMAILS allowlist (ADR-045)]
+    F7 --> F71[7.1 Console /admin — read-only<br/>đăng nhập riêng /admin/login (ADR-045/046/047)]
     F7 --> F72[7.2 /admin/users — danh sách người dùng<br/>tìm kiếm + phân trang (ADR-045)]
     F7 --> F73[7.3 /admin/jobs — kho việc làm theo nguồn<br/>lọc + phân trang (ADR-045)]
     F7 --> F74[7.4 /admin/matches — lượt đối chiếu toàn hệ thống<br/>điểm + provider (ADR-045)]
@@ -100,7 +100,7 @@ CV-Match
     ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile)
     └── 6.6 Design System Zinc trung tính (Tailwind v4 + shadcn/ui; Geist Sans/Mono, hairline, bo góc nhỏ; ADR-043 supersedes ADR-042)
 └── 7. Quản trị
-    ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM; ADMIN_EMAILS allowlist, read-only (US-18, ADR-045)
+    ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs; đăng nhập quản trị riêng /admin/login, read-only (US-18, ADR-045/046/047)
     ├── 7.2 /admin/users — danh sách + chi tiết /admin/users/[id]: ví 7 nhóm giấy tờ, matches, CV đã tạo (US-18)
     ├── 7.3 /admin/jobs — kho việc làm: nguồn, lượt match, ngày cào; lọc nguồn + tìm kiếm (US-18)
     ├── 7.4 /admin/matches — lượt đối chiếu toàn hệ thống: điểm, provider, người dùng (US-18)

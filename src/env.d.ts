@@ -40,8 +40,7 @@ interface CloudflareEnv {
   FREELANCER_CLIENT_SECRET?: string;
   INGEST_TOKEN?: string;
 
-  // ADR-045/046 — console quản trị /admin
-  ADMIN_EMAILS?: string;
+  // ADR-045/046/047 — console quản trị /admin (đăng nhập riêng tại /admin/login)
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD_HASH?: string;
 }

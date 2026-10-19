@@ -1,36 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { adminEmails, isAdminEmail } from './admin';
+import { likePattern, pageParam, pageUrl, paginationOf } from './admin';
 
-describe('adminEmails', () => {
-  it('tách danh sách email phân tách bởi dấu phẩy và chuẩn hóa', () => {
-    expect(adminEmails({ ADMIN_EMAILS: ' A@Example.com , b@test.io ,,' })).toEqual([
-      'a@example.com',
-      'b@test.io',
-    ]);
-  });
-
-  it('trả về rỗng khi biến chưa cấu hình', () => {
-    expect(adminEmails({})).toEqual([]);
-    expect(adminEmails({ ADMIN_EMAILS: '' })).toEqual([]);
+describe('likePattern', () => {
+  it('thoát wildcard và bao % cho LIKE', () => {
+    expect(likePattern('react')).toBe('%react%');
+    expect(likePattern('50%_off\\')).toBe('%50\\%\\_off\\\\%');
   });
 });
 
-describe('isAdminEmail', () => {
-  const env = { ADMIN_EMAILS: 'admin@example.com' };
-
-  it('nhận diện email trong allowlist (không phân biệt hoa/thường)', () => {
-    expect(isAdminEmail(env, 'ADMIN@EXAMPLE.COM')).toBe(true);
-    expect(isAdminEmail(env, 'admin@example.com')).toBe(true);
+describe('pageParam', () => {
+  it('chấp nhận số trang hợp lệ và ép về 1 khi rác/âm', () => {
+    expect(pageParam('3')).toBe(3);
+    expect(pageParam(null)).toBe(1);
+    expect(pageParam('abc')).toBe(1);
+    expect(pageParam('-5')).toBe(1);
   });
+});
 
-  it('từ chối email ngoài allowlist và email rỗng', () => {
-    expect(isAdminEmail(env, 'user@example.com')).toBe(false);
-    expect(isAdminEmail(env, '')).toBe(false);
-    expect(isAdminEmail(env, null)).toBe(false);
-    expect(isAdminEmail(env, undefined)).toBe(false);
+describe('paginationOf', () => {
+  it('tính offset và kẹp trang cuối', () => {
+    expect(paginationOf(1, 60)).toMatchObject({ page: 1, totalPages: 3, offset: 0 });
+    expect(paginationOf(99, 60)).toMatchObject({ page: 3, offset: 50 });
+    expect(paginationOf(2, 0)).toMatchObject({ page: 1, totalPages: 1, offset: 0 });
   });
+});
 
-  it('luôn từ chối khi hệ thống chưa cấu hình admin', () => {
-    expect(isAdminEmail({}, 'admin@example.com')).toBe(false);
+describe('pageUrl', () => {
+  it('giữ tham số lọc và chỉ thêm page khi > 1', () => {
+    expect(pageUrl('/admin/jobs', { q: 'react', source: undefined }, 1)).toBe('/admin/jobs?q=react');
+    expect(pageUrl('/admin/jobs', { q: 'react', source: 'vlance' }, 3)).toBe('/admin/jobs?q=react&source=vlance&page=3');
+    expect(pageUrl('/admin/users', {}, 1)).toBe('/admin/users');
   });
 });

@@ -641,3 +641,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** dùng bảng `users` + cột role (vẫn loại như ADR-045); Basic Auth (trình duyệt không có logout/rate-limit); phiên quản trị lưu D1 (thêm bảng + cron dọn chỉ để TTL 8h — stateless HMAC đủ); trang login dạng React island (không cần tương tác nào ngoài form submit).
 
 **Hệ quả:** deploy cần set thêm 2 secret `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` (kèm lệnh sinh hash trong `.dev.vars.example`); `AUTH_SECRET` giờ là dependency bắt buộc của /admin (thiếu → mọi cookie bị từ chối, vẫn vào được qua ADMIN_EMAILS). Thêm vị trí admin mới = đổi secret, không đụng DB. Local dev: `admin / admin123` (chỉ trong `.dev.vars`).
+
+## ADR-047 — 2026-10-19 — accepted — Gỡ hẳn đường vào /admin qua ADMIN_EMAILS: phiên user thường không bao giờ mở console
+
+**Bối cảnh:** Chủ project báo lỗi workflow: "user đăng nhập xong truy cập cả vào dashboard admin". Nguyên nhân không phải lỗ hổng gate mà là thiết kế đường vào phụ của ADR-045 còn sót: `.dev.vars` có `ADMIN_EMAILS` chứa email đăng nhập thường của chính chủ project, nên mọi session user với email đó tự động được qua middleware vào `/admin`. Sau khi ADR-046 đã có đăng nhập quản trị riêng (username/mật khẩu + cookie `cvm_admin`), đường email-allowlist này không còn cần thiết và gây nhầm lẫn phân quyền: tài khoản sản phẩm và tư cách vận hành phải tách hẳn.
+
+**Quyết định:**
+- Xóa nhánh "user thường có email trong `ADMIN_EMAILS` → qua" khỏi middleware `/admin*` và khỏi `hasAdminAccess()` (cả 6 trang console). Cổng `/admin` còn **duy nhất một đường vào**: cookie phiên quản trị `cvm_admin` hợp lệ, cấp từ `/admin/login` (ADR-046).
+- Ai không mang cookie quản trị (guest lẫn user thường, kể cả email trùng người vận hành) → redirect `/admin/login`. Bỏ kiểu "user không quyền → 404 mặc nhiên" của ADR-045 để thống nhất trải nghiệm: mọi người thấy cùng một cửa đăng nhập quản trị; nội dung console vẫn không lộ gì khi chưa xác thực.
+- Gỡ bỏ hoàn toàn biến `ADMIN_EMAILS`: xóa khỏi `src/env.d.ts`, `.dev.vars.example`, xóa hàm `adminEmails`/`isAdminEmail` khỏi `src/lib/admin.ts` (kèm test); `hasAdminAccess(env, adminCookie)` chỉ còn verify HMAC. Console tắt/mở hoàn toàn theo `ADMIN_PASSWORD_HASH` (bỏ trống = không đăng nhập được = tắt).
+
+**Supersedes:** phần "cổng truy cập 2 lớp / ADMIN_EMAILS allowlist" của ADR-045 và phần "user thường thuộc ADMIN_EMAILS → qua (đường vào phụ)" của ADR-046. Phần đăng nhập riêng username/mật khẩu của ADR-046 giữ nguyên và trở thành cơ chế duy nhất.
+
+**Phương án đã loại:** chỉ bỏ email của chủ project khỏi `.dev.vars` (chữa triệu chứng config, cơ chế vẫn cho phép tái diễn với email khác); giữ allowlist làm đường khẩn cấp (mật khẩu quản trị có thể recover bằng cách re-set secret `ADMIN_PASSWORD_HASH` — không cần cửa sau riêng).
+
+**Hệ quả:** người vận hành phải dùng `/admin/login` (local `.dev.vars`: `admin / admin123`); xóa dòng `ADMIN_EMAILS` khỏi `.dev.vars` và khỏi secret của staging/production nếu đã set. Không đụng DB, không migration. Test lib admin chuyển sang cover helper thuần (`likePattern`/`pageParam`/`paginationOf`/`pageUrl`).
