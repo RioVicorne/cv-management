@@ -54,6 +54,7 @@ AC:
 - [ ] Cron trigger chạy mỗi 6h per env; cũng có endpoint `POST /api/jobs/sync` (bảo vệ bằng `INGEST_TOKEN`) để chạy tay.
 - [ ] ~~Nút "Làm mới" trên `/jobs` chỉ reload danh sách từ D1 (ADR-035 supersedes ADR-031)~~ — gỡ hẳn khỏi UI theo ADR-044; ingest chỉ qua cron 6h hoặc `POST /api/jobs/sync` (`INGEST_TOKEN`, ops).
 - [ ] Mô tả job lưu rút gọn (giới hạn an toàn cho D1 ~1MB/row).
+- [ ] Skills mỗi job = tag nguồn + kỹ năng bóc từ JD bằng từ điển (ADR-051) — không tốn LLM, sync sau tự làm giàu job cũ.
 
 ## US-06 — Chạy matching (FDD 3.1–3.2)
 **Là** người tìm việc, **tôi muốn** nhấn một nút để hệ thống đối chiếu profile của tôi với các job đang có, **để** biết mình phù hợp với vị trí nào nhất.

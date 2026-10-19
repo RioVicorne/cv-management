@@ -81,7 +81,7 @@ CV-Match
 │   ├── 2.2 Adapter vLance crawler
 │   ├── 2.3 Adapter RemoteOK/Remotive
 │   ├── 2.4 Manual import (JSON/CSV)
-│   ├── 2.5 Chuẩn hóa + dedupe → D1
+│   ├── 2.5 Chuẩn hóa + dedupe → D1 (làm giàu skills bằng từ điển — ADR-051)
 │   └── 2.6 Cron sync (ingest worker) + purge session/token auth hết hạn
 ├── 3. Matching
 │   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N

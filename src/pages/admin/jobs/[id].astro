@@ -9,7 +9,7 @@ import { sourceLabel } from '@/lib/labels';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ArrowLeftIcon, SparklesIcon, UsersRoundIcon } from 'lucide-react';
+import { ArrowLeftIcon, FileTextIcon, ShieldAlertIcon, SparklesIcon, UsersRoundIcon } from 'lucide-react';
 
 // ADR-050: chi tiết một việc làm ở góc nhìn vận hành + "Gợi ý ứng viên" — đối
 // chiếu NGƯỢC heuristic (overlap kỹ năng giữa skills_json của job và skills của
@@ -161,6 +161,24 @@ const matchedByAi = new Set(matchRows.map((m) => m.user_id));
       <Button variant="outline" size="sm" href={job.url} target="_blank" rel="noopener noreferrer" className="mt-4 h-8 gap-1.5 text-xs">
         Xem tin gốc
       </Button>
+    </section>
+
+    <section class="rounded-lg border border-border bg-card">
+      <header class="flex items-center gap-2 border-b border-border px-5 py-3.5">
+        <FileTextIcon className="size-4 text-muted-foreground" />
+        <h2 class="text-sm font-semibold text-foreground">Mô tả chi tiết &amp; yêu cầu tuyển dụng</h2>
+        <span class="ml-auto font-mono text-[10px] uppercase tracking-wide text-muted-foreground">{job.description.length.toLocaleString('vi-VN')} ký tự</span>
+      </header>
+      <div class="px-5 py-4">
+        <!-- ADR-048: JD cào từ nguồn ngoài — nội dung do bên đăng tin kiểm soát -->
+        <p class="mb-3 flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
+          <ShieldAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          Nội dung này được thu thập từ nguồn bên ngoài và do người đăng tin kiểm soát. Cẩn trọng với yêu cầu chuyển tiền, tin nhắn lạ hoặc liên kết không đáng tin trong nội dung.
+        </p>
+        <div class="prose prose-neutral dark:prose-invert max-w-none text-xs leading-relaxed whitespace-pre-line text-foreground/90">
+          {job.description}
+        </div>
+      </div>
     </section>
 
     <section class="rounded-lg border border-border bg-card">

@@ -4,6 +4,7 @@
 
 import type { NormalizedJob } from './types';
 import { stripHtml, truncateDescription } from './types';
+import { enrichJobSkills } from './skill-extract';
 
 export interface UpsertResult {
   /** Số job đưa vào hàm (trước khi lọc dòng rác). */
@@ -78,7 +79,10 @@ export async function upsertJobs(db: D1Database, jobs: NormalizedJob[]): Promise
   // Guard + dedupe trong batch: cùng (source, externalId) xuất hiện 2 lần → bản sau thắng.
   const byKey = new Map<string, NormalizedJob>();
   for (const job of jobs) {
-    const description = truncateDescription(stripHtml(job.description ?? ''));
+    // Bóc kỹ năng từ BẢN ĐẦY (chưa cắt 8k ký tự) — JD dài có mục Requirements
+    // nằm gần cuối, cắt sớm sẽ mất (ADR-051).
+    const rawText = stripHtml(job.description ?? '');
+    const description = truncateDescription(rawText);
     const title = (job.title ?? '').trim();
     const url = (job.url ?? '').trim();
     const externalId = (job.externalId ?? '').trim();
@@ -86,7 +90,7 @@ export async function upsertJobs(db: D1Database, jobs: NormalizedJob[]): Promise
       console.warn(`[ingest] bỏ qua job rác: source=${job.source} externalId=${externalId} title="${title}"`);
       continue;
     }
-    const skills = (job.skills ?? []).map((s) => String(s).trim()).filter(Boolean);
+    const skills = enrichJobSkills(job.skills ?? [], `${title}\n\n${rawText}`);
     byKey.set(`${job.source}::${externalId}`, {
       ...job,
       title,

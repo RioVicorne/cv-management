@@ -702,3 +702,19 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** gọi LLM để chấm job→mọi user (đốt quota, vi phạm constraint #3); nút "sync ngay"/bật-tắt nguồn trên UI (đã loại từ ADR-045); gợi ý đẩy vào UI user (cần cơ chế thông báo riêng — để sau).
 
 **Hệ quả:** vận hành nhìn ngay nguồn nào đang yếu/lỗi để xử lý adapter; tìm ứng viên cho một tin việc mà không tốn token LLM; heuristic % khác thang điểm 0–100 của LLM (chỉ đo overlap kỹ năng khai báo) — hiển thị % riêng, không trộn thang. fdd thêm 7.7/7.8, US-18 thêm AC.
+
+## ADR-051 — 2026-10-19 — accepted — Làm giàu kỹ năng job bằng từ điển tại ingest + hiển thị JD đầy đủ ở console admin
+
+**Bối cảnh:** Chủ project phản hồi tag "KỸ NĂNG YÊU CẦU" trên chi tiết job chỉ có tag thô của nguồn (RemoteOK trả `exec`, `saas`, `technical`…) — quá nghèo để đọc và để heuristic đối chiếu (ADR-050) có ý nghĩa; yêu cầu thật nằm trong description. Đồng thời `/admin/jobs/[id]` không render description — JD đầy đủ có trong D1 nhưng console không thấy.
+
+**Quyết định:**
+- **Module `src/ingest/skill-extract.ts`:** từ điển kỹ năng curated (~150 tên chuẩn + alias, gồm vài alias tiếng Việt như `quản lý dự án`, `tiếng anh`). Match bằng regex ranh giới từ tùy chỉnh — lookbehind cấm `a-z0-9+#.` (chặn `js` trong `node.js`), lookahead cấm `a-z0-9+#` nhưng **cho phép dấu chấm câu** (`…with AWS.` vẫn khớp) — vì `\b` chuẩn sai với `c++/c#/.net`.
+- **`enrichJobSkills` gọi trong `upsertJobs`** (normalize.ts): skills cuối = tag nguồn (giữ nguyên) + kỹ năng bóc từ **description bản đầu chưa cắt 8k** + title, khử trùng qua alias-map (`golang` tag chặn thêm `Go`), cap 30 mục. Không LLM — enrichment chạy cho cả trăm job mỗi sync với chi phí ~0 (hard constraint #3).
+- Upsert `DO UPDATE` sẵn có ⇒ lần sync kế tiếp mọi job cũ tự được làm giàu lại, không cần migration.
+- **`/admin/jobs/[id]`** thêm section "Mô tả chi tiết & yêu cầu tuyển dụng" render `description` (prose + `whitespace-pre-line`) kèm disclaimer nội dung ngoài (ADR-048) như trang user `/jobs/[id]`.
+
+**Supersedes:** không — mở rộng 2.5 (normalize) và 7.8 (chi tiết job admin).
+
+**Phương án đã loại:** LLM extract skills từng job (đốt quota cho enrichment hàng loạt, vi phạm spirit của constraint #3); NLP library (Workers không có thick dependency); chỉ hiển thị JD mà không làm giàu skills (heuristic ADR-050 vẫn dựa skills_json nghèo).
+
+**Hệ quả:** khối "Kỹ năng yêu cầu" (user + admin) và prefilter overlap của matching trở nên giàu tín hiệu ngay từ dữ liệu nguồn; từ điển là dữ liệu nghèo cần bảo dưỡng thủ công (JD tiếng Việt ít match trừ alias đã thêm); false positive có thể xảy ra với từ thông thường trùng tên kỹ năng (`Research`, `Communication`) — chấp nhận được vì chỉ dùng cho gợi ý/hiển thị, điểm chính thức vẫn do LLM chấm. fdd 2.5 ghi chú enrichment, US-05 thêm AC.
