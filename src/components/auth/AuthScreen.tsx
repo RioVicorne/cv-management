@@ -8,6 +8,8 @@ import {
   WalletCardsIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset';
 
@@ -89,61 +91,61 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   return (
     <main className="flex min-h-svh w-full flex-col justify-start bg-background px-0 py-0 md:items-center md:justify-center md:px-6 md:py-10">
       <section className="min-h-svh w-full bg-card md:min-h-0 md:max-w-md md:rounded-2xl md:border md:border-border md:shadow-md md:overflow-hidden lg:min-h-[700px] lg:max-w-[68rem] lg:grid lg:grid-cols-[1.08fr_.92fr]">
-        <aside className="relative hidden lg:flex flex-col overflow-hidden bg-sidebar p-8 text-sidebar-foreground sm:p-9 xl:p-14">
-          <a href="/" className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-sm text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-            <span className="grid size-8 place-items-center rounded-lg bg-white text-[11px] font-black tracking-tight text-black">RF</span>
-            <span className="text-sm font-black tracking-tight">RESU<span className="font-light text-white/65">FORGE</span></span>
+        <aside className="relative hidden lg:flex flex-col overflow-hidden border-r border-sidebar-border bg-sidebar p-8 text-sidebar-foreground sm:p-9 xl:p-14">
+          <a href="/" className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring">
+            <span className="grid size-8 place-items-center rounded-lg bg-primary text-[11px] font-black tracking-tight text-primary-foreground">RF</span>
+            <span className="text-sm font-black tracking-tight">RESU<span className="font-light opacity-65">FORGE</span></span>
           </a>
 
           <div className="relative z-10 flex flex-1 flex-col justify-center py-12">
             <div className="max-w-md">
-              <p className="mb-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.24em] text-white/55">
+              <p className="mb-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.24em] text-sidebar-foreground/55">
                 <WalletCardsIcon className="size-3.5" aria-hidden="true" /> Ví hồ sơ nghề nghiệp
               </p>
               <h1 className="max-w-[11ch] text-[clamp(2.7rem,4.5vw,3.5rem)] font-semibold leading-[1.04] tracking-[-.055em]">
               Một bộ hồ sơ. Nhiều cơ hội đúng hơn.
               </h1>
-              <p className="mt-5 max-w-[38ch] text-sm leading-7 text-white/70 sm:text-base">
+              <p className="mt-5 max-w-[38ch] text-sm leading-7 text-sidebar-foreground/70 sm:text-base">
                 Lưu từng phần nghề nghiệp trong Ví hồ sơ, rồi dùng chúng để tìm việc và tạo CV phù hợp.
               </p>
             </div>
 
-            <div className="mt-9 max-w-md border border-white/15 bg-white/[.04] p-4">
-              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
-                <span className="font-mono text-[10px] uppercase tracking-[.16em] text-white/55">Ví hồ sơ · giấy tờ nghề nghiệp</span>
-                <span className="font-mono text-[10px] tabular-nums text-white/45">01—07</span>
+            <div className="mt-9 max-w-md rounded-lg border border-sidebar-border bg-sidebar-accent/50 p-4">
+              <div className="flex items-center justify-between gap-3 border-b border-sidebar-border pb-3">
+                <span className="font-mono text-[10px] uppercase tracking-[.16em] text-sidebar-foreground/55">Ví hồ sơ · giấy tờ nghề nghiệp</span>
+                <span className="font-mono text-[10px] tabular-nums text-sidebar-foreground/45">01—07</span>
               </div>
-              <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/10 py-3 text-xs">
-                <span className="font-mono text-white/40">01</span><span className="text-white/90">Hồ sơ cơ bản</span><CheckIcon className="size-3.5 text-white/70" />
+              <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border/70 py-3 text-xs">
+                <span className="font-mono text-sidebar-foreground/40">01</span><span className="text-sidebar-foreground/90">Hồ sơ cơ bản</span><CheckIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
               </div>
-              <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/10 py-3 text-xs">
-                <span className="font-mono text-white/40">02</span><span className="text-white/90">Kinh nghiệm & dự án</span><span className="font-mono text-[10px] text-white/45">CỦA BẠN</span>
+              <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border/70 py-3 text-xs">
+                <span className="font-mono text-sidebar-foreground/40">02</span><span className="text-sidebar-foreground/90">Kinh nghiệm & dự án</span><span className="font-mono text-[10px] text-sidebar-foreground/45">CỦA BẠN</span>
               </div>
-              <p className="pt-3 text-[11px] leading-5 text-white/55">Thêm hoặc cập nhật từng mục bất cứ lúc nào.</p>
+              <p className="pt-3 text-[11px] leading-5 text-sidebar-foreground/55">Thêm hoặc cập nhật từng mục bất cứ lúc nào.</p>
             </div>
 
-            <ol aria-label="Luồng từ hồ sơ đến lộ trình" className="mt-8 grid max-w-md grid-cols-3 divide-x divide-white/15 border-y border-white/15 py-4">
+            <ol aria-label="Luồng từ hồ sơ đến lộ trình" className="mt-8 grid max-w-md grid-cols-3 divide-x divide-sidebar-border border-y border-sidebar-border py-4">
               <li className="flex flex-col gap-1.5 pr-3">
-                <span className="font-mono text-[10px] tracking-[.16em] text-white/40">01</span>
-                <span className="text-sm font-medium text-white/85">Lưu hồ sơ</span>
+                <span className="font-mono text-[10px] tracking-[.16em] text-sidebar-foreground/40">01</span>
+                <span className="text-sm font-medium text-sidebar-foreground/85">Lưu hồ sơ</span>
               </li>
               <li className="flex flex-col gap-1.5 px-4">
-                <span className="font-mono text-[10px] tracking-[.16em] text-white/40">02</span>
-                <span className="text-sm font-medium text-white/85">Đối chiếu</span>
+                <span className="font-mono text-[10px] tracking-[.16em] text-sidebar-foreground/40">02</span>
+                <span className="text-sm font-medium text-sidebar-foreground/85">Đối chiếu</span>
               </li>
               <li className="flex flex-col gap-1.5 pl-4">
-                <span className="font-mono text-[10px] tracking-[.16em] text-white/40">03</span>
-                <span className="text-sm font-medium text-white/85">Tạo CV</span>
+                <span className="font-mono text-[10px] tracking-[.16em] text-sidebar-foreground/40">03</span>
+                <span className="text-sm font-medium text-sidebar-foreground/85">Tạo CV</span>
               </li>
             </ol>
           </div>
 
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5">
-            <div className="flex items-center gap-2 text-xs text-white/70">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-sidebar-border pt-5">
+            <div className="flex items-center gap-2 text-xs text-sidebar-foreground/70">
               <ShieldCheckIcon className="size-4" aria-hidden="true" />
               <span>Phiên đăng nhập được bảo vệ</span>
             </div>
-            <span className="font-mono text-[10px] tracking-wide text-white/45">GOOGLE · GITHUB · EMAIL</span>
+            <span className="font-mono text-[10px] tracking-wide text-sidebar-foreground/45">GOOGLE · GITHUB · EMAIL</span>
           </div>
         </aside>
 
@@ -187,9 +189,10 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
             <form onSubmit={submit} className="mt-7 space-y-5">
                   {mode !== 'reset' && (
-                    <label className="block space-y-1.5">
-                      <span className="text-xs font-semibold">Email</span>
-                      <input
+                    <div className="space-y-1.5">
+                      <Label htmlFor="auth-email">Email</Label>
+                      <Input
+                        id="auth-email"
                         type="email"
                         name="email"
                         autoComplete="email"
@@ -197,15 +200,16 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                         maxLength={254}
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
-                        className="h-12 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-foreground/45 focus-visible:ring-2 focus-visible:ring-ring/35"
+                        className="h-11 bg-background px-3.5"
                         placeholder="ban@email.com"
                       />
-                    </label>
+                    </div>
                   )}
                   {mode !== 'forgot' && (
-                    <label className="block space-y-1.5">
-                      <span className="text-xs font-semibold">{mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'}</span>
-                      <input
+                    <div className="space-y-1.5">
+                      <Label htmlFor="auth-password">{mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'}</Label>
+                      <Input
+                        id="auth-password"
                         type="password"
                         name="password"
                         autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -214,20 +218,20 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                         maxLength={128}
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
-                        className="h-12 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-foreground/45 focus-visible:ring-2 focus-visible:ring-ring/35"
+                        className="h-11 bg-background px-3.5"
                         placeholder={mode === 'login' ? 'Nhập mật khẩu' : 'Ít nhất 12 ký tự'}
                       />
-                    </label>
+                    </div>
                   )}
                   {mode === 'reset' && <input type="hidden" name="token" value={token} />}
 
                   {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs leading-5 text-destructive">{error}</p>}
                   {notice && <p role="status" className="flex gap-2 rounded-lg border border-border bg-muted/45 px-3 py-2.5 text-xs leading-5 text-foreground"><CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{notice}</p>}
 
-                  <button type="submit" disabled={busy} className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-[background-color,transform,opacity] hover:bg-foreground/90 active:scale-[.99] disabled:cursor-wait disabled:opacity-60">
+                  <Button type="submit" disabled={busy} className="h-11 w-full gap-2 text-sm font-semibold">
                     <LockKeyholeIcon className="size-4" aria-hidden="true" />
                     {busy ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Gửi liên kết khôi phục' : 'Cập nhật mật khẩu'}
-                  </button>
+                  </Button>
                 </form>
 
             {mode === 'login' && <>
