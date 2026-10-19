@@ -3,9 +3,11 @@ import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { parseStringArray } from '@/lib/json';
-import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
+import { walletReadiness } from '@/lib/wallet-readiness';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import BatchApplyBar from '@/components/matching/BatchApplyBar';
+import SelectCheckbox from '@/components/matching/SelectCheckbox';
 import { cn } from '@/lib/utils';
 import {
   ArrowRightIcon,
@@ -31,15 +33,16 @@ const env = getEnv(Astro.locals);
 // Profile active của user (FDD 1.4) — dùng cho matching và làm khóa danh sách match
 const activeRow = await env.DB
   .prepare(
-    `SELECT p.id, p.file_name, p.structured_json
+    `SELECT p.id, p.file_name, p.structured_json, p.updated_at
      FROM profiles p JOIN users u ON u.active_profile_id = p.id
      WHERE u.id = ?`
   )
   .bind(user.id)
-  .first<{ id: string; file_name: string | null; structured_json: string }>();
+  .first<{ id: string; file_name: string | null; structured_json: string; updated_at: string }>();
 
 const activeProfile = activeRow ? parseCVProfile(activeRow.structured_json) : null;
 const activeProfileId = activeRow?.id ?? null;
+const profileUpdatedAt = activeRow?.updated_at ?? '';
 
 interface MatchRow {
   jobId: string;
@@ -51,7 +54,7 @@ interface MatchRow {
   created_at: string;
   title: string;
   company: string | null;
-  source: string;
+  url: string;
 }
 
 // Lấy TOÀN BỘ match của profile active (US-07); lọc/tìm/sắp bằng JS phía dưới
@@ -61,7 +64,7 @@ const { results: matchRows } = activeProfileId
       .prepare(
         `SELECT m.job_id AS jobId, m.score, m.matched_skills_json, m.missing_skills_json,
                 m.reasons, m.llm_provider, m.created_at,
-                j.title, j.company, j.source
+                j.title, j.company, j.url
          FROM matches m JOIN jobs j ON j.id = m.job_id
          WHERE m.profile_id = ?
          ORDER BY m.score DESC`
@@ -70,6 +73,7 @@ const { results: matchRows } = activeProfileId
       .all<MatchRow>()
   : { results: [] as MatchRow[] };
 
+// ADR-044: không hiển thị nguồn cào trên UI — chỉ giữ dữ liệu phục vụ điều hướng.
 const allMatches = matchRows.map((row) => ({
   jobId: row.jobId,
   score: row.score,
@@ -80,49 +84,31 @@ const allMatches = matchRows.map((row) => ({
   createdAt: row.created_at,
   title: row.title,
   company: row.company,
-  source: row.source,
-  sourceLabel: sourceLabel(row.source),
+  url: row.url,
 }));
 
-// ---- Wallet Readiness Gate (plan Hạng mục 3): ví đủ điều kiện đối chiếu hay chưa ----
-const readinessChecks = activeProfile
-  ? [
-      {
-        label: 'Họ tên trong thẻ thông tin cơ bản',
-        done: activeProfile.fullName.trim().length > 0,
-        href: '/wallet/basic-info',
-      },
-      {
-        label: `Ít nhất 3 kỹ năng (hiện có ${activeProfile.skills.length})`,
-        done: activeProfile.skills.length >= 3,
-        href: '/wallet/skill',
-      },
-      {
-        label: 'Tối thiểu 1 mục kinh nghiệm, học vấn hoặc dự án',
-        done: activeProfile.experiences.length + activeProfile.education.length + activeProfile.projects.length >= 1,
-        href: '/wallet/experience',
-      },
-    ]
-  : [
-      { label: 'Hồ sơ hiện hành trong Ví', done: false, href: '/wallet/basic-info' },
-      { label: 'Ít nhất 3 kỹ năng', done: false, href: '/wallet/skill' },
-      { label: 'Kinh nghiệm / học vấn / dự án', done: false, href: '/wallet/experience' },
-    ];
-const isWalletReady = activeProfile !== null && readinessChecks.every((c) => c.done);
+// ---- Wallet Readiness Gate (ADR-044) — predicate thuần từ lib, test riêng ----
+const readiness = walletReadiness(activeProfile);
+const readinessChecks = readiness.checks;
+const isWalletReady = readiness.ready;
 
-// ---- Params (server-side, không island): q, band=all|ready|gap, source, sort=score|recent ----
+// ---- Auto-run đúng thời điểm (ADR-044): chỉ khi ví ready và hồ sơ mới hơn kết
+// quả match gần nhất (hoặc chưa có match). An toàn chi phí nhờ TTL + cap phía API;
+// client chỉ bấm hộ nút "Chạy đối chiếu" đúng 1 lần mỗi session.
+const latestMatchAt = allMatches.reduce((max, m) => (m.createdAt > max ? m.createdAt : max), '');
+const shouldAutoRun = isWalletReady && (allMatches.length === 0 || profileUpdatedAt > latestMatchAt);
+
+// ---- Params (server-side, không island): q, band=all|ready|gap, sort=score|recent ----
 const params = Astro.url.searchParams;
 const q = (params.get('q') ?? '').trim();
 const bandParam = params.get('band') === 'ready' || params.get('band') === 'gap' ? params.get('band')! : 'all';
-const filterSource = params.get('source') ?? '';
 const sortParam = params.get('sort') === 'recent' ? 'recent' : 'score';
-const hasFilters = Boolean(q || filterSource || bandParam !== 'all' || sortParam !== 'score');
+const hasFilters = Boolean(q || bandParam !== 'all' || sortParam !== 'score');
 
 function dashboardUrl(overrides: Record<string, string | null>): string {
   const sp = new URLSearchParams();
   if (q) sp.set('q', q);
   if (bandParam !== 'all') sp.set('band', bandParam);
-  if (filterSource) sp.set('source', filterSource);
   if (sortParam !== 'score') sp.set('sort', sortParam);
   for (const [key, value] of Object.entries(overrides)) {
     if (value === null || value === '') sp.delete(key);
@@ -172,7 +158,6 @@ const donutSegments = donutBands.map((b) => {
 let visible = allMatches;
 if (bandParam === 'ready') visible = visible.filter((m) => m.score >= APPLY_THRESHOLD);
 if (bandParam === 'gap') visible = visible.filter((m) => m.score < APPLY_THRESHOLD);
-if (filterSource) visible = visible.filter((m) => m.source === filterSource);
 if (q) {
   const needle = q.toLowerCase();
   visible = visible.filter((m) => m.title.toLowerCase().includes(needle) || (m.company ?? '').toLowerCase().includes(needle));
@@ -250,11 +235,11 @@ function scoreDot(score: number): string {
   return 'bg-zinc-300 dark:bg-zinc-700';
 }
 
-const ROW_GRID = 'md:grid-cols-[minmax(0,2.6fr)_6rem_9rem_9.5rem_6.5rem_11rem]';
+const ROW_GRID = 'md:grid-cols-[2rem_minmax(0,2.6fr)_6rem_9rem_9.5rem_6.5rem_11rem]';
 ---
 
 <Base title="Đối chiếu việc làm — RESUFORGE">
-  <div class="space-y-6">
+  <div class="space-y-6" data-auto-run={shouldAutoRun ? '1' : null}>
     <!-- Header: breadcrumb + title + hành động chính -->
     <section class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div class="max-w-2xl">
@@ -468,12 +453,6 @@ const ROW_GRID = 'md:grid-cols-[minmax(0,2.6fr)_6rem_9rem_9.5rem_6.5rem_11rem]';
                     <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                     <input type="search" name="q" value={q} placeholder="Tìm việc làm, công ty…" aria-label="Tìm trong danh sách" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" />
                   </div>
-                  <select name="source" class="select-native h-9 w-full rounded-md text-[13px] sm:w-40" aria-label="Lọc theo nguồn">
-                    <option value="">Tất cả nguồn</option>
-                    {Object.entries(SOURCE_LABELS).map(([value, label]) => (
-                      <option value={value} selected={filterSource === value}>{label}</option>
-                    ))}
-                  </select>
                   <select name="sort" class="select-native h-9 w-full rounded-md text-[13px] sm:w-44" aria-label="Sắp xếp">
                     <option value="score" selected={sortParam === 'score'}>Điểm cao nhất</option>
                     <option value="recent" selected={sortParam === 'recent'}>Mới đối chiếu</option>
@@ -531,7 +510,7 @@ const ROW_GRID = 'md:grid-cols-[minmax(0,2.6fr)_6rem_9rem_9.5rem_6.5rem_11rem]';
                       <EmptyHeader>
                         <EmptyMedia variant="icon"><SearchIcon className="size-6 text-muted-foreground" /></EmptyMedia>
                         <EmptyTitle>Không có vị trí nào khớp bộ lọc</EmptyTitle>
-                        <EmptyDescription>Thử đổi từ khóa tìm kiếm, nguồn hoặc nhóm mức phù hợp.</EmptyDescription>
+                        <EmptyDescription>Thử đổi từ khóa tìm kiếm hoặc nhóm mức phù hợp.</EmptyDescription>
                       </EmptyHeader>
                       <EmptyContent>
                         <Button variant="outline" size="sm" href="/dashboard" className="gap-1.5">
@@ -545,6 +524,7 @@ const ROW_GRID = 'md:grid-cols-[minmax(0,2.6fr)_6rem_9rem_9.5rem_6.5rem_11rem]';
               ) : (
                 <div class="overflow-hidden rounded-lg border border-border bg-card">
                   <div class={cn('hidden gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:grid', ROW_GRID)}>
+                    <span><span class="sr-only">Chọn</span></span>
                     <span>Việc làm</span>
                     <span>Điểm</span>
                     <span>Kỹ năng khớp</span>
@@ -558,14 +538,17 @@ const ROW_GRID = 'md:grid-cols-[minmax(0,2.6fr)_6rem_9rem_9.5rem_6.5rem_11rem]';
                       const fitPct = total > 0 ? Math.round((m.matched.length / total) * 100) : 100;
                       const isReady = m.score >= APPLY_THRESHOLD;
                       return (
-                        <li class="border-b border-border transition-colors last:border-b-0 hover:bg-muted/25">
+                        <li class="border-b border-border transition-colors last:border-b-0 hover:bg-muted/25" data-batch-row data-ready={isReady ? '1' : '0'} data-job-id={m.jobId} data-title={m.title} data-apply-url={m.url ?? ''}>
                           <div class={cn('grid gap-3 p-4 md:items-center', ROW_GRID)}>
+                            <div class="flex items-center">
+                              <SelectCheckbox client:visible jobId={m.jobId} title={m.title} applyUrl={m.url ?? null} ready={isReady} />
+                            </div>
                             <div class="min-w-0">
                               <a href={`/jobs/${m.jobId}`} class="line-clamp-1 text-sm font-semibold text-foreground transition-colors hover:underline">
                                 {m.title}
                               </a>
                               <p class="mt-0.5 truncate text-xs text-muted-foreground">
-                                {m.company ?? '—'}<span aria-hidden="true" class="mx-1.5 text-border">·</span>{m.sourceLabel}
+                                {m.company ?? '—'}
                                 <span class="md:hidden"><span aria-hidden="true" class="mx-1.5 text-border">·</span>{fmtMatchDate(m.createdAt)}</span>
                               </p>
                             </div>
@@ -615,6 +598,8 @@ const ROW_GRID = 'md:grid-cols-[minmax(0,2.6fr)_6rem_9rem_9.5rem_6.5rem_11rem]';
               </p>
             )}
           </section>
+
+          {isWalletReady && allMatches.length > 0 && <BatchApplyBar client:load />}
         </>
       )
     }
@@ -721,6 +706,15 @@ const ROW_GRID = 'md:grid-cols-[minmax(0,2.6fr)_6rem_9rem_9.5rem_6.5rem_11rem]';
       welcomeParams.delete('welcome');
       const rest = welcomeParams.toString();
       window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));
+      const first = buttons[0];
+      first?.click();
+    }
+
+    // ADR-044 auto-run đúng thời điểm: server chỉ đánh dấu data-auto-run khi ví
+    // ready VÀ hồ sơ mới hơn kết quả match gần nhất. Guard sessionStorage chống
+    // lặp vô hạn nếu match lỗi (hồ sơ vẫn "mới hơn" sau reload).
+    if (document.querySelector('[data-auto-run]') && !sessionStorage.getItem('cvm_auto_match')) {
+      sessionStorage.setItem('cvm_auto_match', '1');
       const first = buttons[0];
       first?.click();
     }
