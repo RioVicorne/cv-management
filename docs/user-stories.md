@@ -37,7 +37,7 @@ AC:
 - [ ] Danh sách profile của user; chọn profile active cho matching.
 - [ ] Xóa profile → xóa cả matches liên quan; file CV trong R2 cũng bị xóa.
 
-## US-04 — Thu thập job từ nguồn public (FDD 2.1–2.4)
+## US-04 — Thu thập job từ nguồn public (FDD 2.1–2.4) — ops-only từ ADR-044 (không còn UI user)
 **Là** admin/ops, **tôi muốn** hệ thống tự động thu thập job từ Freelancer.com (API), vLance (crawler best-effort), RemoteOK/Remotive (API public) và import thủ công JSON/CSV, **để** dữ liệu việc làm luôn mới.
 
 AC:
@@ -52,7 +52,7 @@ AC:
 AC:
 - [ ] Dedupe theo `(source, external_id)`; job cũ hơn N ngày tự ẩn/hết hạn.
 - [ ] Cron trigger chạy mỗi 6h per env; cũng có endpoint `POST /api/jobs/sync` (bảo vệ bằng `INGEST_TOKEN`) để chạy tay.
-- [ ] Nút "Làm mới" trên `/jobs` chỉ reload danh sách từ D1 (view-refresh thuần, ADR-035 supersedes ADR-031) — user không thể kích hoạt fetch nguồn ngoài; ingest chỉ qua cron 6h hoặc `POST /api/jobs/sync` (`INGEST_TOKEN`, ops).
+- [ ] ~~Nút "Làm mới" trên `/jobs` chỉ reload danh sách từ D1 (ADR-035 supersedes ADR-031)~~ — gỡ hẳn khỏi UI theo ADR-044; ingest chỉ qua cron 6h hoặc `POST /api/jobs/sync` (`INGEST_TOKEN`, ops).
 - [ ] Mô tả job lưu rút gọn (giới hạn an toàn cho D1 ~1MB/row).
 
 ## US-06 — Chạy matching (FDD 3.1–3.2)
@@ -68,8 +68,9 @@ AC:
 **Là** người tìm việc, **tôi muốn** xem danh sách job sắp theo độ phù hợp với điểm số và lý do, **để** ưu tiên ứng tuyển đúng chỗ.
 
 AC:
-- [ ] Dashboard hiển thị: điểm, tên job, nguồn, budget, matched/missing skills.
-- [ ] Sắp theo score giảm dần; lọc theo nguồn và khoảng điểm.
+- [ ] Dashboard hiển thị: điểm, tên job, công ty, budget, matched/missing skills.
+- [ ] Sắp theo score giảm dần; nhóm Tabs Tất cả / Đủ apply (≥ 70) / Cần bổ sung (< 70) + tìm kiếm từ khóa (ADR-044).
+- [ ] (ADR-044) Không hiển thị nguồn cào ở bất kỳ đâu trên UI user; `/jobs/[id]` là trang riêng tư "Chi tiết đối chiếu & lộ trình học".
 
 ## US-08 — Phân tích khoảng trống kỹ năng (FDD 4.1–4.2)
 **Là** người tìm việc, **tôi muốn** biết chính xác mình thiếu gì so với một vị trí và cần học gì, **để** có kế hoạch nâng cấp bản thân.
@@ -120,7 +121,7 @@ AC:
 - [ ] Merge main → deploy `--env staging` + apply D1 migrations staging.
 - [ ] Production deploy cần duyệt tay (environment protection).
 
-## US-14 — Career Folio Design System: làm mới toàn bộ UI/UX (FDD 6.6, ADR-042)
+## US-14 — Career Folio Design System: làm mới toàn bộ UI/UX (FDD 6.6, ADR-042) — SUPERSEDED bởi US-19 (ADR-043)
 **Là** người tìm việc, **tôi muốn** RESUFORGE có một không gian quản lý nghề nghiệp hoàn chỉnh với Ví hồ sơ, việc làm và kết quả đối chiếu dễ phân biệt, **để** tôi nhanh chóng cập nhật bằng chứng năng lực và hành động trên cơ hội phù hợp.
 
 AC:
@@ -172,3 +173,37 @@ AC:
 - [ ] Khu "Tài liệu" trong ví: danh sách CV tối ưu đã tạo (tên job + điểm match, link `/cv/[id]`) và CV gốc (tên file + ngày, nếu có file R2).
 - [ ] Nav "CV của tôi" đổi thành "Ví hồ sơ" trỏ `/wallet`; `/profile` redirect sang `/wallet`.
 - [ ] Onboarding (thay US-15): user mới vào `/wallet`, điền thẻ thông tin cơ bản (tối thiểu họ tên; prefill Google/GitHub theo ADR-040), các thẻ khác thêm dần tùy chọn — không còn wizard 4 bước.
+
+## US-19 — Design system Zinc trung tính (FDD 6.6, ADR-043 supersedes ADR-042/US-14)
+**Là** người dùng, **tôi muốn** toàn bộ giao diện theo một hệ trung tính sắc nét (canvas zinc, card trắng viền hairline, primary đen nhám, bo góc nhỏ, Geist Sans/Mono), **để** trải nghiệm nhất quán, nghiêm túc như một career workspace.
+
+AC:
+- [ ] Toàn bộ token light/dark theo palette zinc OKLCH; `--radius: 0.5rem`; font Geist Sans + Geist Mono (`tabular-nums` cho số liệu).
+- [ ] App shell: sidebar trái nền sáng 3 mục (Ví hồ sơ / Đối chiếu / CV đã lưu), mobile bottom nav tương ứng; không còn hình ảnh Career Folio.
+- [ ] Các trang landing, login, dashboard, wallet, jobs/[id], cv/[id], profiles dựng lại theo token; input/form dùng ui primitives shadcn (Input/Label/Button/Checkbox/Textarea).
+
+## US-20 — Wallet-gated matcher: ví mở khóa đối chiếu (FDD 3.3, ADR-044)
+**Là** người tìm việc, **tôi muốn** chỉ thấy vị trí phù hợp sau khi Ví đủ dữ liệu nền, kèm checklist chỉ rõ thiếu gì, **để** kết quả đối chiếu có nghĩa ngay từ lần đầu.
+
+AC:
+- [ ] `/jobs` (danh sách) rời UI — redirect `/dashboard`; `/jobs/[id]` riêng tư + ép onboarding (middleware); nguồn cào và nút "Làm mới" biến mất khỏi toàn bộ UI user.
+- [ ] `isWalletReady` (lib `wallet-readiness`, có test): fullName + ≥3 kỹ năng + ≥1 mục học vấn/kinh nghiệm/dự án, tính từ projection ví.
+- [ ] Chưa ready → card checklist (mục đạt/thiếu + link bổ sung đúng mục ví) thay cho danh sách "0 kết quả".
+- [ ] Ready → Tabs `?band=all|ready|gap` ngưỡng `READY_SCORE = 70`; auto-run đối chiếu khi hồ sơ mới hơn match gần nhất (guard sessionStorage; TTL 7 ngày + cap 25 job/run phía API giữ nguyên).
+
+## US-21 — Ví giấy tờ kiểu VNeID + onboarding một màn (FDD 1.5/1.7, ADR-044 — thu hồi preference "không card" của US-17)
+**Là** người tìm việc, **tôi muốn** Ví hiển thị như thẻ căn cước nghề nghiệp kèm các thẻ giấy tờ thật, và khởi tạo đủ Cơ bản + Kỹ năng + Học vấn trong một màn, **để** ví đủ điều kiện đối chiếu ngay sau bước đầu tiên.
+
+AC:
+- [ ] Thẻ định danh đầu `/wallet`: avatar, họ tên, headline, liên hệ, `Progress` % hoàn thiện, đếm kỹ năng, nút "Mở đối chiếu".
+- [ ] 7 loại giấy tờ hiển thị item đã nhập dạng card con read-only ngay mặt trang; nút sửa dẫn `/wallet/[slug]` (island CRUD giữ nguyên logic).
+- [ ] Onboarding mới (island `OnboardingBoard`): 1 màn Cơ bản + Kỹ năng (chip) + Học vấn, lưu tuần tự qua `POST /api/wallet/items` có sẵn (không thêm endpoint); giữ "Bỏ qua lúc này" → `/api/wallet/skip`.
+
+## US-22 — Batch tailor: tạo bộ CV và lấy link nộp cho nhiều vị trí (FDD 5.1–5.2, ADR-044)
+**Là** người tìm việc, **tôi muốn** chọn nhiều vị trí đủ điều kiện và tạo một lượt các bản CV riêng, kèm link nộp cho từng vị trí, **để** ứng tuyển nhiều nơi mà không làm CV từng cái một.
+
+AC:
+- [ ] Checkbox trên từng dòng match + nút "Chọn tất cả đủ điều kiện" (score ≥ 70); sticky bar đếm số chọn.
+- [ ] Chạy tuần tự `POST /api/tailor` từ client (endpoint cũ — không thêm API), cap `MAX_BATCH_TAILOR = 8` mỗi lượt, progress từng item, lỗi item không chặn các item còn lại.
+- [ ] Dialog tổng hợp: link `/cv/[id]` riêng từng vị trí + link tin gốc `jobs.url` để tự nộp; hệ thống không tự submit hồ sơ lên sàn ngoài.
+
