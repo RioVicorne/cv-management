@@ -7,6 +7,7 @@ import UserNav from '@/components/layout/UserNav';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
 import {
   FileTextIcon,
+  GaugeIcon,
   LayoutDashboardIcon,
   WalletCardsIcon,
 } from 'lucide-react';
@@ -14,11 +15,14 @@ import {
 interface Props {
   title?: string;
   description?: string;
+  /** Chế độ console quản trị (ADR-045): sidebar/topbar đổi sang ngữ cảnh admin */
+  admin?: boolean;
 }
 
 const {
   title = 'RESUFORGE — Ví hồ sơ nghề nghiệp của bạn',
   description = 'RESUFORGE — Ví hồ sơ nghề nghiệp để lưu kỹ năng, kinh nghiệm, học vấn và dự án; đối chiếu với việc làm freelance và tạo CV riêng cho từng cơ hội.',
+  admin = false,
 } = Astro.props;
 
 const user = Astro.locals.user;
@@ -30,8 +34,21 @@ const MOBILE_NAV_ITEMS = [
   { href: '/profiles', label: 'CV đã lưu' },
 ];
 const isActive = (href: string): boolean => href === '/' ? currentPath === '/' : currentPath.startsWith(href);
-const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet']);
+const PRIVATE_HREFS = new Set(['/admin', '/dashboard', '/profiles', '/wallet']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
+
+// ADR-045: ở /admin sidebar đổi thành nhóm quản trị, giữ nhóm link về UI người dùng
+const USER_NAV_ITEMS = [
+  { href: '/wallet', label: 'Ví hồ sơ', icon: WalletCardsIcon },
+  { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon },
+  { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
+];
+const NAV_SECTIONS = admin
+  ? [
+      { label: 'Quản trị', items: [{ href: '/admin', label: 'Tổng quan', icon: GaugeIcon }] },
+      { label: 'Giao diện người dùng', items: USER_NAV_ITEMS },
+    ]
+  : [{ label: 'Không gian của tôi', items: USER_NAV_ITEMS }];
 ---
 
 <!doctype html>
@@ -61,31 +78,35 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
 
     <div class="app-frame min-h-svh lg:pl-[252px]">
       <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-sidebar-border bg-sidebar px-5 py-6 text-sidebar-foreground lg:flex">
-        <a href="/" class="group flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring">
-          <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-primary text-[11px] font-black tracking-tight text-sidebar-primary-foreground">RF</span>
+        <a href={admin ? '/admin' : '/'} class="group flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring">
+          <span class:list={['grid size-10 shrink-0 place-items-center rounded-xl text-[11px] font-black tracking-tight', admin ? 'bg-foreground text-background' : 'bg-sidebar-primary text-sidebar-primary-foreground']}>RF</span>
           <span class="flex flex-col leading-tight">
             <span class="text-[15px] font-extrabold tracking-[-.04em]">RESU<span class="font-normal opacity-70">FORGE</span></span>
-            <span class="mt-1 font-mono text-[9px] uppercase tracking-[.2em] text-sidebar-foreground/55">Ví hồ sơ nghề nghiệp</span>
+            <span class="mt-1 font-mono text-[9px] uppercase tracking-[.2em] text-sidebar-foreground/55">{admin ? 'Console quản trị' : 'Ví hồ sơ nghề nghiệp'}</span>
           </span>
+          {admin && <span class="ml-auto rounded-md bg-foreground px-1.5 py-1 font-mono text-[8px] font-bold uppercase tracking-wide text-background">Admin</span>}
         </a>
 
-        <p class="mb-2 mt-10 px-3 font-mono text-[9px] font-semibold uppercase tracking-[.2em] text-sidebar-foreground/45">Không gian của tôi</p>
-        <nav class="flex flex-col gap-1" aria-label="Không gian của tôi">
-          <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} aria-current={isActive('/wallet') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors', isActive('/wallet') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
-            <WalletCardsIcon className="size-[18px]" aria-hidden="true" /><span>Ví hồ sơ</span>
-          </a>
-          <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} aria-current={isActive('/dashboard') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors', isActive('/dashboard') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
-            <LayoutDashboardIcon className="size-[18px]" aria-hidden="true" /><span>Đối chiếu</span>
-          </a>
-          <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} aria-current={isActive('/profiles') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors', isActive('/profiles') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
-            <FileTextIcon className="size-[18px]" aria-hidden="true" /><span>CV đã lưu</span>
-          </a>
-        </nav>
+        {NAV_SECTIONS.map((section, sectionIndex) => (
+          <>
+            <p class:list={['mb-2 px-3 font-mono text-[9px] font-semibold uppercase tracking-[.2em] text-sidebar-foreground/45', sectionIndex === 0 ? 'mt-10' : 'mt-8']}>{section.label}</p>
+            <nav class="flex flex-col gap-1" aria-label={section.label}>
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={isActive(item.href) ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors', isActive(item.href) ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
+                  <Icon className="size-[18px]" aria-hidden="true" /><span>{item.label}</span>
+                </a>
+                );
+              })}
+            </nav>
+          </>
+        ))}
 
         <div class="mt-auto">
           <div class="rounded-lg border border-sidebar-border bg-sidebar-accent/60 p-4">
-            <p class="flex items-center gap-2 text-xs font-semibold"><span class="size-2 rounded-full bg-sidebar-primary"></span> Riêng tư theo mặc định</p>
-            <p class="mt-2 text-[11px] leading-5 text-sidebar-foreground/65">Hồ sơ nghề nghiệp chỉ dùng để đối chiếu cơ hội trong tài khoản của bạn.</p>
+            <p class="flex items-center gap-2 text-xs font-semibold"><span class:list={['size-2 rounded-full', admin ? 'bg-foreground' : 'bg-sidebar-primary']}></span> {admin ? 'Phiên quản trị — chỉ đọc' : 'Riêng tư theo mặc định'}</p>
+            <p class="mt-2 text-[11px] leading-5 text-sidebar-foreground/65">{admin ? 'Số liệu tổng hợp từ D1 cho người vận hành; ingest chỉ chạy qua cron và API nội bộ.' : 'Hồ sơ nghề nghiệp chỉ dùng để đối chiếu cơ hội trong tài khoản của bạn.'}</p>
           </div>
           {user ? (
             <a href="/wallet" class="mt-4 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-sidebar-accent/70">
@@ -111,7 +132,7 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
 
         <div class="app-topbar sticky top-0 z-30 hidden h-[68px] items-center justify-between border-b border-border/70 bg-background/85 px-8 backdrop-blur-lg lg:flex xl:px-10">
           <div class="flex items-center gap-3 text-xs text-muted-foreground">
-            <span class="font-mono text-[10px] font-semibold uppercase tracking-[.17em] text-primary">Không gian nghề nghiệp</span>
+            <span class="font-mono text-[10px] font-semibold uppercase tracking-[.17em] text-primary">{admin ? 'Quản trị hệ thống' : 'Không gian nghề nghiệp'}</span>
             <span aria-hidden="true" class="text-border">/</span>
             <span>RESUFORGE</span>
           </div>
