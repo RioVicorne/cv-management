@@ -1,7 +1,8 @@
 ---
-// Trang chi tiết việc làm (PUBLIC — không cần đăng nhập, US-09/FDD 4.3).
-// Đã đăng nhập + có match cho job này với profile active → hiển thị khối
-// "Độ phù hợp" + nút "Tạo lộ trình học" + checklist roadmap (tick lưu localStorage).
+// Trang "Chi tiết đối chiếu & lộ trình học" của một vị trí — PRIVATE từ ADR-044
+// (middleware chặn /jobs + ép onboarding). Đã đăng nhập + có match với profile
+// active → khối "Độ phù hợp" + nút tạo CV + roadmap checklist (tick lưu localStorage).
+// Không hiển thị nguồn cào — kho việc làm là database ngầm.
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { Button } from '@/components/ui/button';
@@ -11,7 +12,6 @@ import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { parseStringArray } from '@/lib/json';
-import { sourceLabel } from '@/lib/labels';
 import Roadmap from '@/components/roadmap/Roadmap';
 import {
   ChevronRightIcon,
@@ -21,7 +21,6 @@ import {
   ExternalLinkIcon,
   WifiIcon,
   TargetIcon,
-  LogInIcon,
   SparklesIcon,
   CheckCircle2Icon,
   AlertCircleIcon,
@@ -31,7 +30,8 @@ import {
 
 const { id } = Astro.params;
 const env = getEnv(Astro.locals);
-const user = Astro.locals.user;
+// Middleware (ADR-044) đảm bảo đã đăng nhập + đã onboarded khi tới trang này.
+const user = Astro.locals.user!;
 
 interface JobRow {
   id: string;
@@ -103,9 +103,9 @@ if (!job) {
      <body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;color:#0a0a0a;background:#fafafa">
        <div style="text-align:center;padding:2rem">
          <p style="font-size:4rem;font-weight:900;margin:0;color:#0a0a0a;letter-spacing:-0.05em">404</p>
-         <h1 style="font-size:1.25rem;font-weight:700;margin-top:0.5rem">Không tìm thấy việc làm này</h1>
-         <p style="color:#737373;font-size:0.875rem">Tin tuyển dụng có thể đã bị xóa hoặc đường dẫn không đúng.</p>
-         <p style="margin-top:1.5rem"><a href="/jobs" style="color:#0a0a0a;font-weight:600;text-decoration:underline">← Về danh sách việc làm</a></p>
+         <h1 style="font-size:1.25rem;font-weight:700;margin-top:0.5rem">Không tìm thấy vị trí này</h1>
+         <p style="color:#737373;font-size:0.875rem">Vị trí có thể đã hết hạn hoặc đường dẫn không đúng.</p>
+         <p style="margin-top:1.5rem"><a href="/dashboard" style="color:#0a0a0a;font-weight:600;text-decoration:underline">← Về đối chiếu</a></p>
        </div>
      </body></html>`,
     { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
@@ -115,11 +115,10 @@ if (!job) {
 const skills = parseStringArray(job.skills_json);
 const budget = formatBudget(job.budget_min, job.budget_max, job.currency);
 const postedDate = job.posted_at ? formatDate(job.posted_at) : formatDate(job.fetched_at);
-const jobSourceLabel = sourceLabel(job.source);
 
-// Match của user với job này qua profile ACTIVE (nếu đã đăng nhập) — US-07/US-08
+// Match của user với job này qua profile ACTIVE — US-07/US-08
 let match: { id: string; score: number; matched: string[]; missing: string[]; reasons: string } | null = null;
-if (user) {
+{
   const row = await env.DB
     .prepare(
       `SELECT m.id, m.score, m.matched_skills_json, m.missing_skills_json, m.reasons
@@ -159,9 +158,9 @@ function scoreLabel(score: number): string {
   <div class="flex flex-col gap-5">
     <!-- Breadcrumb -->
     <nav class="flex items-center gap-1.5 text-xs text-muted-foreground" aria-label="Breadcrumb">
-      <a href="/jobs" class="flex items-center gap-1 hover:text-foreground hover:underline">
+      <a href="/dashboard" class="flex items-center gap-1 hover:text-foreground hover:underline">
         <ArrowLeftIcon className="size-3" />
-        <span>Việc làm freelance</span>
+        <span>Đối chiếu</span>
       </a>
       <ChevronRightIcon className="size-3 shrink-0" />
       <span class="truncate max-w-md font-medium text-foreground">{job.title}</span>
@@ -175,7 +174,6 @@ function scoreLabel(score: number): string {
           <CardHeader className="space-y-3 pb-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
-                <Badge variant="outline" className="font-mono text-[11px]">{jobSourceLabel}</Badge>
                 {job.remote === 1 && (
                   <Badge variant="outline" className="font-mono text-[11px]">
                     <WifiIcon className="size-3" />
@@ -185,7 +183,7 @@ function scoreLabel(score: number): string {
               </div>
 
               <Button variant="outline" size="xs" href={job.url} target="_blank" rel="noopener noreferrer" className="gap-1 text-xs">
-                <span>Xem tin gốc trên {jobSourceLabel}</span>
+                <span>Xem tin gốc</span>
                 <ExternalLinkIcon className="size-3" />
               </Button>
             </div>
@@ -244,27 +242,7 @@ function scoreLabel(score: number): string {
            trước JD; desktop: cột phải, sticky spanning 2 hàng -->
       <div class="flex flex-col gap-6 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-18">
         {
-          !user ? (
-            <Card className="border-border shadow-none">
-              <CardHeader className="space-y-2">
-                <div class="flex items-center gap-2">
-                  <span class="flex size-7 items-center justify-center rounded-md bg-foreground text-background font-mono text-xs font-bold">
-                    AI
-                  </span>
-                <CardTitle className="text-base font-semibold">Đối chiếu với Ví hồ sơ</CardTitle>
-                </div>
-                <CardDescription className="text-xs">
-                  Dùng hồ sơ nghề nghiệp đã lưu để xem điểm phù hợp, kỹ năng còn thiếu và lộ trình học cho vị trí này.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button href={`/login?redirect=${encodeURIComponent(`/jobs/${job.id}`)}`} className="w-full gap-2">
-                  <LogInIcon className="size-4" />
-                  <span>Đăng nhập</span>
-                </Button>
-              </CardContent>
-            </Card>
-          ) : match ? (
+          match ? (
             <div class="flex flex-col gap-5">
               <!-- Fit Score Card -->
               <Card className="border-border shadow-none">
