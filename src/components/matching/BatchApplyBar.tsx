@@ -163,7 +163,7 @@ export default function BatchApplyBar() {
                       Bản CV riêng
                     </Button>
                     {r.applyUrl && (
-                      <Button size="sm" variant="ghost" href={r.applyUrl} className="h-8 gap-1 text-xs text-muted-foreground">
+                      <Button size="sm" variant="ghost" href={r.applyUrl} target="_blank" rel="noopener noreferrer" className="h-8 gap-1 text-xs text-muted-foreground">
                         Mở tin gốc
                       </Button>
                     )}

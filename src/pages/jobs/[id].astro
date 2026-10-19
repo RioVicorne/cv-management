@@ -22,6 +22,7 @@ import {
   WifiIcon,
   TargetIcon,
   SparklesIcon,
+  ShieldAlertIcon,
   CheckCircle2Icon,
   AlertCircleIcon,
   Building2Icon,
@@ -349,6 +350,12 @@ function scoreLabel(score: number): string {
             </CardTitle>
           </CardHeader>
           <CardContent>
+            <!-- ADR-048: JD cào từ nguồn ngoài — nội dung do bên đăng tin kiểm soát,
+                 không phải văn bản của RESUFORGE; nhắc user cảnh giác link/chỉ dẫn bên trong -->
+            <p class="mb-3 flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
+              <ShieldAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              Nội dung này được thu thập từ nguồn bên ngoài và do người đăng tin kiểm soát. Cẩn trọng với yêu cầu chuyển tiền, tin nhắn lạ hoặc liên kết không đáng tin trong nội dung.
+            </p>
             <div class="prose prose-neutral dark:prose-invert max-w-none text-xs sm:text-sm leading-relaxed whitespace-pre-line text-foreground/90">
               {job.description}
             </div>
