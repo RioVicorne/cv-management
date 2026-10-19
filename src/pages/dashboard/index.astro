@@ -179,7 +179,9 @@ const CHART_H = 150;
 const CHART_PAD_Y = 10;
 
 function chartGeometry(values: number[], max: number): { line: string; area: string } {
+  // rỗng → path rỗng (SVG không vẽ gì — user đã onboard nhưng chưa có match nào);
   // 1 điểm → nhân bản thành đoạn ngang, tránh path degenerate
+  if (values.length === 0) return { line: '', area: '' };
   const vals = values.length === 1 ? [values[0], values[0]] : values;
   const stepX = vals.length > 1 ? CHART_W / (vals.length - 1) : CHART_W;
   const pts = vals.map((v, i) => ({
