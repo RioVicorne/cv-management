@@ -4,13 +4,14 @@ import { getSessionUser, SESSION_COOKIE } from '@/lib/auth/session';
 
 // Route riêng tư: chưa đăng nhập → bắt đăng nhập (ADR-006). /profile là tiền tố
 // của /profiles và giờ redirect sang /wallet (ADR-041) — giữ ở lại cho link cũ
-// còn hoạt động.
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles', '/wallet'];
-// Route ép onboarding (ADR-041, wallet-first): đã đăng nhập mà chưa onboarded thì
+// còn hoạt động. ADR-044: /jobs (cả danh sách lẫn chi tiết) vào vùng riêng tư —
+// việc làm là database ngầm, không còn trang public; danh sách redirect về /dashboard.
+const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/profile', '/profiles', '/wallet'];
+// Route ép onboarding (ADR-041/044, wallet-first): đã đăng nhập mà chưa onboarded thì
 // đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
 // /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra
 // requireUser.
-const FORCE_ONBOARDING_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles'];
+const FORCE_ONBOARDING_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/profile', '/profiles'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const env = getEnv(context.locals);
