@@ -671,3 +671,19 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** CSP nonce per-request (Astro không auto-nonce script inline của island runtime — phải 'unsafe-inline' hoặc bỏ CSP script); `_headers` file tĩnh (middleware là một nguồn sự thật duy nhất, phủ cả API response); rate limit riêng cho jobs/sync (token dài + timing-safe đủ cho MVP, thêm khi có dấu hiệu bị dò).
 
 **Hệ quả:** response động của build production luôn mang đủ bộ headers; dev không bị ảnh hưởng. Upload CV quá trần nhận 413 với envelope ADR-037. Prompt LLM dài thêm vài dòng (không đáng kể token). Không đổi schema/DB/API contract.
+
+## ADR-049 — 2026-10-19 — accepted — Nhập CV file vào ví: LLM tách thành giấy tờ, chỉ điền phần trống
+
+**Bối cảnh:** Sau ADR-041/044, ví là nguồn sự thật duy nhất nhưng user có CV sẵn (pdf/docx) phải gõ lại từng mục — tầng API upload + parser + LLM extract đã có (ADR-028) nhưng kết quả chỉ tạo profile rời, không backfill ví. Chủ project duyệt tính năng "nhập CV → ví" theo đề xuất 2026-10-19.
+
+**Quyết định:**
+- **Endpoint `POST /api/wallet/import`** (session + Origin check như mọi route mutating ADR-037): nhận multipart file CV (pdf/docx/txt) ≤ 5MB, text sau parse cắt 200k ký tự (cap ADR-048), chạy `extractProfile` (1 call LLM tier `bulk`) rồi **`planWalletImport(profile, bundle)`** — hàm pure lập kế hoạch nhập.
+- **Chính sách nhập "chỉ điền chỗ trống":** `basic_info` chỉ tạo khi ví chưa có; `skills` thêm các tên CHƯA tồn tại (khớp không phân biệt hoa/thường, khử trùng); các kind danh sách (kinh nghiệm/học vấn/chứng chỉ/ngoại ngữ/dự án) chỉ import khi kind đang trống — tránh nhân bản trùng khi import lại. Lý do bỏ qua trả về trong `skipped[]` để UI giải thích.
+- Ghi từng mục qua `saveWalletItem` sẵn có (tận dụng validate zod + write-through projection); một mục lệch schema bị bỏ qua, không chặn phần còn lại. Không lưu file vào R2 (khác `/api/cv`) — file chỉ là nguồn tách dữ liệu một lần.
+- **UI:** nút "Nhập từ file CV" (island `WalletImportCv`) ở header "Các mục trong ví" trên `/wallet`; trạng thái busy 10–30 giây; toast tóm tắt số mục theo loại; không có gì mới → toast giải thích bằng `skipped`.
+
+**Supersedes:** phần "onboarding form là lối tạo hồ sơ duy nhất trong UI" của ADR-028 — giờ có 2 lối vào ví: điền tay (onboarding/editor) và nhập file CV; `POST /api/cv` (tạo profile rời) giữ nguyên vai trò API surface như cũ.
+
+**Phương án đã loại:** backfill thẳng mọi mục kể cả kind đã có (nhân bản trùng khi import lại); lưu file gốc vào R2 như `/api/cv` (chưa cần — thiếu use case tải lại); tách CV phía client (parser unpdf/mammoth chạy Workers tốt hơn).
+
+**Hệ quả:** user có CV sẵn onboard gần như ngay (đủ readiness gate sau 1 lần import); chi phí = 1 call LLM bulk/lần import, cap kích thước theo ADR-048; `planWalletImport` pure có test riêng; fdd thêm node 1.8, user story US-23.

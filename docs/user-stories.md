@@ -221,3 +221,14 @@ AC:
 - [ ] Đăng nhập quản trị riêng (ADR-046): form `/admin/login` nhập `ADMIN_USERNAME` + mật khẩu (hash PBKDF2 cùng format user); sai → thông báo tiếng Việt; đúng → cookie `cvm_admin` HMAC AUTH_SECRET TTL 8h (HttpOnly/Secure/Lax) → vào console không cần tài khoản user.
 - [ ] Login giới hạn 5 lần sai / 15 phút / IP (auth_rate_limits); logout xóa cookie qua `POST /api/admin/logout`; guest vào `/admin*` được dẫn về `/admin/login`; user thường không quyền vẫn 404.
 - [ ] Chi tiết người dùng `/admin/users/[id]`: định danh (avatar, email, ngày tham gia, badge ví), 4 chỉ số (loại giấy tờ n/7, lượt match, CV tối ưu, phiên còn hiệu lực), đủ 7 nhóm giấy tờ trong ví (kỹ năng dạng chip), 10 lượt đối chiếu gần nhất, CV đã tối ưu — read-only; user không tồn tại → 404.
+
+## US-23 — Nhập CV file vào ví hồ sơ (FDD 1.8, ADR-049)
+**Là** người tìm việc đã có CV sẵn, **tôi muốn** tải file CV (pdf/docx/txt) lên để hệ thống tự tách thành các giấy tờ trong ví, **để** tôi không phải gõ lại từng mục và có thể bắt đầu đối chiếu ngay.
+
+AC:
+- [ ] Nút "Nhập từ file CV" trên `/wallet` mở chọn file; gửi `POST /api/wallet/import` (multipart, session + Origin check ADR-037); hiển thị trạng thái đang tách (10–30 giây).
+- [ ] File ≤ 5MB; text sau parse cắt 200k ký tự (cap ADR-048); sai giới hạn → 413 theo envelope.
+- [ ] `planWalletImport` (pure, có test): basic_info chỉ tạo khi ví trống; kỹ năng chỉ thêm tên chưa có (khớp hoa/thường, khử trùng); kind danh sách chỉ nhập khi đang trống; `skipped[]` nêu lý do từng phần bỏ qua.
+- [ ] Mục ghi qua `saveWalletItem` (validate zod + write-through projection); một mục hỏng không chặn các mục còn lại.
+- [ ] Thành công → toast tóm tắt số mục theo loại + reload ví; không có gì mới → toast giải thích bằng `skipped`.
+- [ ] Lỗi LLM → 502 `llm_failed` với câu tiếng Việt; không lưu file vào R2 (file chỉ là nguồn tách một lần).

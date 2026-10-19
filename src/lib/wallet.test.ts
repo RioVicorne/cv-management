@@ -3,9 +3,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createAuthDb, wrapD1 } from '@/testing/d1';
 import { parseCVProfile } from '@/lib/schemas/profile';
-import { walletBundleToProfile, isWalletKind } from '@/lib/schemas/wallet';
+import { walletBundleToProfile, emptyWalletBundle, isWalletKind } from '@/lib/schemas/wallet';
 import {
   moveWalletItem,
+  planWalletImport,
   deleteWalletItem,
   getWalletBundle,
   listWalletDocuments,
@@ -358,5 +359,41 @@ describe('moveWalletItem', () => {
     if (!skill.ok) throw new Error('seed fail');
     const notFound = await moveWalletItem(db, USER, skill.id, 'up');
     expect(notFound).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe('planWalletImport', () => {
+  it('ví trống → tạo basic + đầy đủ các loại giấy tờ, kỹ năng khử trùng', async () => {
+    const profile = parseCVProfile(JSON.stringify({ ...RICH_PROFILE, skills: ['React', 'react ', 'Node.js', ''] }))!;
+    const plan = planWalletImport(profile, emptyWalletBundle());
+    expect(plan.basic).toMatchObject({ fullName: 'Nguyễn Văn A', email: 'a@example.com' });
+    const byKind = (kind: string) => plan.items.filter((i) => i.kind === kind);
+    expect(byKind('skill').map((i) => (i.data as { name: string }).name)).toEqual(['React', 'Node.js']);
+    expect(byKind('experience')).toHaveLength(2);
+    expect(byKind('education')).toHaveLength(1);
+    expect(byKind('certification')).toHaveLength(1);
+    expect(byKind('language')).toHaveLength(1);
+    expect(byKind('project')).toHaveLength(1);
+    expect(plan.skipped).toHaveLength(0);
+  });
+
+  it('ví đã có dữ liệu → giữ basic, kinds có sẵn bỏ qua, skills chỉ thêm tên mới', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    await saveWalletItem(db, USER, 'basic_info', { fullName: 'Tôi Hiện Tại' });
+    await saveWalletItem(db, USER, 'skill', { name: 'React' });
+    await saveWalletItem(db, USER, 'experience', { company: 'X', title: 'Dev', start: '2024', current: true, description: '', highlights: [] });
+    const bundle = await getWalletBundle(db, USER);
+
+    const profile = parseCVProfile(JSON.stringify(RICH_PROFILE))!;
+    const plan = planWalletImport(profile, bundle);
+
+    expect(plan.basic).toBeNull();
+    const byKind = (kind: string) => plan.items.filter((i) => i.kind === kind);
+    expect(byKind('skill').map((i) => (i.data as { name: string }).name)).toEqual(['Node.js']); // React trùng → bỏ
+    expect(byKind('experience')).toHaveLength(0); // kind đã có → bỏ cả loạt
+    expect(byKind('education')).toHaveLength(1); // kind trống → vẫn nhập
+    expect(plan.skipped.some((s) => s.includes('kinh nghiệm'))).toBe(true);
+    expect(plan.skipped.some((s) => s.includes('hồ sơ cơ bản'))).toBe(true);
   });
 });

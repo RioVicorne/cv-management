@@ -11,6 +11,7 @@ import {
 } from '@/lib/wallet-ui';
 import ChangePasswordForm from '@/components/profile/ChangePasswordForm';
 import OnboardingBoard, { type BasicInfoDefaults } from '@/components/wallet/OnboardingBoard';
+import WalletImportCv from '@/components/wallet/WalletImportCv';
 import { ArrowRightIcon, FileTextIcon, PencilIcon } from 'lucide-react';
 
 // US-17 (ADR-041) + ADR-044: Ví giấy tờ kiểu VNeID — thẻ định danh đầu trang,
@@ -195,7 +196,10 @@ const sections = WALLET_SECTIONS.map((section, index) => {
             <p class="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground">Giấy tờ nghề nghiệp</p>
             <h2 id="documents-heading" class="mt-0.5 text-lg font-semibold sm:text-xl">Các mục trong ví</h2>
           </div>
-          <p class="text-xs text-muted-foreground">Thay đổi ở bất kỳ mục nào đều tự cập nhật Hồ sơ hiện hành</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <p class="hidden text-xs text-muted-foreground lg:block">Thay đổi ở bất kỳ mục nào đều tự cập nhật Hồ sơ hiện hành</p>
+            <WalletImportCv client:visible />
+          </div>
         </div>
         <div class="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
           {sections.map((s) => (

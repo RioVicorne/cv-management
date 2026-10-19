@@ -23,6 +23,7 @@ graph TD
     F1 --> F15[1.5 Onboarding wallet-first tại /wallet<br/>(ADR-041, thay wizard ADR-015)]
     F1 --> F16[1.6 /profile → redirect /wallet<br/>(ADR-041, thay ADR-029)]
     F1 --> F17[1.7 Ví hồ sơ wallet<br/>wallet_items + projection (ADR-041)]
+    F1 --> F18[1.8 Nhập CV file → tách thành giấy tờ ví<br/>chỉ điền phần trống (ADR-049)]
 
     F2 --> F21[2.1 Adapter Freelancer.com API]
     F2 --> F22[2.2 Adapter vLance crawler]
@@ -71,7 +72,8 @@ CV-Match
 │   ├── 1.4 Quản lý profile (xem/sửa/xóa)
 │   ├── 1.5 Onboarding wallet-first: /wallet điền Hồ sơ cơ bản, thay wizard 4 bước (ADR-041; US-15 → US-17)
 │   ├── 1.6 /profile redirect sang /wallet (ADR-041; US-16 → US-17)
-│   └── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041)
+│   ├── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041)
+│   └── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049)
 ├── 2. Job Ingestion
 │   ├── 2.1 Adapter Freelancer.com API
 │   ├── 2.2 Adapter vLance crawler
@@ -117,6 +119,7 @@ CV-Match
 | 1.5 | US-15 (→ US-17, ADR-041) | F1 — CV Ingestion (onboarding wallet-first) |
 | 1.6 | US-16 (→ US-17, ADR-041) | F1 — CV Ingestion (redirect /profile → /wallet) |
 | 1.7 | US-17 | F1 — CV Ingestion (ví hồ sơ, ADR-041) |
+| 1.8 | US-23 | F1 — CV Ingestion (nhập CV vào ví, ADR-049) |
 | 2.1, 2.2, 2.3, 2.4 | US-04 (admin/ops) | F2 — Job Ingestion |
 | 2.5, 2.6 | US-05 | F2 — Job Ingestion |
 | 3.1, 3.2 | US-06 | F3 — Matching |

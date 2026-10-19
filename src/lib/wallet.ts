@@ -15,10 +15,11 @@ import {
   type WalletBasic,
   type WalletBundle,
   type WalletCertification,
+  type WalletKind,
   type WalletLanguage,
   type WalletSkill,
 } from '@/lib/schemas/wallet';
-import type { Education, Experience, Project } from '@/lib/schemas/profile';
+import type { CVProfile, Education, Experience, Project } from '@/lib/schemas/profile';
 
 export type WalletMutationResult =
   | { ok: true; id: string }
@@ -311,6 +312,67 @@ export interface WalletTailoredDoc {
 export interface WalletSourceCv {
   fileName: string;
   createdAt: string;
+}
+
+export interface WalletImportPlan {
+  /** Dữ liệu Hồ sơ cơ bản để tạo MỚI — null khi ví đã có (không đè). */
+  basic: Omit<WalletBasic, 'dateOfBirth'> | null;
+  items: Array<{ kind: WalletKind; data: unknown }>;
+  /** Lý do bỏ qua từng phần (kind đã có dữ liệu, kỹ năng trùng…). */
+  skipped: string[];
+}
+
+/**
+ * Kế hoạch nhập CV vào ví (ADR-049) — pure, test được:
+ * - basic_info: chỉ tạo khi ví CHƯA có (không đè dữ liệu user đã điền);
+ * - skills: thêm các tên CHƯA tồn tại (so không phân biệt hoa/thường, khử trùng);
+ * - các kind danh sách khác (kinh nghiệm/học vấn/chứng chỉ/ngoại ngữ/dự án):
+ *   chỉ import khi kind đang TRỐNG — tránh nhân bản trùng khi import lại.
+ */
+export function planWalletImport(profile: CVProfile, bundle: WalletBundle): WalletImportPlan {
+  const skipped: string[] = [];
+  const items: WalletImportPlan['items'] = [];
+
+  const basic: WalletImportPlan['basic'] = bundle.basicInfo
+    ? null
+    : {
+        fullName: profile.fullName,
+        headline: profile.headline,
+        summary: profile.summary,
+        email: profile.email,
+        phone: profile.phone,
+        location: profile.location,
+        githubUrl: profile.githubUrl,
+        website: profile.website,
+      };
+
+  const existingSkills = new Set(bundle.skills.map((s) => s.data.name.toLowerCase()));
+  const seen = new Set<string>();
+  for (const raw of profile.skills) {
+    const name = raw.trim();
+    const key = name.toLowerCase();
+    if (!name || seen.has(key) || existingSkills.has(key)) continue;
+    seen.add(key);
+    items.push({ kind: 'skill', data: { name } });
+  }
+
+  const listKinds: Array<{ kind: WalletKind; empty: boolean; label: string; rows: unknown[] }> = [
+    { kind: 'experience', empty: bundle.experiences.length === 0, label: 'kinh nghiệm', rows: profile.experiences },
+    { kind: 'education', empty: bundle.education.length === 0, label: 'học vấn', rows: profile.education },
+    { kind: 'certification', empty: bundle.certifications.length === 0, label: 'chứng chỉ', rows: profile.certifications.filter((c) => c.name.trim()) },
+    { kind: 'language', empty: bundle.languages.length === 0, label: 'ngoại ngữ', rows: profile.languages.filter((l) => l.name.trim()) },
+    { kind: 'project', empty: bundle.projects.length === 0, label: 'dự án', rows: profile.projects },
+  ];
+  for (const entry of listKinds) {
+    if (!entry.empty) {
+      skipped.push(`${entry.label}: ví đã có mục — bỏ qua để không trùng lặp`);
+      continue;
+    }
+    for (const row of entry.rows) items.push({ kind: entry.kind, data: row });
+  }
+
+  if (bundle.basicInfo) skipped.push('hồ sơ cơ bản: ví đã có — giữ nguyên dữ liệu hiện tại');
+  return { basic, items, skipped };
 }
 
 /** Khu "Tài liệu" của ví: CV tối ưu đã tạo + CV gốc (file upload) của active profile. */
