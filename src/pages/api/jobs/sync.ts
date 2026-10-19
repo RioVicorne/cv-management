@@ -1,12 +1,14 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { apiError } from '@/lib/api';
+import { timingSafeEqualString } from '@/lib/auth/codec';
 import type { JobSource } from '@/ingest/types';
 import { JOB_SOURCES } from '@/ingest/types';
 import { syncAll, syncSource } from '@/ingest/sync';
 
 // POST /api/jobs/sync — chạy sync nguồn job bằng tay (US-05).
-// Bảo vệ bằng header x-ingest-token === env.INGEST_TOKEN (secret, xem .dev.vars.example).
+// Bảo vệ bằng header x-ingest-token so sánh timing-safe với env.INGEST_TOKEN
+// (ADR-048; secret, xem .dev.vars.example).
 // Route ops xác thực bằng token (curl/tool không có Origin) — KHÔNG assertSameOrigin.
 // Body tùy chọn: { "source": "freelancer" | "vlance" | "remoteok" | "remotive" } —
 // thiếu body → sync toàn bộ.
@@ -15,7 +17,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const env = getEnv(locals);
 
   const token = request.headers.get('x-ingest-token');
-  if (!env.INGEST_TOKEN || token !== env.INGEST_TOKEN) {
+  if (!env.INGEST_TOKEN || !token || !timingSafeEqualString(token, env.INGEST_TOKEN)) {
     return apiError(401, 'invalid_ingest_token', 'Token ingest không hợp lệ hoặc INGEST_TOKEN chưa cấu hình.');
   }
 
