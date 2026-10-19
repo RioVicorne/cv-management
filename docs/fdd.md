@@ -55,7 +55,7 @@ graph TD
     ROOT --> F7[7. Quản trị]
     F7 --> F71[7.1 Console /admin — read-only<br/>đăng nhập riêng /admin/login (ADR-045/046/047)]
     F7 --> F72[7.2 /admin/users — danh sách người dùng<br/>tìm kiếm + phân trang (ADR-045)]
-    F7 --> F73[7.3 /admin/jobs — kho việc làm theo nguồn<br/>lọc + phân trang (ADR-045)]
+    F7 --> F73[7.3 /admin/jobs — kho việc làm theo nguồn<br/>lọc nguồn/hạn/remote/match + phân trang (ADR-045)]
     F7 --> F74[7.4 /admin/matches — lượt đối chiếu toàn hệ thống<br/>điểm + provider (ADR-045)]
     F7 --> F75[7.5 /admin/sync — lịch sử đồng bộ nguồn<br/>trạng thái + thời lượng (ADR-045)]
     F7 --> F76[7.6 Đăng nhập quản trị /admin/login<br/>ADMIN_USERNAME/HASH + cookie HMAC (ADR-046)]
@@ -106,7 +106,7 @@ CV-Match
 └── 7. Quản trị
     ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs; đăng nhập quản trị riêng /admin/login, read-only (US-18, ADR-045/046/047)
     ├── 7.2 /admin/users — danh sách + chi tiết /admin/users/[id]: ví 7 nhóm giấy tờ, matches, CV đã tạo (US-18)
-    ├── 7.3 /admin/jobs — kho việc làm: nguồn, lượt match, ngày cào; lọc nguồn + tìm kiếm (US-18)
+    ├── 7.3 /admin/jobs — kho việc làm: badge màu + icon theo nguồn, trạng thái còn/hết hạn, chip kỹ năng (ADR-051) + ngân sách + remote, lượt match, ngày đăng/cào; lọc nguồn + trạng thái hạn + remote + đã/chưa match + tìm kiếm (US-18)
     ├── 7.4 /admin/matches — lượt đối chiếu toàn hệ thống: điểm, provider, người dùng (US-18)
     ├── 7.5 /admin/sync — lịch sử sync_runs: trạng thái, job mới/cào, thời lượng (US-18)
     ├── 7.6 Đăng nhập quản trị /admin/login — username/mật khẩu riêng, cookie cvm_admin HMAC TTL 8h, rate-limit 5/15p (US-18, ADR-046)
