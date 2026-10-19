@@ -39,6 +39,11 @@ interface CloudflareEnv {
   FREELANCER_CLIENT_ID?: string;
   FREELANCER_CLIENT_SECRET?: string;
   INGEST_TOKEN?: string;
+
+  // ADR-045/046 — console quản trị /admin
+  ADMIN_EMAILS?: string;
+  ADMIN_USERNAME?: string;
+  ADMIN_PASSWORD_HASH?: string;
 }
 
 interface Runtime {
@@ -57,5 +62,7 @@ declare namespace App {
     runtime: Runtime;
     // set bởi src/middleware.ts sau khi xác thực session (ADR-006)
     user?: { id: string; email: string; name: string | null; avatarUrl: string | null; onboarded: boolean };
+    // set bởi middleware khi request /admin* mang cookie phiên quản trị hợp lệ (ADR-046)
+    adminAuthed?: boolean;
   }
 }

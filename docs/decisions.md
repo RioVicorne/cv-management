@@ -623,3 +623,21 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** cột `role` trong `users` + trang gán quyền (thêm migration và luồng quản quyền cho nhu cầu 1–2 admin); signature/token riêng cho admin (phức tạp hơn nhu cầu); nút "Sync ngay" trên admin (phải phơi `INGEST_TOKEN` xuống client hoặc thêm endpoint mới — hoãn tới khi thật cần); redirect về `/` thay vì 404 (gợi ý cho attacker rằng route tồn tại).
 
 **Hệ quả:** vận hành theo dõi nền tảng không cần truy D1 tay; mọi số liệu là COUNT/GROUP BY read-only nên không đụng hard constraint chi phí LLM. Thêm tính năng ghi (sync thủ công, quản trị dữ liệu) sẽ cần ADR mới kèm endpoint token hóa riêng. Middleware chỉ đóng vai trò bắt đăng nhập; nguồn sự thật của quyền admin là `ADMIN_EMAILS`. Dashboard người dùng ("Vị trí phù hợp", ADR-044) tách biệt rõ với `/admin` — trang user nói tiếng "không nguồn cào", trang admin nói tiếng vận hành.
+
+## ADR-046 — 2026-10-19 — accepted — Đăng nhập quản trị riêng: username/mật khẩu + cookie phiên HMAC cho /admin
+
+**Bối cảnh:** ADR-045 mở console /admin qua allowlist `ADMIN_EMAILS` — tức admin phải đăng nhập bằng tài khoản người dùng của ứng dụng rồi mới được vào. Chủ project yêu cầu form đăng nhập **riêng** cho admin (username + mật khẩu), tách khỏi hệ thống tài khoản end-user (Google/GitHub/email) — đúng mô hình admin console thông dụng: credentials vận hành độc lập với tài khoản sản phẩm.
+
+**Quyết định:**
+- **Credentials qua secret:** `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` (PBKDF2-SHA256 600k vòng, cùng format `pbkdf2-sha256$...` với `users.password_hash` — tái dụng `verifyPassword`/`hashPassword` của `src/lib/auth/password.ts`). Không thêm bảng/cột nào; sai username vẫn chạy một lần derive dummy để thời gian xử lý không lộ username tồn tại.
+- **Trang `/admin/login`:** form HTML thuần (không island, không dùng Base — không sidebar user-space), POST form-encoded tới `POST /api/admin/login`. Thất bại → 303 về `/admin/login?error=invalid|rate|origin` kèm thông báo tiếng Việt; thành công → đặt cookie `cvm_admin` và 303 về `next` (chỉ chấp nhận path bắt đầu `/admin`, chống open redirect).
+- **Cookie phiên quản trị `cvm_admin`:** payload base64url `{exp}` + HMAC-SHA256 bằng `AUTH_SECRET` (cùng pattern token OAuth state trong `state.ts`), TTL 8 giờ, HttpOnly + Secure + SameSite=Lax. Stateless — không ghi bảng sessions; đăng xuất chỉ cần xóa cookie (`POST /api/admin/logout`).
+- **Rate limit:** 5 lần sai / 15 phút / IP qua bảng `auth_rate_limits` sẵn có (action `admin-login`, key theo `cf-connecting-ip`).
+- **Middleware:** `/admin*` tách khỏi `PRIVATE_PREFIXES`, có nhánh riêng: cookie hợp lệ → set `locals.adminAuthed` và qua; user thường thuộc `ADMIN_EMAILS` → qua (đường vào phụ, giữ tương thích ADR-045); guest → redirect `/admin/login`; user không quyền → 404. Tất cả trang `/admin*` vẫn tự gate lần hai bằng `hasAdminAccess()` (cookie HOẶC email allowlist) — defense in depth.
+- UI Base ở chế độ cookie-admin (không có user session): sidebar hiện row "Quản trị viên · Phiên đăng nhập riêng" + nút đăng xuất; topbar hiện chip "Quản trị viên" thay nút Đăng nhập.
+
+**Supersedes:** phần "cổng truy cập" của ADR-045 theo hướng: `ADMIN_EMAILS` từ cơ chế duy nhất trở thành **đường vào phụ**; phần còn lại của ADR-045 (các trang console, read-only, 404 mặc nhiên) giữ nguyên.
+
+**Phương án đã loại:** dùng bảng `users` + cột role (vẫn loại như ADR-045); Basic Auth (trình duyệt không có logout/rate-limit); phiên quản trị lưu D1 (thêm bảng + cron dọn chỉ để TTL 8h — stateless HMAC đủ); trang login dạng React island (không cần tương tác nào ngoài form submit).
+
+**Hệ quả:** deploy cần set thêm 2 secret `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` (kèm lệnh sinh hash trong `.dev.vars.example`); `AUTH_SECRET` giờ là dependency bắt buộc của /admin (thiếu → mọi cookie bị từ chối, vẫn vào được qua ADMIN_EMAILS). Thêm vị trí admin mới = đổi secret, không đụng DB. Local dev: `admin / admin123` (chỉ trong `.dev.vars`).

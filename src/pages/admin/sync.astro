@@ -1,14 +1,15 @@
 ---
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
-import { isAdminEmail, pageParam, pageUrl, paginationOf } from '@/lib/admin';
+import { hasAdminAccess, pageParam, pageUrl, paginationOf } from '@/lib/admin';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
 import { sourceLabel } from '@/lib/labels';
 import { RefreshCcwIcon } from 'lucide-react';
 
 const env = getEnv(Astro.locals);
 const user = Astro.locals.user;
 
-if (!user || !isAdminEmail(env, user.email)) {
+if (!(await hasAdminAccess(env, user, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
   return new Response(null, { status: 404 });
 }
 

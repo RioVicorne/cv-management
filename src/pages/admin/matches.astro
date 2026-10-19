@@ -1,7 +1,8 @@
 ---
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
-import { isAdminEmail, likePattern, pageParam, pageUrl, paginationOf } from '@/lib/admin';
+import { hasAdminAccess, likePattern, pageParam, pageUrl, paginationOf } from '@/lib/admin';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
 import { READY_SCORE } from '@/lib/wallet-readiness';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -10,7 +11,7 @@ import { SearchIcon, TargetIcon } from 'lucide-react';
 const env = getEnv(Astro.locals);
 const user = Astro.locals.user;
 
-if (!user || !isAdminEmail(env, user.email)) {
+if (!(await hasAdminAccess(env, user, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
   return new Response(null, { status: 404 });
 }
 

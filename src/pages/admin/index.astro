@@ -1,7 +1,8 @@
 ---
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
-import { isAdminEmail } from '@/lib/admin';
+import { hasAdminAccess } from '@/lib/admin';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
 import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
 import { READY_SCORE } from '@/lib/wallet-readiness';
 import { cn } from '@/lib/utils';
@@ -23,7 +24,7 @@ const env = getEnv(Astro.locals);
 const user = Astro.locals.user;
 
 // Cổng quản trị (ADR-045): sai/không có quyền → 404 "mặc nhiên", không lộ route.
-if (!user || !isAdminEmail(env, user.email)) {
+if (!(await hasAdminAccess(env, user, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
   return new Response(null, { status: 404 });
 }
 

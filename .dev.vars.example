@@ -48,3 +48,9 @@ INGEST_TOKEN=
 # Khai báo bằng secret khi deploy: npx wrangler secret put ADMIN_EMAILS --env staging|production
 # Bỏ trống = trang /admin trả 404 với mọi người (đã tắt).
 ADMIN_EMAILS=
+
+# Đăng nhập quản trị riêng (ADR-046) — /admin/login dùng username + mật khẩu này.
+# Hash cùng format users.password_hash (pbkdf2-sha256$600000$salt$hash). Sinh bằng:
+#   node -e "const c=require('crypto');const s=c.randomBytes(16);const d=c.pbkdf2Sync(process.argv[1],s,600000,32,'sha256');const b=u=>Buffer.from(u).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');console.log(\`pbkdf2-sha256\$600000\${b(s)}\${b(d)}\`)" 'MẬT-KHẨU-MẠNH'
+ADMIN_USERNAME=
+ADMIN_PASSWORD_HASH=

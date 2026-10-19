@@ -2,6 +2,10 @@
 // ADMIN_EMAILS (secret, phân tách bằng dấu phẩy). Không thêm cột role vào users —
 // admin là người vận hành hệ thống, khai báo khi deploy; bỏ trống = tắt hoàn toàn
 // trang /admin (404 với mọi người, không lộ sự tồn tại của route).
+// ADR-046 bổ sung đường vào chính: đăng nhập riêng username/mật khẩu tại /admin/login
+// (cookie cvm_admin HMAC) — ADMIN_EMAILS trở thành đường vào phụ.
+
+import { verifyAdminSession } from '@/lib/auth/admin-session';
 
 export function adminEmails(env: { ADMIN_EMAILS?: string }): string[] {
   return (env.ADMIN_EMAILS ?? '')
@@ -13,6 +17,31 @@ export function adminEmails(env: { ADMIN_EMAILS?: string }): string[] {
 export function isAdminEmail(env: { ADMIN_EMAILS?: string }, email: string | null | undefined): boolean {
   const normalized = email?.trim().toLowerCase() ?? '';
   return normalized.length > 0 && adminEmails(env).includes(normalized);
+}
+
+export interface AdminAccessEnv {
+  ADMIN_EMAILS?: string;
+  ADMIN_USERNAME?: string;
+  ADMIN_PASSWORD_HASH?: string;
+  AUTH_SECRET?: string;
+}
+
+interface MaybeSessionUser {
+  email: string;
+}
+
+/**
+ * Một request có quyền truy cập console /admin hay không (ADR-045/046):
+ * (a) cookie phiên quản trị `cvm_admin` hợp lệ — đăng nhập username/mật khẩu riêng;
+ * (b) HOẶC user đang đăng nhập thường mà email nằm trong allowlist ADMIN_EMAILS.
+ */
+export async function hasAdminAccess(
+  env: AdminAccessEnv,
+  user: MaybeSessionUser | null | undefined,
+  adminCookie: string | null | undefined
+): Promise<boolean> {
+  if (adminCookie && (await verifyAdminSession(env.AUTH_SECRET ?? '', adminCookie))) return true;
+  return isAdminEmail(env, user?.email);
 }
 
 /** Chuẩn bị từ khóa tìm kiếm cho LIKE: thoát % _ \ và bao wildcard (dùng kèm ESCAPE '\'). */

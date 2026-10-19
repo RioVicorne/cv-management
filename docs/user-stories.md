@@ -218,3 +218,5 @@ AC:
 - [ ] Khi deploy: `npx wrangler secret put ADMIN_EMAILS --env staging|production`; local: `.dev.vars`.
 - [ ] Console đa trang theo cấu trúc dashboard quản trị mẫu: `/admin` (tổng quan), `/admin/users` (tìm email/tên; trạng thái ví, mục ví, lượt match), `/admin/jobs` (tìm + lọc nguồn; lượt match, ngày đăng/cào), `/admin/matches` (tìm theo job; điểm + provider + người dùng), `/admin/sync` (lịch sử sync_runs + thời lượng) — đều read-only, tìm kiếm + phân trang 25 dòng, gate 404 như /admin.
 - [ ] Ở chế độ admin, app shell (sidebar, mobile nav, footer, menu tài khoản) chỉ chứa mục quản trị — không lộ menu user-space.
+- [ ] Đăng nhập quản trị riêng (ADR-046): form `/admin/login` nhập `ADMIN_USERNAME` + mật khẩu (hash PBKDF2 cùng format user); sai → thông báo tiếng Việt; đúng → cookie `cvm_admin` HMAC AUTH_SECRET TTL 8h (HttpOnly/Secure/Lax) → vào console không cần tài khoản user.
+- [ ] Login giới hạn 5 lần sai / 15 phút / IP (auth_rate_limits); logout xóa cookie qua `POST /api/admin/logout`; guest vào `/admin*` được dẫn về `/admin/login`; user thường không quyền vẫn 404.

@@ -57,6 +57,7 @@ graph TD
     F7 --> F73[7.3 /admin/jobs — kho việc làm theo nguồn<br/>lọc + phân trang (ADR-045)]
     F7 --> F74[7.4 /admin/matches — lượt đối chiếu toàn hệ thống<br/>điểm + provider (ADR-045)]
     F7 --> F75[7.5 /admin/sync — lịch sử đồng bộ nguồn<br/>trạng thái + thời lượng (ADR-045)]
+    F7 --> F76[7.6 Đăng nhập quản trị /admin/login<br/>ADMIN_USERNAME/HASH + cookie HMAC (ADR-046)]
 ```
 
 ## 2. Bản tree text
@@ -103,7 +104,8 @@ CV-Match
     ├── 7.2 /admin/users — danh sách người dùng: trạng thái ví, mục ví, lượt match (US-18)
     ├── 7.3 /admin/jobs — kho việc làm: nguồn, lượt match, ngày cào; lọc nguồn + tìm kiếm (US-18)
     ├── 7.4 /admin/matches — lượt đối chiếu toàn hệ thống: điểm, provider, người dùng (US-18)
-    └── 7.5 /admin/sync — lịch sử sync_runs: trạng thái, job mới/cào, thời lượng (US-18)
+    ├── 7.5 /admin/sync — lịch sử sync_runs: trạng thái, job mới/cào, thời lượng (US-18)
+    └── 7.6 Đăng nhập quản trị /admin/login — username/mật khẩu riêng, cookie cvm_admin HMAC TTL 8h, rate-limit 5/15p (US-18, ADR-046)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
@@ -126,6 +128,7 @@ CV-Match
 | 5.3 | US-11 | F5 — Tailored CV & Export |
 | 7.1 | US-18 | F7 — Admin console (ADR-045) |
 | 7.2, 7.3, 7.4, 7.5 | US-18 | F7 — Admin console: trang danh sách (ADR-045) |
+| 7.6 | US-18 | F7 — Admin console: đăng nhập quản trị riêng (ADR-046) |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
 | 6.5 | US-12 | Auth đa provider — ADR-016/030/034 |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |
