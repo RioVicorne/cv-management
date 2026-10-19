@@ -89,7 +89,9 @@ function fmtDay(s: string): string {
         {users.map((u) => (
           <li class="grid grid-cols-[minmax(0,2fr)_6.5rem_5rem_5.5rem_6rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
             <div class="min-w-0">
-              <p class="truncate text-sm font-medium text-foreground">{u.name || '(Chưa có tên)'}</p>
+              <a href={`/admin/users/${u.id}`} class="truncate text-sm font-medium text-foreground transition-colors hover:underline">
+                {u.name || '(Chưa có tên)'}
+              </a>
               <p class="mt-0.5 truncate font-mono text-muted-foreground">{u.email}</p>
             </div>
             <span class:list={['w-fit rounded-md px-2 py-1 font-mono text-[10px] font-semibold', u.onboarded ? 'badge-success' : 'badge-warning']}>

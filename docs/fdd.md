@@ -101,7 +101,7 @@ CV-Match
     └── 6.6 Design System Zinc trung tính (Tailwind v4 + shadcn/ui; Geist Sans/Mono, hairline, bo góc nhỏ; ADR-043 supersedes ADR-042)
 └── 7. Quản trị
     ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM; ADMIN_EMAILS allowlist, read-only (US-18, ADR-045)
-    ├── 7.2 /admin/users — danh sách người dùng: trạng thái ví, mục ví, lượt match (US-18)
+    ├── 7.2 /admin/users — danh sách + chi tiết /admin/users/[id]: ví 7 nhóm giấy tờ, matches, CV đã tạo (US-18)
     ├── 7.3 /admin/jobs — kho việc làm: nguồn, lượt match, ngày cào; lọc nguồn + tìm kiếm (US-18)
     ├── 7.4 /admin/matches — lượt đối chiếu toàn hệ thống: điểm, provider, người dùng (US-18)
     ├── 7.5 /admin/sync — lịch sử sync_runs: trạng thái, job mới/cào, thời lượng (US-18)

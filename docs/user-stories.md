@@ -220,3 +220,4 @@ AC:
 - [ ] Ở chế độ admin, app shell (sidebar, mobile nav, footer, menu tài khoản) chỉ chứa mục quản trị — không lộ menu user-space.
 - [ ] Đăng nhập quản trị riêng (ADR-046): form `/admin/login` nhập `ADMIN_USERNAME` + mật khẩu (hash PBKDF2 cùng format user); sai → thông báo tiếng Việt; đúng → cookie `cvm_admin` HMAC AUTH_SECRET TTL 8h (HttpOnly/Secure/Lax) → vào console không cần tài khoản user.
 - [ ] Login giới hạn 5 lần sai / 15 phút / IP (auth_rate_limits); logout xóa cookie qua `POST /api/admin/logout`; guest vào `/admin*` được dẫn về `/admin/login`; user thường không quyền vẫn 404.
+- [ ] Chi tiết người dùng `/admin/users/[id]`: định danh (avatar, email, ngày tham gia, badge ví), 4 chỉ số (loại giấy tờ n/7, lượt match, CV tối ưu, phiên còn hiệu lực), đủ 7 nhóm giấy tờ trong ví (kỹ năng dạng chip), 10 lượt đối chiếu gần nhất, CV đã tối ưu — read-only; user không tồn tại → 404.
