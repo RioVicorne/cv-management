@@ -193,6 +193,49 @@ export async function deleteWalletItem(
   return { ok: true, id: itemId };
 }
 
+/**
+ * Đổi thứ tự mục trong kind (up/down 1 bậc) — thứ tự quyết định mảng trong
+ * projection (cvProfile) và cả trình tự trên CV tailor. Sau khi hoán đổi, đánh
+ * lại số sort_order 0..n-1 cho cả kind để tự chữa lệch do dữ liệu cũ trùng số.
+ * basic_info là mục đơn nên không di chuyển. Đã ở mép → no-op thành công.
+ */
+export async function moveWalletItem(
+  db: D1Database,
+  userId: string,
+  itemId: string,
+  direction: 'up' | 'down'
+): Promise<WalletMutationResult> {
+  const row = await db
+    .prepare('SELECT kind FROM wallet_items WHERE id = ? AND user_id = ?')
+    .bind(itemId, userId)
+    .first<{ kind: string }>();
+  if (!row) return { ok: false, status: 404, code: 'item_not_found', message: 'Không tìm thấy mục ví.' };
+  if (row.kind === 'basic_info') {
+    return { ok: false, status: 400, code: 'basic_info_not_movable', message: 'Thông tin cơ bản là mục đơn, không cần sắp xếp.' };
+  }
+
+  const { results } = await db
+    .prepare('SELECT id FROM wallet_items WHERE user_id = ? AND kind = ? ORDER BY sort_order, created_at')
+    .bind(userId, row.kind)
+    .all<{ id: string }>();
+  const ids = results.map((r) => r.id);
+  const index = ids.indexOf(itemId);
+  if (index === -1) return { ok: false, status: 404, code: 'item_not_found', message: 'Không tìm thấy mục ví.' };
+  const target = direction === 'up' ? index - 1 : index + 1;
+  if (target < 0 || target >= ids.length) return { ok: true, id: itemId }; // đã ở mép — no-op
+
+  [ids[index], ids[target]] = [ids[target], ids[index]];
+  await db.batch(
+    ids.map((id, i) =>
+      db
+        .prepare('UPDATE wallet_items SET sort_order = ?, updated_at = datetime(\'now\') WHERE id = ? AND user_id = ?')
+        .bind(i, id, userId)
+    )
+  );
+  await rebuildActiveProfile(db, userId);
+  return { ok: true, id: itemId };
+}
+
 function bundleHasAnyItem(bundle: WalletBundle): boolean {
   return (
     !!bundle.basicInfo ||

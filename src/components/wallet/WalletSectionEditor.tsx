@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { PenLineIcon, PlusIcon, TrashIcon, XIcon } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon, PenLineIcon, PlusIcon, TrashIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -340,6 +340,19 @@ function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }
     }
   };
 
+  // Đổi thứ tự (up/down) — thứ tự này quyết định trình tự trên CV tailor.
+  const move = async (id: string, direction: 'up' | 'down') => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await callWalletApi(`/api/wallet/items/${id}`, 'PATCH', { move: direction });
+      window.location.reload();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể đổi thứ tự lúc này.');
+      setBusy(false);
+    }
+  };
+
   const setDraftValue = (key: string, value: string | boolean) => {
     setEditing((prev) => (prev ? { ...prev, draft: { ...prev.draft, [key]: value } } : prev));
   };
@@ -378,6 +391,26 @@ function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => move(item.id, 'up')}
+                      title="Di chuyển lên"
+                      aria-label={`Di chuyển ${title} lên`}
+                      disabled={busy || i === 0}
+                      className={iconBtnClass}
+                    >
+                      <ChevronUpIcon className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => move(item.id, 'down')}
+                      title="Di chuyển xuống"
+                      aria-label={`Di chuyển ${title} xuống`}
+                      disabled={busy || i === items.length - 1}
+                      className={iconBtnClass}
+                    >
+                      <ChevronDownIcon className="size-3.5" />
+                    </button>
                     <button type="button" onClick={() => startEdit(item)} title="Sửa mục" disabled={busy} className={iconBtnClass}>
                       <PenLineIcon className="size-3.5" />
                     </button>

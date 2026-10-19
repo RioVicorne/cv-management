@@ -5,6 +5,7 @@ import { createAuthDb, wrapD1 } from '@/testing/d1';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { walletBundleToProfile, isWalletKind } from '@/lib/schemas/wallet';
 import {
+  moveWalletItem,
   deleteWalletItem,
   getWalletBundle,
   listWalletDocuments,
@@ -302,5 +303,60 @@ describe('wallet service', () => {
     await rebuildActiveProfile(db, USER);
     const row = await db.prepare('SELECT active_profile_id FROM users WHERE id = ?').bind(USER).first();
     expect(row!.active_profile_id).toBeNull();
+  });
+});
+
+describe('moveWalletItem', () => {
+  it('đổi thứ tự trong kind và projection theo đúng thứ tự mới', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    const a = await saveWalletItem(db, USER, 'skill', { name: 'React' });
+    const b = await saveWalletItem(db, USER, 'skill', { name: 'Docker' });
+    const c = await saveWalletItem(db, USER, 'skill', { name: 'SQL' });
+    if (!a.ok || !b.ok || !c.ok) throw new Error('seed fail');
+
+    // Docker (vị trí 2) lên đầu
+    const moved = await moveWalletItem(db, USER, b.id, 'up');
+    expect(moved.ok).toBe(true);
+    let bundle = await getWalletBundle(db, USER);
+    expect(bundle.skills.map((s) => s.data.name)).toEqual(['Docker', 'React', 'SQL']);
+    const profile = parseCVProfile(
+      (await db.prepare('SELECT structured_json FROM profiles WHERE id = ?').bind((await db.prepare('SELECT active_profile_id FROM users WHERE id = ?').bind(USER).first())!.active_profile_id).first())!.structured_json as string
+    );
+    expect(profile!.skills).toEqual(['Docker', 'React', 'SQL']);
+
+    // xuống lại → về thứ tự cũ
+    await moveWalletItem(db, USER, b.id, 'down');
+    bundle = await getWalletBundle(db, USER);
+    expect(bundle.skills.map((s) => s.data.name)).toEqual(['React', 'Docker', 'SQL']);
+  });
+
+  it('ở mép trên/dưới → no-op thành công, thứ tự giữ nguyên', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    const a = await saveWalletItem(db, USER, 'skill', { name: 'React' });
+    const b = await saveWalletItem(db, USER, 'skill', { name: 'Docker' });
+    if (!a.ok || !b.ok) throw new Error('seed fail');
+
+    const up = await moveWalletItem(db, USER, a.id, 'up');
+    const down = await moveWalletItem(db, USER, b.id, 'down');
+    expect(up.ok && down.ok).toBe(true);
+    const bundle = await getWalletBundle(db, USER);
+    expect(bundle.skills.map((s) => s.data.name)).toEqual(['React', 'Docker']);
+  });
+
+  it('basic_info không di chuyển; item người khác → 404', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    await seedUser(db, OTHER);
+    const basic = await saveWalletItem(db, USER, 'basic_info', { fullName: 'An' });
+    if (!basic.ok) throw new Error('seed fail');
+    const refused = await moveWalletItem(db, USER, basic.id, 'up');
+    expect(refused).toMatchObject({ ok: false, code: 'basic_info_not_movable' });
+
+    const skill = await saveWalletItem(db, OTHER, 'skill', { name: 'React' });
+    if (!skill.ok) throw new Error('seed fail');
+    const notFound = await moveWalletItem(db, USER, skill.id, 'up');
+    expect(notFound).toMatchObject({ ok: false, status: 404 });
   });
 });
