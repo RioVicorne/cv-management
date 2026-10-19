@@ -1,0 +1,224 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { hasAdminAccess } from '@/lib/admin';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
+import { parseStringArray } from '@/lib/json';
+import { parseCVProfile } from '@/lib/schemas/profile';
+import { sourceLabel } from '@/lib/labels';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { ArrowLeftIcon, SparklesIcon, UsersRoundIcon } from 'lucide-react';
+
+// ADR-050: chi tiết một việc làm ở góc nhìn vận hành + "Gợi ý ứng viên" — đối
+// chiếu NGƯỢC heuristic (overlap kỹ năng giữa skills_json của job và skills của
+// Hồ sơ hiện hành từng user), KHÔNG gọi LLM (hard constraint #3). Sát bên là
+// kết quả đối chiếu AI (matches) sẵn có của job để so sánh.
+
+const env = getEnv(Astro.locals);
+
+if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+  return new Response(null, { status: 404 });
+}
+
+const { id } = Astro.params;
+
+interface JobRow {
+  id: string;
+  title: string;
+  company: string | null;
+  source: string;
+  url: string;
+  description: string;
+  skills_json: string;
+  budget_min: number | null;
+  budget_max: number | null;
+  currency: string | null;
+  remote: number;
+  posted_at: string | null;
+  fetched_at: string;
+  expired_at: string | null;
+}
+
+const job = await env.DB
+  .prepare(
+    `SELECT id, title, company, source, url, description, skills_json, budget_min, budget_max,
+            currency, remote, posted_at, fetched_at, expired_at
+     FROM jobs WHERE id = ?`
+  )
+  .bind(id!)
+  .first<JobRow>();
+
+if (!job) return new Response(null, { status: 404 });
+
+const jobSkills = parseStringArray(job.skills_json);
+
+// ---- Gợi ý ứng viên: quét Hồ sơ hiện hành (active profile) — cap 500 user gần nhất
+const MAX_CANDIDATE_PROFILES = 500;
+interface ActiveProfileRow {
+  user_id: string;
+  email: string;
+  name: string | null;
+  onboarded: number;
+  structured_json: string;
+}
+const { results: profileRows } = await env.DB
+  .prepare(
+    `SELECT u.id AS user_id, u.email, u.name, u.onboarded, p.structured_json
+     FROM profiles p JOIN users u ON u.active_profile_id = p.id
+     ORDER BY p.updated_at DESC LIMIT ?`
+  )
+  .bind(MAX_CANDIDATE_PROFILES)
+  .all<ActiveProfileRow>();
+
+const jobSkillSet = new Set(jobSkills.map((s) => s.trim().toLowerCase()).filter(Boolean));
+const suggestions = profileRows
+  .map((row) => {
+    const profile = parseCVProfile(row.structured_json);
+    if (!profile) return null;
+    const userSkills = new Set(profile.skills.map((s) => s.trim().toLowerCase()).filter(Boolean));
+    const matched = [...jobSkillSet].filter((s) => userSkills.has(s));
+    // xếp theo số kỹ năng khớp nhiều nhất; bằng điểm thì user nhiều skill tổng ưu tiên nhẹ
+    return {
+      userId: row.user_id,
+      email: row.email,
+      name: row.name,
+      onboarded: row.onboarded === 1,
+      matched,
+      score: jobSkillSet.size > 0 ? Math.round((matched.length / jobSkillSet.size) * 100) : 0,
+      totalSkills: profile.skills.length,
+    };
+  })
+  .filter((s): s is NonNullable<typeof s> => s !== null && s.matched.length > 0)
+  .sort((a, b) => b.matched.length - a.matched.length || b.score - a.score || b.totalSkills - a.totalSkills)
+  .slice(0, 10);
+
+// ---- Kết quả đối chiếu AI sẵn có của job này (matches, điểm LLM)
+interface MatchJoinRow {
+  score: number;
+  created_at: string;
+  user_id: string;
+  email: string;
+}
+const { results: matchRows } = await env.DB
+  .prepare(
+    `SELECT m.score, m.created_at, u.id AS user_id, u.email
+     FROM matches m
+     JOIN profiles p ON p.id = m.profile_id
+     JOIN users u ON u.id = p.user_id
+     WHERE m.job_id = ?
+     ORDER BY m.score DESC LIMIT 20`
+  )
+  .bind(job.id)
+  .all<MatchJoinRow>();
+
+function fmtDay(value: string | null): string {
+  return value ? `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : '—';
+}
+
+function fmtBudget(min: number | null, max: number | null, currency: string | null): string | null {
+  if (min == null && max == null) return null;
+  const cur = currency ?? 'USD';
+  const fmt = (v: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(v);
+  if (min != null && max != null && min !== max) return `${fmt(min)} – ${fmt(max)} ${cur}`;
+  return `${fmt(min ?? max!)} ${cur}`;
+}
+const budget = fmtBudget(job.budget_min, job.budget_max, job.currency);
+const matchedByAi = new Set(matchRows.map((m) => m.user_id));
+---
+
+<Base admin title={`${job.title} — Quản trị RESUFORGE`}>
+  <div class="space-y-4">
+    <p class="text-xs text-muted-foreground">
+      <a href="/admin/jobs" class="inline-flex items-center gap-1 transition-colors hover:text-foreground">
+        <ArrowLeftIcon className="size-3" />
+        Kho việc làm
+      </a>
+    </p>
+
+    <section class="rounded-lg border border-border bg-card p-5">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <Badge variant="outline" className="font-mono text-[10px]">{sourceLabel(job.source)}</Badge>
+        {job.remote === 1 && <Badge variant="outline" className="font-mono text-[10px]">Remote</Badge>}
+        {job.expired_at && <Badge variant="outline" className="border-dashed font-mono text-[10px] text-muted-foreground">Hết hạn {fmtDay(job.expired_at)}</Badge>}
+      </div>
+      <h1 class="mt-3 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{job.title}</h1>
+      {job.company && <p class="mt-1 text-sm text-muted-foreground">{job.company}</p>}
+      <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+        {budget && <span class="font-semibold text-foreground">{budget}</span>}
+        <span>Đăng: {fmtDay(job.posted_at)}</span>
+        <span>Cào: {fmtDay(job.fetched_at)}</span>
+      </div>
+      {jobSkills.length > 0 && (
+        <div class="mt-4">
+          <p class="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">Kỹ năng yêu cầu ({jobSkills.length})</p>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            {jobSkills.map((skill) => <span class="rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-[11px] text-foreground">{skill}</span>)}
+          </div>
+        </div>
+      )}
+      <Button variant="outline" size="sm" href={job.url} target="_blank" rel="noopener noreferrer" className="mt-4 h-8 gap-1.5 text-xs">
+        Xem tin gốc
+      </Button>
+    </section>
+
+    <section class="rounded-lg border border-border bg-card">
+      <header class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+        <div class="flex items-center gap-2">
+          <UsersRoundIcon className="size-4 text-muted-foreground" />
+          <h2 class="text-sm font-semibold text-foreground">Ứng viên phù hợp nhất</h2>
+        </div>
+        <span class="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">heuristic overlap — không dùng LLM</span>
+      </header>
+      {jobSkillSet.size === 0 ? (
+        <p class="px-5 py-8 text-center text-sm text-muted-foreground">Việc làm này chưa có kỹ năng khai báo — không tính được độ khớp. Hãy chờ nguồn cào lại hoặc bổ sung qua import ops.</p>
+      ) : suggestions.length === 0 ? (
+        <p class="px-5 py-8 text-center text-sm text-muted-foreground">Chưa có ứng viên nào khớp dù chỉ 1 kỹ năng của việc làm này (trong {MAX_CANDIDATE_PROFILES} Hồ sơ hiện hành gần nhất).</p>
+      ) : (
+        <ul class="divide-y divide-border">
+          {suggestions.map((s, i) => (
+            <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+              <span class="w-6 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{String(i + 1).padStart(2, '0')}</span>
+              <div class="min-w-0 flex-1">
+                <a href={`/admin/users/${s.userId}`} class="truncate text-sm font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{s.email}</a>
+                <p class="mt-1 truncate font-mono text-[10px] text-muted-foreground">
+                  {s.name ? `${s.name} · ` : ''}{s.totalSkills} kỹ năng trong hồ sơ{!s.onboarded ? ' · chưa onboard' : ''}
+                  {matchedByAi.has(s.userId) && <span class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[9px] uppercase tracking-wide">đã có điểm AI</span>}
+                </p>
+              </div>
+              <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                {s.matched.slice(0, 6).map((skill) => <span class="rounded-md border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-foreground">{skill}</span>)}
+                {s.matched.length > 6 && <span class="font-mono text-[10px] text-muted-foreground">+{s.matched.length - 6}</span>}
+              </div>
+              <span class={cn('w-16 shrink-0 text-right font-mono text-sm font-semibold tabular-nums', s.score >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground')}>{s.score}%</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section class="rounded-lg border border-border bg-card">
+      <header class="flex items-center gap-2 border-b border-border px-5 py-3.5">
+        <SparklesIcon className="size-4 text-muted-foreground" />
+        <h2 class="text-sm font-semibold text-foreground">Kết quả đối chiếu AI đã có</h2>
+        <span class="ml-auto font-mono text-[10px] uppercase tracking-wide text-muted-foreground">{matchRows.length} lượt</span>
+      </header>
+      {matchRows.length === 0 ? (
+        <p class="px-5 py-8 text-center text-sm text-muted-foreground">Chưa có user nào chạy đối chiếu dính việc làm này — dùng danh sách ứng viên heuristic ở trên làm điểm bắt đầu.</p>
+      ) : (
+        <ul class="divide-y divide-border">
+          {matchRows.map((m) => (
+            <li class="flex items-center gap-4 px-5 py-3">
+              <div class="min-w-0 flex-1">
+                <a href={`/admin/users/${m.user_id}`} class="truncate text-sm font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{m.email}</a>
+                <p class="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">đối chiếu {fmtDay(m.created_at)}</p>
+              </div>
+              <span class={cn('shrink-0 font-mono text-sm font-semibold tabular-nums', m.score >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground')}>{m.score}/100</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </div>
+</Base>

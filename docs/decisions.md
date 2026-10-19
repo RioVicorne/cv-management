@@ -687,3 +687,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** backfill thẳng mọi mục kể cả kind đã có (nhân bản trùng khi import lại); lưu file gốc vào R2 như `/api/cv` (chưa cần — thiếu use case tải lại); tách CV phía client (parser unpdf/mammoth chạy Workers tốt hơn).
 
 **Hệ quả:** user có CV sẵn onboard gần như ngay (đủ readiness gate sau 1 lần import); chi phí = 1 call LLM bulk/lần import, cap kích thước theo ADR-048; `planWalletImport` pure có test riêng; fdd thêm node 1.8, user story US-23.
+
+## ADR-050 — 2026-10-19 — accepted — Tab "Nguồn việc làm" + gợi ý ứng viên heuristic cho console admin
+
+**Bối cảnh:** Chủ project yêu cầu thêm tab nguồn việc làm trong console: giám sát việc lấy job từ các nguồn uy tín và gợi ý "việc này hợp ứng viên nào". Nguồn cào đã chạy ngầm (cron 6h, ADR-035/044) nhưng console chỉ có lịch sync thô; chiều đối chiếu hiện chỉ có user→job, không có góc nhìn ngược job→user cho vận hành.
+
+**Quyết định:**
+- **Trang `/admin/sources`** (nav "Dữ liệu"): mỗi nguồn (Freelancer.com/vLance/RemoteOK/Remotive) một dòng — tổng việc + tỷ trọng kho, mới 24h/7 ngày, còn hạn, TB kỹ năng/job (`AVG(json_array_length(skills_json))`), lần sync cuối (trạng thái ok/lỗi, +mới/cào, thời lượng từ `sync_runs`). Ép hiển thị đủ 4 nguồn kể cả khi chưa có job. Read-only thuần (ADR-045) — không nút bật/tắt/sync.
+- **Trang `/admin/jobs/[id]`** (vào từ cột "Gợi ý/Ứng viên" của `/admin/jobs`): chi tiết job + **"Ứng viên phù hợp nhất"** — đối chiếu NGƯỢC bằng **heuristic overlap thuần** giữa `skills_json` của job và skills của Hồ sơ hiện hành từng user (cap quét 500 profile gần nhất, khớp không phân biệt hoa/thường, xếp theo số kỹ năng khớp, % = khớp/yêu cầu), **KHÔNG gọi LLM** (hard constraint #3 — suggestion là tính năng duyệt của vận hành, không đáng tốn quota); kèm badge "đã có điểm AI" khi user đã từng được matches chấm. Sat bên là "Kết quả đối chiếu AI đã có" (matches JOIN users) để so sánh hai chiều.
+- Không đề xuất/nhắm job tới user trong UI người dùng ở giai đoạn này — gợi ý chỉ nằm phía vận hành.
+
+**Supersedes:** không — mở rộng trong khuôn khổ read-only của ADR-045.
+
+**Phương án đã loại:** gọi LLM để chấm job→mọi user (đốt quota, vi phạm constraint #3); nút "sync ngay"/bật-tắt nguồn trên UI (đã loại từ ADR-045); gợi ý đẩy vào UI user (cần cơ chế thông báo riêng — để sau).
+
+**Hệ quả:** vận hành nhìn ngay nguồn nào đang yếu/lỗi để xử lý adapter; tìm ứng viên cho một tin việc mà không tốn token LLM; heuristic % khác thang điểm 0–100 của LLM (chỉ đo overlap kỹ năng khai báo) — hiển thị % riêng, không trộn thang. fdd thêm 7.7/7.8, US-18 thêm AC.

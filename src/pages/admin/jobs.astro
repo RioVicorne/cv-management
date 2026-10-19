@@ -5,7 +5,7 @@ import { hasAdminAccess, likePattern, pageParam, pageUrl, paginationOf } from '@
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
 import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
-import { BriefcaseIcon, SearchIcon } from 'lucide-react';
+import { BriefcaseIcon, SearchIcon, UsersRoundIcon } from 'lucide-react';
 
 const env = getEnv(Astro.locals);
 const user = Astro.locals.user;
@@ -94,16 +94,17 @@ const filters: Record<string, string | undefined> = { q, source };
     </form>
 
     <div class="overflow-hidden rounded-lg border border-border bg-card">
-      <div class="grid grid-cols-[minmax(0,2.4fr)_7.5rem_5.5rem_6.5rem_6.5rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div class="grid grid-cols-[minmax(0,2.4fr)_7.5rem_5.5rem_6.5rem_6.5rem_5.5rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         <span>Việc làm</span>
         <span>Nguồn</span>
         <span class="text-right">Match</span>
         <span class="text-right">Đăng</span>
         <span class="text-right">Cào về</span>
+        <span class="text-right">Gợi ý</span>
       </div>
       <ul class="divide-y divide-border">
         {jobs.map((j) => (
-          <li class="grid grid-cols-[minmax(0,2.4fr)_7.5rem_5.5rem_6.5rem_6.5rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
+          <li class="grid grid-cols-[minmax(0,2.4fr)_7.5rem_5.5rem_6.5rem_6.5rem_5.5rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
             <div class="min-w-0">
               <p class="truncate text-sm font-medium text-foreground">{j.title}</p>
               <p class="mt-0.5 truncate text-muted-foreground">{j.company ?? '—'}</p>
@@ -112,6 +113,12 @@ const filters: Record<string, string | undefined> = { q, source };
             <span class:list={['text-right font-mono tabular-nums', j.match_count > 0 ? 'font-semibold text-foreground' : 'text-muted-foreground']}>{j.match_count}</span>
             <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(j.posted_at)}</span>
             <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(j.fetched_at)}</span>
+            <span class="text-right">
+              <a href={`/admin/jobs/${j.id}`} class="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/30">
+                <UsersRoundIcon className="size-3" aria-hidden="true" />
+                Ứng viên
+              </a>
+            </span>
           </li>
         ))}
         {jobs.length === 0 && (

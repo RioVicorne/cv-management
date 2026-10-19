@@ -1,0 +1,182 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { hasAdminAccess } from '@/lib/admin';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
+import { sourceLabel } from '@/lib/labels';
+import { JOB_SOURCES } from '@/ingest/types';
+import { cn } from '@/lib/utils';
+import { RssIcon } from 'lucide-react';
+
+// ADR-050: tab "Nguồn việc làm" của console admin — sức khỏe từng nguồn cào
+// (tổng việc, mới 24h/7 ngày, còn hạn, TB kỹ năng/job, lần sync cuối) + lối vào
+// gợi ý "việc này hợp ứng viên nào" (trên /admin/jobs → Gợi ý). Read-only theo
+// ADR-045: bật/tắt và chạy nguồn chỉ qua cron + API ops.
+
+const env = getEnv(Astro.locals);
+
+if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+  return new Response(null, { status: 404 });
+}
+
+interface SourceStatRow {
+  source: string;
+  total: number;
+  active: number;
+  new_24h: number;
+  new_7d: number;
+  avg_skills: number | null;
+}
+
+const { results: stats } = await env.DB
+  .prepare(
+    `SELECT source,
+            COUNT(*) AS total,
+            SUM(CASE WHEN expired_at IS NULL THEN 1 ELSE 0 END) AS active,
+            SUM(CASE WHEN fetched_at >= datetime('now', '-1 day') THEN 1 ELSE 0 END) AS new_24h,
+            SUM(CASE WHEN fetched_at >= datetime('now', '-7 day') THEN 1 ELSE 0 END) AS new_7d,
+            AVG(json_array_length(skills_json)) AS avg_skills
+     FROM jobs GROUP BY source`
+  )
+  .all<SourceStatRow>();
+
+// Lần sync cuối mỗi nguồn (dòng mới nhất theo started_at)
+const { results: syncRows } = await env.DB
+  .prepare(
+    `SELECT source, status, jobs_fetched, jobs_new, error, started_at, finished_at
+     FROM sync_runs
+     WHERE started_at = (SELECT MAX(s2.started_at) FROM sync_runs s2 WHERE s2.source = sync_runs.source)`
+  )
+  .all<{ source: string; status: string; jobs_fetched: number; jobs_new: number; error: string | null; started_at: string; finished_at: string | null }>();
+const lastSyncBySource = new Map(syncRows.map((r) => [r.source, r]));
+
+const statBySource = new Map(stats.map((r) => [r.source, r]));
+// Ép đủ 4 nguồn có mặt kể cả khi chưa có job (mới deploy / nguồn lỗi hoài)
+const rows = JOB_SOURCES.map((source) => {
+  const s = statBySource.get(source);
+  const sync = lastSyncBySource.get(source);
+  return {
+    source,
+    label: sourceLabel(source),
+    total: s?.total ?? 0,
+    active: s?.active ?? 0,
+    new24h: s?.new_24h ?? 0,
+    new7d: s?.new_7d ?? 0,
+    avgSkills: s?.avg_skills,
+    sync,
+  };
+});
+
+const grandTotal = rows.reduce((sum, r) => sum + r.total, 0);
+const grandNew24h = rows.reduce((sum, r) => sum + r.new24h, 0);
+const grandActive = rows.reduce((sum, r) => sum + r.active, 0);
+const sourcesWithJobs = rows.filter((r) => r.total > 0).length;
+
+function fmtDateTime(value: string | null): string {
+  if (!value) return '—';
+  return `${value.slice(8, 10)}/${value.slice(5, 7)} ${value.slice(11, 16)}`;
+}
+
+function duration(startedAt: string, finishedAt: string | null): string {
+  if (!finishedAt) return '—';
+  const ms = new Date(finishedAt.replace(' ', 'T') + 'Z').getTime() - new Date(startedAt.replace(' ', 'T') + 'Z').getTime();
+  return ms >= 0 ? `${Math.round(ms / 100) / 10}s` : '—';
+}
+---
+
+<Base admin title="Nguồn việc làm — Quản trị RESUFORGE">
+  <div class="space-y-4">
+    <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs text-muted-foreground">
+          <a href="/admin" class="transition-colors hover:text-foreground">Quản trị</a>
+          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
+          <span class="font-medium text-foreground">Nguồn việc làm</span>
+        </p>
+        <h1 class="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
+          <RssIcon className="size-6 text-muted-foreground" />
+          Nguồn việc làm
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">Sức khỏe các nguồn uy tín đang cung cấp việc làm cho hệ thống (cron 6 giờ/lần, ADR-035/044).</p>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div class="rounded-lg border border-border bg-card p-4">
+        <p class="text-xs font-medium text-muted-foreground">Nguồn đang có dữ liệu</p>
+        <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground">{sourcesWithJobs}<span class="ml-1 text-sm font-medium text-muted-foreground">/{JOB_SOURCES.length}</span></p>
+      </div>
+      <div class="rounded-lg border border-border bg-card p-4">
+        <p class="text-xs font-medium text-muted-foreground">Tổng việc làm trong kho</p>
+        <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground">{grandTotal}</p>
+      </div>
+      <div class="rounded-lg border border-border bg-card p-4">
+        <p class="text-xs font-medium text-muted-foreground">Mới trong 24 giờ</p>
+        <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground">{grandNew24h}</p>
+      </div>
+      <div class="rounded-lg border border-border bg-card p-4">
+        <p class="text-xs font-medium text-muted-foreground">Đang còn hạn</p>
+        <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground">{grandActive}</p>
+      </div>
+    </section>
+
+    <div class="overflow-hidden rounded-lg border border-border bg-card">
+      <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_4.5rem_4.5rem_5rem_5.5rem_minmax(0,1.5fr)] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span>Nguồn</span>
+        <span>Tỷ trọng kho</span>
+        <span class="text-right">24h</span>
+        <span class="text-right">7 ngày</span>
+        <span class="text-right">Còn hạn</span>
+        <span class="text-right">TB skill</span>
+        <span>Sync cuối</span>
+      </div>
+      <ul class="divide-y divide-border">
+        {rows.map((r) => {
+          const share = grandTotal > 0 ? Math.round((r.total / grandTotal) * 100) : 0;
+          return (
+            <li class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_4.5rem_4.5rem_5rem_5.5rem_minmax(0,1.5fr)] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
+              <div class="min-w-0">
+                <p class="truncate text-sm font-medium text-foreground">{r.label}</p>
+                <p class="mt-0.5 font-mono text-[10px] text-muted-foreground">{r.source} · {r.total} việc</p>
+              </div>
+              <div class="min-w-0">
+                <div class="h-1.5 overflow-hidden rounded-full bg-muted"><div class="h-full rounded-full bg-foreground/70" style={`width: ${share}%`}></div></div>
+                <p class="mt-1 font-mono text-[10px] tabular-nums text-muted-foreground">{share}% kho việc</p>
+              </div>
+              <span class={cn('text-right font-mono tabular-nums', r.new24h > 0 ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{r.new24h}</span>
+              <span class="text-right font-mono tabular-nums text-muted-foreground">{r.new7d}</span>
+              <span class="text-right font-mono tabular-nums text-muted-foreground">{r.active}</span>
+              <span class="text-right font-mono tabular-nums text-muted-foreground">{r.avgSkills != null ? (Math.round(r.avgSkills * 10) / 10) : '—'}</span>
+              <div class="min-w-0">
+                {r.sync ? (
+                  <>
+                    <p class="flex items-center gap-1.5">
+                      <span class:list={['size-1.5 shrink-0 rounded-full', r.sync.status === 'ok' ? 'bg-emerald-500' : 'bg-red-500']}></span>
+                      <span class="font-mono text-[10px] tabular-nums text-muted-foreground">{fmtDateTime(r.sync.started_at)}</span>
+                    </p>
+                    <p class="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
+                      {r.sync.status === 'ok' ? `+${r.sync.jobs_new} mới / ${r.sync.jobs_fetched} cào · ${duration(r.sync.started_at, r.sync.finished_at)}` : (r.sync.error ?? 'lỗi')}
+                    </p>
+                  </>
+                ) : (
+                  <p class="font-mono text-[10px] text-muted-foreground">chưa chạy</p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+
+    <section class="rounded-lg border border-border bg-card p-5">
+      <h2 class="text-sm font-semibold text-foreground">Gợi ý "việc này hợp ứng viên nào"</h2>
+      <p class="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">
+        Mở <a href="/admin/jobs" class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Kho việc làm</a> và bấm <span class="font-medium text-foreground">Gợi ý</span> trên từng việc làm: hệ thống liệt kê ứng viên khớp kỹ năng nhất (đối chiếu heuristic trên Hồ sơ hiện hành — không tốn LLM) cạnh kết quả đối chiếu AI đã có.
+      </p>
+    </section>
+
+    <p class="text-[11px] leading-5 text-muted-foreground">
+      Nguồn chỉ kích hoạt/tắt qua cấu hình vận hành (cron worker + <span class="font-mono">POST /api/jobs/sync</span> với INGEST_TOKEN) — console giữ read-only theo ADR-045.
+    </p>
+  </div>
+</Base>

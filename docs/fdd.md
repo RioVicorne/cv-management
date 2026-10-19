@@ -59,6 +59,8 @@ graph TD
     F7 --> F74[7.4 /admin/matches — lượt đối chiếu toàn hệ thống<br/>điểm + provider (ADR-045)]
     F7 --> F75[7.5 /admin/sync — lịch sử đồng bộ nguồn<br/>trạng thái + thời lượng (ADR-045)]
     F7 --> F76[7.6 Đăng nhập quản trị /admin/login<br/>ADMIN_USERNAME/HASH + cookie HMAC (ADR-046)]
+    F7 --> F77[7.7 /admin/sources — sức khỏe nguồn việc làm<br/>tỷ trọng, mới 24h/7d, sync cuối (ADR-050)]
+    F7 --> F78[7.8 /admin/jobs/[id] — gợi ý ứng viên heuristic<br/>overlap kỹ năng, không LLM (ADR-050)]
 ```
 
 ## 2. Bản tree text
@@ -107,7 +109,9 @@ CV-Match
     ├── 7.3 /admin/jobs — kho việc làm: nguồn, lượt match, ngày cào; lọc nguồn + tìm kiếm (US-18)
     ├── 7.4 /admin/matches — lượt đối chiếu toàn hệ thống: điểm, provider, người dùng (US-18)
     ├── 7.5 /admin/sync — lịch sử sync_runs: trạng thái, job mới/cào, thời lượng (US-18)
-    └── 7.6 Đăng nhập quản trị /admin/login — username/mật khẩu riêng, cookie cvm_admin HMAC TTL 8h, rate-limit 5/15p (US-18, ADR-046)
+    ├── 7.6 Đăng nhập quản trị /admin/login — username/mật khẩu riêng, cookie cvm_admin HMAC TTL 8h, rate-limit 5/15p (US-18, ADR-046)
+    ├── 7.7 /admin/sources — sức khỏe nguồn việc làm: tỷ trọng kho, mới 24h/7 ngày, còn hạn, TB kỹ năng/job, sync cuối (US-18, ADR-050)
+    └── 7.8 /admin/jobs/[id] — chi tiết việc làm + gợi ý ứng viên heuristic (overlap kỹ năng, không LLM) + matches AI sẵn có (US-18, ADR-050)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
