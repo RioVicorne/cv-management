@@ -609,3 +609,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** giữ `/jobs` public kèm cờ ẩn (2 nguồn sự thật điều hướng, guest funnel lệch định vị); endpoint `/api/tailor/batch` mới (đụng backend, client loop là đủ); auto-run match mỗi lần mở dashboard (đốt quota LLM, vi phạm constraint #3); seed jobs khi DB trống (chạm cron — để sau, DB đang có dữ liệu thật từ cron).
 
 **Hệ quả:** khách chỉ còn landing + login là trang public (chấp nhận mất SEO việc làm); `docs/fdd.md` và `docs/user-stories.md` cập nhật theo từng commit refactor (US-04/05 chuyển ops-only, thêm story batch tailor); UI không hiển thị tên nguồn cào ở bất kỳ đâu; mọi tiêu chí "đủ điều kiện apply" quy về một hằng `READY_SCORE = 70` trong lib readiness.
+
+## ADR-045 — 2026-10-19 — accepted — Console quản trị `/admin` với cổng `ADMIN_EMAILS`
+
+**Bối cảnh:** Người vận hành (chủ project) cần một dashboard quản trị kiểu admin console (tham chiếu UI mẫu dashboard quản trị do chủ project cung cấp): theo dõi sức khỏe nền tảng — kho việc làm theo nguồn, hoạt động đối chiếu của user, provider LLM đã tiêu thụ, lịch sử đồng bộ nguồn, tài khoản mới. Hệ thống không có khái niệm role: bảng `users` không có cột quyền, ingest chạy ngầm qua cron + `POST /api/jobs/sync` (`INGEST_TOKEN`), không có trang nào dành cho vận hành.
+
+**Quyết định:**
+- Route mới **`/admin`** (SSR, chỉ đọc): stat cards (users/onboarded, jobs, matches + điểm TB + % đạt ngưỡng `READY_SCORE`, tailored CVs), 2 area chart 14 ngày (job ingest, lượt match), donut phân bố **nguồn** việc làm, thanh tiến trình phân bố **provider LLM** (từ `matches.llm_provider`), danh sách `sync_runs` gần nhất, hai bảng "việc làm mới nhất" và "người dùng mới nhất". Trang hiển thị nguồn cào — ngoại lệ có chủ đích của ADR-044 (nguồn ẩn với user, không ẩn với vận hành).
+- **Cổng truy cập 2 lớp:** (1) `/admin` vào `PRIVATE_PREFIXES` của middleware — bắt đăng nhập; (2) trong trang, so email user với allowlist **`ADMIN_EMAILS`** (secret, phân tách dấu phẩy, so khớp không phân biệt hoa/thường) qua `src/lib/admin.ts` (`adminEmails`, `isAdminEmail`, có test). Không khớp → **404 mặc nhiên** (không redirect, không lộ sự tồn tại của route). `ADMIN_EMAILS` trống/không cấu hình = console tắt hoàn toàn (404 với mọi người).
+- Không thêm cột `role` vào `users` (tránh migration + luồng gán quyền): admin = người vận hành, khai báo bằng secret khi deploy (`npx wrangler secret put ADMIN_EMAILS --env staging|production`); local đặt trong `.dev.vars`.
+- Trang chỉ đọc — không có nút sync/ghi dữ liệu nào trên UI; ingest vẫn chỉ qua cron 6h và `POST /api/jobs/sync` (giữ nguyên biên ADR-035/044).
+
+**Phương án đã loại:** cột `role` trong `users` + trang gán quyền (thêm migration và luồng quản quyền cho nhu cầu 1–2 admin); signature/token riêng cho admin (phức tạp hơn nhu cầu); nút "Sync ngay" trên admin (phải phơi `INGEST_TOKEN` xuống client hoặc thêm endpoint mới — hoãn tới khi thật cần); redirect về `/` thay vì 404 (gợi ý cho attacker rằng route tồn tại).
+
+**Hệ quả:** vận hành theo dõi nền tảng không cần truy D1 tay; mọi số liệu là COUNT/GROUP BY read-only nên không đụng hard constraint chi phí LLM. Thêm tính năng ghi (sync thủ công, quản trị dữ liệu) sẽ cần ADR mới kèm endpoint token hóa riêng. Middleware chỉ đóng vai trò bắt đăng nhập; nguồn sự thật của quyền admin là `ADMIN_EMAILS`. Dashboard người dùng ("Vị trí phù hợp", ADR-044) tách biệt rõ với `/admin` — trang user nói tiếng "không nguồn cào", trang admin nói tiếng vận hành.

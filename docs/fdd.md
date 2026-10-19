@@ -48,7 +48,10 @@ graph TD
     F6 --> F63[6.3 Secrets & cấu hình LLM]
     F6 --> F64[6.4 CI/CD deploy]
     F6 --> F65[6.5 Google, GitHub, email auth & session<br/>(login form first, provider icons below — ADR-030)]
-    F6 --> F66[6.6 Career Folio Design System<br/>warm paper + forest green, desktop side rail + mobile bottom nav (ADR-042)]
+    F6 --> F66[6.6 Design system Zinc trung tính<br/>Geist Sans/Mono, hairline 1px (ADR-043, supersedes ADR-042)]
+
+    ROOT --> F7[7. Quản trị]
+    F7 --> F71[7.1 Console /admin — read-only<br/>ADMIN_EMAILS allowlist (ADR-045)]
 ```
 
 ## 2. Bản tree text
@@ -88,7 +91,9 @@ CV-Match
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
     ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile)
-    └── 6.6 Career Folio Design System (Tailwind v4 + shadcn/ui, warm paper/forest palette; desktop side rail + mobile bottom nav; docs/design-redesign-v2.md, ADR-042)
+    └── 6.6 Design System Zinc trung tính (Tailwind v4 + shadcn/ui; Geist Sans/Mono, hairline, bo góc nhỏ; ADR-043 supersedes ADR-042)
+└── 7. Quản trị
+    └── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs; ADMIN_EMAILS allowlist, read-only (US-18, ADR-045)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
@@ -108,6 +113,7 @@ CV-Match
 | 4.3 | US-09 | F4 — Gap & Roadmap |
 | 5.1, 5.2 | US-10 | F5 — Tailored CV & Export |
 | 5.3 | US-11 | F5 — Tailored CV & Export |
+| 7.1 | US-18 | F7 — Admin console (ADR-045) |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
 | 6.5 | US-12 | Auth đa provider — ADR-016/030/034 |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |

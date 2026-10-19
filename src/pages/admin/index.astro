@@ -1,0 +1,517 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { isAdminEmail } from '@/lib/admin';
+import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
+import { READY_SCORE } from '@/lib/wallet-readiness';
+import { cn } from '@/lib/utils';
+import {
+  ActivityIcon,
+  BadgeCheckIcon,
+  BriefcaseIcon,
+  DatabaseIcon,
+  FileTextIcon,
+  RefreshCcwIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  TargetIcon,
+  TrendingUpIcon,
+  UserRoundIcon,
+} from 'lucide-react';
+
+const env = getEnv(Astro.locals);
+const user = Astro.locals.user;
+
+// Cổng quản trị (ADR-045): sai/không có quyền → 404 "mặc nhiên", không lộ route.
+if (!user || !isAdminEmail(env, user.email)) {
+  return new Response(null, { status: 404 });
+}
+
+const db = env.DB;
+const count = async (sql: string): Promise<number> => (await db.prepare(sql).first<{ n: number }>())?.n ?? 0;
+
+const [userCount, onboardedCount, jobCount, profileCount, walletItemCount, matchCount, tailoredCount, roadmapCount] =
+  await Promise.all([
+    count('SELECT COUNT(*) AS n FROM users'),
+    count('SELECT COUNT(*) AS n FROM users WHERE onboarded = 1'),
+    count('SELECT COUNT(*) AS n FROM jobs'),
+    count('SELECT COUNT(*) AS n FROM profiles'),
+    count('SELECT COUNT(*) AS n FROM wallet_items'),
+    count('SELECT COUNT(*) AS n FROM matches'),
+    count('SELECT COUNT(*) AS n FROM tailored_cvs'),
+    count('SELECT COUNT(*) AS n FROM roadmaps'),
+  ]);
+
+const matchAgg = (await db.prepare('SELECT AVG(score) AS avg_score, SUM(CASE WHEN score >= ? THEN 1 ELSE 0 END) AS ready FROM matches').bind(READY_SCORE).first<{ avg_score: number | null; ready: number | null }>()) ?? { avg_score: null, ready: null };
+const avgScore = matchAgg.avg_score != null ? Math.round(matchAgg.avg_score) : null;
+const readyShare = matchCount > 0 && matchAgg.ready != null ? Math.round((matchAgg.ready / matchCount) * 100) : null;
+
+// Phân bố 3 giai đoạn đối chiếu (cảm hứng "fulfillment stage" của dashboard mẫu)
+const stages = (await db.prepare('SELECT SUM(CASE WHEN score >= 80 THEN 1 ELSE 0 END) AS hi, SUM(CASE WHEN score >= 70 AND score < 80 THEN 1 ELSE 0 END) AS mid, SUM(CASE WHEN score < 70 THEN 1 ELSE 0 END) AS low FROM matches').first<{ hi: number | null; mid: number | null; low: number | null }>()) ?? { hi: null, mid: null, low: null };
+const stageRows = [
+  { key: 'hi', label: 'Rất phù hợp · ≥ 80', n: stages.hi ?? 0, dot: 'bg-emerald-500' },
+  { key: 'mid', label: `Đủ apply · ${READY_SCORE}–79`, n: stages.mid ?? 0, dot: 'bg-amber-500' },
+  { key: 'low', label: `Cần bổ sung · < ${READY_SCORE}`, n: stages.low ?? 0, dot: 'bg-zinc-300 dark:bg-zinc-600' },
+];
+const stageSegs = stageRows.map((s) => ({ ...s, pct: matchCount > 0 ? Math.round((s.n / matchCount) * 100) : 0 }));
+
+// Phân bố nguồn việc làm + provider LLM (admin thấy nguồn — user UI không hiển thị)
+const { results: sourceRows } = await db
+  .prepare('SELECT source, COUNT(*) AS n FROM jobs GROUP BY source ORDER BY n DESC')
+  .all<{ source: string; n: number }>();
+const { results: providerRows } = await db
+  .prepare("SELECT COALESCE(llm_provider, 'khác') AS provider, COUNT(*) AS n FROM matches GROUP BY provider ORDER BY n DESC")
+  .all<{ provider: string; n: number }>();
+
+// Chuỗi 14 ngày (UTC, khớp timestamp của D1) — ngày rỗng = 0 để chart khôngéo dữ liệu
+const DAY_MS = 86_400_000;
+const days: string[] = Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * DAY_MS).toISOString().slice(0, 10));
+async function dailySeries(table: 'jobs' | 'matches'): Promise<number[]> {
+  // jobs tính theo fetched_at (lúc cào về), matches theo created_at
+  const col = table === 'jobs' ? 'fetched_at' : 'created_at';
+  const { results } = await db
+    .prepare(`SELECT substr(${col}, 1, 10) AS d, COUNT(*) AS n FROM ${table} WHERE ${col} >= datetime('now', '-13 days') GROUP BY d`)
+    .all<{ d: string; n: number }>();
+  const byDay = new Map(results.map((r) => [r.d, r.n]));
+  return days.map((d) => byDay.get(d) ?? 0);
+}
+const [jobSeries, matchSeries] = await Promise.all([dailySeries('jobs'), dailySeries('matches')]);
+
+// Việc làm mới nhất + số match của từng job; người dùng mới nhất; sync gần nhất
+const { results: recentJobs } = await db
+  .prepare(
+    `SELECT j.id, j.title, j.company, j.source, j.posted_at,
+            (SELECT COUNT(*) FROM matches m WHERE m.job_id = j.id) AS match_count
+     FROM jobs j ORDER BY j.fetched_at DESC LIMIT 10`
+  )
+  .all<{ id: string; title: string; company: string | null; source: string; posted_at: string | null; match_count: number }>();
+const { results: recentUsers } = await db
+  .prepare('SELECT email, name, onboarded, created_at FROM users ORDER BY created_at DESC LIMIT 8')
+  .all<{ email: string; name: string | null; onboarded: number; created_at: string }>();
+const { results: recentSyncs } = await db
+  .prepare('SELECT source, status, jobs_fetched, jobs_new, started_at FROM sync_runs ORDER BY started_at DESC LIMIT 5')
+  .all<{ source: string; status: string; jobs_fetched: number; jobs_new: number; started_at: string }>();
+const lastSync = await db.prepare('SELECT MAX(started_at) AS t FROM sync_runs').first<{ t: string | null }>();
+
+// Sức khỏe từng nguồn (kiểu bảng Component/Status/Signal của dashboard mẫu):
+// tổng job, job mới 24h, lần sync gần nhất của nguồn đó
+const { results: sourceHealthRows } = await db
+  .prepare("SELECT source, COUNT(*) AS total, SUM(CASE WHEN fetched_at >= datetime('now', '-1 day') THEN 1 ELSE 0 END) AS new_24h FROM jobs GROUP BY source")
+  .all<{ source: string; total: number; new_24h: number }>();
+const { results: lastSyncBySource } = await db
+  .prepare('SELECT s.source, s.status, s.started_at FROM sync_runs s WHERE s.started_at = (SELECT MAX(x.started_at) FROM sync_runs x WHERE x.source = s.source)')
+  .all<{ source: string; status: string; started_at: string }>();
+const syncBySource = new Map(lastSyncBySource.map((s) => [s.source, s]));
+const sourceHealth = sourceHealthRows.map((r) => ({ ...r, label: sourceLabel(r.source), sync: syncBySource.get(r.source) ?? null }));
+
+// ---- SVG helpers (server-rendered, không island) — cùng DNA với /dashboard ----
+const CHART_W = 560;
+const CHART_H = 150;
+const CHART_PAD_Y = 10;
+
+function chartGeometry(values: number[], max: number): { line: string; area: string } {
+  if (values.length === 0) return { line: '', area: '' };
+  const vals = values.length === 1 ? [values[0], values[0]] : values;
+  const stepX = vals.length > 1 ? CHART_W / (vals.length - 1) : CHART_W;
+  const pts = vals.map((v, i) => ({
+    x: i * stepX,
+    y: CHART_PAD_Y + (1 - Math.max(0, Math.min(v, max)) / max) * (CHART_H - CHART_PAD_Y * 2),
+  }));
+  let line = `M 0,${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    line += ` C ${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  const base = (CHART_H - CHART_PAD_Y).toFixed(1);
+  const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)},${base} L 0,${base} Z`;
+  return { line, area };
+}
+
+function fmtDayShort(d: string): string {
+  return `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+}
+function fmtStamp(s: string | null): string {
+  if (!s) return '—';
+  return `${s.slice(8, 10)}/${s.slice(5, 7)} · ${s.slice(11, 16)}`;
+}
+
+const areaCharts = [
+  {
+    id: 'jobs',
+    title: 'Việc làm nạp về',
+    desc: 'Số job ingest theo ngày (cron + API nội bộ)',
+    icon: BriefcaseIcon,
+    series: jobSeries,
+    max: Math.max(4, ...jobSeries),
+    valueLabel: String(jobSeries.reduce((a, b) => a + b, 0)),
+  },
+  {
+    id: 'matches',
+    title: 'Lượt đối chiếu',
+    desc: 'Số match tạo/refresh theo ngày',
+    icon: ActivityIcon,
+    series: matchSeries,
+    max: Math.max(4, ...matchSeries),
+    valueLabel: String(matchSeries.reduce((a, b) => a + b, 0)),
+  },
+].map((c) => ({ ...c, geometry: chartGeometry(c.series, c.max) }));
+
+const SOURCE_DOTS = [
+  'bg-zinc-900 dark:bg-zinc-100',
+  'bg-emerald-500',
+  'bg-amber-500',
+  'bg-zinc-400',
+  'bg-zinc-300 dark:bg-zinc-600',
+];
+const totalSourceJobs = sourceRows.reduce((sum, s) => sum + s.n, 0);
+let donutCum = 0;
+const sourceSegments = sourceRows.map((s, i) => {
+  const pct = totalSourceJobs > 0 ? (s.n / totalSourceJobs) * 100 : 0;
+  const seg = {
+    ...s,
+    label: sourceLabel(s.source),
+    pct: Math.round(pct * 10) / 10,
+    offset: ((((25 - donutCum) % 100) + 100) % 100).toFixed(2),
+    dot: SOURCE_DOTS[i % SOURCE_DOTS.length],
+    stroke: SOURCE_DOTS[i % SOURCE_DOTS.length].replace('bg-', 'stroke-'),
+  };
+  donutCum += pct;
+  return seg;
+});
+
+const providerMax = Math.max(1, ...providerRows.map((p) => p.n));
+
+const statCards: Array<{ label: string; value: number; sub: string; icon: typeof UserRoundIcon; figure?: number }> = [
+  {
+    label: 'Người dùng',
+    value: userCount,
+    sub: `${onboardedCount} đã onboard · ${userCount - onboardedCount} chưa`,
+    icon: UserRoundIcon,
+    figure: userCount > 0 ? Math.round((onboardedCount / userCount) * 100) : 0,
+  },
+  {
+    label: 'Việc làm trong kho',
+    value: jobCount,
+    sub: `${sourceRows.length} nguồn · ${totalSourceJobs > 0 ? Math.round((sourceRows[0].n / totalSourceJobs) * 100) : 0}% từ ${sourceRows.length > 0 ? sourceLabel(sourceRows[0].source) : '—'}`,
+    icon: BriefcaseIcon,
+  },
+  {
+    label: 'Lượt đối chiếu',
+    value: matchCount,
+    sub: avgScore != null ? `điểm TB ${avgScore}/100 · ${readyShare ?? 0}% đạt ≥ ${READY_SCORE}` : 'chưa có dữ liệu',
+    icon: TargetIcon,
+    figure: readyShare ?? 0,
+  },
+  {
+    label: 'CV đã tối ưu',
+    value: tailoredCount,
+    sub: `${roadmapCount} lộ trình học đã sinh`,
+    icon: FileTextIcon,
+  },
+];
+---
+
+<Base title="Quản trị — RESUFORGE">
+  <div class="space-y-6">
+    <!-- Header -->
+    <section class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div class="max-w-2xl">
+        <p class="text-xs text-muted-foreground">
+          <span class="inline-flex items-center gap-1.5 font-medium text-foreground"><ShieldCheckIcon className="size-3.5" />Quản trị hệ thống</span>
+          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
+          <span>Tổng quan nền tảng</span>
+        </p>
+        <h1 class="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Dashboard quản trị</h1>
+        <p class="mt-1.5 text-sm leading-6 text-muted-foreground">
+          Sức khỏe nền tảng: kho việc làm, hoạt động đối chiếu của user, provider LLM và lịch sử đồng bộ nguồn. Chỉ đọc — ingest chạy qua cron / API nội bộ.
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <DatabaseIcon className="size-3.5" />
+          {env.ENVIRONMENT ?? 'local'}
+        </span>
+        <span class="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+          <RefreshCcwIcon className="size-3.5" />
+          Sync: {fmtStamp(lastSync?.t ?? null)}
+        </span>
+      </div>
+    </section>
+
+    <!-- Stat cards -->
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {statCards.map((s) => {
+        const Icon = s.icon;
+        return (
+        <div class="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4 sm:p-5">
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-muted-foreground">{s.label}</p>
+            <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground sm:text-3xl">{s.value}</p>
+            <p class="mt-1 truncate text-xs text-muted-foreground">{s.sub}</p>
+          </div>
+          <span class="relative grid size-10 shrink-0 place-items-center">
+            {s.figure != null ? (
+              <>
+                <svg class="absolute size-10" viewBox="0 0 36 36" role="img" aria-label={`${s.figure}%`}>
+                  <circle cx="18" cy="18" r="15.915" fill="none" class="stroke-muted" stroke-width="3.5" />
+                  <circle cx="18" cy="18" r="15.915" fill="none" class="stroke-foreground" stroke-width="3.5" stroke-linecap="round" stroke-dasharray={`${s.figure} ${100 - s.figure}`} stroke-dashoffset="25" />
+                </svg>
+                <span class="font-mono text-[9px] font-semibold tabular-nums text-foreground">{s.figure}%</span>
+              </>
+            ) : (
+              <span class="grid size-9 place-items-center rounded-md border border-border bg-muted/50 text-muted-foreground"><Icon className="size-4" /></span>
+            )}
+          </span>
+        </div>
+        );
+      })}
+    </section>
+
+    <!-- Charts: 2 area + donut nguồn -->
+    <section class="grid gap-3 lg:grid-cols-3">
+      {areaCharts.map((c) => {
+        const Icon = c.icon;
+        return (
+        <div class="flex flex-col rounded-lg border border-border bg-card p-4 sm:p-5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <Icon className="size-4 text-muted-foreground" />
+              <div>
+                <h2 class="text-sm font-semibold text-foreground">{c.title}</h2>
+                <p class="mt-0.5 text-xs text-muted-foreground">{c.desc}</p>
+              </div>
+            </div>
+            <span class="shrink-0 rounded-md bg-muted/60 px-2 py-1 font-mono text-xs font-semibold tabular-nums text-foreground">{c.valueLabel}</span>
+          </div>
+          <svg class="mt-4 h-32 w-full" viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" role="img" aria-label={c.title}>
+            <defs>
+              <linearGradient id={`grad-${c.id}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="var(--color-primary)" stop-opacity="0.14" />
+                <stop offset="1" stop-color="var(--color-primary)" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            {[0, 0.5, 1].map((f) => (
+              <line x1="0" x2={CHART_W} y1={CHART_PAD_Y + f * (CHART_H - CHART_PAD_Y * 2)} y2={CHART_PAD_Y + f * (CHART_H - CHART_PAD_Y * 2)} class="stroke-border" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray={f === 0.5 ? '4 4' : undefined} />
+            ))}
+            <path d={c.geometry.area} fill={`url(#grad-${c.id})`} />
+            <path d={c.geometry.line} fill="none" class="stroke-foreground" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+          </svg>
+          <p class="mt-2 flex items-center justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
+            <span>{fmtDayShort(days[0])}</span>
+            <span>{fmtDayShort(days[days.length - 1])}</span>
+          </p>
+        </div>
+        );
+      })}
+
+      <div class="flex flex-col rounded-lg border border-border bg-card p-4 sm:p-5">
+        <div class="flex items-center gap-2">
+          <TrendingUpIcon className="size-4 text-muted-foreground" />
+          <div>
+            <h2 class="text-sm font-semibold text-foreground">Nguồn việc làm</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">Phân bố job trong kho theo nguồn</p>
+          </div>
+        </div>
+        <div class="mt-4 flex flex-1 items-center gap-5">
+          <div class="relative size-32 shrink-0">
+            <svg class="size-full" viewBox="0 0 42 42" role="img" aria-label="Phân bố nguồn việc làm">
+              <circle cx="21" cy="21" r="15.915" fill="none" class="stroke-muted" stroke-width="5.5" />
+              {sourceSegments.filter((s) => s.n > 0).map((s) => (
+                <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5.5" class={s.stroke} stroke-dasharray={`${s.pct} ${100 - s.pct}`} stroke-dashoffset={s.offset} />
+              ))}
+            </svg>
+            <div class="absolute inset-0 grid place-items-center">
+              <div class="text-center">
+                <p class="font-mono text-xl font-semibold tabular-nums text-foreground">{jobCount}</p>
+                <p class="text-[9px] uppercase tracking-wide text-muted-foreground">job</p>
+              </div>
+            </div>
+          </div>
+          <ul class="min-w-0 flex-1 space-y-2.5">
+            {sourceSegments.map((s) => (
+              <li class="flex items-center gap-2 text-xs">
+                <span class={cn('size-2 shrink-0 rounded-full', s.dot)} aria-hidden="true" />
+                <span class="min-w-0 flex-1 truncate text-muted-foreground">{s.label}</span>
+                <span class="font-mono font-semibold tabular-nums text-foreground">{s.n}</span>
+              </li>
+            ))}
+            {sourceSegments.length === 0 && <li class="text-xs text-muted-foreground">Kho trống — chưa sync nguồn nào.</li>}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Giai đoạn đối chiếu + Provider LLM + sync gần nhất -->
+    <section class="grid gap-3 lg:grid-cols-3">
+      <div class="rounded-lg border border-border bg-card p-4 sm:p-5">
+        <div class="flex items-center gap-2">
+          <TargetIcon className="size-4 text-muted-foreground" />
+          <div>
+            <h2 class="text-sm font-semibold text-foreground">Giai đoạn đối chiếu</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">Phân bố điểm của toàn bộ lượt match</p>
+          </div>
+        </div>
+        <div class="mt-4 flex h-2.5 overflow-hidden rounded-full bg-muted">
+          {stageSegs.filter((s) => s.pct > 0).map((s) => (
+            <span class={s.dot} style={`width: ${s.pct}%`} title={`${s.label}: ${s.pct}%`}></span>
+          ))}
+        </div>
+        <ul class="mt-4 space-y-2.5">
+          {stageSegs.map((s) => (
+            <li class="flex items-center gap-2 text-xs">
+              <span class={cn('size-2 shrink-0 rounded-full', s.dot)} aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate text-muted-foreground">{s.label}</span>
+              <span class="font-mono tabular-nums text-muted-foreground">{s.pct}%</span>
+              <span class="w-8 shrink-0 text-right font-mono font-semibold tabular-nums text-foreground">{s.n}</span>
+            </li>
+          ))}
+          {matchCount === 0 && <li class="text-xs text-muted-foreground">Chưa có lượt đối chiếu nào.</li>}
+        </ul>
+      </div>
+
+      <div class="rounded-lg border border-border bg-card p-4 sm:p-5">
+        <div class="flex items-center gap-2">
+          <SparklesIcon className="size-4 text-muted-foreground" />
+          <div>
+            <h2 class="text-sm font-semibold text-foreground">Provider LLM đã dùng</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">Phân bố lượt chấm điểm theo provider (tier bulk)</p>
+          </div>
+        </div>
+        <ul class="mt-4 space-y-3">
+          {providerRows.map((p) => (
+            <li>
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-mono font-semibold text-foreground">{p.provider}</span>
+                <span class="font-mono tabular-nums text-muted-foreground">{p.n} lượt · {Math.round((p.n / Math.max(1, matchCount)) * 100)}%</span>
+              </div>
+              <div class="folio-progress mt-1.5 h-1.5"><span style={`width: ${Math.max(4, Math.round((p.n / providerMax) * 100))}%`}></span></div>
+            </li>
+          ))}
+          {providerRows.length === 0 && <li class="text-xs text-muted-foreground">Chưa có lượt đối chiếu nào.</li>}
+        </ul>
+      </div>
+
+      <div class="rounded-lg border border-border bg-card p-4 sm:p-5">
+        <div class="flex items-center gap-2">
+          <RefreshCcwIcon className="size-4 text-muted-foreground" />
+          <div>
+            <h2 class="text-sm font-semibold text-foreground">Đồng bộ nguồn gần nhất</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">5 lần ingest gần nhất (cron 6h / POST /api/jobs/sync)</p>
+          </div>
+        </div>
+        <ul class="mt-4 divide-y divide-border">
+          {recentSyncs.map((s) => (
+            <li class="flex items-center gap-3 py-2.5 text-xs first:pt-0 last:pb-0">
+              <span class={cn('size-2 shrink-0 rounded-full', s.status === 'ok' ? 'bg-emerald-500' : 'bg-red-500')} aria-hidden="true" />
+              <span class="w-28 shrink-0 truncate font-mono font-semibold text-foreground">{sourceLabel(s.source)}</span>
+              <span class="min-w-0 flex-1 tabular-nums text-muted-foreground">+{s.jobs_new}/{s.jobs_fetched} job</span>
+              <span class="shrink-0 font-mono tabular-nums text-muted-foreground">{fmtStamp(s.started_at)}</span>
+            </li>
+          ))}
+          {recentSyncs.length === 0 && <li class="py-1 text-xs text-muted-foreground">Chưa có lần đồng bộ nào được ghi nhận.</li>}
+        </ul>
+      </div>
+    </section>
+
+    <!-- Sức khỏe nguồn (kiểu bảng Component/Status/Signal của dashboard mẫu) -->
+    <section class="overflow-hidden rounded-lg border border-border bg-card">
+      <div class="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
+        <h2 class="text-sm font-semibold text-foreground">Sức khỏe nguồn</h2>
+        <span class="font-mono text-[11px] tabular-nums text-muted-foreground">{sourceHealth.length} nguồn</span>
+      </div>
+      <div class="grid grid-cols-[minmax(0,1.4fr)_6.5rem_minmax(5rem,1fr)_minmax(5rem,1fr)] gap-3 border-b border-border px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span>Nguồn</span>
+        <span>Sync gần nhất</span>
+        <span class="text-right">Job mới 24h</span>
+        <span class="text-right">Tổng job</span>
+      </div>
+      <ul class="divide-y divide-border">
+        {sourceHealth.map((s) => (
+          <li class="grid grid-cols-[minmax(0,1.4fr)_6.5rem_minmax(5rem,1fr)_minmax(5rem,1fr)] items-center gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-muted/25">
+            <span class="truncate font-medium text-foreground">{s.label}</span>
+            <span class="flex items-center gap-1.5">
+              {s.sync ? (
+                <>
+                  <span class={cn('size-1.5 shrink-0 rounded-full', s.sync.status === 'ok' ? 'bg-emerald-500' : 'bg-red-500')} aria-hidden="true" />
+                  <span class="font-mono tabular-nums text-muted-foreground">{fmtStamp(s.sync.started_at)}</span>
+                </>
+              ) : (
+                <span class="text-muted-foreground/60">chưa chạy</span>
+              )}
+            </span>
+            <span class="text-right font-mono tabular-nums text-foreground">{s.new_24h}</span>
+            <span class="text-right font-mono font-semibold tabular-nums text-foreground">{s.total}</span>
+          </li>
+        ))}
+        {sourceHealth.length === 0 && <li class="px-4 py-5 text-center text-xs text-muted-foreground">Chưa có job nào trong kho.</li>}
+      </ul>
+    </section>
+
+    <!-- Kho dữ liệu -->
+    <section class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+      <span class="inline-flex items-center gap-1.5 font-medium text-foreground"><DatabaseIcon className="size-3.5" />Kho dữ liệu</span>
+      <span class="font-mono tabular-nums">{profileCount} profiles</span>
+      <span aria-hidden="true" class="text-border">·</span>
+      <span class="font-mono tabular-nums">{walletItemCount} mục ví</span>
+      <span aria-hidden="true" class="text-border">·</span>
+      <span class="font-mono tabular-nums">{roadmapCount} lộ trình</span>
+      <span aria-hidden="true" class="text-border">·</span>
+      <span class="font-mono tabular-nums">{matchCount} matches</span>
+    </section>
+
+    <!-- Hai bảng: việc làm + người dùng mới nhất -->
+    <section class="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div class="overflow-hidden rounded-lg border border-border bg-card">
+        <div class="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
+          <h2 class="text-sm font-semibold text-foreground">Việc làm mới nhất</h2>
+          <span class="font-mono text-[11px] tabular-nums text-muted-foreground">{recentJobs.length} dòng</span>
+        </div>
+        <ul class="divide-y divide-border">
+          {recentJobs.map((j) => (
+            <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/25">
+              <div class="min-w-0">
+                <p class="truncate text-sm font-medium text-foreground">{j.title}</p>
+                <p class="mt-0.5 truncate text-xs text-muted-foreground">
+                  {j.company ?? '—'}<span aria-hidden="true" class="mx-1.5 text-border">·</span>{sourceLabel(j.source)}<span aria-hidden="true" class="mx-1.5 text-border">·</span>đăng {fmtDayShort(j.posted_at ?? '')}
+                </p>
+              </div>
+              <span class:list={['shrink-0 rounded-md px-2 py-1 font-mono text-[10px] font-semibold tabular-nums', j.match_count > 0 ? 'badge-success' : 'badge-info']}>{j.match_count} match</span>
+            </li>
+          ))}
+          {recentJobs.length === 0 && <li class="px-4 py-6 text-center text-xs text-muted-foreground">Kho việc làm trống.</li>}
+        </ul>
+      </div>
+
+      <div class="overflow-hidden rounded-lg border border-border bg-card">
+        <div class="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
+          <h2 class="text-sm font-semibold text-foreground">Người dùng mới nhất</h2>
+          <span class="font-mono text-[11px] tabular-nums text-muted-foreground">{recentUsers.length}/{userCount}</span>
+        </div>
+        <ul class="divide-y divide-border">
+          {recentUsers.map((u) => (
+            <li class="flex items-center gap-3 px-4 py-3">
+              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-muted font-mono text-[11px] font-bold text-muted-foreground">
+                {(u.name || u.email).charAt(0).toUpperCase()}
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-medium text-foreground">{u.name || '(Chưa có tên)'}</p>
+                <p class="truncate text-xs text-muted-foreground">{u.email}</p>
+              </div>
+              <span class:list={['shrink-0 rounded-md px-2 py-1 font-mono text-[10px] font-semibold', u.onboarded ? 'badge-success' : 'badge-warning']}>
+                {u.onboarded ? 'Đã ví' : 'Chưa ví'}
+              </span>
+            </li>
+          ))}
+          {recentUsers.length === 0 && <li class="px-4 py-6 text-center text-xs text-muted-foreground">Chưa có người dùng.</li>}
+        </ul>
+      </div>
+    </section>
+  </div>
+</Base>

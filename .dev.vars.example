@@ -43,3 +43,8 @@ FREELANCER_CLIENT_ID=
 FREELANCER_CLIENT_SECRET=
 # Token bảo vệ endpoint POST /api/jobs/sync
 INGEST_TOKEN=
+
+# Cổng trang quản trị /admin (ADR-045) — danh sách email admin phân tách bởi dấu phẩy.
+# Khai báo bằng secret khi deploy: npx wrangler secret put ADMIN_EMAILS --env staging|production
+# Bỏ trống = trang /admin trả 404 với mọi người (đã tắt).
+ADMIN_EMAILS=

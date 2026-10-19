@@ -6,7 +6,8 @@ import { getSessionUser, SESSION_COOKIE } from '@/lib/auth/session';
 // của /profiles và giờ redirect sang /wallet (ADR-041) — giữ ở lại cho link cũ
 // còn hoạt động. ADR-044: /jobs (cả danh sách lẫn chi tiết) vào vùng riêng tư —
 // việc làm là database ngầm, không còn trang public; danh sách redirect về /dashboard.
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/profile', '/profiles', '/wallet'];
+// ADR-045: /admin là console quản trị, gate thứ hai theo ADMIN_EMAILS ngay trong trang.
+const PRIVATE_PREFIXES = ['/admin', '/dashboard', '/cv/', '/jobs', '/profile', '/profiles', '/wallet'];
 // Route ép onboarding (ADR-041/044, wallet-first): đã đăng nhập mà chưa onboarded thì
 // đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
 // /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra

@@ -207,3 +207,12 @@ AC:
 - [ ] Chạy tuần tự `POST /api/tailor` từ client (endpoint cũ — không thêm API), cap `MAX_BATCH_TAILOR = 8` mỗi lượt, progress từng item, lỗi item không chặn các item còn lại.
 - [ ] Dialog tổng hợp: link `/cv/[id]` riêng từng vị trí + link tin gốc `jobs.url` để tự nộp; hệ thống không tự submit hồ sơ lên sàn ngoài.
 
+## US-18 — Console quản trị `/admin` (FDD 7.1, ADR-045)
+**Là** người vận hành hệ thống, **tôi muốn** một trang dashboard quản trị read-only tổng hợp sức khỏe nền tảng (kho việc làm theo nguồn, hoạt động đối chiếu, provider LLM, lịch sử sync, tài khoản mới), **để** theo dõi vận hành mà không phải truy D1 tay.
+
+AC:
+- [ ] `/admin` yêu cầu đăng nhập (middleware `PRIVATE_PREFIXES`) VÀ email nằm trong allowlist `ADMIN_EMAILS` (secret, phân tách dấu phẩy, so khớp bỏ qua hoa/thường qua `src/lib/admin.ts`); không khớp → 404 mặc nhiên; biến trống/không set → trang tắt hoàn toàn.
+- [ ] Hiển thị: stat cards (users + % onboarded, jobs + nguồn lớn nhất, matches + điểm TB + % đạt `READY_SCORE`, tailored CVs + roadmaps); 2 area chart 14 ngày (job ingest, lượt match); donut nguồn; panel giai đoạn đối chiếu (≥80 / 70–79 / <70); provider LLM bars; 5 sync_runs gần nhất; bảng sức khỏe nguồn (tổng job, job mới 24h, lần sync gần nhất); bảng việc làm & người dùng mới nhất.
+- [ ] Trang hiển thị tên nguồn cào (ngoại lệ ops của ADR-044 — nguồn vẫn ẩn trên UI người dùng).
+- [ ] Trang chỉ đọc: không có nút sync hay hành động ghi nào; mọi số liệu là COUNT/GROUP BY.
+- [ ] Khi deploy: `npx wrangler secret put ADMIN_EMAILS --env staging|production`; local: `.dev.vars`.
