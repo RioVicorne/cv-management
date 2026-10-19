@@ -6,9 +6,7 @@ import ThemeToggle from '@/components/layout/ThemeToggle';
 import UserNav from '@/components/layout/UserNav';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
 import {
-  BriefcaseIcon,
   FileTextIcon,
-  HomeIcon,
   LayoutDashboardIcon,
   WalletCardsIcon,
 } from 'lucide-react';
@@ -25,11 +23,11 @@ const {
 
 const user = Astro.locals.user;
 const currentPath = Astro.url.pathname;
+// ADR-044: menu chính 3 mục — /jobs rời UI người dùng, việc làm là database ngầm.
 const MOBILE_NAV_ITEMS = [
   { href: '/wallet', label: 'Ví hồ sơ' },
-  { href: '/jobs', label: 'Việc làm' },
   { href: '/dashboard', label: 'Đối chiếu' },
-  { href: '/', label: 'Tổng quan' },
+  { href: '/profiles', label: 'CV đã lưu' },
 ];
 const isActive = (href: string): boolean => href === '/' ? currentPath === '/' : currentPath.startsWith(href);
 const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet']);
@@ -67,35 +65,25 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
           <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-primary text-[11px] font-black tracking-tight text-sidebar-primary-foreground">RF</span>
           <span class="flex flex-col leading-tight">
             <span class="text-[15px] font-extrabold tracking-[-.04em]">RESU<span class="font-normal opacity-70">FORGE</span></span>
-            <span class="mt-1 font-mono text-[9px] uppercase tracking-[.2em] text-sidebar-foreground/55">Career folio</span>
+            <span class="mt-1 font-mono text-[9px] uppercase tracking-[.2em] text-sidebar-foreground/55">Ví hồ sơ nghề nghiệp</span>
           </span>
         </a>
 
         <p class="mb-2 mt-10 px-3 font-mono text-[9px] font-semibold uppercase tracking-[.2em] text-sidebar-foreground/45">Không gian của tôi</p>
         <nav class="flex flex-col gap-1" aria-label="Không gian của tôi">
-          <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} aria-current={isActive('/wallet') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors', isActive('/wallet') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
+          <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} aria-current={isActive('/wallet') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors', isActive('/wallet') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
             <WalletCardsIcon className="size-[18px]" aria-hidden="true" /><span>Ví hồ sơ</span>
           </a>
-          <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} aria-current={isActive('/dashboard') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors', isActive('/dashboard') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
+          <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} aria-current={isActive('/dashboard') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors', isActive('/dashboard') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
             <LayoutDashboardIcon className="size-[18px]" aria-hidden="true" /><span>Đối chiếu</span>
           </a>
-          <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} aria-current={isActive('/profiles') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors', isActive('/profiles') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
+          <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} aria-current={isActive('/profiles') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors', isActive('/profiles') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
             <FileTextIcon className="size-[18px]" aria-hidden="true" /><span>CV đã lưu</span>
           </a>
         </nav>
 
-        <p class="mb-2 mt-8 px-3 font-mono text-[9px] font-semibold uppercase tracking-[.2em] text-sidebar-foreground/45">Khám phá</p>
-        <nav class="flex flex-col gap-1" aria-label="Khám phá">
-          <a href="/jobs" aria-current={isActive('/jobs') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors', isActive('/jobs') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
-            <BriefcaseIcon className="size-[18px]" aria-hidden="true" /><span>Việc làm</span>
-          </a>
-          <a href="/" aria-current={isActive('/') ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors', isActive('/') ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
-            <HomeIcon className="size-[18px]" aria-hidden="true" /><span>Tổng quan</span>
-          </a>
-        </nav>
-
         <div class="mt-auto">
-          <div class="rounded-2xl border border-sidebar-border bg-sidebar-accent/60 p-4">
+          <div class="rounded-lg border border-sidebar-border bg-sidebar-accent/60 p-4">
             <p class="flex items-center gap-2 text-xs font-semibold"><span class="size-2 rounded-full bg-sidebar-primary"></span> Riêng tư theo mặc định</p>
             <p class="mt-2 text-[11px] leading-5 text-sidebar-foreground/65">Hồ sơ nghề nghiệp chỉ dùng để đối chiếu cơ hội trong tài khoản của bạn.</p>
           </div>
@@ -116,7 +104,7 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
         <header class="app-mobile-header sticky top-0 z-40 flex h-16 items-center justify-between border-b border-border/80 bg-background/90 px-4 backdrop-blur-md lg:hidden">
           <a href="/" class="flex items-center gap-2.5">
             <span class="grid size-9 place-items-center rounded-xl bg-primary text-[10px] font-black tracking-tight text-primary-foreground">RF</span>
-            <span class="flex flex-col leading-tight"><span class="text-sm font-extrabold tracking-[-.04em]">RESU<span class="font-normal text-muted-foreground">FORGE</span></span><span class="font-mono text-[8px] uppercase tracking-[.17em] text-muted-foreground">Career folio</span></span>
+            <span class="flex flex-col leading-tight"><span class="text-sm font-extrabold tracking-[-.04em]">RESU<span class="font-normal text-muted-foreground">FORGE</span></span><span class="font-mono text-[8px] uppercase tracking-[.17em] text-muted-foreground">Ví hồ sơ nghề nghiệp</span></span>
           </a>
           <MobileNav client:load user={user ? { name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} />
         </header>
@@ -141,16 +129,17 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
           <div class="mx-auto flex max-w-[1480px] flex-col gap-3 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
             <p class="text-xs text-muted-foreground"><span class="font-extrabold tracking-tight text-foreground">RESUFORGE</span><span class="mx-2 text-border">·</span>Hồ sơ nghề nghiệp, sẵn sàng cho cơ hội tiếp theo.</p>
             <div class="flex items-center justify-center gap-4 text-xs text-muted-foreground sm:justify-end">
+              <a href="/" class="hover:text-foreground">Trang chủ</a>
               <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground">Ví hồ sơ</a>
-              <a href="/jobs" class="hover:text-foreground">Việc làm</a>
               <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground">Đối chiếu</a>
+              <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} class="hover:text-foreground">CV đã lưu</a>
             </div>
           </div>
         </footer>
       </div>
     </div>
 
-    <nav class="app-mobile-nav fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)_+_0.65rem)] z-50 grid grid-cols-4 gap-1 rounded-2xl border border-border/80 bg-card/95 p-1.5 shadow-lg shadow-foreground/10 backdrop-blur-lg lg:hidden" aria-label="Điều hướng chính">
+    <nav class="app-mobile-nav fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)_+_0.65rem)] z-50 grid grid-cols-3 gap-1 rounded-2xl border border-border/80 bg-card/95 p-1.5 shadow-lg shadow-foreground/10 backdrop-blur-lg lg:hidden" aria-label="Điều hướng chính">
       {MOBILE_NAV_ITEMS.map((item) => {
         const active = isActive(item.href);
         return (
@@ -158,10 +147,9 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
             'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] transition-colors',
             active ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
           ]}>
-            {item.href === '/' && <HomeIcon className="size-4" aria-hidden="true" />}
-            {item.href === '/jobs' && <BriefcaseIcon className="size-4" aria-hidden="true" />}
             {item.href === '/dashboard' && <LayoutDashboardIcon className="size-4" aria-hidden="true" />}
             {item.href === '/wallet' && <WalletCardsIcon className="size-4" aria-hidden="true" />}
+            {item.href === '/profiles' && <FileTextIcon className="size-4" aria-hidden="true" />}
             <span class="truncate">{item.label}</span>
           </a>
         );

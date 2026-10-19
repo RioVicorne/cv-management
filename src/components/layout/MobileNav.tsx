@@ -1,6 +1,8 @@
 import {
   MenuIcon,
   WalletIcon,
+  LayoutDashboardIcon,
+  FileTextIcon,
   LogOutIcon,
   LogInIcon,
 } from 'lucide-react';
@@ -52,27 +54,30 @@ export default function MobileNav({ user }: MobileNavProps) {
               <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs">
                 RF
               </div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-black tracking-tight text-foreground">RESU<span className="font-light text-muted-foreground">FORGE</span></span>
-                <span className="rounded border border-border/50 bg-muted/80 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-muted-foreground">CORE</span>
-              </div>
+              <span className="font-black tracking-tight text-foreground">RESU<span className="font-light text-muted-foreground">FORGE</span></span>
             </SheetTitle>
             <SheetDescription className="text-xs leading-relaxed text-muted-foreground">
-              Ví hồ sơ nghề nghiệp · Đối chiếu việc làm
+              Ví hồ sơ · Đối chiếu · CV theo từng cơ hội
             </SheetDescription>
           </SheetHeader>
 
           {user && (
-            <nav aria-label="Menu tài khoản" className="p-3">
-              <SheetClose asChild>
-                <a
-                  href="/wallet"
-                  className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-                >
-                  <WalletIcon className="size-4 shrink-0" />
-                  <span>Ví hồ sơ</span>
-                </a>
-              </SheetClose>
+            <nav aria-label="Menu chính" className="p-3">
+              {[
+                { href: '/wallet', label: 'Ví hồ sơ', icon: WalletIcon },
+                { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon },
+                { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
+              ].map(({ href, label, icon: Icon }) => (
+                <SheetClose asChild key={href}>
+                  <a
+                    href={href}
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    <span>{label}</span>
+                  </a>
+                </SheetClose>
+              ))}
             </nav>
           )}
 
@@ -108,7 +113,7 @@ export default function MobileNav({ user }: MobileNavProps) {
                   </form>
                 </div>
                 <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
-                  RESUFORGE · CORE
+                  RESUFORGE
                 </p>
               </div>
             ) : (
@@ -120,7 +125,7 @@ export default function MobileNav({ user }: MobileNavProps) {
                   </Button>
                 </SheetClose>
                 <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
-                  RESUFORGE · CORE
+                  RESUFORGE
                 </p>
               </div>
             )}

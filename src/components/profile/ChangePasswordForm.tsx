@@ -1,11 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { CheckIcon, KeyRoundIcon } from 'lucide-react';
-
-// Dùng lại kiểu input của AuthScreen cho đồng bộ hệ thống
-const inputClass =
-  'h-11 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none transition-shadow placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring/40';
-const submitClass =
-  'flex h-11 items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-85 disabled:cursor-wait disabled:opacity-60';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 // ADR-034: đổi mật khẩu cho tài khoản email — bắt buộc mật khẩu hiện tại,
 // mật khẩu mới 12–128 ký tự; thành công thì các session khác bị thu hồi.
@@ -49,9 +46,10 @@ export default function ChangePasswordForm() {
 
   return (
     <form onSubmit={submit} className="mt-4 max-w-sm space-y-4">
-      <label className="block space-y-1.5">
-        <span className="text-xs font-semibold">Mật khẩu hiện tại</span>
-        <input
+      <div className="space-y-1.5">
+        <Label htmlFor="password-current">Mật khẩu hiện tại</Label>
+        <Input
+          id="password-current"
           type="password"
           name="currentPassword"
           autoComplete="current-password"
@@ -59,13 +57,14 @@ export default function ChangePasswordForm() {
           maxLength={128}
           value={current}
           onChange={(event) => setCurrent(event.target.value)}
-          className={inputClass}
+          className="h-10 bg-background"
           placeholder="Nhập mật khẩu hiện tại"
         />
-      </label>
-      <label className="block space-y-1.5">
-        <span className="text-xs font-semibold">Mật khẩu mới</span>
-        <input
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="password-next">Mật khẩu mới</Label>
+        <Input
+          id="password-next"
           type="password"
           name="newPassword"
           autoComplete="new-password"
@@ -74,13 +73,14 @@ export default function ChangePasswordForm() {
           maxLength={128}
           value={next}
           onChange={(event) => setNext(event.target.value)}
-          className={inputClass}
+          className="h-10 bg-background"
           placeholder="Ít nhất 12 ký tự"
         />
-      </label>
-      <label className="block space-y-1.5">
-        <span className="text-xs font-semibold">Nhập lại mật khẩu mới</span>
-        <input
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="password-confirm">Nhập lại mật khẩu mới</Label>
+        <Input
+          id="password-confirm"
           type="password"
           name="confirmPassword"
           autoComplete="new-password"
@@ -89,10 +89,10 @@ export default function ChangePasswordForm() {
           maxLength={128}
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}
-          className={inputClass}
+          className="h-10 bg-background"
           placeholder="Nhập lại mật khẩu mới"
         />
-      </label>
+      </div>
 
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs leading-5 text-destructive">{error}</p>}
       {notice && (
@@ -102,10 +102,10 @@ export default function ChangePasswordForm() {
         </p>
       )}
 
-      <button type="submit" disabled={busy} className={submitClass}>
+      <Button type="submit" disabled={busy} className="h-10 w-fit gap-2 px-4 font-semibold">
         <KeyRoundIcon className="size-4" aria-hidden="true" />
         {busy ? 'Đang cập nhật…' : 'Đổi mật khẩu'}
-      </button>
+      </Button>
       <p className="text-[11px] leading-4 text-muted-foreground">
         Sau khi đổi, mọi thiết bị đăng nhập khác sẽ bị đăng xuất khỏi tài khoản của bạn.
       </p>
