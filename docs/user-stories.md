@@ -237,3 +237,25 @@ AC:
 - [ ] Mục ghi qua `saveWalletImportBatch` — cả loạt trong một `db.batch` (transaction) + đúng một lần chiếu projection; mục lệch schema bị bỏ qua, đếm trong `invalid`, không chặn các mục còn lại (ADR-054).
 - [ ] Thành công → toast tóm tắt số mục theo loại + reload ví; không có gì mới → toast giải thích bằng `skipped`.
 - [ ] Lỗi LLM → 502 `llm_failed` với câu tiếng Việt; không lưu file vào R2 (file chỉ là nguồn tách một lần).
+
+## US-24 — Ví tài liệu gốc: file, phiên bản,_audit, xóa vĩnh viễn (FDD 1.9, ADR-056)
+**Là** người tìm việc, **tôi muốn** lưu CV, bằng cấp, chứng chỉ, portfolio dạng file kèm lịch sử phiên bản trong ví, **để** mọi kết luận đối chiếu đều dẫn được về bằng chứng thật và tôi kiểm soát được dữ liệu của mình.
+
+AC:
+- [ ] `/wallet/documents` (flag `WALLET_ENABLED`): tải lên PDF/DOCX/PNG/JPG — MIME sniff theo nội dung (đổi đuôi không qua mặt được), cap 10MB, rate limit `doc-upload` 10/15 phút/user.
+- [ ] Cảnh báo hiển thị sẵn: "Không tải CCCD, hộ chiếu hay giấy tờ nhạy cảm" (ADR-053 mục 1 — không làm KYC).
+- [ ] Mỗi lần tải lên cùng tài liệu = phiên bản mới (`version_no` tăng), bản cũ giữ nguyên; lịch sử phiên bản xem được.
+- [ ] Tải file: link `/download` (session + audit) → 302 sang URL ký HMAC 5 phút; URL hết hạn/sai chữ ký → 403.
+- [ ] Xóa 2 tầng: bỏ khỏi ví (soft, hoàn tác bằng cách tải lại) và xóa vĩnh viễn (arming 2 bước — xóa mọi object R2 + rows; dòng audit `document_purge` sống sót).
+- [ ] Phân quyền: mọi truy vấn ràng buộc `user_id` — có test chứng minh user A không list/đọc/thêm version/xóa được tài liệu user B kể cả khi biết id.
+- [ ] Backfill 1 lần: CV gốc đã upload trước đây (profiles.file_key) tự thành tài liệu loại CV, không di chuyển object.
+- [ ] Upload/xem/tải/xóa đều ghi `audit_logs`.
+
+## US-25 — Xác nhận kỹ năng AI trích xuất + cảnh báo chứng chỉ hết hạn (FDD 1.10, ADR-056)
+**Là** người tìm việc, **tôi muốn** duyệt kỹ năng AI đọc từ CV trước khi nó được coi là dữ liệu tin cậy, và được nhắc khi chứng chỉ sắp hết hạn, **để** kết quả đối chiếu không xây trên dữ liệu tôi chưa kiểm.
+
+AC:
+- [ ] Skill items mở rộng `level`, `years`, `evidence_refs` (trỏ document/version), `source` — item cũ `{name}` tự coi là `user_confirmed` (grandfathering).
+- [ ] Kỹ năng do import/seed tạo mang `source=extracted`; tab Kỹ năng hiển thị màn "chờ xác nhận" (Xác nhận / Bỏ) — Xác nhận ghi `confirmedAt` + audit `skill_confirm` + bump projection (match tính lại lần sau).
+- [ ] Chứng chỉ có ngày hết hạn trong 60 ngày tới → banner cảnh báo trên trang tài liệu (đã quá hạn cũng liệt kê, nhãn riêng).
+- [ ] Phân tích (từ Phase 2) ưu tiên `user_confirmed`; dữ liệu `extracted` chỉ dùng khi ghi rõ "chưa xác nhận".

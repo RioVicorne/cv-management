@@ -1,0 +1,73 @@
+---
+import Base from '@/layouts/Base.astro';
+import { ArrowLeftIcon, TriangleAlertIcon } from 'lucide-react';
+import { getEnv } from '@/lib/env';
+import { getFeatureFlags } from '@/lib/flags';
+import { certificatesExpiringSoon, listDocuments } from '@/lib/documents';
+import { daysUntil } from '@/lib/documents-ui';
+import DocumentBoard from '@/components/wallet/documents/DocumentBoard';
+
+// ADR-056: Ví tài liệu — file gốc (CV, bằng cấp, chứng chỉ…) + versioning + audit.
+// Sau flag wallet_enabled (ADR-053 mục 8); mọi truy vấn ràng buộc user_id trong service.
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+if (!getFeatureFlags(env).walletEnabled) {
+  return Astro.redirect('/wallet');
+}
+
+const documents = await listDocuments(env.DB, user.id);
+const expiring = await certificatesExpiringSoon(env.DB, user.id);
+---
+
+<Base title="Tài liệu gốc — Ví hồ sơ — RESUFORGE">
+  <div class="mx-auto w-full max-w-4xl">
+    <a
+      href="/wallet"
+      class="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary"
+    >
+      <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+      Quay lại Ví hồ sơ
+    </a>
+
+    <header class="folio-panel mt-4 flex flex-col gap-3 p-6 sm:p-8">
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <div class="flex items-baseline gap-3 sm:gap-4">
+          <span class="font-mono text-xs tabular-nums text-muted-foreground">GIẤY TỜ 00</span>
+          <h1 class="text-2xl font-semibold tracking-[-.04em] text-foreground sm:text-4xl">Tài liệu gốc</h1>
+        </div>
+        <span class="font-mono text-xs tabular-nums text-muted-foreground">{String(documents.length).padStart(2, '0')} tài liệu</span>
+      </div>
+      <p class="max-w-[62ch] text-sm leading-6 text-muted-foreground">
+        CV, bằng cấp, chứng chỉ, portfolio dạng file — lưu bản gốc kèm lịch sử phiên bản. Hệ thống chỉ gửi cho AI phần văn bản đã trích xuất, không bao giờ gửi file gốc.
+      </p>
+      <p class="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">Mỗi lần tải lên là một phiên bản mới — không mất bản cũ</p>
+    </header>
+
+    {expiring.length > 0 && (
+      <section class="mt-4 rounded-lg border border-border bg-card p-4" role="status">
+        <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <TriangleAlertIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+          Chứng chỉ sắp hết hạn
+        </h2>
+        <ul class="mt-2 space-y-1">
+          {expiring.map((cert) => {
+            const days = daysUntil(cert.expiresAt) ?? 0;
+            return (
+              <li class="flex flex-wrap items-center gap-2 text-sm">
+                <span class="font-medium">{cert.title}</span>
+                <span class="font-mono text-[11px] text-muted-foreground">
+                  {days < 0 ? `đã hết hạn ${Math.abs(days)} ngày` : `còn ${days} ngày`} · {String(cert.expiresAt).slice(0, 10)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p class="mt-2 text-xs text-muted-foreground">Cân nhắc thi lại hoặc cập nhật phiên bản mới để hồ sơ đối chiếu luôn cập nhật.</p>
+      </section>
+    )}
+
+    <div class="mt-2">
+      <DocumentBoard client:load initialDocuments={documents} />
+    </div>
+  </div>
+</Base>

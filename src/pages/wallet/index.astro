@@ -253,7 +253,10 @@ const sections = WALLET_SECTIONS.map((section, index) => {
     <section class="overflow-hidden rounded-lg border border-border bg-card" aria-labelledby="saved-docs-heading">
       <header class="flex flex-col gap-2 border-b border-border px-5 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
         <div><p class="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground">Thư mục đầu ra</p><h2 id="saved-docs-heading" class="mt-0.5 text-lg font-semibold">Tài liệu đã lưu</h2></div>
-        <span class="font-mono text-[10px] text-muted-foreground">{documents.tailored.length + (documents.sourceCv ? 1 : 0)} tài liệu</span>
+        <div class="flex items-center gap-3">
+          <a href="/wallet/documents" class="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3.5 text-xs font-semibold transition-colors hover:border-primary/30 hover:text-primary">Quản lý tài liệu gốc</a>
+          <span class="font-mono text-[10px] text-muted-foreground">{documents.tailored.length + (documents.sourceCv ? 1 : 0)} tài liệu</span>
+        </div>
       </header>
       {documents.tailored.length === 0 && !documents.sourceCv ? (
         <div class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6"><p class="max-w-xl text-sm leading-6 text-muted-foreground">CV tối ưu sẽ nằm ở đây sau khi bạn đối chiếu một công việc. CV gốc đã tải lên cũng được giữ trong thư mục này.</p><a href="/dashboard" class="inline-flex h-9 w-fit items-center gap-2 rounded-md border border-border px-3.5 text-xs font-semibold hover:border-primary/30">Mở đối chiếu <span aria-hidden="true">↗</span></a></div>
