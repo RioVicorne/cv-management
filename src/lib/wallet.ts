@@ -415,6 +415,83 @@ export interface WalletImportPlan {
   skipped: string[];
 }
 
+export interface WalletImportBatchResult {
+  /** Số mục đã lưu theo kind (basic_info = 0 hoặc 1). */
+  saved: Partial<Record<WalletKind, number>>;
+  /** Số mục bị bỏ qua do dữ liệu lệch schema, theo kind. */
+  invalid: Partial<Record<WalletKind, number>>;
+}
+
+/**
+ * Lưu cả loạt mục import (ADR-049) trong MỘT `db.batch` (transaction) + đúng
+ * MỘT `rebuildActiveProfile` sau cùng (ADR-054). Trước đây route gọi
+ * `saveWalletItem` từng mục — mỗi lần chạy nguyên chuỗi rebuild (~5 statement),
+ * 20–40 mục là vượt trần 50 subrequest của Workers và fail giữa chừng không
+ * transaction. Mục lệch schema bị bỏ qua và đếm trong `invalid` — không chặn
+ * phần còn lại (giữ semantics cũ).
+ */
+export async function saveWalletImportBatch(
+  db: D1Database,
+  userId: string,
+  batch: { basic: Omit<WalletBasic, 'dateOfBirth'> | null; items: WalletImportPlan['items'] }
+): Promise<WalletImportBatchResult> {
+  await ensureWalletSeededFromProfile(db, userId);
+
+  const statements: D1PreparedStatement[] = [];
+  const saved: WalletImportBatchResult['saved'] = {};
+  const invalid: WalletImportBatchResult['invalid'] = {};
+
+  if (batch.basic) {
+    const existing = await db
+      .prepare("SELECT id FROM wallet_items WHERE user_id = ? AND kind = 'basic_info'")
+      .bind(userId)
+      .first<{ id: string }>();
+    if (!existing) {
+      const validated = validateItemData('basic_info', batch.basic);
+      if (validated.ok) {
+        statements.push(
+          db
+            .prepare("INSERT INTO wallet_items (id, user_id, kind, data_json, sort_order) VALUES (?, ?, 'basic_info', ?, 0)")
+            .bind(crypto.randomUUID(), userId, JSON.stringify(validated.data))
+        );
+        saved.basic_info = 1;
+      } else {
+        invalid.basic_info = 1;
+      }
+    }
+  }
+
+  // sort_order mỗi kind nối tiếp từ MAX hiện có — một SELECT nhóm duy nhất
+  const nextByKind = new Map<string, number>();
+  const { results: nextRows } = await db
+    .prepare('SELECT kind, COALESCE(MAX(sort_order), -1) + 1 AS next FROM wallet_items WHERE user_id = ? GROUP BY kind')
+    .bind(userId)
+    .all<{ kind: string; next: number }>();
+  for (const row of nextRows) nextByKind.set(row.kind, row.next);
+
+  for (const item of batch.items) {
+    const validated = validateItemData(item.kind, item.data);
+    if (!validated.ok) {
+      invalid[item.kind] = (invalid[item.kind] ?? 0) + 1;
+      continue;
+    }
+    const sort = nextByKind.get(item.kind) ?? 0;
+    nextByKind.set(item.kind, sort + 1);
+    statements.push(
+      db
+        .prepare('INSERT INTO wallet_items (id, user_id, kind, data_json, sort_order) VALUES (?, ?, ?, ?, ?)')
+        .bind(crypto.randomUUID(), userId, item.kind, JSON.stringify(validated.data), sort)
+    );
+    saved[item.kind] = (saved[item.kind] ?? 0) + 1;
+  }
+
+  if (statements.length > 0) await db.batch(statements);
+  // Luôn đánh lại projection sau import (idempotent — ví rỗng thì early-return),
+  // giữ bất biến "mọi hoạt động ví coi như đã onboarding" của ADR-041.
+  await rebuildActiveProfile(db, userId);
+  return { saved, invalid };
+}
+
 /**
  * Kế hoạch nhập CV vào ví (ADR-049) — pure, test được:
  * - basic_info: chỉ tạo khi ví CHƯA có (không đè dữ liệu user đã điền);

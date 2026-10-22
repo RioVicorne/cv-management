@@ -5,13 +5,13 @@ import { requireUser } from '@/lib/auth/session';
 import { allowUserAction } from '@/lib/auth/rate-limit';
 import { normalizeText, parseCvFile } from '@/lib/parsers';
 import { extractProfile } from '@/lib/llm/extract-profile';
-import { getWalletBundle, planWalletImport, saveWalletItem } from '@/lib/wallet';
+import { getWalletBundle, planWalletImport, saveWalletImportBatch } from '@/lib/wallet';
 
 // POST /api/wallet/import (ADR-049) — nhập CV file (pdf/docx/txt) rồi TÁCH thành
 // các giấy tờ trong ví: LLM extract (tier bulk, 1 call) → planWalletImport điền
-// các phần còn trống (không đè dữ liệu user đã có) → saveWalletItem từng mục để
-// hưởng validate + write-through projection sẵn có. Cap theo ADR-048 (file 5MB,
-// text 200k ký tự) — chống đốt quota LLM/R2.
+// các phần còn trống (không đè dữ liệu user đã có) → saveWalletImportBatch ghi
+// CẢ LOẠT trong một db.batch (transaction) + một lần chiếu projection (ADR-054).
+// Cap theo ADR-048 (file 5MB, text 200k ký tự) — chống đốt quota LLM/R2.
 // ADR-054: mỗi lần gọi = 1 call LLM bulk → rate limit chung 'llm-extract' với
 // POST /api/cv, 5 lượt / 15 phút / user.
 
@@ -76,30 +76,24 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   const bundle = await getWalletBundle(env.DB, user.id);
   const plan = planWalletImport(profile, bundle);
 
-  const imported: Record<string, number> = {};
-  const push = (kind: string) => {
-    imported[KIND_LABELS[kind] ?? kind] = (imported[KIND_LABELS[kind] ?? kind] ?? 0) + 1;
-  };
-
+  let result;
   try {
-    if (plan.basic) {
-      const r = await saveWalletItem(env.DB, user.id, 'basic_info', plan.basic);
-      if (!r.ok) return apiError(r.status, r.code, r.message, r.issues ? { issues: r.issues } : undefined);
-      push('basic_info');
-    }
-    for (const item of plan.items) {
-      const r = await saveWalletItem(env.DB, user.id, item.kind, item.data);
-      if (!r.ok) {
-        // Một mục schema lệch (dữ liệu cũ/lạ) không chặn phần còn lại — ghi skip.
-        plan.skipped.push(`${KIND_LABELS[item.kind] ?? item.kind}: một mục không hợp lệ bị bỏ qua`);
-        continue;
-      }
-      push(item.kind);
-    }
+    result = await saveWalletImportBatch(env.DB, user.id, { basic: plan.basic, items: plan.items });
   } catch (err) {
     console.error('[wallet-import] save failed:', err);
     return apiError(500, 'db_failed', 'Lưu vào ví thất bại.');
   }
 
-  return Response.json({ ok: true, imported, skipped: plan.skipped, provider });
+  const imported: Record<string, number> = {};
+  for (const [kind, n] of Object.entries(result.saved)) {
+    if (!n) continue;
+    imported[KIND_LABELS[kind] ?? kind] = (imported[KIND_LABELS[kind] ?? kind] ?? 0) + n;
+  }
+  const skipped = [...plan.skipped];
+  for (const [kind, n] of Object.entries(result.invalid)) {
+    if (!n) continue;
+    skipped.push(`${KIND_LABELS[kind] ?? kind}: ${n} mục không hợp lệ bị bỏ qua`);
+  }
+
+  return Response.json({ ok: true, imported, skipped, provider });
 };

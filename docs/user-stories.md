@@ -234,6 +234,6 @@ AC:
 - [ ] File ≤ 5MB; text sau parse cắt 200k ký tự (cap ADR-048); sai giới hạn → 413 theo envelope.
 - [ ] Rate limit `llm-extract` 5 lượt/15 phút/user, chung ngân sách với `POST /api/cv` (ADR-054); vượt → 429 `rate_limited`.
 - [ ] `planWalletImport` (pure, có test): basic_info chỉ tạo khi ví trống; kỹ năng chỉ thêm tên chưa có (khớp hoa/thường, khử trùng); kind danh sách chỉ nhập khi đang trống; `skipped[]` nêu lý do từng phần bỏ qua.
-- [ ] Mục ghi qua `saveWalletItem` (validate zod + write-through projection); một mục hỏng không chặn các mục còn lại.
+- [ ] Mục ghi qua `saveWalletImportBatch` — cả loạt trong một `db.batch` (transaction) + đúng một lần chiếu projection; mục lệch schema bị bỏ qua, đếm trong `invalid`, không chặn các mục còn lại (ADR-054).
 - [ ] Thành công → toast tóm tắt số mục theo loại + reload ví; không có gì mới → toast giải thích bằng `skipped`.
 - [ ] Lỗi LLM → 502 `llm_failed` với câu tiếng Việt; không lưu file vào R2 (file chỉ là nguồn tách một lần).

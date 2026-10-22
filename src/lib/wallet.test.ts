@@ -11,6 +11,7 @@ import {
   getWalletBundle,
   listWalletDocuments,
   rebuildActiveProfile,
+  saveWalletImportBatch,
   saveWalletItem,
   updateWalletItem,
 } from './wallet';
@@ -470,5 +471,70 @@ describe('ensureWalletSeededFromProfile — bảo toàn dữ liệu profile uplo
     // Golang là mục user tự thêm (được giữ lại khi dọn); dữ liệu đã xóa không quay lại
     expect(after.skills.map((s) => s.data.name)).toEqual(['Golang', 'NewOne']);
     expect(after.experiences).toHaveLength(0); // dữ liệu đã xóa không hồi sinh
+  });
+});
+
+describe('saveWalletImportBatch — import một transaction (ADR-054)', () => {
+  it('ghi cả loạt basic + items trong một batch, đếm đúng theo kind, projection đánh lại một lần', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+
+    const result = await saveWalletImportBatch(db, USER, {
+      basic: { fullName: 'An', headline: 'Dev', summary: '', email: 'an@x.test' },
+      items: [
+        { kind: 'skill', data: { name: 'React' } },
+        { kind: 'skill', data: { name: 'Node.js' } },
+        { kind: 'experience', data: { company: 'FPT', title: 'Dev', start: '2024', current: true, description: '', highlights: [] } },
+      ],
+    });
+
+    expect(result.invalid).toEqual({});
+    expect(result.saved).toEqual({ basic_info: 1, skill: 2, experience: 1 });
+
+    const bundle = await getWalletBundle(db, USER);
+    expect(bundle.basicInfo!.data.fullName).toBe('An');
+    expect(bundle.skills.map((s) => s.data.name)).toEqual(['React', 'Node.js']);
+    expect(bundle.experiences).toHaveLength(1);
+
+    // projection đã được đánh lại: active profile tồn tại và khớp ví
+    const user = await db.prepare('SELECT active_profile_id FROM users WHERE id = ?').bind(USER).first<{ active_profile_id: string }>();
+    expect(user!.active_profile_id).not.toBeNull();
+    const row = await db.prepare('SELECT structured_json FROM profiles WHERE id = ?').bind(user!.active_profile_id).first<{ structured_json: string }>();
+    expect(parseCVProfile(row!.structured_json)!.skills).toEqual(['React', 'Node.js']);
+  });
+
+  it('mục lệch schema bị bỏ qua và đếm trong invalid — phần hợp lệ vẫn được ghi', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+
+    const result = await saveWalletImportBatch(db, USER, {
+      basic: null,
+      items: [
+        { kind: 'skill', data: { name: 'React' } },
+        { kind: 'skill', data: { name: '   ' } }, // tên rỗng → lệch schema
+        { kind: 'education', data: { school: 'ĐH BK' } }, // thiếu trường bắt buộc khác nếu có
+      ],
+    });
+
+    expect(result.saved.skill).toBe(1);
+    expect(result.invalid.skill).toBe(1);
+    const bundle = await getWalletBundle(db, USER);
+    expect(bundle.skills.map((s) => s.data.name)).toEqual(['React']);
+  });
+
+  it('ví đã có basic → basic của batch bị bỏ qua (không đè), items vẫn ghi', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    await saveWalletItem(db, USER, 'basic_info', { fullName: 'Hiện Tại' });
+
+    const result = await saveWalletImportBatch(db, USER, {
+      basic: { fullName: 'Mới Từ CV', headline: '', summary: '' },
+      items: [{ kind: 'skill', data: { name: 'Go' } }],
+    });
+
+    expect(result.saved.basic_info).toBeUndefined();
+    expect(result.saved.skill).toBe(1);
+    const bundle = await getWalletBundle(db, USER);
+    expect(bundle.basicInfo!.data.fullName).toBe('Hiện Tại');
   });
 });
