@@ -736,3 +736,43 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** `marked`/`markdown-it` (dependency to hơn nhu cầu, vẫn phải viết lớp sanitize riêng nên không lời); render markdown→HTML tại ingest (đổi semantics cột `description` đang được skills-extract + prompt LLM đọc dạng text thuần); sanitize bằng DOMPurify (cần DOM, Workers không có).
 
 **Hệ quả:** JD đọc được như văn bản thật (heading đậm, bullet thụt lề, link bấm được mở tab mới); mặt tấn công XSS khép ở escape-first + whitelist scheme — có test riêng (script injection, `javascript:` URL); mọi nơi muốn render text nguồn ngoài đều tái dùng `renderMarkdownLite` thay vì `set:html` thô.
+
+## ADR-053 — 2026-10-22 — accepted — Định hướng RESUFORGE v2: 10 quyết định phạm vi (ví tài liệu, matching engine + MCP, apply gate, multi-apply)
+
+**Bối cảnh:** Chủ project duyệt spec "RESUFORGE v2" (ví hồ sơ riêng tư + dự đoán vị trí phù hợp + phân tích khoảng trống & lộ trình học + apply nhiều vị trí, bộ máy khớp đóng gói MCP server). Bước 0 khảo sát cho thấy ~50–60% spec đã hiện thực trên nền wallet_items (ADR-041) — kế hoạch là mở rộng có chọn lọc theo phase 0→5, mỗi phase một nhánh riêng, KHÔNG merge vào main khi chưa được chủ project xác nhận trong chat sau khi xem tóm tắt phase.
+
+**Quyết định (chốt bởi chủ project 2026-10-22):**
+1. **Giấy tờ nhạy cảm: KHÔNG lưu** — giữ nguyên quyết định "không làm KYC" (2026-10-19). Spec v2 bị override ở điểm này: không có loại `id_sensitive` trong schema; UI upload hiển thị cảnh báo "Không tải CCCD/hộ chiếu lên đây".
+2. **Phase 1 mô hình hybrid:** `wallet_items` giữ nguyên vai trò nguồn sự thật có cấu trúc; thêm bảng `documents` + `document_versions` cho file gốc, versioning, evidence link. Không thay mô hình hiện tại.
+3. **Kỹ năng mở rộng trường ngay trong wallet_items** (`level`, `years`, `evidence_refs`, `source: extracted|user_confirmed`) — không dựng bảng `skill_profile` riêng. Phân tích ưu tiên `user_confirmed`; dữ liệu `extracted` chỉ dùng khi ghi rõ "chưa xác nhận".
+4. **MCP: worker riêng `resuforge-mcp`** (wrangler config riêng, binding chung D1/R2 ở mức tối thiểu + chỉ đọc), bảng `mcp_tokens` riêng, scope tách bậc, mặc định chỉ đọc, không bao giờ trả file gốc.
+5. **Queue Phase 4: D1-backed + cron** (mở rộng ingest worker) — không dùng Cloudflare Queues trả phí.
+6. **Apply v2 chỉ làm `assisted`** (chuẩn bị hồ sơ, user mở link gốc); `email` mode lùi lại sau. Vẫn dựng interface `ApplyConnector` để thêm connector chính thức về sau.
+7. **Quy trình:** mỗi phase một nhánh + PR trên GitHub (CI đang xanh); không merge vào main trước khi chủ project xác nhận trong chat.
+8. **Feature flag env-level** qua wrangler `vars` (`wallet_enabled`, `role_match_enabled`, `gap_roadmap_enabled`, `mcp_enabled`, `multi_apply_enabled`) — không cần per-user toggle từ admin ở v2.
+9. **`predict_roles` chạy tier bulk** (miễn phí) với validate hook chống bịa như mọi task LLM khác (constraint #11, ADR-005).
+10. **Thứ tự Phase 0 → 5** (0: nền móng; 1: ví tài liệu; 2: matching engine + MCP; 3: apply gate + lộ trình; 4: multi-apply; 5: hoàn thiện); nếu phải cắt scope thì cắt từ cuối lên.
+
+**Supersedes:** không ghi đè ADR nào hiện có; override mục "giấy tờ nhạy cảm" của spec v2 (tài liệu ngoài repo).
+
+**Phương án đã loại:** dựng lại theo schema file-centric thuần của spec (viết lại phần đang chạy + migration rủi ro cao); bảng `skill_profile` riêng (thêm join không cần thiết khi wallet_items đã là truth); Cloudflare Queues (chi phí); auto-submit lên sàn (vi phạm điều khoản — chỉ assisted/email-đã-duyệt).
+
+**Hệ quả:** mọi phase sau đọc phạm vi theo ADR này; ADR-005 (không bịa) tiếp tục bất khả xâm phạm kể cả predict_roles/cover letter/lộ trình; số giờ học luôn ghi rõ là ước tính; không để thông tin cá nhân user lọt vào log hay prompt LLM ngoài phần văn bản đã trích xuất cần thiết. UI từ Phase 1 theo phong cách ví giấy tờ: đen trắng zinc, màu nhấn chỉ cho trạng thái, thẻ viền mảnh, mobile-first.
+
+## ADR-054 — 2026-10-22 — accepted — Phase 0 nền móng: match cache tính theo profiles.updated_at, rate limit LLM theo user, URL việc làm chỉ http(s), parse lương EU, seed ví cho profile upload, import ví một transaction
+
+**Bối cảnh:** Review nền móng trước khi xây Phase 1–5 (ADR-053) tìm thấy 6 lỗi: (1) `filterRecentlyMatched` chỉ lấy TTL theo `created_at` nên match cũ được tái dùng kể cả khi ví đã sửa (`rebuildActiveProfile` UPDATE profile in-place giữ nguyên `profile_id`) — auto-run "hồ sơ mới hơn match" của dashboard (US-20) gọi `/api/match` nhưng server skip hết vì TTL; (2) endpoint tốn LLM (`/api/tailor` premium, `/api/wallet/import` và `POST /api/cv` bulk) không có giới hạn tần suất theo user; (3) `normalizedJobSchema.url` dùng `z.string().url()` (dựa `new URL()` nên `javascript:` hợp lệ) rồi render thẳng vào `href` trong khi CSP còn `unsafe-inline`; (4) `parseSalaryRange` của Remotive sai 10–1000× với định dạng số EU (`€45.000` → 45; `2,5k` → 25000) và lấy năm làm lương (`2026 comp:` → min 2026); (5) `rebuildActiveProfile` UPDATE vô điều kiện `structured_json` của active profile — user có profile từ CV upload (API, không UI) cộng ví trống sẽ mất dữ liệu trích xuất ở lần sửa ví đầu tiên; (6) `/api/wallet/import` gọi `saveWalletItem` từng mục, mỗi lần chạy nguyên chuỗi rebuild (~5 statement) — 20–40 mục vượt trần 50 subrequest của Workers, fail giữa chừng không transaction.
+
+**Quyết định:**
+1. **Match TTL đối chiếu `profiles.updated_at`:** `filterRecentlyMatched` JOIN `profiles` và chỉ coi match "tươi" khi `m.created_at > p.updated_at` (cùng định dạng `datetime()` nên so sánh chuỗi đúng chronological). Match cũ không bị xóa — chỉ đủ điều kiện tính lại ở run kế tiếp; auto-run của dashboard nhờ đó hoạt động thật.
+2. **Rate limit theo user tái dùng `auth_rate_limits`:** thêm `allowUserAction(db, action, userId, limit)` (bucket `action:u:<userId>`); áp dụng `llm-tailor` 10 lần/15 phút cho `/api/tailor`, `llm-extract` 5 lần/15 phút chung cho `/api/wallet/import` + `POST /api/cv`; trả 429 envelope `rate_limited`. Không đổi schema.
+3. **URL việc làm chỉ http(s):** `normalizedJobSchema.url` thêm refine scheme http(s) (chặn tại ingest kể cả manual import); render-side defense-in-depth qua `isSafeHttpUrl` (`src/lib/url.ts`) tại 4 chỗ render link (`/jobs/[id]`, `/admin/jobs/[id]`, `/admin/jobs`, BatchApplyBar).
+4. **`parseSalaryRange` hiểu separator EU/US:** phân biệt hàng nghìn/thập phân theo ngữ cảnh (dot theo sau đúng 3 chữ số → hàng nghìn kiểu EU; comma theo sau 1–2 chữ số → thập phân; cả hai loại separator → cái cuối là thập phân); bỏ token năm (19xx/20xx đứng riêng) và token "401k"; không đoán được → bỏ token.
+5. **Seed ví một lần cho profile upload:** `saveWalletItem` (đường INSERT — onboarding, import, thêm mục) gọi `ensureWalletSeededFromProfile`: khi ví CHƯA có mục danh sách nào và active profile có `file_key` + structured_json còn nội dung → batch-insert mục ví theo cùng mapping backfill của migration 0006 trước khi projection ghi đè. Không gọi ở UPDATE/DELETE/move nên không "hồi sinh" dữ liệu user đã chủ động xóa.
+6. **Import ví một transaction:** `saveWalletImportBatch` validate toàn bộ trước, INSERT cả loạt trong MỘT `db.batch` (D1 batch = transaction) + đúng MỘT `rebuildActiveProfile` sau cùng; mục schema lệch bị bỏ qua và báo trong `skipped` như trước.
+
+**Supersedes:** không — làm đúng hơn ngữ nghĩa "profile & job không đổi" của constraint #3 và tinh thần "chỉ điền chỗ trống" của ADR-049.
+
+**Phương án đã loại:** xóa matches khi ví đổi (dashboard trắng thoáng — chọn tính lại lười thay vì xóa chủ quan); bảng rate limit riêng (thừa — auth_rate_limits có sẵn purge cron); sanitize URL bằng `new URL()` lúc render (mỗi request trả lỗi — schema refine + regex là đủ); seed ở mọi đường mutation (hồi sinh dữ liệu đã xóa — vi phạm nguyên tắc "xóa vĩnh viễn" của spec v2).
+
+**Hệ quả:** sửa ví → lần "Đối chiếu" kế tiếp tính lại điểm thật (tốn thêm LLM đúng một lần mỗi lần sửa — đánh đổi chấp nhận được so với trả kết quả cũ); user khiêm tốn quota khi click lặp tailor/import; kho việc làm không còn chỗ trồng URL `javascript:`; lương EU hiển thị đúng bậc độ lớn; API-only user upload CV không còn mất extraction khi bắt đầu dùng ví; import CV dài không còn vỡ trần subrequest. Feature flag helper env-level (`src/lib/flags.ts`, đọc wrangler vars, mặc định: `wallet_enabled=true`, 4 flag còn lại `false` đến khi phase tương ứng ship) đặt nền cho ADR-053 mục 8.
