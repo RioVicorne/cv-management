@@ -10,6 +10,11 @@ import { purgeExpiredAuthData } from '../src/lib/auth/cleanup';
 interface Env {
   DB: D1Database;
   ENVIRONMENT: string;
+  // Adapter Freelancer OAuth — secret riêng của worker này (per-worker, không
+  // kế thừa từ app chính); thiếu thì nguồn freelancer lỗi nhưng các nguồn khác
+  // vẫn chạy (syncSource isolate từng nguồn).
+  FREELANCER_CLIENT_ID?: string;
+  FREELANCER_CLIENT_SECRET?: string;
 }
 
 export default {
