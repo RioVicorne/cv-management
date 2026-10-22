@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { MAX_BATCH_TAILOR } from '@/lib/wallet-readiness';
+import { isSafeHttpUrl } from '@/lib/url';
 
 // ADR-044 (batch tailor, không "apply hộ"): checkbox trên từng match card phát
 // SelectionEvent; thanh nổi này gom lựa chọn, chạy tuần tự POST /api/tailor
@@ -162,7 +163,7 @@ export default function BatchApplyBar() {
                     <Button size="sm" variant="outline" href={`/cv/${r.cvId}`} className="h-8 gap-1 text-xs">
                       Bản CV riêng
                     </Button>
-                    {r.applyUrl && (
+                    {isSafeHttpUrl(r.applyUrl) && (
                       <Button size="sm" variant="ghost" href={r.applyUrl} target="_blank" rel="noopener noreferrer" className="h-8 gap-1 text-xs text-muted-foreground">
                         Mở tin gốc
                       </Button>

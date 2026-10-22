@@ -6,6 +6,7 @@ import type { NormalizedJob } from './types';
 import { truncateDescription } from './types';
 import { enrichJobSkills } from './skill-extract';
 import { htmlToMarkdownLite } from '@/lib/markdown-lite';
+import { isSafeHttpUrl } from '@/lib/url';
 
 export interface UpsertResult {
   /** Số job đưa vào hàm (trước khi lọc dòng rác). */
@@ -89,8 +90,8 @@ export async function upsertJobs(db: D1Database, jobs: NormalizedJob[]): Promise
     const title = (job.title ?? '').trim();
     const url = (job.url ?? '').trim();
     const externalId = (job.externalId ?? '').trim();
-    if (!title || !url || !externalId || !description) {
-      console.warn(`[ingest] bỏ qua job rác: source=${job.source} externalId=${externalId} title="${title}"`);
+    if (!title || !url || !externalId || !description || !isSafeHttpUrl(url)) {
+      console.warn(`[ingest] bỏ qua job rác (thiếu trường hoặc url ngoài http(s)): source=${job.source} externalId=${externalId} title="${title}"`);
       continue;
     }
     const skills = enrichJobSkills(job.skills ?? [], `${title}\n\n${rawText}`);

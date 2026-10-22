@@ -5,6 +5,7 @@ import { hasAdminAccess, likePattern, pageParam, pageUrl, paginationOf } from '@
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
 import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
 import { parseStringArray } from '@/lib/json';
+import { isSafeHttpUrl } from '@/lib/url';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
@@ -316,15 +317,17 @@ const filters: Record<string, string | undefined> = { q, source, status, remote,
                   {d.fresh && (
                     <span class="shrink-0 rounded bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sky-700 dark:bg-sky-400/10 dark:text-sky-300">Mới</span>
                   )}
-                  <a
-                    href={d.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Mở tin gốc"
-                    class="shrink-0 text-muted-foreground/60 transition-colors hover:text-foreground"
-                  >
-                    <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                  </a>
+                  {isSafeHttpUrl(d.url) && (
+                    <a
+                      href={d.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Mở tin gốc"
+                      class="shrink-0 text-muted-foreground/60 transition-colors hover:text-foreground"
+                    >
+                      <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                    </a>
+                  )}
                 </p>
                 <p class="mt-0.5 truncate text-xs text-muted-foreground">{d.company ?? '—'}</p>
                 {(d.budget || d.remote === 1 || d.location || d.skills.length > 0) && (
