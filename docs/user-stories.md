@@ -37,7 +37,7 @@ AC:
 - [ ] Danh sách profile của user; chọn profile active cho matching.
 - [ ] Xóa profile → xóa cả matches liên quan; file CV trong R2 cũng bị xóa.
 
-## US-04 — Thu thập job từ nguồn public (FDD 2.1–2.4)
+## US-04 — Thu thập job từ nguồn public (FDD 2.1–2.4) — ops-only từ ADR-044 (không còn UI user)
 **Là** admin/ops, **tôi muốn** hệ thống tự động thu thập job từ Freelancer.com (API), vLance (crawler best-effort), RemoteOK/Remotive (API public) và import thủ công JSON/CSV, **để** dữ liệu việc làm luôn mới.
 
 AC:
@@ -52,8 +52,9 @@ AC:
 AC:
 - [ ] Dedupe theo `(source, external_id)`; job cũ hơn N ngày tự ẩn/hết hạn.
 - [ ] Cron trigger chạy mỗi 6h per env; cũng có endpoint `POST /api/jobs/sync` (bảo vệ bằng `INGEST_TOKEN`) để chạy tay.
-- [ ] Nút "Làm mới" trên `/jobs` chỉ reload danh sách từ D1 (view-refresh thuần, ADR-035 supersedes ADR-031) — user không thể kích hoạt fetch nguồn ngoài; ingest chỉ qua cron 6h hoặc `POST /api/jobs/sync` (`INGEST_TOKEN`, ops).
+- [ ] ~~Nút "Làm mới" trên `/jobs` chỉ reload danh sách từ D1 (ADR-035 supersedes ADR-031)~~ — gỡ hẳn khỏi UI theo ADR-044; ingest chỉ qua cron 6h hoặc `POST /api/jobs/sync` (`INGEST_TOKEN`, ops).
 - [ ] Mô tả job lưu rút gọn (giới hạn an toàn cho D1 ~1MB/row).
+- [ ] Skills mỗi job = tag nguồn + kỹ năng bóc từ JD bằng từ điển (ADR-051) — không tốn LLM, sync sau tự làm giàu job cũ.
 
 ## US-06 — Chạy matching (FDD 3.1–3.2)
 **Là** người tìm việc, **tôi muốn** nhấn một nút để hệ thống đối chiếu profile của tôi với các job đang có, **để** biết mình phù hợp với vị trí nào nhất.
@@ -68,8 +69,9 @@ AC:
 **Là** người tìm việc, **tôi muốn** xem danh sách job sắp theo độ phù hợp với điểm số và lý do, **để** ưu tiên ứng tuyển đúng chỗ.
 
 AC:
-- [ ] Dashboard hiển thị: điểm, tên job, nguồn, budget, matched/missing skills.
-- [ ] Sắp theo score giảm dần; lọc theo nguồn và khoảng điểm.
+- [ ] Dashboard hiển thị: điểm, tên job, công ty, budget, matched/missing skills.
+- [ ] Sắp theo score giảm dần; nhóm Tabs Tất cả / Đủ apply (≥ 70) / Cần bổ sung (< 70) + tìm kiếm từ khóa (ADR-044).
+- [ ] (ADR-044) Không hiển thị nguồn cào ở bất kỳ đâu trên UI user; `/jobs/[id]` là trang riêng tư "Chi tiết đối chiếu & lộ trình học".
 
 ## US-08 — Phân tích khoảng trống kỹ năng (FDD 4.1–4.2)
 **Là** người tìm việc, **tôi muốn** biết chính xác mình thiếu gì so với một vị trí và cần học gì, **để** có kế hoạch nâng cấp bản thân.
@@ -92,6 +94,7 @@ AC:
 - [ ] CV viết lại chỉ dùng sự thật có trong profile (không thêm kỹ năng/kinh nghiệm bịa; thiếu gì hiển thị ở phần gap, không che giấu).
 - [ ] Chèn từ khóa quan trọng của JD một cách tự nhiên.
 - [ ] Render template A4 print-CSS, xem trước được, có ≥ 1 template lựa chọn.
+- [ ] `POST /api/tailor` rate limit `llm-tailor` 10 lượt/15 phút/user (tier premium trả phí — ADR-054); vượt → 429 `rate_limited`.
 
 ## US-11 — Xuất CV ra PDF (FDD 5.3)
 **Là** người tìm việc, **tôi muốn** tải CV đã tối ưu về máy dạng PDF, **để** gửi ứng tuyển.
@@ -120,32 +123,35 @@ AC:
 - [ ] Merge main → deploy `--env staging` + apply D1 migrations staging.
 - [ ] Production deploy cần duyệt tay (environment protection).
 
-## US-14 — Redesign UI/UX toàn diện: Theme Đen Trắng kỹ thuật & Tối ưu hóa layout (FDD 6.6)
-**Là** người tìm việc, **tôi muốn** giao diện hiện đại, chuyên nghiệp, phong cách đơn sắc đen/trắng kỹ thuật, loại bỏ AI Slop và tối ưu hóa bố cục, **để** tìm kiếm việc làm và theo dõi lộ trình kỹ năng tập trung, tiện lợi nhất.
+## US-14 — Career Folio Design System: làm mới toàn bộ UI/UX (FDD 6.6, ADR-042) — SUPERSEDED bởi US-19 (ADR-043)
+**Là** người tìm việc, **tôi muốn** RESUFORGE có một không gian quản lý nghề nghiệp hoàn chỉnh với Ví hồ sơ, việc làm và kết quả đối chiếu dễ phân biệt, **để** tôi nhanh chóng cập nhật bằng chứng năng lực và hành động trên cơ hội phù hợp.
 
 AC:
-- [ ] Bộ token OKLCH đơn sắc đen/trắng độ tương phản cao, typography Geist, dứt điểm loại bỏ mọi gradient chuyển màu tím/indigo, radial blur, ping animation thừa thãi.
-- [ ] Nút `ThemeToggle` chuyển đổi Dark/Light mode tức thì, lưu `localStorage` và chống giật nhấp nháy trên SSR.
-- [ ] Landing page (`/`) thiết kế theo phong cách technical precision, có bảng mô phỏng Terminal/Inspector luồng đối chiếu và ma trận sàn dữ liệu thời gian thực.
-- [ ] Trang việc làm (`/jobs`) có tìm kiếm, lọc nguồn đơn sắc và danh sách tin responsive dạng card bo tròn; lương & kỹ năng dễ quét.
-- [ ] Trang chi tiết việc làm (`/jobs/[id]`) tối ưu bố cục 2 cột trên desktop (`lg:grid-cols-12`): cột trái hiển thị JD đầy đủ, cột phải ghim cố định (sticky sidebar) hiển thị fit score, phân tích kỹ năng, nút tạo CV và checklist lộ trình học `Roadmap.tsx` (lưu tiến độ vào localStorage).
-- [ ] Dashboard (`/dashboard`) hiển thị thẻ hồ sơ mặc định, 4 card chỉ số KPI dạng số mono khổ lớn, bộ lọc linh hoạt và thẻ việc làm phù hợp kèm điểm fit tương phản cao.
-- [ ] Quản lý CV (`/profiles`) tinh gọn, nổi bật trạng thái CV chính; xem và in CV (`/cv/[id]`) giữ nguyên chuẩn in ấn A4.
-- [ ] Menu responsive: desktop hiển thị inline các liên kết Home/việc làm/dashboard/CV của tôi ở giữa header, không nằm trong card nhóm; desktop và mobile/tablet dùng pill nền tương phản cho trang hiện tại; mobile/tablet đặt các liên kết trong thanh cố định dưới màn hình, chừa safe area và khoảng trống cho nội dung, đồng thời dành `MobileNav` dạng sheet drawer cho tải CV, thông tin tài khoản, icon đăng xuất màu đỏ và xác nhận trước khi thoát; desktop có nút đổi giao diện và dropdown tài khoản hiển thị tên/email, tải CV và đăng xuất.
+- [ ] Hệ token Career Folio dùng nền giấy ấm, bề mặt giấy, xanh rừng và xanh chanh; dark mode tương ứng, contrast đủ dùng, Geist Sans + Geist Mono cho metadata.
+- [ ] Desktop dùng rail điều hướng dọc; mobile/tablet dùng header gọn và bottom navigation có safe area, trạng thái active và chừa khoảng trống cuối trang.
+- [ ] Trang chủ có hero chia đôi với minh họa folio, CTA vào Ví hồ sơ/Việc làm và giải thích rõ luồng sản phẩm.
+- [ ] Ví hồ sơ trình bày bảy loại mục thành lưới dossier có số mục, preview, trạng thái hoàn thiện; giữ form mở sẵn cho onboarding, khu tài liệu và bảo mật.
+- [ ] Trang chi tiết giấy tờ, việc làm, chi tiết việc làm, đối chiếu, hồ sơ đã lưu, xác thực và CV dùng chung hệ màu, hierarchy và trạng thái; không đổi API hoặc luồng nghiệp vụ.
+- [ ] Chi tiết việc làm giữ layout mô tả + sidebar đối chiếu ghim ở desktop; CV vẫn xem/in đúng khổ A4, các thành phần app ẩn khi in.
+- [ ] Nút, input, menu, chip, điểm số và thông báo có trạng thái hover/focus/disabled/error/empty rõ ràng; keyboard focus và `prefers-reduced-motion` được hỗ trợ.
 
-## US-15 — Onboarding: điền hồ sơ thủ công khi tạo tài khoản (FDD 1.5)
+## US-15 — Onboarding: điền hồ sơ thủ công khi tạo tài khoản (FDD 1.5) — SUPERSEDED bởi US-17 (ADR-041)
+
+> **Superseded 2026-10-18 (ADR-041):** wizard 4 bước và `/onboarding` đã retire — onboarding giờ là wallet-first tại `/wallet` (điền Hồ sơ cơ bản, tối thiểu họ tên; các mục khác thêm dần). Nội dung dưới đây giữ làm lịch sử.
 **Là** người tìm việc mới đăng ký, **tôi muốn** được hướng dẫn điền form thông tin cá nhân và nghề nghiệp (họ tên, ngày sinh, địa chỉ, GitHub, kinh nghiệm, kỹ năng...) ngay sau khi tạo tài khoản, **để** hệ thống có hồ sơ chạy matching/gợi ý lộ trình/tối ưu CV mà tôi không cần có sẵn file CV.
 
 AC:
 - [ ] User mới tạo tài khoản (Google, GitHub hoặc email) lần đầu (cờ `users.onboarded = 0`, migration 0003) bị redirect tới `/onboarding`; mọi trang riêng tư (`/dashboard`, `/cv/`, `/profile`, `/profiles`) đều bị middleware đẩy về `/onboarding?next=<path>` cho tới khi điền xong hoặc bấm "Bỏ qua".
-- [ ] Form onboarding là wizard 4 bước: (1) Thông tin cá nhân — họ tên\*, ngày sinh, địa chỉ, SĐT, email (prefill từ Google), GitHub, website; (2) Nghề nghiệp — headline, giới thiệu, kỹ năng; (3) Kinh nghiệm làm việc + học vấn (thêm/xóa nhiều mục); (4) Dự án, chứng chỉ, ngoại ngữ.
+- [ ] Form onboarding là wizard 4 bước: (1) Thông tin cá nhân — họ tên\*, ngày sinh, địa chỉ, SĐT, email (prefill từ Google), GitHub, website; (2) Nghề nghiệp — headline, giới thiệu, kỹ năng; (3) Kinh nghiệm làm việc + học vấn (thêm/xóa nhiều mục); (4) Dự án, chứng chỉ, ngoại ngữ. Đăng nhập bằng GitHub prefill thêm GitHub URL, website và địa chỉ từ metadata provider (ADR-040).
 - [ ] Bấm "Hoàn tất" → POST `/api/onboarding` validate bằng `cvProfileSchema` (có thêm `dateOfBirth`, `githubUrl`) → tạo row `profiles` (`file_key` NULL, `file_name` = "Hồ sơ cá nhân — <Tên>", `raw_text` sinh từ `profileToText`) → thành `active_profile_id` + `onboarded = 1` trong một batch D1.
 - [ ] Sau khi hoàn tất, user được về `/dashboard?welcome=1` — dashboard tự chạy matching đầu tiên (gỡ param trước khi click để tránh lặp); user bấm "Bỏ qua" thì về dashboard bình thường, không tự chạy matching.
 - [ ] Hồ sơ onboarding được matching/roadmap/tailoring dùng trực tiếp (cả ba chỉ đọc `structured_json`); hiển thị đúng trên `/dashboard` và `/profiles` (không hiện nhãn "Văn bản dán trực tiếp").
 - [ ] User đã onboarded vào lại `/onboarding` bị redirect về `/dashboard`; user cũ (backfill `onboarded = 1`) không bị hỏi onboarding.
 
 
-## US-16 — Thông tin cá nhân: xem & sửa hồ sơ đã điền lúc onboarding (FDD 1.6)
+## US-16 — Thông tin cá nhân: xem & sửa hồ sơ đã điền lúc onboarding (FDD 1.6) — SUPERSEDED bởi US-17 (ADR-041)
+
+> **Superseded 2026-10-18 (ADR-041):** `/profile` giờ redirect sang `/wallet`; xem/sửa từng loại thông tin thực hiện tại Ví hồ sơ (`/wallet`, `/wallet/[slug]`). Phần Bảo mật (đổi mật khẩu) dời vào cuối trang `/wallet`. Nội dung dưới đây giữ làm lịch sử.
 **Là** người dùng đã thiết lập tài khoản, **tôi muốn** mở mục "Thông tin cá nhân" trong menu tài khoản để xem lại toàn bộ thông tin đã điền lúc onboarding và chỉnh sửa tại chỗ, **để** matching/lộ trình/CV tối ưu luôn dùng dữ liệu cập nhật nhất mà tôi không cần tạo lại hồ sơ.
 
 AC:
@@ -156,3 +162,78 @@ AC:
 - [ ] Họ tên bắt buộc: lưu khi rỗng → nhảy về bước 1 kèm thông báo lỗi; "Huỷ" không lưu gì và trở lại view.
 - [ ] Chưa có hồ sơ (đã từng "Bỏ qua" onboarding): `/profile` hiển thị empty state với nút "Nhập thông tin thủ công" mở wizard create mode tại trang (`next="/profile"`); hoàn tất tạo profile mới, `active_profile_id` được trỏ (COALESCE) và trang reload hiển thị hồ sơ.
 - [ ] Việc sửa chỉ ảnh hưởng profile active; các profile khác trong `/profiles` không bị đụng tới.
+
+## US-17 — Ví hồ sơ: tích hợp từng loại thông tin như giấy tờ trong ví (FDD 1.7, ADR-041)
+**Là** người tìm việc, **tôi muốn** một trang "Ví hồ sơ" nơi tôi thêm/sửa/xóa từng loại thông tin (thông tin cơ bản, kinh nghiệm, học vấn, chứng chỉ, kỹ năng, ngoại ngữ, dự án) như những tờ giấy tờ xếp chồng trong ví, **để** tôi tích hợp hồ sơ dần dần mà matching/lộ trình/CV tối ưu luôn dùng dữ liệu mới nhất.
+
+AC:
+- [ ] Bảng `wallet_items` (migration 0006) lưu từng mục theo `kind`; dữ liệu active profile hiện có được backfill thành các mục ví; `basic_info` là mục đơn (1 row/user).
+- [ ] Sau mỗi thêm/sửa/xóa, service sinh lại `structured_json` + `raw_text` của active profile từ ví (write-through) — matching/roadmap/tailoring không đổi; user chưa có active profile lưu mục đầu tiên → tự tạo "Hồ sơ hiện hành" + `onboarded = 1`.
+- [ ] `POST /api/wallet/items`, `PATCH/DELETE /api/wallet/items/[id]` theo envelope + Origin check của ADR-037; chỉ chủ sở hữu sửa/xóa được mục của mình; `basic_info` không xóa được.
+- [ ] Trang `/wallet` layout một cột "xấp giấy tờ": các loại thông tin full-width phân tách bằng hairline, số thứ tự mono, KHÔNG grid, KHÔNG Card; header hiển thị mức hoàn thiện (n/7 loại đã có thông tin) và thời điểm cập nhật.
+- [ ] Trang `/wallet/[kind]` liệt kê các mục của một loại, thêm/sửa bằng form inline ngay tại chỗ, xóa có xác nhận; kỹ năng thao tác dạng chip.
+- [ ] Khu "Tài liệu" trong ví: danh sách CV tối ưu đã tạo (tên job + điểm match, link `/cv/[id]`) và CV gốc (tên file + ngày, nếu có file R2).
+- [ ] Nav "CV của tôi" đổi thành "Ví hồ sơ" trỏ `/wallet`; `/profile` redirect sang `/wallet`.
+- [ ] Onboarding (thay US-15): user mới vào `/wallet`, điền thẻ thông tin cơ bản (tối thiểu họ tên; prefill Google/GitHub theo ADR-040), các thẻ khác thêm dần tùy chọn — không còn wizard 4 bước.
+
+## US-19 — Design system Zinc trung tính (FDD 6.6, ADR-043 supersedes ADR-042/US-14)
+**Là** người dùng, **tôi muốn** toàn bộ giao diện theo một hệ trung tính sắc nét (canvas zinc, card trắng viền hairline, primary đen nhám, bo góc nhỏ, Geist Sans/Mono), **để** trải nghiệm nhất quán, nghiêm túc như một career workspace.
+
+AC:
+- [ ] Toàn bộ token light/dark theo palette zinc OKLCH; `--radius: 0.5rem`; font Geist Sans + Geist Mono (`tabular-nums` cho số liệu).
+- [ ] App shell: sidebar trái nền sáng 3 mục (Ví hồ sơ / Đối chiếu / CV đã lưu), mobile bottom nav tương ứng; không còn hình ảnh Career Folio.
+- [ ] Các trang landing, login, dashboard, wallet, jobs/[id], cv/[id], profiles dựng lại theo token; input/form dùng ui primitives shadcn (Input/Label/Button/Checkbox/Textarea).
+
+## US-20 — Wallet-gated matcher: ví mở khóa đối chiếu (FDD 3.3, ADR-044)
+**Là** người tìm việc, **tôi muốn** chỉ thấy vị trí phù hợp sau khi Ví đủ dữ liệu nền, kèm checklist chỉ rõ thiếu gì, **để** kết quả đối chiếu có nghĩa ngay từ lần đầu.
+
+AC:
+- [ ] `/jobs` (danh sách) rời UI — redirect `/dashboard`; `/jobs/[id]` riêng tư + ép onboarding (middleware); nguồn cào và nút "Làm mới" biến mất khỏi toàn bộ UI user.
+- [ ] `isWalletReady` (lib `wallet-readiness`, có test): fullName + ≥3 kỹ năng + ≥1 mục học vấn/kinh nghiệm/dự án, tính từ projection ví.
+- [ ] Chưa ready → card checklist (mục đạt/thiếu + link bổ sung đúng mục ví) thay cho danh sách "0 kết quả".
+- [ ] Ready → Tabs `?band=all|ready|gap` ngưỡng `READY_SCORE = 70`; auto-run đối chiếu khi hồ sơ mới hơn match gần nhất (guard sessionStorage; cap 25 job/run phía API giữ nguyên; match cũ bị bỏ qua khi `profiles.updated_at` mới hơn `created_at` của match — ADR-054).
+
+## US-21 — Ví giấy tờ kiểu VNeID + onboarding một màn (FDD 1.5/1.7, ADR-044 — thu hồi preference "không card" của US-17)
+**Là** người tìm việc, **tôi muốn** Ví hiển thị như thẻ căn cước nghề nghiệp kèm các thẻ giấy tờ thật, và khởi tạo đủ Cơ bản + Kỹ năng + Học vấn trong một màn, **để** ví đủ điều kiện đối chiếu ngay sau bước đầu tiên.
+
+AC:
+- [ ] Thẻ định danh đầu `/wallet`: avatar, họ tên, headline, liên hệ, `Progress` % hoàn thiện, đếm kỹ năng, nút "Mở đối chiếu".
+- [ ] 7 loại giấy tờ hiển thị item đã nhập dạng card con read-only ngay mặt trang; nút sửa dẫn `/wallet/[slug]` (island CRUD giữ nguyên logic).
+- [ ] Onboarding mới (island `OnboardingBoard`): 1 màn Cơ bản + Kỹ năng (chip) + Học vấn, lưu tuần tự qua `POST /api/wallet/items` có sẵn (không thêm endpoint); giữ "Bỏ qua lúc này" → `/api/wallet/skip`.
+
+## US-22 — Batch tailor: tạo bộ CV và lấy link nộp cho nhiều vị trí (FDD 5.1–5.2, ADR-044)
+**Là** người tìm việc, **tôi muốn** chọn nhiều vị trí đủ điều kiện và tạo một lượt các bản CV riêng, kèm link nộp cho từng vị trí, **để** ứng tuyển nhiều nơi mà không làm CV từng cái một.
+
+AC:
+- [ ] Checkbox trên từng dòng match + nút "Chọn tất cả đủ điều kiện" (score ≥ 70); sticky bar đếm số chọn.
+- [ ] Chạy tuần tự `POST /api/tailor` từ client (endpoint cũ — không thêm API), cap `MAX_BATCH_TAILOR = 8` mỗi lượt, progress từng item, lỗi item không chặn các item còn lại.
+- [ ] Dialog tổng hợp: link `/cv/[id]` riêng từng vị trí + link tin gốc `jobs.url` để tự nộp; hệ thống không tự submit hồ sơ lên sàn ngoài.
+
+## US-18 — Console quản trị `/admin` (FDD 7.1, ADR-045)
+**Là** người vận hành hệ thống, **tôi muốn** một trang dashboard quản trị read-only tổng hợp sức khỏe nền tảng (kho việc làm theo nguồn, hoạt động đối chiếu, provider LLM, lịch sử sync, tài khoản mới), **để** theo dõi vận hành mà không phải truy D1 tay.
+
+AC:
+- [ ] (ADR-047) `/admin` chỉ mở duy nhất qua cookie phiên quản trị `cvm_admin` từ `/admin/login` (ADR-046). Phiên user thường — Google/GitHub/email, kể cả email trùng người vận hành — KHÔNG bao giờ được qua; không cookie quản trị → redirect `/admin/login`. Bỏ trống `ADMIN_PASSWORD_HASH` = console tắt hoàn toàn. (Supersede allowlist `ADMIN_EMAILS` của ADR-045.)
+- [ ] Hiển thị: stat cards (users + % onboarded, jobs + nguồn lớn nhất, matches + điểm TB + % đạt `READY_SCORE`, tailored CVs + roadmaps); 2 area chart 14 ngày (job ingest, lượt match); donut nguồn; panel giai đoạn đối chiếu (≥80 / 70–79 / <70); provider LLM bars; 5 sync_runs gần nhất; bảng sức khỏe nguồn (tổng job, job mới 24h, lần sync gần nhất); bảng việc làm & người dùng mới nhất.
+- [ ] Trang hiển thị tên nguồn cào (ngoại lệ ops của ADR-044 — nguồn vẫn ẩn trên UI người dùng).
+- [ ] Trang chỉ đọc: không có nút sync hay hành động ghi nào; mọi số liệu là COUNT/GROUP BY.
+- [ ] Khi deploy: `npx wrangler secret put ADMIN_USERNAME --env staging|production` + `npx wrangler secret put ADMIN_PASSWORD_HASH --env staging|production`; local: `.dev.vars`.
+- [ ] Console đa trang theo cấu trúc dashboard quản trị mẫu: `/admin` (tổng quan), `/admin/users` (tìm email/tên; trạng thái ví, mục ví, lượt match), `/admin/jobs` (tìm; lọc nguồn, còn hạn/hết hạn, remote, đã/chưa match; thẻ thống kê tổng/còn hạn/mới 24h/đã match; badge màu + icon theo nguồn, chip kỹ năng + ngân sách; lượt match, ngày đăng/cào), `/admin/matches` (tìm theo job; điểm + provider + người dùng), `/admin/sync` (lịch sử sync_runs + thời lượng) — đều read-only, tìm kiếm + phân trang 25 dòng, gate 404 như /admin.
+- [ ] Ở chế độ admin, app shell (sidebar, mobile nav, footer, menu tài khoản) chỉ chứa mục quản trị — không lộ menu user-space.
+- [ ] (ADR-050) `/admin/sources`: mỗi nguồn một dòng — tổng việc + tỷ trọng kho, mới 24h/7 ngày, còn hạn, TB kỹ năng/job, lần sync cuối (trạng thái, +mới/cào, thời lượng); đủ 4 nguồn luôn hiển thị kể cả chưa có job; read-only.
+- [ ] (ADR-050) `/admin/jobs/[id]` (vào từ cột "Gợi ý" của `/admin/jobs`): chi tiết việc làm + "Ứng viên phù hợp nhất" theo heuristic overlap kỹ năng với Hồ sơ hiện hành (cap 500 profile, không gọi LLM, % = kỹ năng khớp/yêu cầu, badge "đã có điểm AI" nếu user từng được matches chấm) + danh sách "Kết quả đối chiếu AI đã có" của job.
+- [ ] Đăng nhập quản trị riêng (ADR-046): form `/admin/login` nhập `ADMIN_USERNAME` + mật khẩu (hash PBKDF2 cùng format user); sai → thông báo tiếng Việt; đúng → cookie `cvm_admin` HMAC AUTH_SECRET TTL 8h (HttpOnly/Secure/Lax) → vào console không cần tài khoản user.
+- [ ] Login giới hạn 5 lần sai / 15 phút / IP (auth_rate_limits); logout xóa cookie qua `POST /api/admin/logout`; guest vào `/admin*` được dẫn về `/admin/login`; user thường không quyền vẫn 404.
+- [ ] Chi tiết người dùng `/admin/users/[id]`: định danh (avatar, email, ngày tham gia, badge ví), 4 chỉ số (loại giấy tờ n/7, lượt match, CV tối ưu, phiên còn hiệu lực), đủ 7 nhóm giấy tờ trong ví (kỹ năng dạng chip), 10 lượt đối chiếu gần nhất, CV đã tối ưu — read-only; user không tồn tại → 404.
+
+## US-23 — Nhập CV file vào ví hồ sơ (FDD 1.8, ADR-049)
+**Là** người tìm việc đã có CV sẵn, **tôi muốn** tải file CV (pdf/docx/txt) lên để hệ thống tự tách thành các giấy tờ trong ví, **để** tôi không phải gõ lại từng mục và có thể bắt đầu đối chiếu ngay.
+
+AC:
+- [ ] Nút "Nhập từ file CV" trên `/wallet` mở chọn file; gửi `POST /api/wallet/import` (multipart, session + Origin check ADR-037); hiển thị trạng thái đang tách (10–30 giây).
+- [ ] File ≤ 5MB; text sau parse cắt 200k ký tự (cap ADR-048); sai giới hạn → 413 theo envelope.
+- [ ] Rate limit `llm-extract` 5 lượt/15 phút/user, chung ngân sách với `POST /api/cv` (ADR-054); vượt → 429 `rate_limited`.
+- [ ] `planWalletImport` (pure, có test): basic_info chỉ tạo khi ví trống; kỹ năng chỉ thêm tên chưa có (khớp hoa/thường, khử trùng); kind danh sách chỉ nhập khi đang trống; `skipped[]` nêu lý do từng phần bỏ qua.
+- [ ] Mục ghi qua `saveWalletImportBatch` — cả loạt trong một `db.batch` (transaction) + đúng một lần chiếu projection; mục lệch schema bị bỏ qua, đếm trong `invalid`, không chặn các mục còn lại (ADR-054).
+- [ ] Thành công → toast tóm tắt số mục theo loại + reload ví; không có gì mới → toast giải thích bằng `skipped`.
+- [ ] Lỗi LLM → 502 `llm_failed` với câu tiếng Việt; không lưu file vào R2 (file chỉ là nguồn tách một lần).

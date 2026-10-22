@@ -3,7 +3,6 @@
 // Docs: https://github.com/remoteintech/remote-jobs (endpoint chính thức của remoteok.com).
 
 import type { NormalizedJob } from '../types';
-import { stripHtml, truncateDescription } from '../types';
 import { toIsoDate } from '../normalize';
 
 const API_URL = 'https://remoteok.com/api';
@@ -52,7 +51,9 @@ export function mapRemoteOkJob(p: RemoteOkJob): NormalizedJob {
     company: p.company ? String(p.company).trim() : undefined,
     // url đôi khi thiếu → dựng từ slug/id (vẫn dẫn đúng trang job của RemoteOK)
     url: p.url ?? `https://remoteok.com/remote-jobs/${externalId}`,
-    description: truncateDescription(stripHtml(String(p.description ?? ''))),
+    // Description trả THÔ (RemoteOK hay escape-kép HTML) — normalize lo chuyển
+    // markdown-lite + cắt 8k tập trung (ADR-052), adapter không flatten nữa.
+    description: String(p.description ?? ''),
     skills: (p.tags ?? []).map((t) => String(t).trim()).filter(Boolean),
     budgetMin,
     budgetMax,

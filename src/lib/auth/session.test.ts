@@ -32,6 +32,31 @@ describe('session D1 (ADR-006/008)', () => {
     });
   });
 
+  it('users.name trống → dùng fullName của hồ sơ active (user Google cũ chưa có name)', async () => {
+    const db = createAuthDb();
+    await seedUser(db);
+    await db.prepare('UPDATE users SET name = NULL WHERE id = ?').bind(USER_ID).run();
+    await db
+      .prepare("INSERT INTO profiles (id, user_id, raw_text, structured_json) VALUES ('p-1', ?, 'cv', ?)")
+      .bind(USER_ID, JSON.stringify({ fullName: 'Trần Đình Khoa' }))
+      .run();
+    await db.prepare("UPDATE users SET active_profile_id = 'p-1' WHERE id = ?").bind(USER_ID).run();
+    const sessionId = await createSession(db, USER_ID);
+    expect((await getSessionUser(db, sessionId))?.name).toBe('Trần Đình Khoa');
+  });
+
+  it('users.name (khác whitespace) ưu tiên hơn fullName hồ sơ', async () => {
+    const db = createAuthDb();
+    await seedUser(db);
+    await db
+      .prepare("INSERT INTO profiles (id, user_id, raw_text, structured_json) VALUES ('p-1', ?, 'cv', ?)")
+      .bind(USER_ID, JSON.stringify({ fullName: 'Trần Đình Khoa' }))
+      .run();
+    await db.prepare("UPDATE users SET active_profile_id = 'p-1' WHERE id = ?").bind(USER_ID).run();
+    const sessionId = await createSession(db, USER_ID);
+    expect((await getSessionUser(db, sessionId))?.name).toBe('An');
+  });
+
   it('D1 chỉ lưu SHA-256 hash của session id — raw id không nằm ở DB (ADR-036)', async () => {
     const db = createAuthDb();
     await seedUser(db);

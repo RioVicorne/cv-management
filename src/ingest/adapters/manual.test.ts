@@ -90,7 +90,7 @@ describe('parseManualImport — CSV', () => {
 
     expect(jobs[0].source).toBe('manual');
     expect(jobs[0].title).toBe('Viết bài SEO');
-    expect(jobs[0].description).toBe('Viết 10 bài, chuẩn SEO');
+    expect(jobs[0].description).toBe('<p>Viết 10 bài, chuẩn SEO</p>'); // raw — normalize lo convert (ADR-052)
     expect(jobs[0].company).toBe('ABC Corp');
     expect(jobs[0].skills).toEqual(['writing', 'seo']);
     expect(jobs[0].budgetMin).toBe(100);

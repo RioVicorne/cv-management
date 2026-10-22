@@ -1,33 +1,82 @@
 ---
 import '../styles/global.css';
 import { Toaster } from '@/components/ui/sonner';
-import DesktopNav from '@/components/layout/DesktopNav';
 import MobileNav from '@/components/layout/MobileNav';
+import NavUser from '@/components/layout/NavUser';
+import ThemeToggle from '@/components/layout/ThemeToggle';
+import UserNav from '@/components/layout/UserNav';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
-import { BriefcaseIcon, FileTextIcon, HomeIcon, LayoutDashboardIcon } from 'lucide-react';
+import {
+  BriefcaseIcon,
+  FileTextIcon,
+  GaugeIcon,
+  LayoutDashboardIcon,
+  LogOutIcon,
+  RefreshCcwIcon,
+  RssIcon,
+  ShieldCheckIcon,
+  TargetIcon,
+  UsersIcon,
+  WalletCardsIcon,
+} from 'lucide-react';
 
 interface Props {
   title?: string;
   description?: string;
+  /** Chế độ console quản trị (ADR-045): sidebar/topbar đổi sang ngữ cảnh admin */
+  admin?: boolean;
 }
 
 const {
-  title = 'RESUFORGE — Nền tảng Tôi luyện CV & Đối chiếu Việc làm Freelance',
-  description = 'RESUFORGE — Đối chiếu hồ sơ với việc làm freelance từ Freelancer, vLance, RemoteOK, Remotive; chấm điểm fit 0–100, lập lộ trình bù kỹ năng và tôi luyện CV tối ưu chuẩn A4.',
+  title = 'RESUFORGE — Ví hồ sơ nghề nghiệp của bạn',
+  description = 'RESUFORGE — Ví hồ sơ nghề nghiệp để lưu kỹ năng, kinh nghiệm, học vấn và dự án; đối chiếu với việc làm freelance và tạo CV riêng cho từng cơ hội.',
+  admin = false,
 } = Astro.props;
 
 const user = Astro.locals.user;
 const currentPath = Astro.url.pathname;
+// Vào console bằng cookie quản trị (ADR-046) — không có user session
+const cookieAdmin = admin && !user && Astro.locals.adminAuthed === true;
+// ADR-044: menu chính 3 mục — /jobs rời UI người dùng, việc làm là database ngầm.
 const MOBILE_NAV_ITEMS = [
-  { href: '/', label: 'Home' },
-  { href: '/jobs', label: 'Việc làm' },
-  { href: '/dashboard', label: 'Dashboard' },
-  { href: '/profiles', label: 'CV của tôi' },
+  { href: '/wallet', label: 'Ví hồ sơ' },
+  { href: '/dashboard', label: 'Đối chiếu' },
+  { href: '/profiles', label: 'CV đã lưu' },
 ];
-const isActive = (href: string): boolean => href === '/' ? currentPath === '/' : currentPath.startsWith(href);
-// Link private đánh dấu data-requires-auth để khách chọn cách đăng nhập trước khi tiếp tục.
-const PRIVATE_HREFS = new Set(['/dashboard', '/profiles']);
+// ADR-045: console admin đa trang theo cấu trúc dashboard mẫu — thuần mục quản trị.
+const ADMIN_MOBILE_NAV_ITEMS = [
+  { href: '/admin', label: 'Tổng quan' },
+  { href: '/admin/users', label: 'Người dùng' },
+  { href: '/admin/jobs', label: 'Việc làm' },
+  { href: '/admin/sync', label: 'Đồng bộ' },
+];
+// '/admin' so khớp chính xác để /admin/users không kích hoạt mục "Tổng quan"
+const isActive = (href: string): boolean =>
+  href === '/' || href === '/admin' ? currentPath === href : currentPath.startsWith(href);
+const PRIVATE_HREFS = new Set(['/admin', '/dashboard', '/profiles', '/wallet']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
+
+const USER_NAV_ITEMS = [
+  { href: '/wallet', label: 'Ví hồ sơ', icon: WalletCardsIcon },
+  { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon },
+  { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
+];
+const NAV_SECTIONS = admin
+  ? [
+      { label: 'Quản trị', items: [{ href: '/admin', label: 'Tổng quan', icon: GaugeIcon }] },
+      { label: 'Cộng đồng', items: [{ href: '/admin/users', label: 'Người dùng', icon: UsersIcon }] },
+      {
+        label: 'Dữ liệu',
+        items: [
+          { href: '/admin/sources', label: 'Nguồn việc làm', icon: RssIcon },
+          { href: '/admin/jobs', label: 'Kho việc làm', icon: BriefcaseIcon },
+          { href: '/admin/matches', label: 'Lượt đối chiếu', icon: TargetIcon },
+        ],
+      },
+      { label: 'Vận hành', items: [{ href: '/admin/sync', label: 'Đồng bộ nguồn', icon: RefreshCcwIcon }] },
+    ]
+  : [{ label: 'Không gian của tôi', items: USER_NAV_ITEMS }];
+const MOBILE_ITEMS = admin ? ADMIN_MOBILE_NAV_ITEMS : MOBILE_NAV_ITEMS;
 ---
 
 <!doctype html>
@@ -36,116 +85,159 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content={description} />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
-    <!-- Script khởi tạo theme sớm tránh nhấp nháy sáng/tối -->
     <script is:inline>
       (function() {
         try {
           const stored = localStorage.getItem('theme');
           const isDark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          if (isDark) {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
-          }
+          document.documentElement.classList.toggle('dark', isDark);
         } catch (_) {}
       })();
     </script>
   </head>
-  <body class="flex min-h-svh flex-col bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary pb-[calc(3rem_+_env(safe-area-inset-bottom))] lg:pb-0">
-    <!-- Header -->
-    <header class="sticky top-0 z-50 w-full border-b border-border/70 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
-      <div class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)_auto] grid-rows-[3.5rem] items-center px-4 sm:px-6 lg:flex lg:h-14 lg:justify-between lg:gap-4">
-        <!-- Brand -->
-        <div class="col-start-1 row-start-1 flex min-w-0 items-center">
-          <a href="/" class="group flex items-center gap-2.5 transition-opacity hover:opacity-90">
-            <div class="flex size-8 items-center justify-center rounded-xl bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs ring-1 ring-border/40 transition-transform group-hover:scale-105">
-              RF
+  <body class="min-h-svh bg-background font-sans text-foreground antialiased selection:bg-accent selection:text-accent-foreground">
+    <a href="#main-content" class="sr-only z-[60] rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+      Bỏ qua đến nội dung
+    </a>
+
+    <div class="app-frame min-h-svh lg:pl-[252px]">
+      <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-sidebar-border bg-sidebar px-5 py-6 text-sidebar-foreground lg:flex">
+        <a href={admin ? '/admin' : '/'} class="group flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring">
+          <span class:list={['grid size-10 shrink-0 place-items-center rounded-xl text-[11px] font-black tracking-tight', admin ? 'bg-foreground text-background' : 'bg-sidebar-primary text-sidebar-primary-foreground']}>RF</span>
+          <span class="flex flex-col leading-tight">
+            <span class="text-[15px] font-extrabold tracking-[-.04em]">RESU<span class="font-normal opacity-70">FORGE</span></span>
+            <span class="mt-1 font-mono text-[9px] uppercase tracking-[.2em] text-sidebar-foreground/55">{admin ? 'Console quản trị' : 'Ví hồ sơ nghề nghiệp'}</span>
+          </span>
+          {admin && <span class="ml-auto rounded-md bg-foreground px-1.5 py-1 font-mono text-[8px] font-bold uppercase tracking-wide text-background">Admin</span>}
+        </a>
+
+        {NAV_SECTIONS.map((section, sectionIndex) => (
+          <>
+            <p class:list={['mb-2 px-3 font-mono text-[9px] font-semibold uppercase tracking-[.2em] text-sidebar-foreground/45', sectionIndex === 0 ? 'mt-10' : 'mt-8']}>{section.label}</p>
+            <nav class="flex flex-col gap-1" aria-label={section.label}>
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={isActive(item.href) ? 'page' : undefined} class:list={['flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors', isActive(item.href) ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
+                  <Icon className="size-[18px]" aria-hidden="true" /><span>{item.label}</span>
+                </a>
+                );
+              })}
+            </nav>
+          </>
+        ))}
+
+        <div class="mt-auto">
+          {!admin && (
+            <div class="rounded-lg border border-sidebar-border bg-sidebar-accent/60 p-4">
+              <p class="flex items-center gap-2 text-xs font-semibold"><span class="size-2 rounded-full bg-sidebar-primary"></span> Riêng tư theo mặc định</p>
+              <p class="mt-2 text-[11px] leading-5 text-sidebar-foreground/65">Hồ sơ nghề nghiệp chỉ dùng để đối chiếu cơ hội trong tài khoản của bạn.</p>
             </div>
-            <div class="flex items-center gap-2">
-              <span class="text-base sm:text-lg font-black tracking-tight text-foreground">RESU<span class="font-light text-muted-foreground">FORGE</span></span>
-              <span class="rounded bg-muted/80 px-1.5 py-0.5 text-[9px] font-mono font-bold text-muted-foreground uppercase border border-border/60">CORE</span>
-            </div>
+          )}
+          {user ? (
+            <NavUser client:load variant={admin ? 'admin' : 'user'} user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
+          ) : cookieAdmin ? (
+            <form method="post" action="/api/admin/logout" data-confirm-logout class="mt-4 flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-sidebar-accent/70">
+              <span class="grid size-9 shrink-0 place-items-center rounded-full bg-foreground text-background">
+                <ShieldCheckIcon className="size-4" aria-hidden="true" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-xs font-semibold text-sidebar-foreground">Quản trị viên</span>
+                <span class="mt-0.5 block truncate text-[10px] text-sidebar-foreground/55">Phiên đăng nhập riêng</span>
+              </span>
+              <button type="submit" aria-label="Đăng xuất quản trị" title="Đăng xuất quản trị" class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-destructive transition-colors hover:bg-destructive/10">
+                <LogOutIcon className="size-4" />
+              </button>
+            </form>
+          ) : (
+            <a href="/login" class="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-sidebar-primary px-4 text-sm font-semibold text-sidebar-primary-foreground transition-transform hover:-translate-y-0.5">Tạo tài khoản</a>
+          )}
+        </div>
+      </aside>
+
+      <div class="flex min-h-svh flex-col">
+        <header class="app-mobile-header sticky top-0 z-40 flex h-16 items-center justify-between border-b border-border/80 bg-background/90 px-4 backdrop-blur-md lg:hidden">
+          <a href={admin ? '/admin' : '/'} class="flex items-center gap-2.5">
+            <span class:list={['grid size-9 place-items-center rounded-xl text-[10px] font-black tracking-tight', admin ? 'bg-foreground text-background' : 'bg-primary text-primary-foreground']}>RF</span>
+            <span class="flex flex-col leading-tight"><span class="text-sm font-extrabold tracking-[-.04em]">RESU<span class="font-normal text-muted-foreground">FORGE</span></span><span class="font-mono text-[8px] uppercase tracking-[.17em] text-muted-foreground">{admin ? 'Console quản trị' : 'Ví hồ sơ nghề nghiệp'}</span></span>
           </a>
+          <MobileNav client:load variant={admin ? 'admin' : 'user'} user={user ? { name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} />
+        </header>
+
+        <div class="app-topbar sticky top-0 z-30 hidden h-[68px] items-center justify-between border-b border-border/70 bg-background/85 px-8 backdrop-blur-lg lg:flex xl:px-10">
+          <div class="flex items-center gap-3 text-xs text-muted-foreground">
+            <span class="font-mono text-[10px] font-semibold uppercase tracking-[.17em] text-primary">{admin ? 'Quản trị hệ thống' : 'Không gian nghề nghiệp'}</span>
+            <span aria-hidden="true" class="text-border">/</span>
+            <span>RESUFORGE</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <ThemeToggle client:load />
+            {user ? <UserNav client:load user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} /> : cookieAdmin ? (
+              <span class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <ShieldCheckIcon className="size-3.5" />
+                Quản trị viên
+              </span>
+            ) : (
+              <a href="/login" class="inline-flex h-10 items-center rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90">Đăng nhập</a>
+            )}
+          </div>
         </div>
 
-        <DesktopNav
-          client:load
-          user={user ? { name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null}
-          currentPath={currentPath}
-        />
+        <main id="main-content" class="mx-auto w-full max-w-[1480px] flex-1 px-4 pb-[calc(6rem_+_env(safe-area-inset-bottom))] pt-6 sm:px-6 sm:pt-8 lg:px-9 lg:pb-10 lg:pt-9 xl:px-12">
+          <slot />
+        </main>
 
-        <div class="col-start-2 row-start-1 lg:hidden">
-          <MobileNav
-            client:load
-            user={user ? { name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null}
-          />
-        </div>
+        <footer class="app-footer mt-auto border-t border-border/80 bg-card/55 px-4 py-6 sm:px-6 lg:px-9 xl:px-12">
+          <div class="mx-auto flex max-w-[1480px] flex-col gap-3 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
+            <p class="text-xs text-muted-foreground"><span class="font-extrabold tracking-tight text-foreground">RESUFORGE</span><span class="mx-2 text-border">·</span>Hồ sơ nghề nghiệp, sẵn sàng cho cơ hội tiếp theo.</p>
+            <div class="flex items-center justify-center gap-4 text-xs text-muted-foreground sm:justify-end">
+              {admin ? (
+                <>
+                  <a href="/admin" class="hover:text-foreground">Tổng quan</a>
+                  <a href="/admin/users" class="hover:text-foreground">Người dùng</a>
+                  <a href="/admin/jobs" class="hover:text-foreground">Việc làm</a>
+                  <a href="/admin/sync" class="hover:text-foreground">Đồng bộ</a>
+                </>
+              ) : (
+                <>
+                  <a href="/" class="hover:text-foreground">Trang chủ</a>
+                  <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground">Ví hồ sơ</a>
+                  <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground">Đối chiếu</a>
+                  <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} class="hover:text-foreground">CV đã lưu</a>
+                </>
+              )}
+            </div>
+          </div>
+        </footer>
       </div>
-    </header>
+    </div>
 
-    <nav class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 items-center gap-0.5 border-t border-border/70 bg-background/90 px-2 pt-1 pb-[calc(env(safe-area-inset-bottom)_+_0.25rem)] backdrop-blur-md lg:hidden" aria-label="Điều hướng chính">
-      {MOBILE_NAV_ITEMS.map((item) => {
+    <nav class:list={['app-mobile-nav fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)_+_0.65rem)] z-50 grid gap-1 rounded-2xl border border-border/80 bg-card/95 p-1.5 shadow-lg shadow-foreground/10 backdrop-blur-lg lg:hidden', admin ? 'grid-cols-4' : 'grid-cols-3']} aria-label="Điều hướng chính">
+      {MOBILE_ITEMS.map((item) => {
         const active = isActive(item.href);
         return (
-          <a
-            href={item.href}
-            data-requires-auth={requiresAuth(item.href) ? '' : null}
-            aria-current={active ? 'page' : undefined}
-            class:list={[
-              'flex min-h-10 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-[11px] transition-colors',
-              active
-                ? 'bg-foreground font-semibold text-background shadow-xs'
-                : 'font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-            ]}
-          >
-            {item.href === '/' && <HomeIcon className="size-3.5 shrink-0" aria-hidden="true" />}
-            {item.href === '/jobs' && <BriefcaseIcon className="size-3.5 shrink-0" aria-hidden="true" />}
-            {item.href === '/dashboard' && <LayoutDashboardIcon className="size-3.5 shrink-0" aria-hidden="true" />}
-            {item.href === '/profiles' && <FileTextIcon className="size-3.5 shrink-0" aria-hidden="true" />}
-            {item.label}
+          <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} class:list={[
+            'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] transition-colors',
+            active ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+          ]}>
+            {item.href === '/dashboard' && <LayoutDashboardIcon className="size-4" aria-hidden="true" />}
+            {item.href === '/wallet' && <WalletCardsIcon className="size-4" aria-hidden="true" />}
+            {item.href === '/profiles' && <FileTextIcon className="size-4" aria-hidden="true" />}
+            {item.href === '/admin' && <GaugeIcon className="size-4" aria-hidden="true" />}
+            {item.href === '/admin/users' && <UsersIcon className="size-4" aria-hidden="true" />}
+            {item.href === '/admin/jobs' && <BriefcaseIcon className="size-4" aria-hidden="true" />}
+            {item.href === '/admin/sync' && <RefreshCcwIcon className="size-4" aria-hidden="true" />}
+            <span class="truncate">{item.label}</span>
           </a>
         );
       })}
     </nav>
 
-    <!-- Main Content -->
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 md:py-8">
-      <slot />
-    </main>
-
-    <!-- Footer -->
-    <footer class="mt-auto border-t border-border bg-card/50 py-6">
-      <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
-        <div class="flex flex-col gap-1">
-          <div class="flex items-center justify-center gap-2 sm:justify-start">
-            <span class="flex size-4.5 items-center justify-center rounded bg-foreground text-background text-[10px] font-mono font-black">
-              RF
-            </span>
-            <span class="text-xs font-black tracking-wider text-foreground">RESUFORGE</span>
-            <span class="text-xs text-muted-foreground">— Nền tảng tôi luyện & may đo CV theo việc làm freelance</span>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-3 font-mono text-xs text-muted-foreground">
-          <div class="flex items-center gap-1.5">
-            <span class="inline-block size-1.5 rounded-full bg-foreground"></span>
-            <span>Hệ thống trực tuyến</span>
-          </div>
-          <span>·</span>
-          <a href="/jobs" class="hover:text-foreground hover:underline">Việc làm</a>
-          <span>·</span>
-          <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground hover:underline">Dashboard</a>
-          <span>·</span>
-          <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} class="hover:text-foreground hover:underline">CV của tôi</a>
-        </div>
-      </div>
-    </footer>
-
-    <!-- Sonner Toaster -->
     <Toaster client:load position="top-right" richColors closeButton />
-    <!-- Popup hỏi đăng nhập khi khách bấm link private (data-requires-auth) -->
     {!user && <AuthPromptDialog client:load />}
     <script>
       document.addEventListener('submit', (event) => {

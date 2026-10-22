@@ -8,7 +8,6 @@
 //   syncAll bắt lỗi từng nguồn nên các nguồn khác vẫn chạy bình thường (ADR-001).
 
 import type { NormalizedJob } from '../types';
-import { stripHtml, truncateDescription } from '../types';
 import { fnv1aHex, toIsoDate } from '../normalize';
 
 const LIST_URL = 'https://www.vlance.vn/viec-lam-freelance';
@@ -109,7 +108,7 @@ export function mapVlancePosting(p: VlanceJobPosting): NormalizedJob {
     title,
     company,
     url,
-    description: truncateDescription(stripHtml(String(p.description ?? ''))),
+    description: String(p.description ?? ''), // raw — normalize chuyển markdown-lite (ADR-052)
     skills: [], // JSON-LD của vLance không có danh sách kỹ năng — để matching tự suy từ description
     budgetMin: budgetMin ?? single,
     budgetMax: budgetMax ?? (single !== undefined ? single : undefined),

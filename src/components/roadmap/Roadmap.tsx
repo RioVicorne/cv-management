@@ -123,7 +123,7 @@ export default function Roadmap({ matchId }: { matchId: string }) {
             <RouteIcon className="size-3.5" />
           </span>
           <div>
-            <h3 className="text-sm font-bold text-foreground">
+            <h3 className="text-sm font-semibold text-foreground">
               Lộ trình học bù kỹ năng
             </h3>
             <p className="font-mono text-[11px] text-muted-foreground">

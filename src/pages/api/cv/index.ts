@@ -2,10 +2,19 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
+import { allowUserAction } from '@/lib/auth/rate-limit';
 import { normalizeText, parseCvFile } from '@/lib/parsers';
 import { parseCVProfile, type CVProfile } from '@/lib/schemas/profile';
 import { extractProfile } from '@/lib/llm/extract-profile';
 import { cvFileKey, putCvFile } from '@/lib/r2';
+
+// ADR-048: cap kích thước đầu vào — chống đốt R2/quota LLM bằng file/text khổng lồ
+// (hard constraint #3). Text sau parse cũng cắt theo cùng trần trước khi đưa vào LLM.
+const MAX_CV_FILE_BYTES = 5 * 1024 * 1024; // 5MB — đủ cho CV pdf/docx thật
+const MAX_CV_TEXT_CHARS = 200_000; // ~200KB text — dư ngữ cảnh cho một CV
+// ADR-054: mỗi lần gọi = 1 call LLM bulk → rate limit chung 'llm-extract' với
+// /api/wallet/import, 5 lượt / 15 phút / user.
+const EXTRACT_ATTEMPT_LIMIT = 5;
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
   const user = requireUser(locals);
@@ -13,6 +22,10 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
 
   const env = getEnv(locals);
+
+  if (!(await allowUserAction(env.DB, 'llm-extract', user.id, EXTRACT_ATTEMPT_LIMIT))) {
+    return apiError(429, 'rate_limited', 'Bạn đã tải lên quá nhiều CV trong thời gian ngắn — vui lòng thử lại sau ít phút.');
+  }
 
   let formData: FormData;
   try {
@@ -30,12 +43,18 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   try {
     if (file instanceof File && file.size > 0) {
+      if (file.size > MAX_CV_FILE_BYTES) {
+        return apiError(413, 'cv_file_too_large', 'File CV quá lớn — tối đa 5MB.');
+      }
       fileName = file.name;
-      rawText = normalizeText(await parseCvFile(file));
+      rawText = normalizeText(await parseCvFile(file)).slice(0, MAX_CV_TEXT_CHARS);
       // lưu file gốc vào R2
       fileKey = cvFileKey(user.id, file.name);
       await putCvFile(env.STORAGE, fileKey, file);
     } else if (typeof pastedText === 'string' && pastedText.trim().length > 0) {
+      if (pastedText.length > MAX_CV_TEXT_CHARS) {
+        return apiError(413, 'cv_text_too_long', 'Nội dung dán quá dài — tối đa 200.000 ký tự.');
+      }
       rawText = normalizeText(pastedText);
     } else {
       return apiError(400, 'missing_input', 'Thiếu file hoặc nội dung văn bản CV.');

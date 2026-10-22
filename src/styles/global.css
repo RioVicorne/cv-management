@@ -1,21 +1,16 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-}
-
-html {
-  @apply antialiased;
-}
-
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -47,82 +42,84 @@ html {
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* Thang bo góc suy từ --radius (ADR-038/043) */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.5);
+  --radius-3xl: calc(var(--radius) * 1.75);
+  --radius-4xl: calc(var(--radius) * 2);
 }
 
+/* Zinc trung tính (ADR-043): canvas xám kwạt, card trắng, viền hairline, primary đen nhám */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.12 0 0);
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.141 0.005 285);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.12 0 0);
+  --card-foreground: oklch(0.141 0.005 285);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.12 0 0);
-  --primary: oklch(0.12 0 0);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0 0);
-  --secondary-foreground: oklch(0.12 0 0);
-  --muted: oklch(0.96 0 0);
-  --muted-foreground: oklch(0.46 0 0);
-  --accent: oklch(0.94 0 0);
-  --accent-foreground: oklch(0.12 0 0);
-  --destructive: oklch(0.55 0.22 25);
-  --border: oklch(0.88 0 0);
-  --input: oklch(0.88 0 0);
-  --ring: oklch(0.12 0 0);
-  --chart-1: oklch(0.15 0 0);
-  --chart-2: oklch(0.35 0 0);
-  --chart-3: oklch(0.55 0 0);
-  --chart-4: oklch(0.70 0 0);
-  --chart-5: oklch(0.85 0 0);
+  --popover-foreground: oklch(0.141 0.005 285);
+  --primary: oklch(0.21 0.006 285);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.967 0.001 286);
+  --secondary-foreground: oklch(0.21 0.006 285);
+  --muted: oklch(0.967 0.001 286);
+  --muted-foreground: oklch(0.552 0.016 285);
+  --accent: oklch(0.967 0.001 286);
+  --accent-foreground: oklch(0.21 0.006 285);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.92 0.004 286);
+  --input: oklch(0.92 0.004 286);
+  --ring: oklch(0.705 0.015 286);
+  --chart-1: oklch(0.21 0.006 285);
+  --chart-2: oklch(0.705 0.015 286);
+  --chart-3: oklch(0.92 0.004 286);
+  --chart-4: oklch(0.442 0.017 285);
+  --chart-5: oklch(0.871 0.006 286);
   --radius: 0.5rem;
-  --sidebar: oklch(0.98 0 0);
-  --sidebar-foreground: oklch(0.12 0 0);
-  --sidebar-primary: oklch(0.12 0 0);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.95 0 0);
-  --sidebar-accent-foreground: oklch(0.12 0 0);
-  --sidebar-border: oklch(0.88 0 0);
-  --sidebar-ring: oklch(0.12 0 0);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.141 0.005 285);
+  --sidebar-primary: oklch(0.92 0.004 286);
+  --sidebar-primary-foreground: oklch(0.21 0.006 285);
+  --sidebar-accent: oklch(0.967 0.001 286);
+  --sidebar-accent-foreground: oklch(0.21 0.006 285);
+  --sidebar-border: oklch(0.92 0.004 286);
+  --sidebar-ring: oklch(0.705 0.015 286);
 }
 
 .dark {
-  --background: oklch(0.08 0 0);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.11 0 0);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.11 0 0);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.98 0 0);
-  --primary-foreground: oklch(0.08 0 0);
-  --secondary: oklch(0.16 0 0);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.16 0 0);
-  --muted-foreground: oklch(0.65 0 0);
-  --accent: oklch(0.18 0 0);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.65 0.2 25);
-  --border: oklch(0.24 0 0);
-  --input: oklch(0.24 0 0);
-  --ring: oklch(0.85 0 0);
-  --chart-1: oklch(0.95 0 0);
-  --chart-2: oklch(0.75 0 0);
-  --chart-3: oklch(0.55 0 0);
-  --chart-4: oklch(0.35 0 0);
-  --chart-5: oklch(0.20 0 0);
-  --sidebar: oklch(0.11 0 0);
-  --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: oklch(0.98 0 0);
-  --sidebar-primary-foreground: oklch(0.08 0 0);
-  --sidebar-accent: oklch(0.16 0 0);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.24 0 0);
-  --sidebar-ring: oklch(0.85 0 0);
+  --background: oklch(0.141 0.005 285);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.21 0.006 285);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.21 0.006 285);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.21 0.006 285);
+  --secondary: oklch(0.274 0.006 286);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286);
+  --muted-foreground: oklch(0.705 0.015 286);
+  --accent: oklch(0.274 0.006 286);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(0.274 0.006 286);
+  --input: oklch(0.274 0.006 286);
+  --ring: oklch(0.552 0.016 285);
+  --chart-1: oklch(0.985 0 0);
+  --chart-2: oklch(0.705 0.015 286);
+  --chart-3: oklch(0.442 0.017 285);
+  --chart-4: oklch(0.871 0.006 286);
+  --chart-5: oklch(0.552 0.016 285);
+  --sidebar: oklch(0.21 0.006 285);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.274 0.006 286);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.274 0.006 286);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.274 0.006 286);
+  --sidebar-ring: oklch(0.552 0.016 285);
 }
 
 @layer base {
@@ -135,38 +132,74 @@ html {
   html {
     @apply font-sans;
   }
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  /* Heading sans: vững, rõ, tracking siết nhẹ */
+  h1, h2, h3, h4 {
+    @apply font-semibold tracking-[-0.025em];
+  }
 }
 
-/* ===== Class dùng chung cho phần server-rendered (Astro .astro, không hydration) =====
-   Ngôn ngữ thiết kế tối giản đen trắng, độ tương phản cao, typography rõ ràng. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Thành phần dùng chung cho server-rendered Astro và React islands. */
 @layer components {
-  /* Native <select> trong form GET server-side */
   .select-native {
-    @apply h-9 w-full rounded-md border border-input bg-background text-foreground px-3 py-1.5 text-xs font-medium shadow-none outline-none transition-colors focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto;
+    @apply h-10 w-full rounded-lg border border-input bg-card text-foreground px-3 py-2 text-sm font-medium shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto;
   }
 
-  /* Ô điểm fit score 0–100 trên card match */
   .score-high {
-    @apply bg-foreground text-background border border-foreground font-bold;
+    @apply border border-primary bg-primary font-mono font-bold tabular-nums text-primary-foreground;
   }
   .score-mid {
-    @apply bg-muted text-foreground border border-border font-semibold;
+    @apply border border-border bg-secondary font-mono font-semibold tabular-nums text-secondary-foreground;
   }
   .score-low {
-    @apply bg-transparent text-muted-foreground border border-dashed border-border font-normal;
+    @apply border border-dashed border-border bg-card font-mono font-normal tabular-nums text-muted-foreground;
   }
-
-  /* Badge kỹ năng khớp / thiếu / nguồn job (hỗ trợ cả light & dark mode) */
   .badge-success {
-    @apply border-border bg-foreground/[0.04] text-foreground dark:bg-foreground/[0.08];
+    @apply border border-emerald-700/15 bg-emerald-100/70 font-mono text-emerald-900 dark:border-emerald-300/20 dark:bg-emerald-400/10 dark:text-emerald-200;
   }
   .badge-danger {
-    @apply border-border bg-foreground text-background font-semibold;
+    @apply border border-orange-700/20 bg-orange-100/70 font-mono font-semibold text-orange-950 dark:border-orange-300/20 dark:bg-orange-400/10 dark:text-orange-200;
   }
   .badge-warning {
-    @apply border-dashed border-border bg-muted/40 text-muted-foreground;
+    @apply border border-dashed border-orange-700/30 bg-orange-100/60 font-mono text-orange-950 dark:border-orange-300/30 dark:bg-orange-400/10 dark:text-orange-200;
   }
   .badge-info {
-    @apply border-border bg-muted/60 text-foreground;
+    @apply border border-border bg-secondary/70 font-mono text-foreground;
   }
+  .folio-kicker {
+    @apply font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground;
+  }
+  .folio-panel {
+    @apply rounded-2xl border border-border bg-card shadow-sm;
+  }
+  .folio-paper {
+    @apply rounded-xl border border-border bg-card shadow-xs transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-sm;
+  }
+  .folio-progress {
+    @apply h-2 overflow-hidden rounded-full bg-secondary;
+  }
+  .folio-progress > span {
+    @apply block h-full rounded-full bg-primary transition-[width] duration-300;
+  }
+}
+
+@media print {
+  body { background: #fff !important; }
+  .app-frame { padding-left: 0 !important; }
+  .app-sidebar, .app-topbar, .app-mobile-header, .app-mobile-nav, .app-footer, .no-print { display: none !important; }
+  main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
 }

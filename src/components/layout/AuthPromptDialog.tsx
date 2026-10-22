@@ -13,11 +13,12 @@ import {
 // Khách bấm link private → hỏi chọn cách đăng nhập trước khi tiếp tục.
 // href gốc vẫn giữ trên <a> nên mở tab mới / JS tắt vẫn qua middleware.
 const PAGE_LABELS: ReadonlyArray<readonly [string, string]> = [
-  ['/dashboard', 'Dashboard'],
-  ['/profiles', 'CV của tôi'],
+  ['/dashboard', 'trung tâm đối chiếu'],
+  ['/wallet', 'ví hồ sơ'],
+  ['/profiles', 'CV đã lưu'],
   ['/cv/', 'bản in CV'],
-  ['/profile', 'thông tin cá nhân'],
-  ['/onboarding', 'hồ sơ'],
+  ['/profile', 'ví hồ sơ'],
+  ['/jobs', 'chi tiết đối chiếu'],
 ];
 
 function labelFor(href: string): string {
@@ -48,11 +49,11 @@ export default function AuthPromptDialog() {
     <Dialog open={open} onOpenChange={(next) => !next && setHref(null)}>
       <DialogContent
         showCloseButton={false}
-        className="gap-0 overflow-hidden rounded-2xl border-border/60 p-0 shadow-2xl shadow-black/10 sm:max-w-[25rem]"
+        className="gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[25rem]"
       >
         <div className="flex flex-col px-6 pb-5 pt-6 sm:px-7 sm:pb-6 sm:pt-7">
           <div className="mb-6 flex items-start justify-between gap-4">
-            <div className="flex size-12 items-center justify-center rounded-2xl bg-foreground text-background shadow-sm">
+            <div className="flex size-12 items-center justify-center rounded-lg bg-foreground text-background">
               <LockKeyholeIcon className="size-5" strokeWidth={1.8} aria-hidden="true" />
             </div>
             <span className="rounded-full border border-border/70 bg-muted/35 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -79,7 +80,7 @@ export default function AuthPromptDialog() {
             <Button
               href={`/login?redirect=${encodeURIComponent(href ?? '/')}`}
               size="lg"
-              className="h-11 w-full gap-2 rounded-xl text-sm font-semibold shadow-sm transition-transform active:scale-[0.99]"
+              className="h-11 w-full gap-2 rounded-lg text-sm font-semibold transition-transform active:scale-[0.99]"
             >
               <LockKeyholeIcon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
               Đăng nhập
@@ -88,7 +89,7 @@ export default function AuthPromptDialog() {
             <Button
               type="button"
               variant="ghost"
-              className="h-9 w-full rounded-xl text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+              className="h-9 w-full rounded-lg text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
               onClick={() => setHref(null)}
             >
               Để sau

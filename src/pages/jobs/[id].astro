@@ -1,7 +1,8 @@
 ---
-// Trang chi tiết việc làm (PUBLIC — không cần đăng nhập, US-09/FDD 4.3).
-// Đã đăng nhập + có match cho job này với profile active → hiển thị khối
-// "Độ phù hợp" + nút "Tạo lộ trình học" + checklist roadmap (tick lưu localStorage).
+// Trang "Chi tiết đối chiếu & lộ trình học" của một vị trí — PRIVATE từ ADR-044
+// (middleware chặn /jobs + ép onboarding). Đã đăng nhập + có match với profile
+// active → khối "Độ phù hợp" + nút tạo CV + roadmap checklist (tick lưu localStorage).
+// Không hiển thị nguồn cào — kho việc làm là database ngầm.
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { Button } from '@/components/ui/button';
@@ -11,18 +12,20 @@ import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { parseStringArray } from '@/lib/json';
-import { sourceLabel } from '@/lib/labels';
+import { renderMarkdownLite } from '@/lib/markdown-lite';
+import { isSafeHttpUrl } from '@/lib/url';
 import Roadmap from '@/components/roadmap/Roadmap';
 import {
   ChevronRightIcon,
   MapPinIcon,
+  PlusIcon,
   BanknoteIcon,
   CalendarDaysIcon,
   ExternalLinkIcon,
   WifiIcon,
   TargetIcon,
-  LogInIcon,
   SparklesIcon,
+  ShieldAlertIcon,
   CheckCircle2Icon,
   AlertCircleIcon,
   Building2Icon,
@@ -31,7 +34,8 @@ import {
 
 const { id } = Astro.params;
 const env = getEnv(Astro.locals);
-const user = Astro.locals.user;
+// Middleware (ADR-044) đảm bảo đã đăng nhập + đã onboarded khi tới trang này.
+const user = Astro.locals.user!;
 
 interface JobRow {
   id: string;
@@ -103,9 +107,9 @@ if (!job) {
      <body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;color:#0a0a0a;background:#fafafa">
        <div style="text-align:center;padding:2rem">
          <p style="font-size:4rem;font-weight:900;margin:0;color:#0a0a0a;letter-spacing:-0.05em">404</p>
-         <h1 style="font-size:1.25rem;font-weight:700;margin-top:0.5rem">Không tìm thấy việc làm này</h1>
-         <p style="color:#737373;font-size:0.875rem">Tin tuyển dụng có thể đã bị xóa hoặc đường dẫn không đúng.</p>
-         <p style="margin-top:1.5rem"><a href="/jobs" style="color:#0a0a0a;font-weight:600;text-decoration:underline">← Về danh sách việc làm</a></p>
+         <h1 style="font-size:1.25rem;font-weight:700;margin-top:0.5rem">Không tìm thấy vị trí này</h1>
+         <p style="color:#737373;font-size:0.875rem">Vị trí có thể đã hết hạn hoặc đường dẫn không đúng.</p>
+         <p style="margin-top:1.5rem"><a href="/dashboard" style="color:#0a0a0a;font-weight:600;text-decoration:underline">← Về đối chiếu</a></p>
        </div>
      </body></html>`,
     { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
@@ -115,11 +119,10 @@ if (!job) {
 const skills = parseStringArray(job.skills_json);
 const budget = formatBudget(job.budget_min, job.budget_max, job.currency);
 const postedDate = job.posted_at ? formatDate(job.posted_at) : formatDate(job.fetched_at);
-const jobSourceLabel = sourceLabel(job.source);
 
-// Match của user với job này qua profile ACTIVE (nếu đã đăng nhập) — US-07/US-08
+// Match của user với job này qua profile ACTIVE — US-07/US-08
 let match: { id: string; score: number; matched: string[]; missing: string[]; reasons: string } | null = null;
-if (user) {
+{
   const row = await env.DB
     .prepare(
       `SELECT m.id, m.score, m.matched_skills_json, m.missing_skills_json, m.reasons
@@ -159,9 +162,9 @@ function scoreLabel(score: number): string {
   <div class="flex flex-col gap-5">
     <!-- Breadcrumb -->
     <nav class="flex items-center gap-1.5 text-xs text-muted-foreground" aria-label="Breadcrumb">
-      <a href="/jobs" class="flex items-center gap-1 hover:text-foreground hover:underline">
+      <a href="/dashboard" class="flex items-center gap-1 hover:text-foreground hover:underline">
         <ArrowLeftIcon className="size-3" />
-        <span>Việc làm freelance</span>
+        <span>Đối chiếu</span>
       </a>
       <ChevronRightIcon className="size-3 shrink-0" />
       <span class="truncate max-w-md font-medium text-foreground">{job.title}</span>
@@ -171,11 +174,10 @@ function scoreLabel(score: number): string {
     <div class="grid gap-6 lg:grid-cols-12 lg:items-start">
       <!-- Header Job Info Card — mobile: trên cùng; desktop: cột trái, hàng 1. -->
       <div class="lg:col-span-7 lg:col-start-1 lg:row-start-1">
-        <Card className="shadow-none">
+        <Card className="folio-panel overflow-hidden">
           <CardHeader className="space-y-3 pb-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
-                <Badge variant="outline" className="font-mono text-[11px]">{jobSourceLabel}</Badge>
                 {job.remote === 1 && (
                   <Badge variant="outline" className="font-mono text-[11px]">
                     <WifiIcon className="size-3" />
@@ -184,14 +186,16 @@ function scoreLabel(score: number): string {
                 )}
               </div>
 
-              <Button variant="outline" size="xs" href={job.url} target="_blank" rel="noopener noreferrer" className="gap-1 text-xs">
-                <span>Xem tin gốc trên {jobSourceLabel}</span>
-                <ExternalLinkIcon className="size-3" />
-              </Button>
+              {isSafeHttpUrl(job.url) && (
+                <Button variant="outline" size="xs" href={job.url} target="_blank" rel="noopener noreferrer" className="gap-1 text-xs">
+                  <span>Xem tin gốc</span>
+                  <ExternalLinkIcon className="size-3" />
+                </Button>
+              )}
             </div>
 
             <div>
-              <CardTitle className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              <CardTitle className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                 {job.title}
               </CardTitle>
               {job.company && (
@@ -244,27 +248,7 @@ function scoreLabel(score: number): string {
            trước JD; desktop: cột phải, sticky spanning 2 hàng -->
       <div class="flex flex-col gap-6 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-18">
         {
-          !user ? (
-            <Card className="border-border shadow-none">
-              <CardHeader className="space-y-2">
-                <div class="flex items-center gap-2">
-                  <span class="flex size-7 items-center justify-center rounded-md bg-foreground text-background font-mono text-xs font-bold">
-                    AI
-                  </span>
-                  <CardTitle className="text-base font-bold">Kiểm tra mức độ phù hợp</CardTitle>
-                </div>
-                <CardDescription className="text-xs">
-                  Đăng nhập để hệ thống tự động đối chiếu hồ sơ CV với vị trí này, chấm điểm fit 0–100 và tạo lộ trình học.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button href={`/login?redirect=${encodeURIComponent(`/jobs/${job.id}`)}`} className="w-full gap-2">
-                  <LogInIcon className="size-4" />
-                  <span>Đăng nhập</span>
-                </Button>
-              </CardContent>
-            </Card>
-          ) : match ? (
+          match ? (
             <div class="flex flex-col gap-5">
               <!-- Fit Score Card -->
               <Card className="border-border shadow-none">
@@ -272,14 +256,14 @@ function scoreLabel(score: number): string {
                   <div class="flex items-start justify-between gap-3">
                     <div>
                       <span class="font-mono text-xs text-muted-foreground uppercase">Phân tích CV</span>
-                      <CardTitle className="text-base font-bold text-foreground">
+                      <CardTitle className="text-base font-semibold text-foreground">
                         Độ phù hợp của bạn
                       </CardTitle>
                     </div>
 
                     <div class="flex flex-col items-end">
                       <div class="flex items-baseline gap-1 font-mono">
-                        <span class="text-3xl font-extrabold tracking-tight text-foreground">{match.score}</span>
+                        <span class="text-3xl font-semibold tabular-nums tracking-tight text-foreground">{match.score}</span>
                         <span class="text-xs text-muted-foreground">/100</span>
                       </div>
                       <span class="font-mono text-[11px] text-muted-foreground">
@@ -314,9 +298,17 @@ function scoreLabel(score: number): string {
                       <span class="font-mono text-[11px] text-muted-foreground">Cần học ({match.missing.length}):</span>
                       {match.missing.length > 0 ? (
                         match.missing.map((skill) => (
-                          <Badge variant="outline" className="border-dashed font-mono text-[11px] text-muted-foreground">
+                          <Badge variant="outline" className="border-dashed gap-1 font-mono text-[11px] text-muted-foreground">
                             <AlertCircleIcon className="size-3" />
                             {skill}
+                            <button
+                              type="button"
+                              class="add-skill-btn -mr-1 ml-0.5 inline-flex items-center gap-0.5 rounded-sm px-1 py-0.5 text-[9px] font-semibold text-foreground/70 transition-colors hover:bg-accent hover:text-accent-foreground"
+                              data-skill={skill}
+                              title={`Thêm "${skill}" vào Ví hồ sơ`}
+                            >
+                              <PlusIcon className="size-2.5" aria-hidden="true" />Ví
+                            </button>
                           </Badge>
                         ))
                       ) : (
@@ -336,7 +328,7 @@ function scoreLabel(score: number): string {
 
                   <!-- Tailor CV CTA Button -->
                   <Button type="button" id="tailor-generate" data-job-id={job.id} className="w-full gap-2 font-semibold">
-                    <span>Tạo CV tối ưu cho vị trí này</span>
+                    <span>Tạo CV riêng cho Ví hồ sơ</span>
                   </Button>
                 </CardContent>
               </Card>
@@ -351,11 +343,11 @@ function scoreLabel(score: number): string {
           ) : (
             <Card className="border-dashed bg-muted/10 shadow-none">
               <CardContent className="py-6 text-center text-xs text-muted-foreground">
-                Chưa có kết quả đối chiếu cho CV đang hoạt động của bạn. Mở{' '}
+                Chưa có kết quả đối chiếu cho Ví hồ sơ hiện hành. Mở{' '}
                 <a href="/dashboard" class="font-medium text-foreground underline hover:no-underline">
-                  Dashboard
+                  Đối chiếu
                 </a>{' '}
-                để chạy matching với AI.
+                để bắt đầu đối chiếu.
               </CardContent>
             </Card>
           )
@@ -366,13 +358,21 @@ function scoreLabel(score: number): string {
       <div class="lg:col-span-7 lg:col-start-1 lg:row-start-2">
         <Card className="shadow-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-bold text-foreground">
+            <CardTitle className="text-base font-semibold text-foreground">
               Mô tả chi tiết công việc
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div class="prose prose-neutral dark:prose-invert max-w-none text-xs sm:text-sm leading-relaxed whitespace-pre-line text-foreground/90">
-              {job.description}
+            <!-- ADR-048: JD cào từ nguồn ngoài — nội dung do bên đăng tin kiểm soát,
+                 không phải văn bản của RESUFORGE; nhắc user cảnh giác link/chỉ dẫn bên trong -->
+            <p class="mb-3 flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
+              <ShieldAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              Nội dung này được thu thập từ nguồn bên ngoài và do người đăng tin kiểm soát. Cẩn trọng với yêu cầu chuyển tiền, tin nhắn lạ hoặc liên kết không đáng tin trong nội dung.
+            </p>
+            <!-- ADR-052: JD là markdown thô của nguồn — render qua markdown-lite
+                 (escape-first, chỉ link http(s)) rồi mới set:html -->
+            <div class="prose prose-sm prose-neutral dark:prose-invert max-w-none text-foreground/90 prose-headings:tracking-tight prose-a:text-foreground prose-a:decoration-border prose-a:underline-offset-4 hover:prose-a:decoration-foreground prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:text-[0.85em] prose-code:before:content-none prose-code:after:content-none prose-hr:border-border">
+              <Fragment set:html={renderMarkdownLite(job.description)} />
             </div>
           </CardContent>
         </Card>
@@ -401,12 +401,39 @@ function scoreLabel(score: number): string {
       if (!res.ok || !body.id) {
         throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
       }
-      toast.success('Đã tạo CV tối ưu thành công! Đang chuyển hướng…');
+      toast.success('CV tối ưu đã được lưu trong Ví hồ sơ. Đang mở bản xem trước…');
       window.location.href = `/cv/${body.id}`;
     } catch (err) {
       toast.error(`Tạo CV thất bại: ${(err as Error).message}`);
       tailorBtn.disabled = false;
       tailorBtn.innerHTML = originalHtml;
     }
+  });
+
+  // Vòng lắc đối chiếu → ví: thêm nhanh kỹ năng còn thiếu vào Ví hồ sơ
+  // (POST /api/wallet/items có sẵn — write-through tự cập nhật Hồ sơ hiện hành).
+  document.querySelectorAll<HTMLButtonElement>('.add-skill-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const skill = btn.dataset.skill;
+      if (!skill || btn.disabled) return;
+      btn.disabled = true;
+      const original = btn.innerHTML;
+      btn.innerHTML = '…';
+      try {
+        const res = await fetch('/api/wallet/items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'skill', data: { name: skill } }),
+        });
+        const body = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+        if (!res.ok || !body.ok) throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
+        btn.innerHTML = '<span class="text-emerald-600 dark:text-emerald-400">✓ đã thêm</span>';
+        toast.success(`Đã thêm "${skill}" vào Ví hồ sơ — lần đối chiếu sau sẽ tính kỹ năng này.`);
+      } catch (err) {
+        toast.error(`Không thêm được: ${(err as Error).message}`);
+        btn.disabled = false;
+        btn.innerHTML = original;
+      }
+    });
   });
 </script>

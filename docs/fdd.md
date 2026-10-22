@@ -20,8 +20,10 @@ graph TD
     F1 --> F12[1.2 Parse text<br/>unpdf/mammoth]
     F1 --> F13[1.3 LLM extract<br/>structured profile → D1]
     F1 --> F14[1.4 Quản lý profile<br/>xem/sửa/xóa]
-    F1 --> F15[1.5 Onboarding form<br/>profile thủ công → D1]
-    F1 --> F16[1.6 Thông tin cá nhân<br/>xem/sửa hồ sơ onboarding]
+    F1 --> F15[1.5 Onboarding wallet-first tại /wallet<br/>(ADR-041, thay wizard ADR-015)]
+    F1 --> F16[1.6 /profile → redirect /wallet<br/>(ADR-041, thay ADR-029)]
+    F1 --> F17[1.7 Ví hồ sơ wallet<br/>wallet_items + projection (ADR-041)]
+    F1 --> F18[1.8 Nhập CV file → tách thành giấy tờ ví<br/>chỉ điền phần trống (ADR-049)]
 
     F2 --> F21[2.1 Adapter Freelancer.com API]
     F2 --> F22[2.2 Adapter vLance crawler]
@@ -32,7 +34,8 @@ graph TD
 
     F3 --> F31[3.1 Prefilter SQL<br/>skills/keywords]
     F3 --> F32[3.2 LLM scoring<br/>0–100 + lý do]
-    F3 --> F33[3.3 UI kết quả match]
+    F3 --> F33[3.3 UI kết quả match<br/>readiness gate + tabs band 70 (ADR-044)]
+    F3 --> F34[3.4 Batch tailor: chọn nhiều vị trí →<br/>bộ CV + link nộp, cap 8 (ADR-044)]
 
     F4 --> F41[4.1 Phân tích kỹ năng thiếu]
     F4 --> F42[4.2 LLM sinh lộ trình học]
@@ -47,7 +50,17 @@ graph TD
     F6 --> F63[6.3 Secrets & cấu hình LLM]
     F6 --> F64[6.4 CI/CD deploy]
     F6 --> F65[6.5 Google, GitHub, email auth & session<br/>(login form first, provider icons below — ADR-030)]
-    F6 --> F66[6.6 Design System & UI/UX<br/>shadcn/ui + monochrome, centered desktop nav + fixed bottom mobile nav with active state + account drawer/dropdown]
+    F6 --> F66[6.6 Design system Zinc trung tính<br/>Geist Sans/Mono, hairline 1px (ADR-043, supersedes ADR-042)]
+
+    ROOT --> F7[7. Quản trị]
+    F7 --> F71[7.1 Console /admin — read-only<br/>đăng nhập riêng /admin/login (ADR-045/046/047)]
+    F7 --> F72[7.2 /admin/users — danh sách người dùng<br/>tìm kiếm + phân trang (ADR-045)]
+    F7 --> F73[7.3 /admin/jobs — kho việc làm theo nguồn<br/>lọc nguồn/hạn/remote/match + phân trang (ADR-045)]
+    F7 --> F74[7.4 /admin/matches — lượt đối chiếu toàn hệ thống<br/>điểm + provider (ADR-045)]
+    F7 --> F75[7.5 /admin/sync — lịch sử đồng bộ nguồn<br/>trạng thái + thời lượng (ADR-045)]
+    F7 --> F76[7.6 Đăng nhập quản trị /admin/login<br/>ADMIN_USERNAME/HASH + cookie HMAC (ADR-046)]
+    F7 --> F77[7.7 /admin/sources — sức khỏe nguồn việc làm<br/>tỷ trọng, mới 24h/7d, sync cuối (ADR-050)]
+    F7 --> F78[7.8 /admin/jobs/[id] — gợi ý ứng viên heuristic<br/>overlap kỹ năng, không LLM (ADR-050)]
 ```
 
 ## 2. Bản tree text
@@ -59,19 +72,22 @@ CV-Match
 │   ├── 1.2 Parse text (unpdf/mammoth)
 │   ├── 1.3 LLM trích xuất structured profile → D1
 │   ├── 1.4 Quản lý profile (xem/sửa/xóa)
-│   ├── 1.5 Onboarding form → tạo profile thủ công (không cần file, US-15)
-│   └── 1.6 Thông tin cá nhân: xem/sửa hồ sơ onboarding tại /profile (US-16)
+│   ├── 1.5 Onboarding wallet-first: /wallet điền Hồ sơ cơ bản, thay wizard 4 bước (ADR-041; US-15 → US-17)
+│   ├── 1.6 /profile redirect sang /wallet (ADR-041; US-16 → US-17)
+│   ├── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041)
+│   └── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049; rate limit llm-extract 5/15p/user — ADR-054)
 ├── 2. Job Ingestion
 │   ├── 2.1 Adapter Freelancer.com API
 │   ├── 2.2 Adapter vLance crawler
-│   ├── 2.3 Adapter RemoteOK/Remotive
+│   ├── 2.3 Adapter RemoteOK/Remotive (parse lương hiểu separator EU/US, bỏ token năm — ADR-054)
 │   ├── 2.4 Manual import (JSON/CSV)
-│   ├── 2.5 Chuẩn hóa + dedupe → D1
+│   ├── 2.5 Chuẩn hóa + dedupe → D1 (làm giàu skills bằng từ điển — ADR-051; url chỉ nhận http(s) — ADR-054)
 │   └── 2.6 Cron sync (ingest worker) + purge session/token auth hết hạn
 ├── 3. Matching
 │   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N
-│   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do
-│   └── 3.3 UI kết quả match (sort score, lọc nguồn/khoảng điểm)
+│   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do (tái sử dụng match khi còn TTL 7 ngày VÀ profile chưa đổi — ADR-054)
+│   ├── 3.3 UI kết quả match (readiness gate + tabs band 70 — ADR-044)
+│   └── 3.4 Batch tailor: chọn nhiều vị trí → bộ CV + link nộp, cap 8 (ADR-054; /api/tailor rate limit llm-tailor 10/15p/user)
 ├── 4. Gap Analysis & Roadmap
 │   ├── 4.1 Phân tích kỹ năng thiếu theo job
 │   ├── 4.2 LLM sinh lộ trình học (bước, tài nguyên, thời gian ước tính)
@@ -86,7 +102,17 @@ CV-Match
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
     ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile)
-    └── 6.6 Design System & UI/UX (Tailwind v4 + shadcn/ui, monochrome; centered desktop nav + fixed bottom mobile nav with active state + account drawer/dropdown)
+    ├── 6.6 Design System Zinc trung tính (Tailwind v4 + shadcn/ui; Geist Sans/Mono, hairline, bo góc nhỏ; ADR-043 supersedes ADR-042)
+    └── 6.7 Feature flag env-level qua wrangler vars — src/lib/flags.ts, wallet bật mặc định, 4 phase sau tắt (ADR-053)
+└── 7. Quản trị
+    ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs; đăng nhập quản trị riêng /admin/login, read-only (US-18, ADR-045/046/047)
+    ├── 7.2 /admin/users — danh sách + chi tiết /admin/users/[id]: ví 7 nhóm giấy tờ, matches, CV đã tạo (US-18)
+    ├── 7.3 /admin/jobs — kho việc làm: badge màu + icon theo nguồn, trạng thái còn/hết hạn, chip kỹ năng (ADR-051) + ngân sách + remote, lượt match, ngày đăng/cào; lọc nguồn + trạng thái hạn + remote + đã/chưa match + tìm kiếm (US-18)
+    ├── 7.4 /admin/matches — lượt đối chiếu toàn hệ thống: điểm, provider, người dùng (US-18)
+    ├── 7.5 /admin/sync — lịch sử sync_runs: trạng thái, job mới/cào, thời lượng (US-18)
+    ├── 7.6 Đăng nhập quản trị /admin/login — username/mật khẩu riêng, cookie cvm_admin HMAC TTL 8h, rate-limit 5/15p (US-18, ADR-046)
+    ├── 7.7 /admin/sources — sức khỏe nguồn việc làm: tỷ trọng kho, mới 24h/7 ngày, còn hạn, TB kỹ năng/job, sync cuối (US-18, ADR-050)
+    └── 7.8 /admin/jobs/[id] — chi tiết việc làm + gợi ý ứng viên heuristic (overlap kỹ năng, không LLM) + matches AI sẵn có (US-18, ADR-050)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
@@ -95,16 +121,22 @@ CV-Match
 |---|---|---|
 | 1.1, 1.2, 1.3 | US-01, US-02 | F1 — CV Ingestion |
 | 1.4 | US-03 | F1 — CV Ingestion |
-| 1.5 | US-15 | F1 — CV Ingestion (onboarding) |
-| 1.6 | US-16 | F1 — CV Ingestion (thông tin cá nhân) |
+| 1.5 | US-15 (→ US-17, ADR-041) | F1 — CV Ingestion (onboarding wallet-first) |
+| 1.6 | US-16 (→ US-17, ADR-041) | F1 — CV Ingestion (redirect /profile → /wallet) |
+| 1.7 | US-17 | F1 — CV Ingestion (ví hồ sơ, ADR-041) |
+| 1.8 | US-23 | F1 — CV Ingestion (nhập CV vào ví, ADR-049) |
 | 2.1, 2.2, 2.3, 2.4 | US-04 (admin/ops) | F2 — Job Ingestion |
 | 2.5, 2.6 | US-05 | F2 — Job Ingestion |
 | 3.1, 3.2 | US-06 | F3 — Matching |
-| 3.3 | US-07 | F3 — Matching |
+| 3.3 | US-07, US-20 | F3 — Matching (band 70 + readiness gate, ADR-044) |
+| 3.4 | US-22 | F3 — Matching (batch tailor, ADR-044) |
 | 4.1, 4.2 | US-08 | F4 — Gap & Roadmap |
 | 4.3 | US-09 | F4 — Gap & Roadmap |
 | 5.1, 5.2 | US-10 | F5 — Tailored CV & Export |
 | 5.3 | US-11 | F5 — Tailored CV & Export |
+| 7.1 | US-18 | F7 — Admin console (ADR-045) |
+| 7.2, 7.3, 7.4, 7.5 | US-18 | F7 — Admin console: trang danh sách (ADR-045) |
+| 7.6 | US-18 | F7 — Admin console: đăng nhập quản trị riêng (ADR-046) |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
 | 6.5 | US-12 | Auth đa provider — ADR-016/030/034 |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |

@@ -3,26 +3,28 @@ import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { parseStringArray } from '@/lib/json';
-import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
+import { walletReadiness } from '@/lib/wallet-readiness';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import BatchApplyBar from '@/components/matching/BatchApplyBar';
+import SelectCheckbox from '@/components/matching/SelectCheckbox';
 import { cn } from '@/lib/utils';
 import {
-  UserRoundIcon,
+  ArrowRightIcon,
+  ArrowUpDownIcon,
+  BriefcaseIcon,
+  CheckCircle2Icon,
+  CircleIcon,
+  ListFilterIcon,
+  PieChartIcon,
+  PuzzleIcon,
+  RotateCcwIcon,
+  SearchIcon,
+  SparklesIcon,
   TargetIcon,
   TrendingUpIcon,
-  PuzzleIcon,
-  SparklesIcon,
-  CheckCircle2Icon,
-  BriefcaseIcon,
-  ArrowRightIcon,
-  ClockIcon,
-  FilterIcon,
-  RotateCcwIcon,
-  CheckIcon,
-  PlusIcon,
+  UserRoundIcon,
+  XIcon,
 } from 'lucide-react';
 
 const user = Astro.locals.user!;
@@ -31,15 +33,16 @@ const env = getEnv(Astro.locals);
 // Profile active của user (FDD 1.4) — dùng cho matching và làm khóa danh sách match
 const activeRow = await env.DB
   .prepare(
-    `SELECT p.id, p.file_name, p.structured_json
+    `SELECT p.id, p.file_name, p.structured_json, p.updated_at
      FROM profiles p JOIN users u ON u.active_profile_id = p.id
      WHERE u.id = ?`
   )
   .bind(user.id)
-  .first<{ id: string; file_name: string | null; structured_json: string }>();
+  .first<{ id: string; file_name: string | null; structured_json: string; updated_at: string }>();
 
 const activeProfile = activeRow ? parseCVProfile(activeRow.structured_json) : null;
 const activeProfileId = activeRow?.id ?? null;
+const profileUpdatedAt = activeRow?.updated_at ?? '';
 
 interface MatchRow {
   jobId: string;
@@ -51,29 +54,27 @@ interface MatchRow {
   created_at: string;
   title: string;
   company: string | null;
-  source: string;
+  url: string;
 }
 
-// US-07: filter theo nguồn + khoảng điểm (server-side qua query params)
-const filterSource = Astro.url.searchParams.get('source') ?? '';
-const filterMinScore = Number(Astro.url.searchParams.get('minScore') ?? '0') || 0;
-
-// Matches của profile active JOIN jobs, sắp theo score giảm dần (US-07)
+// Lấy TOÀN BỘ match của profile active (US-07); lọc/tìm/sắp bằng JS phía dưới
+// vì stats + charts cần dữ liệu chưa lọc. Số match 1 user đã được cap lúc chạy matching.
 const { results: matchRows } = activeProfileId
   ? await env.DB
       .prepare(
         `SELECT m.job_id AS jobId, m.score, m.matched_skills_json, m.missing_skills_json,
                 m.reasons, m.llm_provider, m.created_at,
-                j.title, j.company, j.source
+                j.title, j.company, j.url
          FROM matches m JOIN jobs j ON j.id = m.job_id
-         WHERE m.profile_id = ? ${filterSource ? 'AND j.source = ?' : ''} ${filterMinScore > 0 ? 'AND m.score >= ?' : ''}
+         WHERE m.profile_id = ?
          ORDER BY m.score DESC`
       )
-      .bind(...[activeProfileId, ...(filterSource ? [filterSource] : []), ...(filterMinScore > 0 ? [filterMinScore] : [])])
+      .bind(activeProfileId)
       .all<MatchRow>()
   : { results: [] as MatchRow[] };
 
-const matches = matchRows.map((row) => ({
+// ADR-044: không hiển thị nguồn cào trên UI — chỉ giữ dữ liệu phục vụ điều hướng.
+const allMatches = matchRows.map((row) => ({
   jobId: row.jobId,
   score: row.score,
   matched: parseStringArray(row.matched_skills_json),
@@ -83,296 +84,529 @@ const matches = matchRows.map((row) => ({
   createdAt: row.created_at,
   title: row.title,
   company: row.company,
-  sourceLabel: sourceLabel(row.source),
+  url: row.url,
 }));
 
-// Điểm fit score: ≥80 xanh, ≥60 vàng, còn lại xám (class trong global.css)
-function scoreClass(score: number): string {
-  if (score >= 80) return 'score-high';
-  if (score >= 60) return 'score-mid';
-  return 'score-low';
+// ---- Wallet Readiness Gate (ADR-044) — predicate thuần từ lib, test riêng ----
+const readiness = walletReadiness(activeProfile);
+const readinessChecks = readiness.checks;
+const isWalletReady = readiness.ready;
+
+// ---- Auto-run đúng thời điểm (ADR-044): chỉ khi ví ready và hồ sơ mới hơn kết
+// quả match gần nhất (hoặc chưa có match). An toàn chi phí nhờ TTL + cap phía API;
+// client chỉ bấm hộ nút "Chạy đối chiếu" đúng 1 lần mỗi session.
+const latestMatchAt = allMatches.reduce((max, m) => (m.createdAt > max ? m.createdAt : max), '');
+const shouldAutoRun = isWalletReady && (allMatches.length === 0 || profileUpdatedAt > latestMatchAt);
+
+// ---- Params (server-side, không island): q, band=all|ready|gap, sort=score|recent ----
+const params = Astro.url.searchParams;
+const q = (params.get('q') ?? '').trim();
+const bandParam = params.get('band') === 'ready' || params.get('band') === 'gap' ? params.get('band')! : 'all';
+const sortParam = params.get('sort') === 'recent' ? 'recent' : 'score';
+const hasFilters = Boolean(q || bandParam !== 'all' || sortParam !== 'score');
+
+function dashboardUrl(overrides: Record<string, string | null>): string {
+  const sp = new URLSearchParams();
+  if (q) sp.set('q', q);
+  if (bandParam !== 'all') sp.set('band', bandParam);
+  if (sortParam !== 'score') sp.set('sort', sortParam);
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === null || value === '') sp.delete(key);
+    else sp.set(key, value);
+  }
+  const s = sp.toString();
+  return s ? `/dashboard?${s}` : '/dashboard';
 }
 
-function scoreLabel(score: number): string {
-  if (score >= 80) return 'Rất phù hợp';
-  if (score >= 60) return 'Khá phù hợp';
-  return 'Tiềm năng';
+// ---- Stats trên toàn bộ match (ADR-044: ngưỡng "đủ apply" = 70) ----
+const APPLY_THRESHOLD = 70;
+const readyCount = allMatches.filter((m) => m.score >= APPLY_THRESHOLD).length;
+const topMatch = allMatches.reduce<typeof allMatches[number] | null>((best, m) => (!best || m.score > best.score ? m : best), null);
+const uniqueMissing = new Set(allMatches.flatMap((m) => m.missing));
+const missingJobCount = new Set(allMatches.filter((m) => m.missing.length > 0).map((m) => m.jobId)).size;
+
+// ---- Chuỗi dữ liệu cho charts (gom theo ngày từ created_at UTC "YYYY-MM-DD HH:MM:SS") ----
+const byDate = new Map<string, { sum: number; n: number; fitSum: number }>();
+for (const m of allMatches) {
+  const day = m.createdAt.slice(0, 10);
+  const agg = byDate.get(day) ?? { sum: 0, n: 0, fitSum: 0 };
+  agg.sum += m.score;
+  agg.n += 1;
+  const total = m.matched.length + m.missing.length;
+  agg.fitSum += total > 0 ? (m.matched.length / total) * 100 : 100;
+  byDate.set(day, agg);
+}
+const chartDays = [...byDate.keys()].sort().slice(-14);
+const avgSeries = chartDays.map((d) => Math.round(byDate.get(d)!.sum / byDate.get(d)!.n));
+const fitSeries = chartDays.map((d) => Math.round(byDate.get(d)!.fitSum / byDate.get(d)!.n));
+
+const donutBands = [
+  { key: 'high', label: 'Rất phù hợp · ≥ 80', count: allMatches.filter((m) => m.score >= 80).length, dot: 'bg-emerald-500', stroke: 'stroke-emerald-500' },
+  { key: 'mid', label: 'Đủ apply · 70–79', count: allMatches.filter((m) => m.score >= APPLY_THRESHOLD && m.score < 80).length, dot: 'bg-amber-500', stroke: 'stroke-amber-500' },
+  { key: 'low', label: 'Cần bổ sung · < 70', count: allMatches.filter((m) => m.score < APPLY_THRESHOLD).length, dot: 'bg-zinc-300 dark:bg-zinc-700', stroke: 'stroke-zinc-300 dark:stroke-zinc-700' },
+];
+// r = 15.915 → chu vi ≈ 100 đơn vị, dùng trực tiếp làm dasharray/offset
+let donutCum = 0;
+const donutSegments = donutBands.map((b) => {
+  const pct = allMatches.length > 0 ? (b.count / allMatches.length) * 100 : 0;
+  const seg = { ...b, pct: Math.round(pct * 10) / 10, offset: ((((25 - donutCum) % 100) + 100) % 100).toFixed(2) };
+  donutCum += pct;
+  return seg;
+});
+
+// ---- Danh sách hiển thị sau lọc ----
+let visible = allMatches;
+if (bandParam === 'ready') visible = visible.filter((m) => m.score >= APPLY_THRESHOLD);
+if (bandParam === 'gap') visible = visible.filter((m) => m.score < APPLY_THRESHOLD);
+if (q) {
+  const needle = q.toLowerCase();
+  visible = visible.filter((m) => m.title.toLowerCase().includes(needle) || (m.company ?? '').toLowerCase().includes(needle));
+}
+if (sortParam === 'recent') visible = [...visible].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+// "YYYY-MM-DD HH:MM:SS" → "dd/MM · HH:mm"
+function fmtMatchDate(s: string): string {
+  const [date, time = ''] = s.split(' ');
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}${time ? ` · ${time.slice(0, 5)}` : ''}`;
+}
+function fmtDay(d: string): string {
+  return `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 }
 
-// Stats tổng quan cho dashboard (từ dữ liệu đã fetch)
-const topScore = matches.reduce((max, m) => Math.max(max, m.score), 0);
-const avgScore = matches.length > 0 ? Math.round(matches.reduce((sum, m) => sum + m.score, 0) / matches.length) : 0;
-const uniqueMissing = new Set(matches.flatMap((m) => m.missing));
-const hasFilters = Boolean(filterSource || filterMinScore > 0);
+// ---- SVG area chart (server-rendered, không island) ----
+const CHART_W = 560;
+const CHART_H = 150;
+const CHART_PAD_Y = 10;
+
+function chartGeometry(values: number[], max: number): { line: string; area: string } {
+  // rỗng → path rỗng (SVG không vẽ gì — user đã onboard nhưng chưa có match nào);
+  // 1 điểm → nhân bản thành đoạn ngang, tránh path degenerate
+  if (values.length === 0) return { line: '', area: '' };
+  const vals = values.length === 1 ? [values[0], values[0]] : values;
+  const stepX = vals.length > 1 ? CHART_W / (vals.length - 1) : CHART_W;
+  const pts = vals.map((v, i) => ({
+    x: i * stepX,
+    y: CHART_PAD_Y + (1 - Math.max(0, Math.min(v, max)) / max) * (CHART_H - CHART_PAD_Y * 2),
+  }));
+  let line = `M 0,${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    line += ` C ${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  const base = (CHART_H - CHART_PAD_Y).toFixed(1);
+  const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)},${base} L 0,${base} Z`;
+  return { line, area };
+}
+
+const areaCharts = [
+  {
+    id: 'avg',
+    title: 'Điểm phù hợp trung bình',
+    desc: 'Điểm đối chiếu trung bình theo ngày',
+    icon: TrendingUpIcon,
+    series: avgSeries,
+    valueLabel: avgSeries.length > 0 ? `${avgSeries[avgSeries.length - 1]}/100` : '—',
+  },
+  {
+    id: 'fit',
+    title: 'Tỷ lệ kỹ năng khớp',
+    desc: '% kỹ năng yêu cầu mà bạn đã có',
+    icon: PuzzleIcon,
+    series: fitSeries,
+    valueLabel: fitSeries.length > 0 ? `${fitSeries[fitSeries.length - 1]}%` : '—',
+  },
+].map((c) => ({ ...c, geometry: chartGeometry(c.series, 100) }));
+
+const bandTabs = [
+  { key: 'all', label: 'Tất cả', count: allMatches.length },
+  { key: 'ready', label: 'Đủ apply ngay', count: readyCount },
+  { key: 'gap', label: 'Cần bổ sung', count: allMatches.length - readyCount },
+] as const;
+
+// Chấm màu theo mức điểm — scannability như pill trạng thái của bảng dữ liệu
+function scoreDot(score: number): string {
+  if (score >= 80) return 'bg-emerald-500';
+  if (score >= APPLY_THRESHOLD) return 'bg-amber-500';
+  return 'bg-zinc-300 dark:bg-zinc-700';
+}
+
+const ROW_GRID = 'md:grid-cols-[2rem_minmax(0,2.6fr)_6rem_9rem_9.5rem_6.5rem_11rem]';
 ---
 
-<Base title="Dashboard Đối chiếu — RESUFORGE">
-  <div class="space-y-10 sm:space-y-12">
-    <section class="flex flex-col justify-between gap-6 rounded-2xl border border-border bg-muted/20 p-5 sm:p-7 lg:flex-row lg:items-end">
+<Base title="Đối chiếu việc làm — RESUFORGE">
+  <div class="space-y-6" data-auto-run={shouldAutoRun ? '1' : null}>
+    <!-- Header: breadcrumb + title + hành động chính -->
+    <section class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div class="max-w-2xl">
-        <div class="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          <span class="size-1.5 rounded-full bg-foreground"></span>
-          Bảng điều khiển cá nhân
-        </div>
-        <h1 class="mt-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
-          Dashboard đối chiếu
-        </h1>
-        <p class="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Tìm công việc phù hợp với hồ sơ, xem khoảng trống kỹ năng và tạo CV riêng cho từng vị trí.
+        <p class="text-xs text-muted-foreground">
+          <a href="/wallet" class="transition-colors hover:text-foreground">Ví hồ sơ</a>
+          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
+          <span class="font-medium text-foreground">Đối chiếu việc làm</span>
+        </p>
+        <h1 class="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Vị trí phù hợp với bạn</h1>
+        <p class="mt-1.5 text-sm leading-6 text-muted-foreground">
+          Hồ sơ hiện hành được so khớp ngầm với kho việc làm — xếp theo mức phù hợp, kèm kỹ năng khớp/thiếu và bước tiếp theo cho từng vị trí.
         </p>
       </div>
-      <Button variant="outline" size="default" href="/profiles" className="h-10 w-full gap-2 rounded-lg px-4 sm:w-auto">
-        <UserRoundIcon className="size-4" />
-        <span>Quản lý CV</span>
-      </Button>
+      <div class="flex flex-col items-stretch gap-1.5 lg:items-end">
+        <Button type="button" size="default" className="run-match-btn h-9 gap-2 px-4 font-semibold">
+          <SparklesIcon className="size-4" />
+          <span>Chạy đối chiếu</span>
+        </Button>
+        <p id="match-status" class="hidden max-w-xs break-words text-right text-xs leading-relaxed text-muted-foreground lg:ml-auto" role="status"></p>
+      </div>
     </section>
 
     {
-      activeProfile ? (
-        <Card className="overflow-hidden border-border bg-card shadow-none">
-          <div class="grid min-w-0 gap-5 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8">
-            <div class="flex min-w-0 items-start gap-4 sm:gap-5">
-              <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-foreground font-mono text-base font-bold text-background sm:size-14">
-                {(activeProfile.fullName || 'U').charAt(0).toUpperCase()}
-              </div>
-              <div class="min-w-0 flex-1">
-                <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Hồ sơ đang sử dụng</p>
-                <div class="mt-1.5 flex flex-wrap items-center gap-2">
-                  <h2 class="break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">
-                    {activeProfile.fullName || '(Chưa có tên)'}
-                  </h2>
-                  <Badge variant="outline" className="border-border bg-muted/40 font-mono text-[10px]">
-                    Mặc định
-                  </Badge>
-                </div>
-                {activeProfile.headline && (
-                  <p class="mt-1 text-sm text-muted-foreground">{activeProfile.headline}</p>
-                )}
-                <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
-                  <span class="inline-flex items-center gap-1.5"><PuzzleIcon className="size-3.5" />{activeProfile.skills.length} kỹ năng</span>
-                  <span aria-hidden="true" class="text-border">•</span>
-                  <span class="inline-flex items-center gap-1.5"><BriefcaseIcon className="size-3.5" />{activeProfile.experiences.length} kinh nghiệm</span>
-                  {activeRow?.file_name && <span class="max-w-full truncate border-l border-border pl-3 sm:max-w-64">{activeRow.file_name}</span>}
-                </div>
-              </div>
-            </div>
-
-            <div class="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-muted/20 p-4 sm:p-5 lg:min-w-64">
-              <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Cập nhật mức độ phù hợp</p>
-              <Button id="run-match" type="button" size="default" className="h-10 w-full gap-2 font-semibold shadow-none">
-                <SparklesIcon className="size-4" />
-                <span>Chạy matching với AI</span>
-              </Button>
-              <p id="match-status" class="hidden max-w-full break-words text-xs leading-relaxed text-muted-foreground" role="status"></p>
+      !activeProfile ? (
+        <section class="rounded-lg border border-dashed border-border bg-card p-5 sm:p-7">
+          <div class="flex items-start gap-3">
+            <span class="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><UserRoundIcon className="size-4.5" /></span>
+            <div>
+              <h2 class="text-base font-semibold text-foreground">Điều kiện để bắt đầu đối chiếu</h2>
+              <p class="mt-1 text-sm text-muted-foreground">Ví hồ sơ của bạn chưa có dữ liệu nền. Hoàn thiện các mục dưới đây — hệ thống sẽ tự mở khóa danh sách vị trí phù hợp.</p>
             </div>
           </div>
-        </Card>
-      ) : (
-        <Card className="border-dashed border-border bg-muted/10 shadow-none">
-          <CardContent className="p-6 sm:p-8">
-            <Empty className="border-0">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <UserRoundIcon className="size-6 text-muted-foreground" />
-                </EmptyMedia>
-                <EmptyTitle>Chưa có hồ sơ CV nào được kích hoạt</EmptyTitle>
-                <EmptyDescription>
-                  Hoàn thiện hồ sơ để hệ thống đối chiếu kỹ năng và kinh nghiệm với các công việc phù hợp.
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button href="/onboarding" className="gap-2">
-                  <span>Điền hồ sơ ngay</span>
-                  <ArrowRightIcon className="size-4" />
-                </Button>
-              </EmptyContent>
-            </Empty>
-          </CardContent>
-        </Card>
-      )
-    }
-
-    {
-      matches.length > 0 && (
-        <section class="space-y-4">
-          <div>
-            <h2 class="text-lg font-bold tracking-tight text-foreground sm:text-xl">Tổng quan kết quả</h2>
-            <p class="mt-1 text-sm text-muted-foreground">Các chỉ số từ danh sách công việc đã được đối chiếu.</p>
-          </div>
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-            <Card className="min-w-0 border-border p-4 shadow-none sm:p-5">
-              <div class="flex items-center gap-2 text-muted-foreground"><BriefcaseIcon className="size-4" /><span class="text-xs font-medium">Tổng lượt match</span></div>
-              <p class="mt-4 font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground sm:text-4xl">{matches.length}</p>
-            </Card>
-            <Card className="min-w-0 border-border p-4 shadow-none sm:p-5">
-              <div class="flex items-center gap-2 text-muted-foreground"><TrendingUpIcon className="size-4" /><span class="text-xs font-medium">Điểm cao nhất</span></div>
-              <p class="mt-4 font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground sm:text-4xl">{topScore}<span class="ml-1 text-sm font-medium text-muted-foreground">/100</span></p>
-            </Card>
-            <Card className="min-w-0 border-border p-4 shadow-none sm:p-5">
-              <div class="flex items-center gap-2 text-muted-foreground"><TargetIcon className="size-4" /><span class="text-xs font-medium">Điểm trung bình</span></div>
-              <p class="mt-4 font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground sm:text-4xl">{avgScore}<span class="ml-1 text-sm font-medium text-muted-foreground">/100</span></p>
-            </Card>
-            <Card className="min-w-0 border-border p-4 shadow-none sm:p-5">
-              <div class="flex items-center gap-2 text-muted-foreground"><PuzzleIcon className="size-4" /><span class="text-xs font-medium">Kỹ năng cần bù</span></div>
-              <p class="mt-4 font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground sm:text-4xl">{uniqueMissing.size}</p>
-            </Card>
-          </div>
-        </section>
-      )
-    }
-
-    <section class="space-y-5 sm:space-y-6">
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div class="flex flex-wrap items-center gap-2.5">
-            <h2 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Việc làm phù hợp</h2>
-            {matches.length > 0 && <span class="rounded-full border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px] font-semibold text-muted-foreground">{matches.length} kết quả</span>}
-          </div>
-          {matches.length > 0 && <p class="mt-1.5 text-sm text-muted-foreground">Được sắp xếp theo điểm tương thích từ cao xuống thấp.</p>}
-        </div>
-      </div>
-
-      {(matches.length > 0 || hasFilters) && (
-        <div class="flex flex-col gap-4 rounded-xl border border-border bg-muted/15 p-4 sm:p-5 lg:flex-row lg:items-end lg:justify-between">
-          <div class="shrink-0">
-            <h3 class="text-sm font-semibold text-foreground">Lọc kết quả</h3>
-            <p class="mt-1 text-xs text-muted-foreground">Thu hẹp theo nguồn đăng hoặc mức điểm phù hợp.</p>
-          </div>
-          <form method="get" class="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:max-w-2xl lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
-            <select name="source" class="select-native h-10 rounded-lg text-sm" aria-label="Lọc theo nguồn">
-              <option value="">Tất cả nguồn</option>
-              {Object.entries(SOURCE_LABELS).map(([value, label]) => (
-                <option value={value} selected={filterSource === value}>{label}</option>
-              ))}            </select>
-            <select name="minScore" class="select-native h-10 rounded-lg text-sm" aria-label="Điểm tối thiểu">
-              <option value="0" selected={filterMinScore === 0}>Mọi điểm số</option>
-              <option value="60" selected={filterMinScore === 60}>Từ 60 · Khá phù hợp</option>
-              <option value="80" selected={filterMinScore === 80}>Từ 80 · Rất phù hợp</option>
-            </select>
-            <Button type="submit" variant="secondary" size="default" className="h-10 gap-2 px-4">
-              <FilterIcon className="size-4" />
-              Lọc
-            </Button>
-            {hasFilters && (
-              <Button variant="ghost" size="default" href="/dashboard" className="h-10 gap-2 px-3 text-muted-foreground hover:text-foreground" title="Xóa bộ lọc">
-                <RotateCcwIcon className="size-4" />
-                <span class="sm:hidden lg:inline">Xóa lọc</span>
-              </Button>
-            )}
-          </form>
-        </div>
-      )}
-
-      {
-        matches.length === 0 ? (
-          <Card className="border-dashed border-border bg-muted/10 shadow-none">
-            <CardContent className="p-6 sm:p-10">
-              <Empty className="border-0">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <TargetIcon className="size-6 text-muted-foreground" />
-                  </EmptyMedia>
-                  <EmptyTitle>{hasFilters ? 'Không tìm thấy kết quả phù hợp bộ lọc' : 'Chưa có kết quả matching'}</EmptyTitle>
-                  <EmptyDescription>
-                    {hasFilters
-                      ? 'Hãy thử thay đổi hoặc xóa bộ lọc nguồn và điểm số.'
-                      : activeProfile
-                        ? 'Chạy matching với AI để đối chiếu hồ sơ với các công việc mới.'
-                        : 'Vui lòng điền hồ sơ trước khi bắt đầu matching.'}
-                  </EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  {hasFilters ? (
-                    <Button variant="outline" size="sm" href="/dashboard">Xem tất cả kết quả</Button>
-                  ) : !activeProfile ? (
-                    <Button href="/onboarding" size="sm">Điền hồ sơ</Button>
-                  ) : null}
-                </EmptyContent>
-              </Empty>
-            </CardContent>
-          </Card>
-        ) : (
-          <ul class="flex flex-col gap-4">
-            {matches.map((m) => (
-              <li>
-                <Card className="overflow-hidden border-border bg-card shadow-none transition-colors hover:border-foreground/30">
-                  <div class="grid gap-0 sm:grid-cols-[112px_minmax(0,1fr)]">
-                    <div class="flex items-center gap-3 border-b border-border bg-muted/15 p-5 sm:flex-col sm:justify-center sm:gap-2 sm:border-b-0 sm:border-r sm:p-4">
-                      <div class={cn('flex size-16 shrink-0 flex-col items-center justify-center rounded-xl font-mono', scoreClass(m.score))}>
-                        <span class="text-2xl font-bold tabular-nums leading-none">{m.score}</span>
-                        <span class="mt-1 text-[10px] tracking-wide opacity-75">/100</span>
-                      </div>
-                      <span class="text-xs font-medium text-muted-foreground sm:text-center">{scoreLabel(m.score)}</span>
-                    </div>
-
-                    <CardContent className="min-w-0 p-5 pt-5 sm:p-6 sm:pt-6 lg:p-7 lg:pt-7">
-                      <div class="space-y-5">
-                        <div>
-                          <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                            <a href={`/jobs/${m.jobId}`} class="min-w-0 break-words text-lg font-bold leading-snug tracking-tight text-foreground transition-colors hover:underline sm:text-xl">
-                              {m.title}
-                            </a>
-                            {m.company && <span class="break-words text-sm text-muted-foreground">tại {m.company}</span>}
-                          </div>
-                          <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
-                            <Badge variant="outline" className="border-border bg-background font-medium">{m.sourceLabel}</Badge>
-                            <span class="inline-flex items-center gap-1.5"><ClockIcon className="size-3.5" />{m.createdAt}</span>
-                            {m.provider && <span class="rounded-md bg-muted px-2 py-1 font-mono text-[10px]">{m.provider}</span>}
-                          </div>
-                        </div>
-
-                        {(m.matched.length > 0 || m.missing.length > 0) && (
-                          <div class="space-y-3">
-                            {m.matched.length > 0 && (
-                              <div class="flex flex-wrap items-center gap-2">
-                                <span class="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><CheckCircle2Icon className="size-3.5" />Khớp</span>
-                                {m.matched.map((skill) => (
-                                  <Badge variant="outline" className="max-w-full whitespace-normal break-words border-border bg-muted/30 font-mono text-[11px]">
-                                    <CheckIcon className="size-3" />{skill}
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
-                            {m.missing.length > 0 && (
-                              <div class="flex flex-wrap items-center gap-2">
-                                <span class="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><PuzzleIcon className="size-3.5" />Cần bổ sung</span>
-                                {m.missing.map((skill) => (
-                                  <Badge variant="outline" className="max-w-full whitespace-normal break-words border-dashed border-border bg-background font-mono text-[11px] text-muted-foreground">
-                                    <PlusIcon className="size-3" />{skill}
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {m.reasons && (
-                          <div class="rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
-                            <div class="mb-2 flex items-center gap-2 text-xs font-semibold text-foreground"><SparklesIcon className="size-3.5" />Phân tích AI</div>
-                            <p class="break-words text-sm leading-relaxed text-muted-foreground">{m.reasons}</p>
-                          </div>
-                        )}
-
-                        <div class="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-                          <Button type="button" size="default" className="tailor-btn h-10 w-full gap-2 font-semibold shadow-none sm:w-auto" data-job-id={m.jobId}>
-                            <span>Tạo CV tối ưu cho vị trí này</span>
-                          </Button>
-                          <Button variant="outline" size="default" href={`/jobs/${m.jobId}`} className="h-10 w-full gap-2 sm:w-auto">
-                            <span>Chi tiết & Lộ trình học</span>
-                            <ArrowRightIcon className="size-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </div>
-                </Card>
+          <ul class="mt-5 grid gap-2 sm:grid-cols-3">
+            {readinessChecks.map((c) => (
+              <li class:list={['flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm', c.done ? 'border-border bg-muted/30 text-foreground' : 'border-dashed border-border text-muted-foreground']}>
+                {c.done ? <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" /> : <CircleIcon className="size-4 shrink-0 text-muted-foreground/60" />}
+                <span class="min-w-0 flex-1">{c.label}</span>
+                <a href={c.href} class="shrink-0 font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Bổ sung</a>
               </li>
             ))}
           </ul>
-        )
-      }
-    </section>
+          <Button href="/wallet" className="mt-5 gap-2">
+            <span>Mở Ví hồ sơ</span>
+            <ArrowRightIcon className="size-4" />
+          </Button>
+        </section>
+      ) : (
+        <>
+          {!isWalletReady && (
+            <section class="rounded-lg border border-dashed border-amber-600/40 bg-amber-50/60 p-4 sm:p-5 dark:border-amber-400/30 dark:bg-amber-400/5">
+              <div class="flex flex-wrap items-start gap-3">
+                <span class="grid size-8 shrink-0 place-items-center rounded-md bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200"><TargetIcon className="size-4" /></span>
+                <div class="min-w-0 flex-1">
+                  <h2 class="text-sm font-semibold text-foreground">Ví hồ sơ chưa đủ điều kiện đối chiếu</h2>
+                  <p class="mt-0.5 text-xs text-muted-foreground">Bổ sung thêm các mục dưới để kết quả đối chiếu chính xác hơn — cập nhật xong bấm “Chạy đối chiếu”.</p>
+                </div>
+              </div>
+              <ul class="mt-3 flex flex-wrap gap-2">
+                {readinessChecks.map((c) => (
+                  <li>
+                    <a href={c.href} class:list={['inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors', c.done ? 'border-border bg-muted/30 text-muted-foreground line-through decoration-border' : 'border-border bg-card text-foreground hover:border-foreground/30']}>
+                      {c.done ? <CheckCircle2Icon className="size-3.5 text-emerald-600 dark:text-emerald-400" /> : <CircleIcon className="size-3.5 text-muted-foreground/60" />}
+                      {c.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {isWalletReady && (
+            <section class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+              <span class="inline-flex items-center gap-1.5 font-medium text-foreground">
+                <UserRoundIcon className="size-3.5" />
+                {activeProfile.fullName || '(Chưa có tên)'}
+              </span>
+              {activeProfile.headline && <span class="max-w-72 truncate">{activeProfile.headline}</span>}
+              <span aria-hidden="true" class="text-border">·</span>
+              <span>{activeProfile.skills.length} kỹ năng</span>
+              <span aria-hidden="true" class="text-border">·</span>
+              <span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><CheckCircle2Icon className="size-3.5" />Ví đạt chuẩn</span>
+              <a href="/wallet" class="ml-auto inline-flex items-center gap-1 font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
+                Chỉnh tại Ví hồ sơ
+                <ArrowRightIcon className="size-3" />
+              </a>
+            </section>
+          )}
+
+          {allMatches.length > 0 && (
+            <>
+              <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div class="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4 sm:p-5">
+                  <div class="min-w-0">
+                    <p class="text-xs font-medium text-muted-foreground">Việc làm phù hợp</p>
+                    <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground sm:text-3xl">{allMatches.length}</p>
+                    <p class="mt-1 truncate text-xs text-muted-foreground">{readyCount} vị trí đủ apply ngay</p>
+                  </div>
+                  <span class="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-muted/50 text-muted-foreground"><BriefcaseIcon className="size-4" /></span>
+                </div>
+                <div class="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4 sm:p-5">
+                  <div class="min-w-0">
+                    <p class="text-xs font-medium text-muted-foreground">Đủ điều kiện apply</p>
+                    <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground sm:text-3xl">{readyCount}</p>
+                    <p class="mt-1 truncate text-xs text-muted-foreground">{allMatches.length > 0 ? Math.round((readyCount / allMatches.length) * 100) : 0}% tệp đối chiếu · điểm ≥ 70</p>
+                  </div>
+                  <span class="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-muted/50 text-muted-foreground"><TargetIcon className="size-4" /></span>
+                </div>
+                <div class="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4 sm:p-5">
+                  <div class="min-w-0">
+                    <p class="text-xs font-medium text-muted-foreground">Điểm cao nhất</p>
+                    <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground sm:text-3xl">{topMatch?.score ?? 0}<span class="ml-1 text-sm font-medium text-muted-foreground">/100</span></p>
+                    <p class="mt-1 truncate text-xs text-muted-foreground">{topMatch?.title ?? '—'}</p>
+                  </div>
+                  <span class="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-muted/50 text-muted-foreground"><TrendingUpIcon className="size-4" /></span>
+                </div>
+                <div class="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4 sm:p-5">
+                  <div class="min-w-0">
+                    <p class="text-xs font-medium text-muted-foreground">Kỹ năng cần bù</p>
+                    <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground sm:text-3xl">{uniqueMissing.size}</p>
+                    <p class="mt-1 truncate text-xs text-muted-foreground">xuất hiện ở {missingJobCount} vị trí</p>
+                  </div>
+                  <span class="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-muted/50 text-muted-foreground"><PuzzleIcon className="size-4" /></span>
+                </div>
+              </section>
+
+              <section class="grid gap-3 lg:grid-cols-3">
+                {areaCharts.map((c) => {
+                  const Icon = c.icon;
+                  return (
+                  <div class="flex flex-col rounded-lg border border-border bg-card p-4 sm:p-5">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="flex items-center gap-2">
+                        <Icon className="size-4 text-muted-foreground" />
+                        <div>
+                          <h2 class="text-sm font-semibold text-foreground">{c.title}</h2>
+                          <p class="mt-0.5 text-xs text-muted-foreground">{c.desc}</p>
+                        </div>
+                      </div>
+                      <span class="shrink-0 rounded-md bg-muted/60 px-2 py-1 font-mono text-xs font-semibold tabular-nums text-foreground">{c.valueLabel}</span>
+                    </div>
+                    <svg class="mt-4 h-32 w-full" viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" role="img" aria-label={c.title}>
+                      <defs>
+                        <linearGradient id={`grad-${c.id}`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0" stop-color="var(--color-primary)" stop-opacity="0.14" />
+                          <stop offset="1" stop-color="var(--color-primary)" stop-opacity="0" />
+                        </linearGradient>
+                      </defs>
+                      {[0, 50, 100].map((v) => (
+                        <line x1="0" x2={CHART_W} y1={CHART_PAD_Y + (1 - v / 100) * (CHART_H - CHART_PAD_Y * 2)} y2={CHART_PAD_Y + (1 - v / 100) * (CHART_H - CHART_PAD_Y * 2)} class="stroke-border" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray={v === 50 ? '4 4' : undefined} />
+                      ))}
+                      <path d={c.geometry.area} fill={`url(#grad-${c.id})`} />
+                      <path d={c.geometry.line} fill="none" class="stroke-foreground" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+                    </svg>
+                    <p class="mt-2 flex items-center justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
+                      <span>{chartDays.length > 0 ? fmtDay(chartDays[0]) : '—'}</span>
+                      <span>{chartDays.length > 1 ? fmtDay(chartDays[chartDays.length - 1]) : ''}</span>
+                    </p>
+                  </div>
+                  );
+                })}
+
+                <div class="flex flex-col rounded-lg border border-border bg-card p-4 sm:p-5">
+                  <div class="flex items-center gap-2">
+                    <PieChartIcon className="size-4 text-muted-foreground" />
+                    <div>
+                      <h2 class="text-sm font-semibold text-foreground">Mức phù hợp</h2>
+                      <p class="mt-0.5 text-xs text-muted-foreground">Phân bố điểm của tệp đối chiếu</p>
+                    </div>
+                  </div>
+                  <div class="mt-4 flex flex-1 items-center gap-5">
+                    <div class="relative size-32 shrink-0">
+                      <svg class="size-full" viewBox="0 0 42 42" role="img" aria-label="Phân bố mức phù hợp">
+                        <circle cx="21" cy="21" r="15.915" fill="none" class="stroke-muted" stroke-width="5.5" />
+                        {donutSegments.filter((s) => s.count > 0).map((s) => (
+                          <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5.5" class={s.stroke} stroke-dasharray={`${s.pct} ${100 - s.pct}`} stroke-dashoffset={s.offset} />
+                        ))}
+                      </svg>
+                      <div class="absolute inset-0 grid place-items-center">
+                        <div class="text-center">
+                          <p class="font-mono text-xl font-semibold tabular-nums text-foreground">{allMatches.length}</p>
+                          <p class="text-[9px] uppercase tracking-wide text-muted-foreground">vị trí</p>
+                        </div>
+                      </div>
+                    </div>
+                    <ul class="min-w-0 flex-1 space-y-2.5">
+                      {donutBands.map((b) => (
+                        <li class="flex items-center gap-2 text-xs">
+                          <span class={cn('size-2 shrink-0 rounded-full', b.dot)} aria-hidden="true" />
+                          <span class="min-w-0 flex-1 truncate text-muted-foreground">{b.label}</span>
+                          <span class="font-mono font-semibold tabular-nums text-foreground">{b.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
+
+          <section class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-semibold tracking-tight text-foreground sm:text-lg">Danh sách vị trí</h2>
+              <span class="rounded-md border border-border bg-muted/40 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">{visible.length} kết quả</span>
+            </div>
+
+            {allMatches.length > 0 && (
+              <div class="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+                <form method="get" class="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                  <input type="hidden" name="band" value={bandParam} />
+                  <div class="relative sm:max-w-60 sm:flex-1">
+                    <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <input type="search" name="q" value={q} placeholder="Tìm việc làm, công ty…" aria-label="Tìm trong danh sách" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" />
+                  </div>
+                  <select name="sort" class="select-native h-9 w-full rounded-md text-[13px] sm:w-44" aria-label="Sắp xếp">
+                    <option value="score" selected={sortParam === 'score'}>Điểm cao nhất</option>
+                    <option value="recent" selected={sortParam === 'recent'}>Mới đối chiếu</option>
+                  </select>
+                  <Button type="submit" variant="outline" size="default" className="h-9 gap-1.5 px-3 text-[13px]">
+                    <ListFilterIcon className="size-3.5" />
+                    <span>Lọc</span>
+                  </Button>
+                  {hasFilters && (
+                    <Button variant="ghost" size="default" href="/dashboard" className="h-9 gap-1.5 px-2.5 text-[13px] text-muted-foreground hover:text-foreground" title="Xóa mọi bộ lọc">
+                      <XIcon className="size-3.5" />
+                      <span class="sr-only sm:not-sr-only">Xóa lọc</span>
+                    </Button>
+                  )}
+                </form>
+                <nav class="inline-flex shrink-0 items-center gap-0.5 self-start rounded-lg border border-border bg-muted/40 p-0.5 lg:self-auto" aria-label="Nhóm theo mức phù hợp">
+                  {bandTabs.map((t) => (
+                    <a
+                      href={dashboardUrl({ band: t.key === 'all' ? null : t.key })}
+                      aria-current={bandParam === t.key ? 'page' : undefined}
+                      class:list={[
+                        'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+                        bandParam === t.key ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                      ]}
+                    >
+                      {t.label}
+                      <span class="font-mono text-[10px] tabular-nums opacity-70">{t.count}</span>
+                    </a>
+                  ))}
+                </nav>
+              </div>
+            )}
+
+            {
+              visible.length === 0 ? (
+                allMatches.length === 0 ? (
+                  <div class="rounded-lg border border-dashed border-border bg-card p-6 sm:p-10">
+                    <Empty className="border-0">
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon"><TargetIcon className="size-6 text-muted-foreground" /></EmptyMedia>
+                        <EmptyTitle>Chưa có kết quả đối chiếu</EmptyTitle>
+                        <EmptyDescription>Bấm “Chạy đối chiếu” để hệ thống so khớp Hồ sơ hiện hành với các vị trí đang có và chấm điểm phù hợp.</EmptyDescription>
+                      </EmptyHeader>
+                      <EmptyContent>
+                        <Button type="button" size="sm" className="run-match-btn gap-2">
+                          <SparklesIcon className="size-4" />
+                          <span>Chạy đối chiếu ngay</span>
+                        </Button>
+                      </EmptyContent>
+                    </Empty>
+                  </div>
+                ) : (
+                  <div class="rounded-lg border border-dashed border-border bg-card p-6 sm:p-10">
+                    <Empty className="border-0">
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon"><SearchIcon className="size-6 text-muted-foreground" /></EmptyMedia>
+                        <EmptyTitle>Không có vị trí nào khớp bộ lọc</EmptyTitle>
+                        <EmptyDescription>Thử đổi từ khóa tìm kiếm hoặc nhóm mức phù hợp.</EmptyDescription>
+                      </EmptyHeader>
+                      <EmptyContent>
+                        <Button variant="outline" size="sm" href="/dashboard" className="gap-1.5">
+                          <RotateCcwIcon className="size-3.5" />
+                          <span>Xóa bộ lọc</span>
+                        </Button>
+                      </EmptyContent>
+                    </Empty>
+                  </div>
+                )
+              ) : (
+                <div class="overflow-hidden rounded-lg border border-border bg-card">
+                  <div class={cn('hidden gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:grid', ROW_GRID)}>
+                    <span><span class="sr-only">Chọn</span></span>
+                    <span>Việc làm</span>
+                    <span>Điểm</span>
+                    <span>Kỹ năng khớp</span>
+                    <span>Trạng thái</span>
+                    <span>Đối chiếu</span>
+                    <span class="text-right">Thao tác</span>
+                  </div>
+                  <ul>
+                    {visible.map((m) => {
+                      const total = m.matched.length + m.missing.length;
+                      const fitPct = total > 0 ? Math.round((m.matched.length / total) * 100) : 100;
+                      const isReady = m.score >= APPLY_THRESHOLD;
+                      return (
+                        <li class="border-b border-border transition-colors last:border-b-0 hover:bg-muted/25" data-batch-row data-ready={isReady ? '1' : '0'} data-job-id={m.jobId} data-title={m.title} data-apply-url={m.url ?? ''}>
+                          <div class={cn('grid gap-3 p-4 md:items-center', ROW_GRID)}>
+                            <div class="flex items-center">
+                              <SelectCheckbox client:visible jobId={m.jobId} title={m.title} applyUrl={m.url ?? null} ready={isReady} />
+                            </div>
+                            <div class="min-w-0">
+                              <a href={`/jobs/${m.jobId}`} class="line-clamp-1 text-sm font-semibold text-foreground transition-colors hover:underline">
+                                {m.title}
+                              </a>
+                              <p class="mt-0.5 truncate text-xs text-muted-foreground">
+                                {m.company ?? '—'}
+                                <span class="md:hidden"><span aria-hidden="true" class="mx-1.5 text-border">·</span>{fmtMatchDate(m.createdAt)}</span>
+                              </p>
+                            </div>
+                            <div class="flex items-center gap-2 md:block">
+                              <span class="text-[10px] uppercase tracking-wide text-muted-foreground md:hidden">Điểm</span>
+                              <span class="inline-flex items-baseline gap-1.5">
+                                <span class={cn('size-1.5 shrink-0 translate-y-[-2px] rounded-full', scoreDot(m.score))} aria-hidden="true" />
+                                <span class="font-mono text-base font-semibold tabular-nums text-foreground">{m.score}</span>
+                                <span class="font-mono text-[10px] text-muted-foreground">/100</span>
+                              </span>
+                            </div>
+                            <div class="min-w-0">
+                              <p class="font-mono text-xs tabular-nums text-foreground"><span class="font-semibold">{m.matched.length}</span><span class="text-muted-foreground">/{total} kỹ năng</span></p>
+                              <div class="folio-progress mt-1.5 h-1.5"><span style={`width: ${fitPct}%`}></span></div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                              {isReady ? (
+                                <span class="badge-success rounded-md px-2 py-1 text-[10px] font-semibold">Đủ apply</span>
+                              ) : (
+                                <span class="badge-warning rounded-md px-2 py-1 text-[10px] font-semibold">Cần bổ sung</span>
+                              )}
+                            </div>
+                            <div class="hidden font-mono text-xs tabular-nums text-muted-foreground md:block">{fmtMatchDate(m.createdAt)}</div>
+                            <div class="flex items-center gap-1.5 md:justify-end">
+                              <Button type="button" size="default" className="tailor-btn h-8 gap-1.5 px-3 text-xs font-semibold" data-job-id={m.jobId}>
+                                <SparklesIcon className="size-3.5" />
+                                <span>Tạo CV</span>
+                              </Button>
+                              <Button variant="ghost" size="default" href={`/jobs/${m.jobId}`} className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground">
+                                <span>Chi tiết</span>
+                                <ArrowRightIcon className="size-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )
+            }
+
+            {visible.length > 0 && (
+              <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <ArrowUpDownIcon className="size-3.5" />
+                Đang sắp xếp theo {sortParam === 'recent' ? 'thời gian đối chiếu mới nhất' : 'điểm phù hợp giảm dần'} · ngưỡng “đủ apply” là điểm ≥ {APPLY_THRESHOLD}.
+              </p>
+            )}
+          </section>
+
+          {isWalletReady && allMatches.length > 0 && <BatchApplyBar client:load />}
+        </>
+      )
+    }
   </div>
+
   <script>
     import { toast } from 'sonner';
 
@@ -383,7 +617,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
         if (!jobId) return;
         btn.disabled = true;
         const originalHtml = btn.innerHTML;
-        btn.innerHTML = `<span class="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent inline-block mr-1"></span> Đang tạo CV bằng AI…`;
+        btn.innerHTML = `<span class="size-3 animate-spin rounded-full border-2 border-current border-t-transparent inline-block"></span> Đang tạo CV…`;
         try {
           const res = await fetch('/api/tailor', {
             method: 'POST',
@@ -394,7 +628,7 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
           if (!res.ok || !body.id) {
             throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
           }
-          toast.success('Đã tạo CV tối ưu thành công! Đang chuyển hướng…');
+          toast.success('CV tối ưu đã được lưu trong Ví hồ sơ. Đang mở bản xem trước…');
           window.location.href = `/cv/${body.id}`;
         } catch (err) {
           toast.error(`Tạo CV thất bại: ${(err as Error).message}`);
@@ -404,66 +638,87 @@ const hasFilters = Boolean(filterSource || filterMinScore > 0);
       });
     });
 
-    // US-06: chạy matching → POST /api/match → disable + spinner text → reload khi xong
-    const button = document.getElementById('run-match') as HTMLButtonElement | null;
+    // US-06: chạy matching → POST /api/match → disable + spinner → reload khi xong
+    // Nút nằm ở header + empty-state nên gắn theo class, không theo id duy nhất.
+    const buttons = document.querySelectorAll<HTMLButtonElement>('.run-match-btn');
     const status = document.getElementById('match-status');
 
-    button?.addEventListener('click', async () => {
-      const originalHtml = button.innerHTML;
-      button.disabled = true;
-      button.innerHTML = `<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent inline-block mr-1"></span> Đang chạy matching…`;
-      if (status) {
-        status.classList.remove('hidden');
-        status.textContent = 'Đang phân tích và chấm điểm CV với các vị trí tuyển dụng…';
-      }
-
-      try {
-        const res = await fetch('/api/match', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}',
+    buttons.forEach((button) => {
+      button.addEventListener('click', async () => {
+        const originalHtml = button.innerHTML;
+        buttons.forEach((b) => {
+          b.disabled = true;
+          b.innerHTML = `<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent inline-block mr-1"></span> Đang đối chiếu…`;
         });
-        const data = (await res.json().catch(() => ({}))) as {
-          error?: string;
-          message?: string;
-          updated?: number;
-          failed?: number;
-        };
-        if (!res.ok) {
-          toast.error(data.message ?? data.error ?? 'Matching thất bại — vui lòng thử lại sau.');
-          button.disabled = false;
-          button.innerHTML = originalHtml;
-          if (status) status.textContent = 'Đã có lỗi xảy ra.';
-          return;
+        if (status) {
+          status.classList.remove('hidden');
+          status.textContent = 'Đang phân tích và chấm điểm hồ sơ với các vị trí tuyển dụng…';
         }
-        if ((data.updated ?? 0) === 0 && (data.failed ?? 0) > 0) {
-          toast.warning(
-            `Matching không chấm được điểm nào (${data.failed} job bị bỏ qua do lỗi AI). Kiểm tra API key rồi thử lại.`
-          );
-          button.disabled = false;
-          button.innerHTML = originalHtml;
-          if (status) status.textContent = 'AI provider gặp lỗi tạm thời.';
-          return;
+
+        try {
+          const res = await fetch('/api/match', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            error?: string;
+            message?: string;
+            updated?: number;
+            failed?: number;
+          };
+          if (!res.ok) {
+            toast.error(data.message ?? data.error ?? 'Không thể đối chiếu lúc này — vui lòng thử lại sau.');
+            buttons.forEach((b) => {
+              b.disabled = false;
+              b.innerHTML = originalHtml;
+            });
+            if (status) status.textContent = 'Đã có lỗi xảy ra.';
+            return;
+          }
+          if ((data.updated ?? 0) === 0 && (data.failed ?? 0) > 0) {
+            toast.warning(
+              `Chưa chấm được điểm nào (${data.failed} việc làm bị bỏ qua do lỗi AI). Vui lòng thử lại sau.`
+            );
+            buttons.forEach((b) => {
+              b.disabled = false;
+              b.innerHTML = originalHtml;
+            });
+            if (status) status.textContent = 'AI provider gặp lỗi tạm thời.';
+            return;
+          }
+          toast.success(`Đã đối chiếu ${data.updated ?? 0} việc làm.`);
+          setTimeout(() => location.reload(), 600);
+        } catch {
+          toast.error('Lỗi kết nối tới máy chủ — hãy kiểm tra mạng rồi thử lại.');
+          buttons.forEach((b) => {
+            b.disabled = false;
+            b.innerHTML = originalHtml;
+          });
+          if (status) status.textContent = 'Lỗi kết nối.';
         }
-        toast.success(`Đã hoàn tất matching! Cập nhật ${data.updated ?? 0} vị trí.`);
-        setTimeout(() => location.reload(), 600);
-      } catch {
-        toast.error('Lỗi kết nối tới máy chủ — hãy kiểm tra mạng rồi thử lại.');
-        button.disabled = false;
-        button.innerHTML = originalHtml;
-        if (status) status.textContent = 'Lỗi kết nối.';
-      }
+      });
     });
 
-    // ADR-015: sau onboarding (?welcome=1) → tự chạy matching đầu tiên cho user mới.
-    // Phải nằm SAU khi đăng ký listener ở trên. Gỡ param TRƯỚC khi click vì handler
-    // matching xong sẽ location.reload() — giữ lại param sẽ auto-chạy lặp vô hạn.
+    // Sau khi lưu ví lần đầu (?welcome=1 từ WalletSectionEditor) → tự chạy matching đầu tiên.
+    // Gỡ param TRƯỚC khi click vì handler matching xong sẽ location.reload() —
+    // giữ lại param sẽ auto-chạy lặp vô hạn.
     const welcomeParams = new URLSearchParams(window.location.search);
     if (welcomeParams.get('welcome') === '1') {
       welcomeParams.delete('welcome');
       const rest = welcomeParams.toString();
       window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));
-      button?.click();
+      const first = buttons[0];
+      first?.click();
+    }
+
+    // ADR-044 auto-run đúng thời điểm: server chỉ đánh dấu data-auto-run khi ví
+    // ready VÀ hồ sơ mới hơn kết quả match gần nhất. Guard sessionStorage chống
+    // lặp vô hạn nếu match lỗi (hồ sơ vẫn "mới hơn" sau reload).
+    if (document.querySelector('[data-auto-run]') && !sessionStorage.getItem('cvm_auto_match')) {
+      sessionStorage.setItem('cvm_auto_match', '1');
+      const first = buttons[0];
+      first?.click();
     }
   </script>
 </Base>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowAuthAttempt } from '@/lib/auth/rate-limit';
+import { allowAuthAttempt, allowUserAction } from '@/lib/auth/rate-limit';
 import { createAuthDb, testRequest } from '@/testing/d1';
 
 describe('rate limit (bảng auth_rate_limits, cửa sổ 15 phút)', () => {
@@ -36,5 +36,35 @@ describe('rate limit (bảng auth_rate_limits, cửa sổ 15 phút)', () => {
     expect(await allowAuthAttempt(db, 'login', testRequest('https://app.example.com', '9.9.9.9'), 3)).toBe(true);
     const row = await db.prepare('SELECT attempts FROM auth_rate_limits WHERE bucket = ?').bind('login:9.9.9.9').first<{ attempts: number }>();
     expect(row?.attempts).toBe(1);
+  });
+});
+
+describe('allowUserAction — rate limit endpoint LLM theo user (ADR-054)', () => {
+  it('cho tới limit rồi chặn; user khác và action khác có bucket riêng', async () => {
+    const db = createAuthDb();
+    for (let i = 0; i < 5; i++) expect(await allowUserAction(db, 'llm-extract', 'u-1', 5)).toBe(true);
+    expect(await allowUserAction(db, 'llm-extract', 'u-1', 5)).toBe(false); // user 1 chạm trần
+    expect(await allowUserAction(db, 'llm-extract', 'u-2', 5)).toBe(true); // user khác không bị ảnh hưởng
+    expect(await allowUserAction(db, 'llm-tailor', 'u-1', 5)).toBe(true); // action khác bucket riêng
+  });
+
+  it('không đụng bucket IP của allowAuthAttempt cùng tên action', async () => {
+    const db = createAuthDb();
+    for (let i = 0; i < 5; i++) await allowUserAction(db, 'llm-extract', 'u-1', 5);
+    expect(await allowUserAction(db, 'llm-extract', 'u-1', 5)).toBe(false);
+    // auth attempt theo IP vẫn hoạt động — tiền tố bucket khác nhau
+    const request = testRequest('https://app.example.com/api/auth/email/login', '1.1.1.1');
+    expect(await allowAuthAttempt(db, 'llm-extract', request, 3)).toBe(true);
+  });
+
+  it('hết cửa sổ 15 phút → đếm lại từ 1', async () => {
+    const db = createAuthDb();
+    expect(await allowUserAction(db, 'llm-tailor', 'u-9', 1)).toBe(true);
+    expect(await allowUserAction(db, 'llm-tailor', 'u-9', 1)).toBe(false);
+    await db
+      .prepare("UPDATE auth_rate_limits SET reset_at = datetime('now', '-20 minutes') WHERE bucket = ?")
+      .bind('llm-tailor:u:u-9')
+      .run();
+    expect(await allowUserAction(db, 'llm-tailor', 'u-9', 1)).toBe(true);
   });
 });

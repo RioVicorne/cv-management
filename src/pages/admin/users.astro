@@ -1,0 +1,122 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { hasAdminAccess, likePattern, pageParam, pageUrl, paginationOf } from '@/lib/admin';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
+import { Button } from '@/components/ui/button';
+import { SearchIcon, UsersIcon } from 'lucide-react';
+
+const env = getEnv(Astro.locals);
+const user = Astro.locals.user;
+
+// Cổng quản trị (ADR-045) — mọi trang /admin/* dùng cùng gate 404 mặc nhiên
+if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+  return new Response(null, { status: 404 });
+}
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const page = pageParam(Astro.url.searchParams.get('page'));
+
+interface UserRow {
+  id: string;
+  email: string;
+  name: string | null;
+  onboarded: number;
+  created_at: string;
+  wallet_items: number;
+  matches: number;
+}
+
+// `?` tuần tự: cùng giá trị q xuất hiện 2 lần nên bind 2 lần
+const where = q ? "WHERE (u.email LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\')" : '';
+const binds: unknown[] = q ? [likePattern(q), likePattern(q)] : [];
+
+const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS n FROM users u ${where}`).bind(...binds).first<{ n: number }>();
+const pager = paginationOf(page, totalRow?.n ?? 0);
+
+const { results: users } = await env.DB
+  .prepare(
+    `SELECT u.id, u.email, u.name, u.onboarded, u.created_at,
+            (SELECT COUNT(*) FROM wallet_items w WHERE w.user_id = u.id) AS wallet_items,
+            (SELECT COUNT(*) FROM matches m JOIN profiles p ON p.id = m.profile_id WHERE p.user_id = u.id) AS matches
+     FROM users u ${where}
+     ORDER BY u.created_at DESC LIMIT ? OFFSET ?`
+  )
+  .bind(...binds, pager.pageSize, pager.offset)
+  .all<UserRow>();
+
+function fmtDay(s: string): string {
+  return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+}
+---
+
+<Base admin title="Người dùng — Quản trị RESUFORGE">
+  <div class="space-y-4">
+    <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs text-muted-foreground">
+          <a href="/admin" class="transition-colors hover:text-foreground">Quản trị</a>
+          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
+          <span class="font-medium text-foreground">Người dùng</span>
+        </p>
+        <h1 class="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
+          <UsersIcon className="size-6 text-muted-foreground" />
+          Người dùng
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">Tài khoản đã đăng ký: trạng thái ví, mức độ dùng đối chiếu.</p>
+      </div>
+      <span class="shrink-0 self-start rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground sm:self-auto">{pager.total} tài khoản</span>
+    </section>
+
+    <form method="get" class="flex gap-2">
+      <div class="relative flex-1 sm:max-w-80">
+        <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <input type="search" name="q" value={q} placeholder="Tìm email hoặc tên…" aria-label="Tìm người dùng" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" />
+      </div>
+      <Button type="submit" variant="outline" size="default" className="h-9 px-4 text-[13px]">Tìm</Button>
+      {q && <Button variant="ghost" size="default" href="/admin/users" className="h-9 px-3 text-[13px] text-muted-foreground hover:text-foreground">Xóa</Button>}
+    </form>
+
+    <div class="overflow-hidden rounded-lg border border-border bg-card">
+      <div class="grid grid-cols-[minmax(0,2fr)_6.5rem_5rem_5.5rem_6rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span>Tài khoản</span>
+        <span>Ví</span>
+        <span class="text-right">Mục ví</span>
+        <span class="text-right">Lượt match</span>
+        <span class="text-right">Ngày tạo</span>
+      </div>
+      <ul class="divide-y divide-border">
+        {users.map((u) => (
+          <li class="grid grid-cols-[minmax(0,2fr)_6.5rem_5rem_5.5rem_6rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
+            <div class="min-w-0">
+              <a href={`/admin/users/${u.id}`} class="truncate text-sm font-medium text-foreground transition-colors hover:underline">
+                {u.name || '(Chưa có tên)'}
+              </a>
+              <p class="mt-0.5 truncate font-mono text-muted-foreground">{u.email}</p>
+            </div>
+            <span class:list={['w-fit rounded-md px-2 py-1 font-mono text-[10px] font-semibold', u.onboarded ? 'badge-success' : 'badge-warning']}>
+              {u.onboarded ? 'Đã ví' : 'Chưa ví'}
+            </span>
+            <span class="text-right font-mono tabular-nums text-foreground">{u.wallet_items}</span>
+            <span class="text-right font-mono tabular-nums text-foreground">{u.matches}</span>
+            <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(u.created_at)}</span>
+          </li>
+        ))}
+        {users.length === 0 && (
+          <li class="px-4 py-10 text-center text-sm text-muted-foreground">
+            {q ? `Không có tài khoản khớp "${q}".` : 'Chưa có tài khoản nào.'}
+          </li>
+        )}
+      </ul>
+      {pager.totalPages > 1 && (
+        <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+          <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
+          <span class="flex gap-2">
+            {pager.page > 1 && <a href={pageUrl('/admin/users', { q }, pager.page - 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
+            {pager.page < pager.totalPages && <a href={pageUrl('/admin/users', { q }, pager.page + 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
+          </span>
+        </div>
+      )}
+    </div>
+  </div>
+</Base>

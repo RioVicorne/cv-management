@@ -37,10 +37,18 @@ describe('buildGithubAuthUrl', () => {
 });
 
 describe('exchangeGithubCode', () => {
-  it('happy path: lấy email primary+verified, subject là user id', async () => {
+  it('happy path: lấy email primary+verified, subject là user id, lưu metadata profile (ADR-040)', async () => {
     const fetchMock = stubGithubFlow(
       { access_token: 'tok' },
-      { id: 42, login: 'anhnv', name: 'Anh Nguyễn', avatar_url: 'https://avatars.example.com/42' },
+      {
+        id: 42,
+        login: 'anhnv',
+        name: 'Anh Nguyễn',
+        avatar_url: 'https://avatars.example.com/42',
+        html_url: 'https://github.com/anhnv',
+        blog: 'https://anhnv.dev',
+        location: 'Hà Nội',
+      },
       [
         { email: 'private@example.com', primary: false, verified: true },
         { email: 'a@example.com', primary: true, verified: true },
@@ -54,10 +62,28 @@ describe('exchangeGithubCode', () => {
       email: 'a@example.com',
       name: 'Anh Nguyễn',
       avatarUrl: 'https://avatars.example.com/42',
+      profileJson: JSON.stringify({
+        login: 'anhnv',
+        profileUrl: 'https://github.com/anhnv',
+        website: 'https://anhnv.dev',
+        location: 'Hà Nội',
+      }),
     });
     // Authorization header dùng access_token vừa exchange
     const userInit = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect((userInit.headers as Record<string, string>).Authorization).toBe('Bearer tok');
+  });
+
+  it('profile thiếu html_url/blog/location → profileJson chỉ còn login, không field rỗng', async () => {
+    vi.stubGlobal(
+      'fetch',
+      stubGithubFlow({ access_token: 'tok' }, { id: 42, login: 'anhnv', blog: '' }, [
+        { email: 'a@example.com', primary: true, verified: true },
+      ])
+    );
+
+    const profile = await exchangeGithubCode(OPTIONS);
+    expect(JSON.parse(profile.profileJson ?? '{}')).toEqual({ login: 'anhnv' });
   });
 
   it('token response không có access_token → throw kèm error của GitHub', async () => {

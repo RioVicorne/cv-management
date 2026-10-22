@@ -9,7 +9,7 @@ function Card({
     <div
       data-slot="card"
       className={cn(
-        "rounded-xl border border-border bg-card text-card-foreground transition-colors",
+        "rounded-2xl border border-border bg-card text-card-foreground shadow-xs transition-[border-color,background-color,box-shadow]",
         className
       )}
       {...props}
@@ -38,7 +38,7 @@ function CardTitle({
     <div
       data-slot="card-title"
       className={cn(
-        "font-bold leading-none tracking-tight text-foreground",
+        "font-semibold leading-tight tracking-tight text-foreground",
         className
       )}
       {...props}

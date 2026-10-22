@@ -1,8 +1,14 @@
 import {
   MenuIcon,
-  UserRoundIcon,
+  WalletIcon,
+  LayoutDashboardIcon,
+  FileTextIcon,
   LogOutIcon,
   LogInIcon,
+  GaugeIcon,
+  UsersIcon,
+  BriefcaseIcon,
+  RefreshCcwIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +22,7 @@ import {
 } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ThemeToggle from '@/components/layout/ThemeToggle';
+import { displayName } from '@/lib/utils';
 
 export interface NavUser {
   name?: string | null;
@@ -25,10 +32,13 @@ export interface NavUser {
 
 interface MobileNavProps {
   user: NavUser | null;
+  /** ADR-045: menu quản trị trên trang /admin* thay cho menu user-space */
+  variant?: 'user' | 'admin';
 }
 
-export default function MobileNav({ user }: MobileNavProps) {
-  const initials = (user?.name || user?.email || 'U')
+export default function MobileNav({ user, variant = 'user' }: MobileNavProps) {
+  const name = user ? displayName(user.name, user.email) : '';
+  const initials = name
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
@@ -46,31 +56,43 @@ export default function MobileNav({ user }: MobileNavProps) {
         </SheetTrigger>
         <SheetContent side="right" className="flex w-[85vw] max-w-xs flex-col gap-0 p-0">
           <SheetHeader className="border-b border-border/70 p-4 pr-14 text-left">
-            <SheetTitle className="flex items-center gap-2 text-sm font-bold tracking-tight">
+            <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
               <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background font-mono text-xs font-black tracking-tighter shadow-xs">
                 RF
               </div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-black tracking-tight text-foreground">RESU<span className="font-light text-muted-foreground">FORGE</span></span>
-                <span className="rounded border border-border/50 bg-muted/80 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-muted-foreground">CORE</span>
-              </div>
+              <span className="font-black tracking-tight text-foreground">RESU<span className="font-light text-muted-foreground">FORGE</span></span>
             </SheetTitle>
             <SheetDescription className="text-xs leading-relaxed text-muted-foreground">
-              Hệ thống tôi luyện & may đo CV theo việc làm freelance
+              {variant === 'admin' ? 'Console quản trị · Tổng quan nền tảng' : 'Ví hồ sơ · Đối chiếu · CV theo từng cơ hội'}
             </SheetDescription>
           </SheetHeader>
 
           {user && (
-            <nav aria-label="Menu tài khoản" className="p-3">
-              <SheetClose asChild>
-                <a
-                  href="/profile"
-                  className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-                >
-                  <UserRoundIcon className="size-4 shrink-0" />
-                  <span>Thông tin cá nhân</span>
-                </a>
-              </SheetClose>
+            <nav aria-label="Menu chính" className="p-3">
+              {(variant === 'admin'
+                ? [
+                    { href: '/admin', label: 'Tổng quan', icon: GaugeIcon },
+                    { href: '/admin/users', label: 'Người dùng', icon: UsersIcon },
+                    { href: '/admin/jobs', label: 'Kho việc làm', icon: BriefcaseIcon },
+                    { href: '/admin/matches', label: 'Lượt đối chiếu', icon: LayoutDashboardIcon },
+                    { href: '/admin/sync', label: 'Đồng bộ nguồn', icon: RefreshCcwIcon },
+                  ]
+                : [
+                    { href: '/wallet', label: 'Ví hồ sơ', icon: WalletIcon },
+                    { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon },
+                    { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
+                  ]
+              ).map(({ href, label, icon: Icon }) => (
+                <SheetClose asChild key={href}>
+                  <a
+                    href={href}
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    <span>{label}</span>
+                  </a>
+                </SheetClose>
+              ))}
             </nav>
           )}
 
@@ -82,14 +104,14 @@ export default function MobileNav({ user }: MobileNavProps) {
                 <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
                   <Avatar className="size-9 ring-1 ring-border">
                     {user.avatarUrl && (
-                      <AvatarImage src={user.avatarUrl} alt={user.name ?? user.email} referrerPolicy="no-referrer" />
+                      <AvatarImage src={user.avatarUrl} alt={name} referrerPolicy="no-referrer" />
                     )}
                     <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
                       {initials}
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{user.name ?? user.email}</p>
+                    <p className="truncate text-sm font-medium text-foreground">{name}</p>
                     <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                   </div>
                   <form method="post" action="/api/auth/logout" data-confirm-logout>
@@ -106,7 +128,7 @@ export default function MobileNav({ user }: MobileNavProps) {
                   </form>
                 </div>
                 <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
-                  RESUFORGE · CORE
+                  RESUFORGE
                 </p>
               </div>
             ) : (
@@ -118,7 +140,7 @@ export default function MobileNav({ user }: MobileNavProps) {
                   </Button>
                 </SheetClose>
                 <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
-                  RESUFORGE · CORE
+                  RESUFORGE
                 </p>
               </div>
             )}

@@ -1,0 +1,69 @@
+---
+import Base from '@/layouts/Base.astro';
+import { ArrowLeftIcon } from 'lucide-react';
+import { getEnv } from '@/lib/env';
+import { getWalletBundle } from '@/lib/wallet';
+import { WALLET_SECTIONS, walletSectionBySlug } from '@/lib/wallet-ui';
+import WalletSectionEditor, { type WalletItemProp } from '@/components/wallet/WalletSectionEditor';
+
+// US-17 (ADR-041): chi tiết một loại "giấy tờ" — danh sách mục + thêm/sửa/xóa
+// inline qua island. Slug sai (không nằm trong WALLET_SECTIONS) → về /wallet.
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+
+const slug = Astro.params.slug!;
+const section = walletSectionBySlug(slug);
+if (!section) {
+  return Astro.redirect('/wallet');
+}
+
+const bundle = await getWalletBundle(env.DB, user.id);
+const index = WALLET_SECTIONS.findIndex((s) => s.slug === slug) + 1;
+
+const items: WalletItemProp[] = (() => {
+  switch (section.kind) {
+    case 'basic_info':
+      return bundle.basicInfo ? [{ id: bundle.basicInfo.id, updatedAt: bundle.basicInfo.updatedAt, data: bundle.basicInfo.data as unknown as Record<string, unknown> }] : [];
+    case 'experience':
+      return bundle.experiences.map((i) => ({ id: i.id, updatedAt: i.updatedAt, data: i.data as unknown as Record<string, unknown> }));
+    case 'education':
+      return bundle.education.map((i) => ({ id: i.id, updatedAt: i.updatedAt, data: i.data as unknown as Record<string, unknown> }));
+    case 'certification':
+      return bundle.certifications.map((i) => ({ id: i.id, updatedAt: i.updatedAt, data: i.data as unknown as Record<string, unknown> }));
+    case 'skill':
+      return bundle.skills.map((i) => ({ id: i.id, updatedAt: i.updatedAt, data: i.data as unknown as Record<string, unknown> }));
+    case 'language':
+      return bundle.languages.map((i) => ({ id: i.id, updatedAt: i.updatedAt, data: i.data as unknown as Record<string, unknown> }));
+    case 'project':
+      return bundle.projects.map((i) => ({ id: i.id, updatedAt: i.updatedAt, data: i.data as unknown as Record<string, unknown> }));
+  }
+})();
+---
+
+<Base title={`${section.label} — Ví hồ sơ — RESUFORGE`}>
+  <div class="mx-auto w-full max-w-4xl">
+    <a
+      href="/wallet"
+      class="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary"
+    >
+      <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+      Quay lại Ví hồ sơ
+    </a>
+
+    <header class="folio-panel mt-4 flex flex-col gap-3 p-6 sm:p-8">
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <div class="flex items-baseline gap-3 sm:gap-4">
+          <span class="font-mono text-xs tabular-nums text-muted-foreground">GIẤY TỜ {String(index).padStart(2, '0')}</span>
+          <h1 class="text-2xl font-semibold tracking-[-.04em] text-foreground sm:text-4xl">{section.label}</h1>
+        </div>
+        {section.kind !== 'basic_info' && <span class="font-mono text-xs tabular-nums text-muted-foreground">{String(items.length).padStart(2, '0')} mục</span>}
+      </div>
+      <p class="max-w-[62ch] text-sm leading-6 text-muted-foreground">{section.description}</p>
+      <p class="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">Thay đổi được đồng bộ vào Hồ sơ hiện hành</p>
+    </header>
+
+    <div class="mt-2">
+      <WalletSectionEditor client:load kind={section.kind} items={items} />
+    </div>
+  </div>
+</Base>

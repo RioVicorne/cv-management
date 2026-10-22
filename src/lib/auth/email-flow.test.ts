@@ -123,7 +123,7 @@ describe('handleEmailAction — login', () => {
     const res = await call(db, cookies, 'login', { email: EMAIL, password: PASSWORD });
 
     expect(res.status).toBe(200);
-    expect(res.body.redirect).toBe('/onboarding?next=%2Fdashboard');
+    expect(res.body.redirect).toBe('/wallet?next=%2Fdashboard');
     const sessions = await db.prepare('SELECT COUNT(*) AS n FROM sessions').first<{ n: number }>();
     expect(sessions?.n).toBe(1);
     expect(store.get('cvm_session')).toMatch(/^[a-f0-9]{64}$/);
@@ -180,6 +180,98 @@ describe('handleEmailAction — forgot/reset', () => {
     const { cookies } = createTestCookies();
     expect((await call(db, cookies, 'reset', { token: 'z'.repeat(64), password: NEW_PASSWORD })).status).toBe(400);
     expect((await call(db, cookies, 'reset', { token: 'a'.repeat(64), password: NEW_PASSWORD })).status).toBe(400);
+  });
+});
+
+describe('handleEmailAction — dev fallback chưa cấu hình Resend', () => {
+  const LOCAL = 'http://localhost:4321';
+  let logSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    logSpy.mockRestore();
+  });
+
+  const devEnv = { RESEND_API_KEY: undefined, AUTH_EMAIL_FROM: undefined, AUTH_BASE_URL: undefined };
+
+  function callLocal(db: D1Database, cookies: AstroCookies, name: 'register' | 'forgot', payload: Record<string, unknown>) {
+    return handleEmailAction({
+      action: name,
+      payload,
+      request: testRequest(`${LOCAL}/api/auth/email/${name}`),
+      env: testEnv({ DB: db, ...devEnv }),
+      cookies,
+    });
+  }
+
+  function tokenFromLogs(): string {
+    const logged = logSpy.mock.calls.map((args) => args.join(' ')).join('\n');
+    return logged.match(/token=([a-f0-9]{64})/)![1];
+  }
+
+  it('register trên localhost → 202, không gọi Resend, link xác minh in ra console', async () => {
+    const db = createAuthDb();
+    const { cookies } = createTestCookies();
+    const res = await callLocal(db, cookies, 'register', { email: EMAIL, password: PASSWORD });
+
+    expect(res.status).toBe(202);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    const logged = logSpy.mock.calls.map((args) => args.join(' ')).join('\n');
+    expect(logged).toContain(`${LOCAL}/api/auth/email/verify?token=`);
+    const token = await db.prepare('SELECT purpose FROM auth_tokens').first<{ purpose: string }>();
+    expect(token).toMatchObject({ purpose: 'verify_email' });
+
+    // Link in console dùng được thật: verifyEmailToken xác minh thành công
+    expect(await verifyEmailToken(db, tokenFromLogs())).not.toBeNull();
+  });
+
+  it('forgot trên localhost → 202, link đặt lại mật khẩu in ra console', async () => {
+    const db = createAuthDb();
+    const { cookies } = createTestCookies();
+    await callLocal(db, cookies, 'register', { email: EMAIL, password: PASSWORD });
+    await db.prepare('UPDATE user_emails SET verified_at = datetime(\'now\') WHERE email = ?').bind(EMAIL).run();
+    const res = await callLocal(db, cookies, 'forgot', { email: EMAIL });
+
+    expect(res.status).toBe(202);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const lastLog = logSpy.mock.calls.at(-1)!.join(' ');
+    expect(lastLog).toContain(`${LOCAL}/login?mode=reset&token=`);
+    expect(lastLog.match(/token=([a-f0-9]{64})/)![1]).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it('chưa cấu hình trên origin deploy → vẫn 503 email_not_configured', async () => {
+    const db = createAuthDb();
+    const { cookies } = createTestCookies();
+    const res = await handleEmailAction({
+      action: 'register',
+      payload: { email: EMAIL, password: PASSWORD },
+      request: testRequest(`${BASE}/api/auth/email/register`),
+      env: testEnv({ DB: db, ...devEnv }),
+      cookies,
+    });
+
+    expect(res.status).toBe(503);
+    expect(res.body.error).toBe('email_not_configured');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it('console mode ưu tiên AUTH_BASE_URL khi có', async () => {
+    const db = createAuthDb();
+    const { cookies } = createTestCookies();
+    await handleEmailAction({
+      action: 'register',
+      payload: { email: EMAIL, password: PASSWORD },
+      request: testRequest(`${LOCAL}/api/auth/email/register`),
+      env: testEnv({ DB: db, ...devEnv, AUTH_BASE_URL: 'http://127.0.0.1:8787' }),
+      cookies,
+    });
+
+    const logged = logSpy.mock.calls.map((args) => args.join(' ')).join('\n');
+    expect(logged).toContain('http://127.0.0.1:8787/api/auth/email/verify?token=');
   });
 });
 

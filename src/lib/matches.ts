@@ -12,7 +12,14 @@ export interface OwnedMatchInfo {
   profile: string; // structured_json thô — route tự parse để báo profile_invalid riêng
 }
 
-/** Các job trong `jobIds` đã được match với profile trong `ttlDays` ngày gần nhất. */
+/**
+ * Các job trong `jobIds` đã được match với profile trong `ttlDays` ngày gần nhất
+ * VÀ profile chưa đổi kể từ lần match đó (ADR-054: `rebuildActiveProfile` UPDATE
+ * in-place nên bắt buộc đối chiếu `profiles.updated_at` — nếu không match cũ được
+ * tái dùng vô thời hạn sau mỗi lần user sửa ví). Cùng giây (>=) coi như tươi:
+ * rebuild chạy đồng bộ TRƯỚC khi match có thể chạy nên match cùng giây chắc chắn
+ * đã dùng profile mới.
+ */
 export async function filterRecentlyMatched(
   db: D1Database,
   profileId: string,
@@ -23,9 +30,11 @@ export async function filterRecentlyMatched(
   const placeholders = jobIds.map(() => '?').join(',');
   const { results } = await db
     .prepare(
-      `SELECT job_id FROM matches
-       WHERE profile_id = ? AND created_at > datetime('now', '-' || ? || ' days')
-         AND job_id IN (${placeholders})`
+      `SELECT m.job_id FROM matches m
+       JOIN profiles p ON p.id = m.profile_id
+       WHERE m.profile_id = ? AND m.created_at > datetime('now', '-' || ? || ' days')
+         AND m.created_at >= p.updated_at
+         AND m.job_id IN (${placeholders})`
     )
     .bind(profileId, ttlDays, ...jobIds)
     .all<{ job_id: string }>();

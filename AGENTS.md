@@ -51,7 +51,7 @@ src/
   components/    Astro components + React islands
   lib/           api.ts (error envelope + Origin check, ADR-037),
                  json.ts (parse *_json columns), labels.ts (SOURCE_LABELS),
-                 profiles.ts / matches.ts / roadmaps.ts / tailored.ts (D1 service layer),
+                 profiles.ts / wallet.ts (wallet_items + projection, ADR-041) / matches.ts / roadmaps.ts / tailored.ts (D1 service layer), wallet-ui.ts (section meta),
                  auth/ (hand-rolled auth; codec.ts = shared crypto helpers),
                  llm/ (provider rotation + fabrication.ts anti-hallucination checks),
                  matching/ (prefilter + TTL constants), parsers/ (pdf, docx),
@@ -67,7 +67,7 @@ Notes:
 - There is NO `src/lib/db.ts` — D1 queries live in the service modules listed above plus ingest adapters.
 - `src/lib/utils.ts` is the standard shadcn/ui `cn` re-export — keep it.
 - Unused GET endpoints kept as future API surface (no client calls them today): `GET /api/jobs`, `GET /api/cv` (list), `GET /api/cv/active`, `GET /api/cv/[id]`. `POST /api/cv` (upload) is kept per ADR-028 even without UI.
-- Naming trap: `/api/cv/*` maps to the `profiles` table; page `/cv/[id]` is the tailored-CV preview; `/profile` is account info, `/profiles` is the CV list (ADR-029).
+- Naming trap: `/api/cv/*` maps to the `profiles` table; page `/cv/[id]` is the tailored-CV preview; `/wallet` is the document wallet (wallet_items + write-through projection, ADR-041) — `/profile` redirects there; `/profiles` is the legacy CV list. Onboarding is wallet-first at `/wallet` (no more wizard/`/onboarding`, ADR-041).
 
 ## Hard constraints
 
@@ -82,6 +82,7 @@ Notes:
 9. **Astro + React UI components (No `asChild` in `.astro` files)** — Radix `Slot.Root` (`asChild`) breaks when crossing the Astro-React boundary because Astro injects synthetic slot wrappers (`astro-slot`), causing Radix to drop all merged styles and render raw, unstyled HTML tags. For links, use `<Button href="...">` directly (supported natively in `src/components/ui/button.tsx`). When passing styles to React components from `.astro` files, always use `className`; `class` is for native HTML elements and has been silently dropped at this boundary. Shared React UI components should follow the normal React `className` API and must not add a separate `class` prop alias.
 10. **API conventions (ADR-037)** — every JSON API error goes through `apiError`/`apiUnauthorized` from `@/lib/api` (`{ error: <machine code>, message?: <Vietnamese prose> }`; 401 is always `{ error: 'unauthorized' }`); every session-authenticated mutating route (POST/PATCH/DELETE) calls `assertSameOrigin` (exception: token-authed ops routes like `/api/jobs/sync`). Never store raw session ids in D1 — they are stored SHA-256 hashed; any code comparing a cookie value against `sessions.id` must hash it first via `src/lib/auth/session.ts` / `codec.ts` (ADR-036).
 11. **LLM output integrity (ADR-005 enforced in code)** — task modules in `src/lib/llm/` pass a `validate` hook to `chatJson` (see `fabrication.ts`); claimed skills must reconcile with the profile and `resourceHint` must never contain a URL. New LLM task = new validate hook, not just prompt text.
+12. **Mobile: NO card wrappers around forms/components** — chủ project ghét form bị nhốt trong Card (`border` + `rounded` + `bg-card` shell) trên mobile. Ở mobile view (< `sm`/`md`), form và component phải nằm flush trên canvas: full-width, không viền bao, không bo góc khung ngoài, phân tách bằng spacing/`border-b` hairline. Card/panel (viền + nền khác) chỉ dùng cho desktop rộng (`md:` trở lên) hoặc cho các panel dữ liệu (stat, table, chart) — không dùng để "đóng khung" form/input. Khi viết UI mới: kiểm tra breakpoint mobile trước, dùng `border-0 md:border` / `rounded-none md:rounded-lg` (hoặc bỏ shell hẳn) thay vì bọc Card quanh form.
 
 ## Git rules
 

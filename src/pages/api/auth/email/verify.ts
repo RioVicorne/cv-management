@@ -35,5 +35,5 @@ export const POST: APIRoute = async ({ request, url, locals, cookies, redirect }
   const row = await env.DB.prepare('SELECT onboarded FROM users WHERE id = ?').bind(userId).first<{ onboarded: number }>();
   const sessionId = await createSession(env.DB, userId);
   cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
-  return redirect(row?.onboarded ? '/dashboard' : '/onboarding', 303);
+  return redirect(row?.onboarded ? '/dashboard' : '/wallet', 303);
 };

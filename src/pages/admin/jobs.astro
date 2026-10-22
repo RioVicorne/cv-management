@@ -1,0 +1,437 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { hasAdminAccess, likePattern, pageParam, pageUrl, paginationOf } from '@/lib/admin';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
+import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
+import { parseStringArray } from '@/lib/json';
+import { isSafeHttpUrl } from '@/lib/url';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import {
+  BadgeCheckIcon,
+  BanknoteIcon,
+  BriefcaseIcon,
+  ExternalLinkIcon,
+  FlagIcon,
+  GlobeIcon,
+  HandshakeIcon,
+  HourglassIcon,
+  InboxIcon,
+  ListFilterIcon,
+  MapPinIcon,
+  PenLineIcon,
+  RssIcon,
+  SearchIcon,
+  SparklesIcon,
+  TargetIcon,
+  UsersRoundIcon,
+  WifiIcon,
+} from 'lucide-react';
+
+// /admin/jobs (ADR-045/050): kho việc làm cho vận hành — read-only. Bộ lọc: tìm
+// kiếm, nguồn, còn hạn/hết hạn, remote, đã/chưa match. Hiển thị giàu màu: badge
+// màu theo nguồn, chip kỹ năng (ADR-051) + ngân sách + remote, badge trạng thái.
+
+const env = getEnv(Astro.locals);
+
+if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+  return new Response(null, { status: 404 });
+}
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const source = Astro.url.searchParams.get('source') ?? '';
+const status = Astro.url.searchParams.get('status') === 'active' || Astro.url.searchParams.get('status') === 'expired'
+  ? Astro.url.searchParams.get('status')!
+  : '';
+const remote = Astro.url.searchParams.get('remote') === '1' ? '1' : '';
+const matched = Astro.url.searchParams.get('matched') === '1' || Astro.url.searchParams.get('matched') === '0'
+  ? Astro.url.searchParams.get('matched')!
+  : '';
+const page = pageParam(Astro.url.searchParams.get('page'));
+
+interface JobRow {
+  id: string;
+  title: string;
+  company: string | null;
+  source: string;
+  url: string;
+  location: string | null;
+  budget_min: number | null;
+  budget_max: number | null;
+  currency: string | null;
+  remote: number;
+  posted_at: string | null;
+  fetched_at: string;
+  expired_at: string | null;
+  skills_json: string;
+  match_count: number;
+}
+
+// `?` tuần tự — build WHERE và binds song song để không lệch thứ tự
+const conditions: string[] = [];
+const binds: unknown[] = [];
+if (q) {
+  conditions.push("(j.title LIKE ? ESCAPE '\\' OR j.company LIKE ? ESCAPE '\\')");
+  binds.push(likePattern(q), likePattern(q));
+}
+if (source) {
+  conditions.push('j.source = ?');
+  binds.push(source);
+}
+if (status === 'active') conditions.push('j.expired_at IS NULL');
+else if (status === 'expired') conditions.push('j.expired_at IS NOT NULL');
+if (remote === '1') conditions.push('j.remote = 1');
+if (matched === '1') conditions.push('EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id)');
+else if (matched === '0') conditions.push('NOT EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id)');
+const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+// Thống kê tổng quan KHÔNG áp bộ lọc — làm bối cảnh cho các thẻ trên đầu trang
+const statsRow = await env.DB
+  .prepare(
+    `SELECT COUNT(*) AS total,
+            SUM(CASE WHEN expired_at IS NULL THEN 1 ELSE 0 END) AS active,
+            SUM(CASE WHEN fetched_at >= datetime('now', '-1 day') THEN 1 ELSE 0 END) AS new_24h,
+            (SELECT COUNT(*) FROM jobs j2 WHERE EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j2.id)) AS with_match
+     FROM jobs`
+  )
+  .first<{ total: number; active: number | null; new_24h: number | null; with_match: number }>();
+const stats = {
+  total: statsRow?.total ?? 0,
+  active: statsRow?.active ?? 0,
+  new24h: statsRow?.new_24h ?? 0,
+  withMatch: statsRow?.with_match ?? 0,
+};
+
+const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS n FROM jobs j ${where}`).bind(...binds).first<{ n: number }>();
+const pager = paginationOf(page, totalRow?.n ?? 0);
+
+const { results: jobs } = await env.DB
+  .prepare(
+    `SELECT j.id, j.title, j.company, j.source, j.url, j.location,
+            j.budget_min, j.budget_max, j.currency, j.remote,
+            j.posted_at, j.fetched_at, j.expired_at, j.skills_json,
+            (SELECT COUNT(*) FROM matches m WHERE m.job_id = j.id) AS match_count
+     FROM jobs j ${where}
+     ORDER BY j.fetched_at DESC LIMIT ? OFFSET ?`
+  )
+  .bind(...binds, pager.pageSize, pager.offset)
+  .all<JobRow>();
+
+// ---- Hình ảnh/hỗ trợ hiển thị ----
+const DAY_MS = 86_400_000;
+const isFresh = (stamp: string) => Date.now() - Date.parse(`${stamp.slice(0, 10)}T${stamp.slice(11, 19)}Z`) < DAY_MS;
+
+function fmtDay(s: string | null): string {
+  return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '—';
+}
+
+function fmtBudget(min: number | null, max: number | null, currency: string | null): string {
+  if (min == null && max == null) return '';
+  const fmt = (v: number) =>
+    v >= 1_000_000 ? `${Math.round(v / 100_000) / 10}M` : v >= 1_000 ? `${Math.round(v / 100) / 10}k` : String(v);
+  const cur = currency === 'USD' ? '$' : currency === 'VND' ? '₫' : currency === 'EUR' ? '€' : currency ? `${currency} ` : '';
+  if (min != null && max != null && min !== max) return `${cur}${fmt(min)}–${fmt(max)}`;
+  if (max != null) return `≤ ${cur}${fmt(max)}`;
+  return `${cur}${fmt(min!)}+`;
+}
+
+// Nhận diện màu + icon cho từng nguồn (badge tinted, tự thích dark mode)
+const SOURCE_META: Record<string, { badge: string; icon: typeof GlobeIcon }> = {
+  freelancer: {
+    badge: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300',
+    icon: HandshakeIcon,
+  },
+  vlance: {
+    badge: 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:border-violet-400/25 dark:bg-violet-400/10 dark:text-violet-300',
+    icon: FlagIcon,
+  },
+  remoteok: {
+    badge: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300',
+    icon: GlobeIcon,
+  },
+  remotive: {
+    badge: 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-300',
+    icon: WifiIcon,
+  },
+  manual: {
+    badge: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-700 dark:border-zinc-400/25 dark:bg-zinc-400/10 dark:text-zinc-300',
+    icon: PenLineIcon,
+  },
+};
+const SOURCE_META_FALLBACK = {
+  badge: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-700 dark:border-zinc-400/25 dark:bg-zinc-400/10 dark:text-zinc-300',
+  icon: RssIcon,
+};
+
+const rows = jobs.map((j) => {
+  const skills = parseStringArray(j.skills_json);
+  return {
+    ...j,
+    meta: SOURCE_META[j.source] ?? SOURCE_META_FALLBACK,
+    skills: skills.slice(0, 3),
+    skillMore: skills.length > 3 ? skills.length - 3 : 0,
+    active: !j.expired_at,
+    fresh: isFresh(j.fetched_at),
+    budget: fmtBudget(j.budget_min, j.budget_max, j.currency),
+  };
+});
+
+const activePct = stats.total > 0 ? Math.round((stats.active / stats.total) * 100) : 0;
+const statCards = [
+  { label: 'Tổng việc làm', value: stats.total, sub: 'mọi nguồn, mọi trạng thái', icon: BriefcaseIcon, tint: 'border-border bg-muted/50 text-muted-foreground' },
+  { label: 'Đang còn hạn', value: stats.active, sub: `${activePct}% kho việc`, icon: BadgeCheckIcon, tint: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
+  { label: 'Mới trong 24 giờ', value: stats.new24h, sub: 'theo thời điểm cào về', icon: SparklesIcon, tint: 'border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400' },
+  { label: 'Việc đã có match', value: stats.withMatch, sub: '≥ 1 lượt đối chiếu AI', icon: TargetIcon, tint: 'border-violet-500/25 bg-violet-500/10 text-violet-600 dark:text-violet-400' },
+];
+
+const hasFilter = !!(q || source || status || remote || matched);
+const filters: Record<string, string | undefined> = { q, source, status, remote, matched };
+---
+
+<Base admin title="Kho việc làm — Quản trị RESUFORGE">
+  <div class="space-y-4">
+    <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs text-muted-foreground">
+          <a href="/admin" class="transition-colors hover:text-foreground">Quản trị</a>
+          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
+          <span class="font-medium text-foreground">Kho việc làm</span>
+        </p>
+        <h1 class="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
+          <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-muted/50 text-muted-foreground">
+            <BriefcaseIcon className="size-4" />
+          </span>
+          Kho việc làm
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">Database ngầm (ADR-044) — chỉ vận hành nhìn thấy nguồn và lịch cào.</p>
+      </div>
+      <span class="shrink-0 self-start rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground sm:self-auto">
+        {hasFilter ? `${pager.total}/${stats.total}` : pager.total} việc làm
+      </span>
+    </section>
+
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {statCards.map((s) => {
+        const Icon = s.icon;
+        return (
+          <div class="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4">
+            <div class="min-w-0">
+              <p class="text-xs font-medium text-muted-foreground">{s.label}</p>
+              <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground">{s.value}</p>
+              <p class="mt-1 truncate text-xs text-muted-foreground">{s.sub}</p>
+            </div>
+            <span class:list={['grid size-9 shrink-0 place-items-center rounded-md border', s.tint]}>
+              <Icon className="size-4" />
+            </span>
+          </div>
+        );
+      })}
+    </section>
+
+    <form method="get" class="grid grid-cols-2 gap-2 lg:flex lg:items-center">
+      <div class="relative col-span-2 lg:max-w-72 lg:flex-1">
+        <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="search"
+          name="q"
+          value={q}
+          placeholder="Tìm tiêu đề hoặc công ty…"
+          aria-label="Tìm việc làm"
+          class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+        />
+      </div>
+      <select name="source" class="select-native col-span-1 h-9 rounded-md text-[13px] lg:w-44" aria-label="Lọc nguồn">
+        <option value="">Tất cả nguồn</option>
+        {Object.entries(SOURCE_LABELS).map(([value, label]) => (
+          <option value={value} selected={source === value}>{label}</option>
+        ))}
+      </select>
+      <select name="status" class="select-native col-span-1 h-9 rounded-md text-[13px] lg:w-40" aria-label="Lọc trạng thái hạn">
+        <option value="">Mọi trạng thái</option>
+        <option value="active" selected={status === 'active'}>Còn hạn</option>
+        <option value="expired" selected={status === 'expired'}>Hết hạn</option>
+      </select>
+      <select name="remote" class="select-native col-span-1 h-9 rounded-md text-[13px] lg:w-36" aria-label="Lọc hình thức làm việc">
+        <option value="">Remote + onsite</option>
+        <option value="1" selected={remote === '1'}>Chỉ remote</option>
+      </select>
+      <select name="matched" class="select-native col-span-1 h-9 rounded-md text-[13px] lg:w-40" aria-label="Lọc theo lượt đối chiếu">
+        <option value="">Match hoặc chưa</option>
+        <option value="1" selected={matched === '1'}>Đã có match</option>
+        <option value="0" selected={matched === '0'}>Chưa có match</option>
+      </select>
+      <div class="col-span-2 flex gap-2 lg:col-span-1">
+        <Button type="submit" variant="outline" className="h-9 flex-1 px-4 text-[13px] lg:flex-none">
+          <ListFilterIcon className="size-3.5" aria-hidden="true" />
+          Lọc
+        </Button>
+        {hasFilter && (
+          <Button variant="ghost" href="/admin/jobs" className="h-9 flex-1 px-3 text-[13px] text-muted-foreground hover:text-foreground lg:flex-none">
+            Xóa lọc
+          </Button>
+        )}
+      </div>
+    </form>
+
+    <div class="overflow-hidden rounded-lg border border-border bg-card">
+      <div class="hidden border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1fr)_8rem_6.5rem_4.5rem_6.5rem_5.5rem] lg:gap-3">
+        <span>Việc làm</span>
+        <span>Nguồn</span>
+        <span>Trạng thái</span>
+        <span class="text-right">Match</span>
+        <span class="text-right">Ngày</span>
+        <span class="text-right">Gợi ý</span>
+      </div>
+      <ul class="divide-y divide-border">
+        {rows.map((d) => {
+          const SourceIcon = d.meta.icon;
+          return (
+            <li
+              class:list={[
+                'grid gap-2 px-4 py-3 transition-colors hover:bg-muted/25 lg:grid-cols-[minmax(0,1fr)_8rem_6.5rem_4.5rem_6.5rem_5.5rem] lg:items-center lg:gap-3',
+                !d.active && 'opacity-60 hover:opacity-100',
+              ]}
+            >
+              <div class="min-w-0">
+                <div class="mb-1.5 flex flex-wrap items-center gap-1.5 lg:hidden">
+                  <span class:list={['inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold', d.meta.badge]}>
+                    <SourceIcon className="size-3" aria-hidden="true" />
+                    {sourceLabel(d.source)}
+                  </span>
+                  {d.active
+                    ? <span class="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"><BadgeCheckIcon className="size-3" aria-hidden="true" />Còn hạn</span>
+                    : <span class="inline-flex items-center gap-1 rounded-md border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-[10px] font-semibold text-orange-700 dark:border-orange-400/30 dark:bg-orange-400/10 dark:text-orange-300"><HourglassIcon className="size-3" aria-hidden="true" />Hết hạn</span>}
+                  {d.match_count > 0 && (
+                    <span class="badge-success inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold">
+                      <UsersRoundIcon className="size-3" aria-hidden="true" />
+                      {d.match_count}
+                    </span>
+                  )}
+                </div>
+                <p class="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                  <a
+                    href={`/admin/jobs/${d.id}`}
+                    class="min-w-0 truncate underline decoration-transparent underline-offset-4 transition-colors hover:decoration-border"
+                  >{d.title}</a>
+                  {d.fresh && (
+                    <span class="shrink-0 rounded bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sky-700 dark:bg-sky-400/10 dark:text-sky-300">Mới</span>
+                  )}
+                  {isSafeHttpUrl(d.url) && (
+                    <a
+                      href={d.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Mở tin gốc"
+                      class="shrink-0 text-muted-foreground/60 transition-colors hover:text-foreground"
+                    >
+                      <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </p>
+                <p class="mt-0.5 truncate text-xs text-muted-foreground">{d.company ?? '—'}</p>
+                {(d.budget || d.remote === 1 || d.location || d.skills.length > 0) && (
+                  <p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                    {d.budget && (
+                      <span class="inline-flex items-center gap-1 font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                        <BanknoteIcon className="size-3" aria-hidden="true" />
+                        {d.budget}
+                      </span>
+                    )}
+                    {d.remote === 1 && (
+                      <span class="inline-flex items-center gap-1 font-medium text-sky-700 dark:text-sky-300">
+                        <WifiIcon className="size-3" aria-hidden="true" />
+                        Remote
+                      </span>
+                    )}
+                    {d.location && (
+                      <span class="inline-flex min-w-0 max-w-48 items-center gap-1 truncate">
+                        <MapPinIcon className="size-3 shrink-0" aria-hidden="true" />
+                        {d.location}
+                      </span>
+                    )}
+                    {d.skills.length > 0 && (
+                      <span class="flex min-w-0 flex-wrap items-center gap-1">
+                        {d.skills.map((s) => (
+                          <span class="rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[9px] font-medium text-secondary-foreground">{s}</span>
+                        ))}
+                        {d.skillMore > 0 && <span class="font-mono text-[9px] text-muted-foreground/70">+{d.skillMore}</span>}
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+
+              <span class="hidden w-fit lg:inline-flex lg:items-center lg:gap-1.5 lg:rounded-md lg:border lg:px-2 lg:py-1 lg:text-[10px] lg:font-semibold" class:list={[d.meta.badge]}>
+                <SourceIcon className="size-3" aria-hidden="true" />
+                {sourceLabel(d.source)}
+              </span>
+              {d.active
+                ? (
+                  <span class="hidden w-fit lg:inline-flex lg:items-center lg:gap-1 lg:rounded-md lg:border lg:border-emerald-500/25 lg:bg-emerald-500/10 lg:px-2 lg:py-1 lg:text-[10px] lg:font-semibold lg:text-emerald-700 lg:dark:border-emerald-400/25 lg:dark:bg-emerald-400/10 lg:dark:text-emerald-300">
+                    <BadgeCheckIcon className="size-3" aria-hidden="true" />
+                    Còn hạn
+                  </span>
+                )
+                : (
+                  <span class="hidden w-fit lg:inline-flex lg:items-center lg:gap-1 lg:rounded-md lg:border lg:border-orange-500/30 lg:bg-orange-500/10 lg:px-2 lg:py-1 lg:text-[10px] lg:font-semibold lg:text-orange-700 lg:dark:border-orange-400/30 lg:dark:bg-orange-400/10 lg:dark:text-orange-300">
+                    <HourglassIcon className="size-3" aria-hidden="true" />
+                    Hết hạn
+                  </span>
+                )}
+              <span class="hidden justify-end lg:flex">
+                {d.match_count > 0
+                  ? <span class="badge-success inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold"><UsersRoundIcon className="size-3" aria-hidden="true" />{d.match_count}</span>
+                  : <span class="font-mono text-xs text-muted-foreground/50">—</span>}
+              </span>
+              <span class="hidden text-right lg:block">
+                <span class="block font-mono text-[10px] tabular-nums text-muted-foreground">đăng {fmtDay(d.posted_at)}</span>
+                <span class="mt-0.5 block font-mono text-[10px] tabular-nums text-muted-foreground/70">cào {fmtDay(d.fetched_at)}</span>
+              </span>
+              <span class="hidden justify-end lg:flex">
+                <a
+                  href={`/admin/jobs/${d.id}`}
+                  class="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-muted/40"
+                >
+                  <UsersRoundIcon className="size-3" aria-hidden="true" />
+                  Gợi ý
+                </a>
+              </span>
+
+              <div class="flex items-center justify-between gap-2 border-t border-border/60 pt-2 lg:hidden">
+                <p class="font-mono text-[10px] tabular-nums text-muted-foreground">đăng {fmtDay(d.posted_at)} · cào {fmtDay(d.fetched_at)}</p>
+                <a
+                  href={`/admin/jobs/${d.id}`}
+                  class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/30"
+                >
+                  <UsersRoundIcon className="size-3" aria-hidden="true" />
+                  Gợi ý
+                </a>
+              </div>
+            </li>
+          );
+        })}
+        {rows.length === 0 && (
+          <li class="px-4 py-12 text-center">
+            <InboxIcon className="mx-auto size-6 text-muted-foreground/50" aria-hidden="true" />
+            <p class="mt-2 text-sm text-muted-foreground">
+              {hasFilter ? 'Không có việc làm khớp bộ lọc.' : 'Kho việc làm trống — chưa nguồn nào được đồng bộ.'}
+            </p>
+            {hasFilter && (
+              <a href="/admin/jobs" class="mt-2 inline-block text-xs font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Xóa bộ lọc</a>
+            )}
+          </li>
+        )}
+      </ul>
+      {pager.totalPages > 1 && (
+        <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+          <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
+          <span class="flex gap-2">
+            {pager.page > 1 && <a href={pageUrl('/admin/jobs', filters, pager.page - 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
+            {pager.page < pager.totalPages && <a href={pageUrl('/admin/jobs', filters, pager.page + 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
+          </span>
+        </div>
+      )}
+    </div>
+  </div>
+</Base>

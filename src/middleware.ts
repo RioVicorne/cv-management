@@ -1,15 +1,51 @@
 import { defineMiddleware } from 'astro:middleware';
 import { getEnv } from '@/lib/env';
 import { getSessionUser, SESSION_COOKIE } from '@/lib/auth/session';
+import { ADMIN_SESSION_COOKIE, verifyAdminSession } from '@/lib/auth/admin-session';
 
-// Route riêng tư: chưa đăng nhập → bắt đăng nhập (ADR-006). /onboarding nằm đây
-// để khách vãng lai không vào được form. /profile là tiền tố của /profiles — vô hại
-// vì /profiles đã nằm trong cả hai danh sách.
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles', '/onboarding'];
-// Route ép onboarding (ADR-015): đã đăng nhập mà chưa điền form thì đẩy về /onboarding.
-// KHÔNG chứa /onboarding (tránh vòng lặp redirect); /api/* không khớp prefix nào trong
-// cả hai danh sách nên API route tự kiểm tra requireUser.
-const FORCE_ONBOARDING_PREFIXES = ['/dashboard', '/cv/', '/profile', '/profiles'];
+// ADR-048: bộ security headers cho MỌI response động. Chỉ gắn khi build production
+// (import.meta.env.DEV true dưới npm run dev) — dev toolbar + Vite HMR cần inline
+// script/eval nên CSP sẽ phá trải nghiệm dev, còn prod không dùng đến chúng.
+// Tradeoff CSP: script/style 'unsafe-inline' vì theme-init + astro-island runtime
+// là script inline và Tailwind dùng style attribute; phần phòng XSS thật nằm ở
+// auto-escape (không set:html) — CSP ở đây chống MIME-sniff/framing/data-exfil.
+function withSecurityHeaders(response: Response): Response {
+  if (import.meta.env.DEV) return response;
+  const h = response.headers;
+  h.set('X-Content-Type-Options', 'nosniff');
+  h.set('X-Frame-Options', 'DENY');
+  h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  h.set(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' https://lh3.googleusercontent.com https://avatars.githubusercontent.com data:",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "object-src 'none'",
+    ].join('; ')
+  );
+  return response;
+}
+
+// Route riêng tư: chưa đăng nhập → bắt đăng nhập (ADR-006). /profile là tiền tố
+// của /profiles và giờ redirect sang /wallet (ADR-041) — giữ ở lại cho link cũ
+// còn hoạt động. ADR-044: /jobs (cả danh sách lẫn chi tiết) vào vùng riêng tư —
+// việc làm là database ngầm, không còn trang public; danh sách redirect về /dashboard.
+// /admin có nhánh riêng bên dưới (ADR-045/046) — KHÔNG nằm trong PRIVATE_PREFIXES.
+const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/profile', '/profiles', '/wallet'];
+// Route ép onboarding (ADR-041/044, wallet-first): đã đăng nhập mà chưa onboarded thì
+// đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
+// /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra
+// requireUser.
+const FORCE_ONBOARDING_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/profile', '/profiles'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const env = getEnv(context.locals);
@@ -17,20 +53,32 @@ export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.user = user ?? undefined;
 
   const path = context.url.pathname;
-  const isPrivate = PRIVATE_PREFIXES.some((p) => path.startsWith(p));
-  if (isPrivate && !user) {
-    return context.redirect(`/login?redirect=${encodeURIComponent(path)}`);
+
+  // Khu quản trị /admin* (ADR-045/046, sửa bởi ADR-047): cookie phiên quản trị
+  // hợp lệ → qua. KHÔNG còn đường vào qua phiên user thường (dù email là ai) —
+  // guest và user thường đều về /admin/login để đăng nhập quản trị riêng.
+  if (path.startsWith('/admin')) {
+    if (path === '/admin/login') return withSecurityHeaders(await next());
+    const adminCookie = context.cookies.get(ADMIN_SESSION_COOKIE)?.value;
+    if (adminCookie && (await verifyAdminSession(env.AUTH_SECRET ?? '', adminCookie))) {
+      context.locals.adminAuthed = true;
+      return withSecurityHeaders(await next());
+    }
+    return withSecurityHeaders(context.redirect('/admin/login'));
   }
 
-  // Chưa onboarding (ADR-015) → ép qua form. Đã onboarding thì VÀO LẠI /onboarding
-  // được bất cứ lúc nào (ADR-028) — sau khi bỏ UI upload, form là lối tạo profile
-  // thủ công duy nhất; hoàn tất lại chỉ tạo profile mới, không đè active profile.
+  const isPrivate = PRIVATE_PREFIXES.some((p) => path.startsWith(p));
+  if (isPrivate && !user) {
+    return withSecurityHeaders(context.redirect(`/login?redirect=${encodeURIComponent(path)}`));
+  }
+
+  // Chưa onboarding (ADR-041/044, wallet-first) → ép về /wallet điền Hồ sơ cơ bản.
   if (user && !user.onboarded) {
     const needsOnboarding = FORCE_ONBOARDING_PREFIXES.some((p) => path.startsWith(p));
     if (needsOnboarding) {
-      return context.redirect(`/onboarding?next=${encodeURIComponent(path)}`);
+      return withSecurityHeaders(context.redirect(`/wallet?next=${encodeURIComponent(path)}`));
     }
   }
 
-  return next();
+  return withSecurityHeaders(await next());
 });

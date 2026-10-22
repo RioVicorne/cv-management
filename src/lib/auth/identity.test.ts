@@ -68,4 +68,30 @@ describe('resolveOAuthUser (account linking ADR-016/017)', () => {
     expect(email?.user_id).toBe(row!.id);
     expect(email?.verified_at).not.toBeNull();
   });
+
+  it('profileJson (ADR-040): user mới lưu vào identity, login lại → refresh khi có giá trị mới, giữ khi NULL', async () => {
+    const db = createAuthDb();
+    const meta = JSON.stringify({ login: 'anhnv', profileUrl: 'https://github.com/anhnv' });
+    const row = await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42', profileJson: meta });
+    const stored = await db
+      .prepare(`SELECT profile_json FROM auth_identities WHERE provider = 'github' AND subject = 'gh-42'`)
+      .first<{ profile_json: string | null }>();
+    expect(stored?.profile_json).toBe(meta);
+
+    // Login lại: profileJson mới đè giá trị cũ...
+    const newer = JSON.stringify({ login: 'anhnv', profileUrl: 'https://github.com/anhnv', location: 'Hà Nội' });
+    await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42', profileJson: newer });
+    const refreshed = await db
+      .prepare(`SELECT profile_json FROM auth_identities WHERE provider = 'github' AND subject = 'gh-42'`)
+      .first<{ profile_json: string | null }>();
+    expect(refreshed?.profile_json).toBe(newer);
+
+    // ...còn NULL thì giữ nguyên metadata cũ (COALESCE)
+    await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42', profileJson: null });
+    const kept = await db
+      .prepare(`SELECT profile_json FROM auth_identities WHERE provider = 'github' AND subject = 'gh-42'`)
+      .first<{ profile_json: string | null }>();
+    expect(kept?.profile_json).toBe(newer);
+    expect(row?.id).toBeDefined();
+  });
 });

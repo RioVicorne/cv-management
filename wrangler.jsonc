@@ -17,7 +17,15 @@
     "enabled": true
   },
   "vars": {
-    "ENVIRONMENT": "local"
+    "ENVIRONMENT": "local",
+    // Feature flag env-level (ADR-053 mục 8). Lưu ý: "vars" là non-inheritable —
+    // mỗi env phải tự khai báo đủ; wallet_enabled mặc định bật (đã ship, ADR-041),
+    // các phase sau bật dần theo nhánh riêng của chúng.
+    "WALLET_ENABLED": "true",
+    "ROLE_MATCH_ENABLED": "false",
+    "GAP_ROADMAP_ENABLED": "false",
+    "MCP_ENABLED": "false",
+    "MULTI_APPLY_ENABLED": "false"
   },
   "d1_databases": [
     {
@@ -36,7 +44,12 @@
     "staging": {
       "name": "cv-match-staging",
       "vars": {
-        "ENVIRONMENT": "staging"
+        "ENVIRONMENT": "staging",
+        "WALLET_ENABLED": "true",
+        "ROLE_MATCH_ENABLED": "false",
+        "GAP_ROADMAP_ENABLED": "false",
+        "MCP_ENABLED": "false",
+        "MULTI_APPLY_ENABLED": "false"
       },
       "d1_databases": [
         {
@@ -55,13 +68,18 @@
     "production": {
       "name": "cv-match-production",
       "vars": {
-        "ENVIRONMENT": "production"
+        "ENVIRONMENT": "production",
+        "WALLET_ENABLED": "true",
+        "ROLE_MATCH_ENABLED": "false",
+        "GAP_ROADMAP_ENABLED": "false",
+        "MCP_ENABLED": "false",
+        "MULTI_APPLY_ENABLED": "false"
       },
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "cvmatch-production",
-          "database_id": "TODO_REPLACE_AFTER_wrangler_d1_create"
+          "database_id": "07be9278-1c53-4967-a29c-52de01660c6f"
         }
       ],
       "r2_buckets": [

@@ -11,7 +11,23 @@ export const normalizedJobSchema = z.object({
   externalId: z.string().min(1),
   title: z.string().min(1),
   company: z.string().optional(),
-  url: z.string().url(),
+  // z.string().url() dùng new URL() nên javascript:… vẫn "hợp lệ" — chặn scheme
+  // tại ingest để không bao giờ trồng URL có thể thực thi khi render vào href (ADR-054).
+  // Chuỗi không parse được URL thì để check .url() báo lỗi — refine chỉ lo scheme.
+  url: z
+    .string()
+    .url()
+    .refine(
+      (v) => {
+        try {
+          void new URL(v);
+        } catch {
+          return true; // không phải URL — .url() đã bắt lỗi này
+        }
+        return /^https?:\/\//i.test(v);
+      },
+      { message: 'url chỉ chấp nhận http(s)' }
+    ),
   description: z.string().min(1),
   skills: z.array(z.string()).default([]),
   budgetMin: z.number().optional(),

@@ -58,14 +58,36 @@ function configuredEmailOrigin(env: CloudflareEnv): string {
   return origin;
 }
 
+// Delivery mode cho token email: 'resend' khi đã cấu hình đủ, 'console' chỉ dành cho
+// dev local chưa cấu hình Resend (link in ra console dev server thay vì gửi thật).
+type EmailDelivery = 'resend' | 'console';
+
+function isLocalRequest(request: Request): boolean {
+  const host = new URL(request.url).hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost');
+}
+
+function emailDelivery(env: CloudflareEnv, request: Request): EmailDelivery {
+  if (env.RESEND_API_KEY && env.AUTH_EMAIL_FROM && env.AUTH_BASE_URL) return 'resend';
+  if (isLocalRequest(request)) return 'console';
+  throw new Error('Thiếu cấu hình gửi email (RESEND_API_KEY, AUTH_EMAIL_FROM)');
+}
+
+// Console mode dùng AUTH_BASE_URL nếu có, không thì dùng origin của request (http://localhost:4321).
+function tokenLinkOrigin(env: CloudflareEnv, request: Request): string {
+  return env.AUTH_BASE_URL ? configuredBaseUrl(env) : new URL(request.url).origin;
+}
+
 async function sendTokenEmail(options: {
   db: D1Database;
   env: CloudflareEnv;
+  request: Request;
+  delivery: EmailDelivery;
   email: string;
   userId: string;
   purpose: 'verify_email' | 'reset_password';
 }): Promise<void> {
-  const baseUrl = configuredEmailOrigin(options.env);
+  const baseUrl = options.delivery === 'resend' ? configuredEmailOrigin(options.env) : tokenLinkOrigin(options.env, options.request);
   const token = newAuthToken();
   const tokenHash = await hashAuthToken(token);
   await options.db
@@ -80,6 +102,13 @@ async function sendTokenEmail(options: {
   const url = options.purpose === 'verify_email'
     ? `${baseUrl}/api/auth/email/verify?token=${token}`
     : `${baseUrl}/login?mode=reset&token=${token}`;
+  if (options.delivery === 'console') {
+    const label = options.purpose === 'verify_email' ? 'xác minh email' : 'đặt lại mật khẩu';
+    console.log(
+      `[auth:dev] Chưa cấu hình Resend (RESEND_API_KEY) — link ${label} cho ${options.email} (hết hạn sau ${TOKEN_TTL_MINUTES} phút):\n  ${url}`,
+    );
+    return;
+  }
   try {
     await sendAuthEmail({
       env: options.env,
@@ -106,13 +135,16 @@ export async function handleEmailAction(options: {
   cookies: AstroCookies;
 }): Promise<EmailActionResult> {
   const { action, payload, request, env, cookies } = options;
+  let delivery: EmailDelivery;
   if (action === 'register' || action === 'forgot') {
     try {
-      configuredEmailOrigin(env);
+      delivery = emailDelivery(env, request);
     } catch (error) {
       console.error('[auth] Email delivery is not configured:', error);
       return { status: 503, body: { error: 'email_not_configured', message: 'Đăng nhập email chưa được cấu hình. Vui lòng dùng Google hoặc GitHub.' } };
     }
+  } else {
+    delivery = 'resend'; // login/reset không gửi email — giá trị không được dùng
   }
   const email = normalizedEmail(payload.email);
   if (!(await allowAuthAttempt(env.DB, action, request, ACTION_LIMITS[action]))) {
@@ -132,7 +164,7 @@ export async function handleEmailAction(options: {
 
     if (existing) {
       if (existing.password_hash && !existing.verified_at) {
-        await sendTokenEmail({ db: env.DB, env, email, userId: existing.id, purpose: 'verify_email' });
+        await sendTokenEmail({ db: env.DB, env, request, delivery, email, userId: existing.id, purpose: 'verify_email' });
         return { status: 202, body: { message: 'Nếu có thể xác minh tài khoản này, chúng tôi đã gửi email hướng dẫn.' } };
       }
       return { status: 409, body: { error: 'email_exists', message: 'Email đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.' } };
@@ -148,7 +180,7 @@ export async function handleEmailAction(options: {
       env.DB.prepare('INSERT INTO user_emails (email, user_id) VALUES (?, ?)')
         .bind(email, id),
     ]);
-    await sendTokenEmail({ db: env.DB, env, email, userId: id, purpose: 'verify_email' });
+    await sendTokenEmail({ db: env.DB, env, request, delivery, email, userId: id, purpose: 'verify_email' });
     return { status: 202, body: { message: 'Đã gửi email xác minh. Mở hộp thư và xác minh để hoàn tất đăng ký.' } };
   }
 
@@ -170,7 +202,7 @@ export async function handleEmailAction(options: {
     const target = sanitizeRedirect(typeof payload.redirect === 'string' ? payload.redirect : null);
     return {
       status: 200,
-      body: { redirect: user.onboarded ? target : `/onboarding?next=${encodeURIComponent(target)}` },
+      body: { redirect: user.onboarded ? target : `/wallet?next=${encodeURIComponent(target)}` },
     };
   }
 
@@ -181,7 +213,7 @@ export async function handleEmailAction(options: {
        WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NOT NULL LIMIT 1`
     ).bind(email).first<{ id: string }>();
     if (user) {
-      await sendTokenEmail({ db: env.DB, env, email, userId: user.id, purpose: 'reset_password' });
+      await sendTokenEmail({ db: env.DB, env, request, delivery, email, userId: user.id, purpose: 'reset_password' });
     }
     return { status: 202, body: { message: 'Nếu email thuộc tài khoản đã xác minh, hướng dẫn đặt lại mật khẩu sẽ được gửi đến hộp thư.' } };
   }

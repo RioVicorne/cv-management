@@ -39,6 +39,18 @@ interface CloudflareEnv {
   FREELANCER_CLIENT_ID?: string;
   FREELANCER_CLIENT_SECRET?: string;
   INGEST_TOKEN?: string;
+
+  // ADR-045/046/047 — console quản trị /admin (đăng nhập riêng tại /admin/login)
+  ADMIN_USERNAME?: string;
+  ADMIN_PASSWORD_HASH?: string;
+
+  // ADR-053 mục 8 — feature flag env-level (wrangler vars, 'true'/'1' bật).
+  // Mặc định khi thiếu: wallet bật (đã ship), 4 phase sau tắt đến khi ship.
+  WALLET_ENABLED?: string;
+  ROLE_MATCH_ENABLED?: string;
+  GAP_ROADMAP_ENABLED?: string;
+  MCP_ENABLED?: string;
+  MULTI_APPLY_ENABLED?: string;
 }
 
 interface Runtime {
@@ -57,5 +69,7 @@ declare namespace App {
     runtime: Runtime;
     // set bởi src/middleware.ts sau khi xác thực session (ADR-006)
     user?: { id: string; email: string; name: string | null; avatarUrl: string | null; onboarded: boolean };
+    // set bởi middleware khi request /admin* mang cookie phiên quản trị hợp lệ (ADR-046)
+    adminAuthed?: boolean;
   }
 }

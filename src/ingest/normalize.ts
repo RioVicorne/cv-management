@@ -3,7 +3,10 @@
 // dùng INSERT ... ON CONFLICT DO UPDATE để job cũ được làm mới thay vì trùng lặp.
 
 import type { NormalizedJob } from './types';
-import { stripHtml, truncateDescription } from './types';
+import { truncateDescription } from './types';
+import { enrichJobSkills } from './skill-extract';
+import { htmlToMarkdownLite } from '@/lib/markdown-lite';
+import { isSafeHttpUrl } from '@/lib/url';
 
 export interface UpsertResult {
   /** Số job đưa vào hàm (trước khi lọc dòng rác). */
@@ -78,15 +81,20 @@ export async function upsertJobs(db: D1Database, jobs: NormalizedJob[]): Promise
   // Guard + dedupe trong batch: cùng (source, externalId) xuất hiện 2 lần → bản sau thắng.
   const byKey = new Map<string, NormalizedJob>();
   for (const job of jobs) {
-    const description = truncateDescription(stripHtml(job.description ?? ''));
+    // Bóc kỹ năng từ BẢN ĐẦY (chưa cắt 8k ký tự) — JD dài có mục Requirements
+    // nằm gần cuối, cắt sớm sẽ mất (ADR-051). HTML nguồn chuyển sang
+    // markdown-lite để GIỮ cấu trúc heading/bullet/link (ADR-052) — hiển thị
+    // qua renderMarkdownLite, đọc như text thường cho extract/prompt.
+    const rawText = htmlToMarkdownLite(job.description ?? '');
+    const description = truncateDescription(rawText);
     const title = (job.title ?? '').trim();
     const url = (job.url ?? '').trim();
     const externalId = (job.externalId ?? '').trim();
-    if (!title || !url || !externalId || !description) {
-      console.warn(`[ingest] bỏ qua job rác: source=${job.source} externalId=${externalId} title="${title}"`);
+    if (!title || !url || !externalId || !description || !isSafeHttpUrl(url)) {
+      console.warn(`[ingest] bỏ qua job rác (thiếu trường hoặc url ngoài http(s)): source=${job.source} externalId=${externalId} title="${title}"`);
       continue;
     }
-    const skills = (job.skills ?? []).map((s) => String(s).trim()).filter(Boolean);
+    const skills = enrichJobSkills(job.skills ?? [], `${title}\n\n${rawText}`);
     byKey.set(`${job.source}::${externalId}`, {
       ...job,
       title,
