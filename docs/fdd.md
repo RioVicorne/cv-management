@@ -75,7 +75,7 @@ CV-Match
 │   ├── 1.5 Onboarding wallet-first: /wallet điền Hồ sơ cơ bản, thay wizard 4 bước (ADR-041; US-15 → US-17)
 │   ├── 1.6 /profile redirect sang /wallet (ADR-041; US-16 → US-17)
 │   ├── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041)
-│   └── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049; rate limit llm-extract 5/15p/user — ADR-054)
+│   └── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049; rate limit wallet-import 5/15p/user riêng với cv-upload — ADR-054/056)
 ├── 2. Job Ingestion
 │   ├── 2.1 Adapter Freelancer.com API
 │   ├── 2.2 Adapter vLance crawler
