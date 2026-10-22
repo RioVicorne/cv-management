@@ -28,18 +28,53 @@ interface RemotiveResponse {
 }
 
 /**
- * Parse khoảng lương dạng chuỗi tự do của Remotive → min/max số học.
- * Hiểu được: dấu phẩy ngăn cách hàng nghìn ("1,000"), hậu tố k ("1.5k" → 1500).
- * ≥2 số → (min, max); 1 số → min; không có số → rỗng. Chỉ nhìn 2 số đầu.
+ * Parse khoảng lương dạng chuỗi tự do của Remotive → min/max số học (ADR-054).
+ * Remotive là nguồn châu Âu nên chuỗi lương trộn hai quy ước:
+ * - US: "1,000" (comma hàng nghìn), "1.5k" (dot thập phân);
+ * - EU: "45.000" (dot hàng nghìn), "2,5k" (comma thập phân).
+ * Phân biệt theo ngữ cảnh: separator theo sau đúng 3 chữ số → hàng nghìn;
+ * theo sau 1–2 chữ số → thập phân; cả hai loại separator → cái cuối là thập phân.
+ * Token năm (19xx/20xx đứng riêng) và "401k" không phải lương → bỏ.
+ * Không đoán được → bỏ token; ≥2 số → (min, max); 1 số → min; 0 số → rỗng.
  */
+function parseNumberToken(raw: string): number | null {
+  const hasComma = raw.includes(',');
+  const hasDot = raw.includes('.');
+  if (hasComma && hasDot) {
+    // "1.234,56" (EU) hoặc "1,234.56" (US) — separator CUỐI là thập phân
+    const lastComma = raw.lastIndexOf(',');
+    const lastDot = raw.lastIndexOf('.');
+    const [intPart, decPart] = lastComma > lastDot ? [raw.slice(0, lastComma), raw.slice(lastComma + 1)] : [raw.slice(0, lastDot), raw.slice(lastDot + 1)];
+    const value = Number(`${intPart.replace(/[.,]/g, '')}.${decPart}`);
+    return Number.isFinite(value) ? value : null;
+  }
+  if (hasComma) {
+    // "1,000" → hàng nghìn (3 chữ số); "2,5" → thập phân (1–2 chữ số)
+    const match = /^(\d+),(\d+)$/.exec(raw);
+    if (!match) return null;
+    return match[2].length === 3 ? Number(`${match[1]}${match[2]}`) : Number(`${match[1]}.${match[2]}`);
+  }
+  if (hasDot) {
+    // "45.000" → hàng nghìn kiểu EU (3 chữ số); "1.5" → thập phân
+    const match = /^(\d+)\.(\d+)$/.exec(raw);
+    if (!match) return null;
+    return match[2].length === 3 ? Number(`${match[1]}${match[2]}`) : Number(`${match[1]}.${match[2]}`);
+  }
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
 export function parseSalaryRange(salary?: string): { min?: number; max?: number } {
   if (!salary) return {};
   const nums: number[] = [];
-  for (const m of salary.matchAll(/(\d[\d,.]*)\s*(k)?/gi)) {
-    let value = Number(m[1].replace(/,/g, ''));
-    if (!Number.isFinite(value)) continue;
-    if (m[2]) value *= 1000;
-    nums.push(value);
+  for (const m of salary.matchAll(/(\d[\d.,]*)\s*(k)?/gi)) {
+    const raw = m[1];
+    // Năm ("2026 comp:") và quỹ hưu US "401k" không phải lương
+    if (!m[2] && /^(19|20)\d{2}$/.test(raw)) continue;
+    if (m[2] && raw === '401') continue;
+    const value = parseNumberToken(raw);
+    if (value === null) continue;
+    nums.push(m[2] ? value * 1000 : value);
     if (nums.length === 2) break;
   }
   if (nums.length === 0) return {};

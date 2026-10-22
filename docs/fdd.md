@@ -79,7 +79,7 @@ CV-Match
 ├── 2. Job Ingestion
 │   ├── 2.1 Adapter Freelancer.com API
 │   ├── 2.2 Adapter vLance crawler
-│   ├── 2.3 Adapter RemoteOK/Remotive
+│   ├── 2.3 Adapter RemoteOK/Remotive (parse lương hiểu separator EU/US, bỏ token năm — ADR-054)
 │   ├── 2.4 Manual import (JSON/CSV)
 │   ├── 2.5 Chuẩn hóa + dedupe → D1 (làm giàu skills bằng từ điển — ADR-051; url chỉ nhận http(s) — ADR-054)
 │   └── 2.6 Cron sync (ingest worker) + purge session/token auth hết hạn

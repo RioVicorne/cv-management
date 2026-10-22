@@ -73,4 +73,28 @@ describe('parseSalaryRange', () => {
     expect(parseSalaryRange('Thương lượng')).toEqual({});
     expect(parseSalaryRange(undefined)).toEqual({});
   });
+
+  // ADR-054: định dạng số EU từng bị parse sai 10–1000×
+  it('dot hàng nghìn kiểu EU: €45.000 - €55.000 → 45000–55000 (không phải 45–55)', () => {
+    expect(parseSalaryRange('€45.000 - €55.000')).toEqual({ min: 45000, max: 55000 });
+    expect(parseSalaryRange('45.000')).toEqual({ min: 45000 });
+  });
+
+  it('comma thập phân kiểu EU + hậu tố k: 2,5k → 2500 (không phải 25000)', () => {
+    expect(parseSalaryRange('2,5k EUR - 3k EUR/month')).toEqual({ min: 2500, max: 3000 });
+  });
+
+  it('token năm và 401k không bị lấy làm lương', () => {
+    expect(parseSalaryRange('2026 comp: $90k')).toEqual({ min: 90000 });
+    expect(parseSalaryRange('$120k + 401k matching')).toEqual({ min: 120000 });
+  });
+
+  it('hai loại separator: "1.234,56" (EU) và "1,234.56" (US) đều ra đúng số', () => {
+    expect(parseSalaryRange('1.234,56 EUR')).toEqual({ min: 1234.56 });
+    expect(parseSalaryRange('$1,234.56')).toEqual({ min: 1234.56 });
+  });
+
+  it('min/max nhập ngược vẫn sắp đúng (Math.min/max giữ nguyên)', () => {
+    expect(parseSalaryRange('$3k - $1.5k')).toEqual({ min: 1500, max: 3000 });
+  });
 });
