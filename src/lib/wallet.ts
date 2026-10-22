@@ -6,6 +6,7 @@
 
 import { getActiveProfileId } from '@/lib/profiles';
 import { PERSONAL_FILE_NAME_PREFIX, personalFileName, profileToText } from '@/lib/profile-text';
+import { parseCVProfile } from '@/lib/schemas/profile';
 import {
   emptyWalletBundle,
   isWalletKind,
@@ -89,6 +90,96 @@ const invalidKindResult: WalletMutationResult = {
   message: 'Loại mục ví không hợp lệ.',
 };
 
+/**
+ * Seed ví MỘT LẦN từ structured_json của active profile từng được tạo bởi upload
+ * CV qua API (file hoặc text dán — ADR-028, không có UI) khi ví chưa có mục danh
+ * sách nào — mapping giống backfill migration 0006. Không có bước này, mục ví
+ * ĐẦU TIÊN user thêm sẽ khiến projection ghi đè mất toàn bộ dữ liệu trích xuất
+ * (ADR-054). Chỉ gọi từ đường INSERT (saveWalletItem) nên không "hồi sinh" dữ
+ * liệu user đã chủ động xóa.
+ */
+async function ensureWalletSeededFromProfile(db: D1Database, userId: string): Promise<void> {
+  const listCount = await db
+    .prepare("SELECT COUNT(*) AS n FROM wallet_items WHERE user_id = ? AND kind != 'basic_info'")
+    .bind(userId)
+    .first<{ n: number }>();
+  if ((listCount?.n ?? 0) > 0) return;
+
+  // Profile "do upload tạo ra" = có file gốc, HOẶC không phải tên file do ví tự sinh
+  // (upload bằng text dán không có file_key nhưng file_name là tên user nhập/rỗng).
+  const row = await db
+    .prepare(
+      `SELECT p.structured_json FROM profiles p
+       JOIN users u ON u.active_profile_id = p.id
+       WHERE u.id = ?
+         AND (p.file_key IS NOT NULL OR p.file_name IS NULL OR p.file_name NOT LIKE ?)`
+    )
+    .bind(userId, `${PERSONAL_FILE_NAME_PREFIX}%`)
+    .first<{ structured_json: string }>();
+  if (!row) return;
+
+  const profile = parseCVProfile(row.structured_json);
+  if (!profile) return;
+  const hasList =
+    profile.skills.length +
+      profile.experiences.length +
+      profile.education.length +
+      profile.projects.length +
+      profile.certifications.length +
+      profile.languages.length >
+    0;
+  if (!hasList) return; // projection đã rỗng — không có gì để bảo vệ
+
+  const statements: D1PreparedStatement[] = [];
+
+  // basic_info chỉ tạo khi chưa có (giữ nguyên dữ liệu user đã điền)
+  const basicExists = await db
+    .prepare("SELECT id FROM wallet_items WHERE user_id = ? AND kind = 'basic_info'")
+    .bind(userId)
+    .first<{ id: string }>();
+  if (!basicExists) {
+    const basic = validateItemData('basic_info', {
+      fullName: profile.fullName,
+      headline: profile.headline,
+      summary: profile.summary,
+      email: profile.email,
+      phone: profile.phone,
+      location: profile.location,
+      githubUrl: profile.githubUrl,
+      website: profile.website,
+      dateOfBirth: profile.dateOfBirth,
+    });
+    if (basic.ok) {
+      statements.push(
+        db
+          .prepare("INSERT INTO wallet_items (id, user_id, kind, data_json, sort_order) VALUES (?, ?, 'basic_info', ?, 0)")
+          .bind(crypto.randomUUID(), userId, JSON.stringify(basic.data))
+      );
+    }
+  }
+
+  const listKinds: Array<{ kind: WalletKind; rows: unknown[] }> = [
+    { kind: 'skill', rows: profile.skills.map((name) => ({ name })) },
+    { kind: 'experience', rows: profile.experiences },
+    { kind: 'education', rows: profile.education },
+    { kind: 'project', rows: profile.projects },
+    { kind: 'certification', rows: profile.certifications.filter((c) => c.name.trim()) },
+    { kind: 'language', rows: profile.languages.filter((l) => l.name.trim()) },
+  ];
+  for (const { kind, rows } of listKinds) {
+    rows.forEach((data, index) => {
+      const validated = validateItemData(kind, data);
+      if (!validated.ok) return; // item lệch schema bị bỏ — không chặn phần còn lại
+      statements.push(
+        db
+          .prepare('INSERT INTO wallet_items (id, user_id, kind, data_json, sort_order) VALUES (?, ?, ?, ?, ?)')
+          .bind(crypto.randomUUID(), userId, kind, JSON.stringify(validated.data), index)
+      );
+    });
+  }
+  if (statements.length > 0) await db.batch(statements);
+}
+
 /** Thêm mục mới (basic_info = upsert singleton). Xong tự chiếu sang active profile. */
 export async function saveWalletItem(
   db: D1Database,
@@ -96,6 +187,8 @@ export async function saveWalletItem(
   kind: string,
   data: unknown
 ): Promise<WalletMutationResult> {
+  // Trước khi ghi mục đầu tiên: bảo toàn dữ liệu của profile upload (ADR-054)
+  await ensureWalletSeededFromProfile(db, userId);
   const validated = validateItemData(kind, data);
   if (!validated.ok) {
     if (!isWalletKind(kind)) return invalidKindResult;

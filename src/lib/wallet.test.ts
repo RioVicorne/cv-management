@@ -397,3 +397,78 @@ describe('planWalletImport', () => {
     expect(plan.skipped.some((s) => s.includes('hồ sơ cơ bản'))).toBe(true);
   });
 });
+
+describe('ensureWalletSeededFromProfile — bảo toàn dữ liệu profile upload (ADR-054)', () => {
+  it('mục ví đầu tiên của user có profile upload → seed toàn bộ ví từ structured_json, không mất extraction', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    await seedProfile(db, 'p-up', USER, RICH_PROFILE, { file_key: 'cvs/u-1/cv.pdf', file_name: 'cv.pdf' });
+    await db.prepare('UPDATE users SET active_profile_id = ? WHERE id = ?').bind('p-up', USER).run();
+
+    await saveWalletItem(db, USER, 'skill', { name: 'TypeScript' });
+
+    const bundle = await getWalletBundle(db, USER);
+    expect(bundle.skills.map((s) => s.data.name)).toEqual(['React', 'Node.js', 'TypeScript']);
+    expect(bundle.experiences).toHaveLength(2);
+    expect(bundle.education).toHaveLength(1);
+    expect(bundle.certifications).toHaveLength(1);
+    expect(bundle.basicInfo!.data.fullName).toBe('Nguyễn Văn A'); // basic cũng được seed
+
+    // projection sau rebuild vẫn giữ dữ liệu gốc + mục mới — không bị ghi đè rỗng
+    const row = await db
+      .prepare('SELECT structured_json FROM profiles WHERE id = ?')
+      .bind('p-up')
+      .first<{ structured_json: string }>();
+    const profile = parseCVProfile(row!.structured_json)!;
+    expect(profile.fullName).toBe('Nguyễn Văn A');
+    expect(profile.skills).toContain('TypeScript');
+    expect(profile.experiences).toHaveLength(2);
+  });
+
+  it('upload bằng text dán (file_key NULL, file_name NULL) cũng được seed', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    await seedProfile(db, 'p-text', USER, RICH_PROFILE, {});
+    await db.prepare('UPDATE users SET active_profile_id = ? WHERE id = ?').bind('p-text', USER).run();
+
+    await saveWalletItem(db, USER, 'skill', { name: 'Go' });
+
+    const bundle = await getWalletBundle(db, USER);
+    expect(bundle.skills.map((s) => s.data.name)).toEqual(['React', 'Node.js', 'Go']);
+  });
+
+  it('ví đã có mục danh sách → không seed lại, không nhân bản', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    await seedProfile(db, 'p-up', USER, RICH_PROFILE, { file_key: 'cvs/u-1/cv.pdf', file_name: 'cv.pdf' });
+    await db.prepare('UPDATE users SET active_profile_id = ? WHERE id = ?').bind('p-up', USER).run();
+
+    await saveWalletItem(db, USER, 'skill', { name: 'Golang' }); // lần 1 → seed
+    await saveWalletItem(db, USER, 'skill', { name: 'Rust' }); // lần 2 → không seed lại
+
+    const bundle = await getWalletBundle(db, USER);
+    expect(bundle.skills.map((s) => s.data.name)).toEqual(['React', 'Node.js', 'Golang', 'Rust']);
+    expect(bundle.experiences).toHaveLength(2); // không nhân bản
+  });
+
+  it('xóa sạch mục danh sách rồi thêm mới → không hồi sinh dữ liệu đã xóa', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    await seedProfile(db, 'p-up', USER, RICH_PROFILE, { file_key: 'cvs/u-1/cv.pdf', file_name: 'cv.pdf' });
+    await db.prepare('UPDATE users SET active_profile_id = ? WHERE id = ?').bind('p-up', USER).run();
+
+    await saveWalletItem(db, USER, 'skill', { name: 'Golang' }); // seed mọi thứ
+    const bundle = await getWalletBundle(db, USER);
+    for (const item of [...bundle.skills, ...bundle.experiences, ...bundle.education, ...bundle.certifications, ...bundle.languages, ...bundle.projects]) {
+      if (item.data.name === 'Golang') continue;
+      await deleteWalletItem(db, USER, item.id);
+    }
+    // sau khi xóa sạch, projection rỗng → structured_json không còn list → seed từ chối
+    await saveWalletItem(db, USER, 'skill', { name: 'NewOne' });
+
+    const after = await getWalletBundle(db, USER);
+    // Golang là mục user tự thêm (được giữ lại khi dọn); dữ liệu đã xóa không quay lại
+    expect(after.skills.map((s) => s.data.name)).toEqual(['Golang', 'NewOne']);
+    expect(after.experiences).toHaveLength(0); // dữ liệu đã xóa không hồi sinh
+  });
+});
