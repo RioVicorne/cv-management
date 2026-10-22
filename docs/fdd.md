@@ -85,7 +85,7 @@ CV-Match
 │   └── 2.6 Cron sync (ingest worker) + purge session/token auth hết hạn
 ├── 3. Matching
 │   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N
-│   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do
+│   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do (tái sử dụng match khi còn TTL 7 ngày VÀ profile chưa đổi — ADR-054)
 │   ├── 3.3 UI kết quả match (readiness gate + tabs band 70 — ADR-044)
 │   └── 3.4 Batch tailor: chọn nhiều vị trí → bộ CV + link nộp, cap 8 (ADR-044)
 ├── 4. Gap Analysis & Roadmap

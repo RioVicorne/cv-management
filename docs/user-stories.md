@@ -190,7 +190,7 @@ AC:
 - [ ] `/jobs` (danh sách) rời UI — redirect `/dashboard`; `/jobs/[id]` riêng tư + ép onboarding (middleware); nguồn cào và nút "Làm mới" biến mất khỏi toàn bộ UI user.
 - [ ] `isWalletReady` (lib `wallet-readiness`, có test): fullName + ≥3 kỹ năng + ≥1 mục học vấn/kinh nghiệm/dự án, tính từ projection ví.
 - [ ] Chưa ready → card checklist (mục đạt/thiếu + link bổ sung đúng mục ví) thay cho danh sách "0 kết quả".
-- [ ] Ready → Tabs `?band=all|ready|gap` ngưỡng `READY_SCORE = 70`; auto-run đối chiếu khi hồ sơ mới hơn match gần nhất (guard sessionStorage; TTL 7 ngày + cap 25 job/run phía API giữ nguyên).
+- [ ] Ready → Tabs `?band=all|ready|gap` ngưỡng `READY_SCORE = 70`; auto-run đối chiếu khi hồ sơ mới hơn match gần nhất (guard sessionStorage; cap 25 job/run phía API giữ nguyên; match cũ bị bỏ qua khi `profiles.updated_at` mới hơn `created_at` của match — ADR-054).
 
 ## US-21 — Ví giấy tờ kiểu VNeID + onboarding một màn (FDD 1.5/1.7, ADR-044 — thu hồi preference "không card" của US-17)
 **Là** người tìm việc, **tôi muốn** Ví hiển thị như thẻ căn cước nghề nghiệp kèm các thẻ giấy tờ thật, và khởi tạo đủ Cơ bản + Kỹ năng + Học vấn trong một màn, **để** ví đủ điều kiện đối chiếu ngay sau bước đầu tiên.

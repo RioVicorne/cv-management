@@ -1,6 +1,7 @@
 // FDD 3.1 + 3.2 — chạy matching cho profile active (US-06).
 // Prefilter SQL/JS chọn tối đa 25 job → LLM chấm từng job → upsert bảng matches.
-// Job đã match trong 7 ngày qua thì bỏ qua (US-06: chạy lại không tạo trùng; AGENTS.md #3).
+// Job đã match trong 7 ngày qua VÀ profile chưa đổi từ lần match đó thì bỏ qua
+// (US-06: chạy lại không tạo trùng; AGENTS.md #3; ADR-054).
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
