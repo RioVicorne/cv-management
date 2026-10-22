@@ -1,9 +1,18 @@
 // Kiểm chứng cấu trúc chống bịa (ADR-005, AGENTS.md #2). Prompt là lớp phòng thứ nhất;
 // lớp này là lớp thứ hai: kết quả LLM vi phạm sẽ bị chatJson coi như dữ liệu hỏng và
 // rotate sang provider kế tiếp — thay vì trả kết quả bẩn cho người dùng.
+//
+// Phạm vi kiểm chứng (mỗi task LLM một hàm, gọi qua `validate` của chatJson):
+// - extract: skill trích xuất phải thấy trong text CV gốc;
+// - match: matchedSkills phải có trong profile; missingSkills phải thấy trong JD;
+// - tailor: coreSkills + thực thể (công ty/chức danh, dự án, chứng chỉ) phải có trong profile;
+// - roadmap: mỗi bước học phải nhắm vào một kỹ năng còn thiếu của match.
+// Headline/summary/highlights là văn diễn lại tự do — không kiểm chứng được chuỗi,
+// chấp nhận là giới hạn known (ADR-005 chặn các TUYÊN BỐ DANH THỰC, không phải văn phong).
 
 import type { CVProfile } from '@/lib/schemas/profile';
 import type { MatchResult } from '@/lib/schemas/match';
+import type { Roadmap } from '@/lib/schemas/roadmap';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 
 function normalized(skill: string): string {
@@ -25,6 +34,28 @@ function skillKnown(claimed: string, profileSkills: string[]): boolean {
   return false;
 }
 
+/** Thực thể danh tính (tên công ty, chức danh, dự án, chứng chỉ) khớp khi trùng
+ *  hoặc một bên chứa bên kia (≥3 ký tự) — "FPT" ≈ "FPT Software". */
+function nameKnown(claimed: string, knownNames: string[]): boolean {
+  const a = normalized(claimed);
+  if (a.length === 0) return true; // trường rỗng không tuyên bố gì → không bịa
+  for (const candidate of knownNames) {
+    const b = normalized(candidate);
+    if (b.length === 0) continue;
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) >= 3 && (a.includes(b) || b.includes(a))) return true;
+  }
+  return false;
+}
+
+/** Skill "thấy trong văn bản" khi chuỗi chuẩn hóa của nó nằm trong văn bản đã
+ *  chuẩn hóa — dùng cho nguồn sự thật dạng text (CV gốc, JD) thay vì danh sách. */
+function skillSeenInText(skill: string, text: string): boolean {
+  const a = normalized(skill);
+  if (a.length === 0) return true;
+  return normalized(text).includes(a);
+}
+
 function skillsOutsideProfile(claimed: string[], profile: CVProfile): string[] {
   return claimed.filter((skill) => !skillKnown(skill, profile.skills));
 }
@@ -37,10 +68,93 @@ export function matchResultViolations(result: MatchResult, profile: CVProfile): 
   return [`matchedSkills chứa kỹ năng không thấy trong profile: ${outside.join(', ')}`];
 }
 
-/** coreSkills chỉ được gồm kỹ năng profile CÓ; kỹ năng thiếu chỉ được nằm trong gapNote
- *  (schema tailored.ts). Xuất hiện kỹ năng ngoài profile ở coreSkills → bịa. */
-export function tailoredCvViolations(cv: TailoredCV, profile: CVProfile): string[] {
-  const outside = skillsOutsideProfile(cv.coreSkills, profile);
+/**
+ * Skill trích xuất từ CV phải thấy trong CHÍNH text CV mà LLM được đọc — chặn
+ * hallucination ở gốc: skill bịa lúc extract sẽ thành "sự thật" cho mọi tầng
+ * sau (match/tailor đều đối chiếu với profile đã bịa). Text truyền vào phải là bản
+ * đã cắt đúng như prompt (60k) để không vi phạm oan phần ngoài tầm nhìn LLM.
+ */
+export function extractedProfileViolations(profile: CVProfile, rawText: string): string[] {
+  const outside = profile.skills.filter((skill) => !skillSeenInText(skill, rawText));
   if (outside.length === 0) return [];
-  return [`coreSkills chứa kỹ năng không thấy trong profile: ${outside.join(', ')}`];
+  return [`skills chứa kỹ năng không thấy trong CV gốc: ${outside.join(', ')}`];
+}
+
+/** Ngữ cảnh job cho matchResultViolationsWithJob — đúng tầm text LLM được đọc. */
+export interface JobEvidenceInput {
+  title: string;
+  skills: string[];
+  description: string;
+}
+
+/**
+ * Match đầy đủ (ADR-054 phase-1 hardening): ngoài matchedSkills ⊆ profile,
+ * missingSkills phải THẤY trong JD (title + skills + description — cùng bản
+ * cắt như prompt). Skill "thiếu" không hề được JD nhắc tới là bịa → sinh lộ
+ * trình học vô nghĩa và tốn thêm call LLM.
+ */
+export function matchResultViolationsWithJob(
+  result: MatchResult,
+  profile: CVProfile,
+  job: JobEvidenceInput
+): string[] {
+  const violations = matchResultViolations(result, profile);
+  const jdText = `${job.title}\n${job.skills.join('\n')}\n${job.description}`;
+  const fabricated = result.missingSkills.filter((skill) => !skillSeenInText(skill, jdText));
+  if (fabricated.length > 0) {
+    violations.push(`missingSkills chứa kỹ năng không thấy trong JD: ${fabricated.join(', ')}`);
+  }
+  return violations;
+}
+
+/** coreSkills chỉ được gồm kỹ năng profile CÓ; kỹ năng thiếu chỉ được nằm trong gapNote
+ *  (schema tailored.ts). Xuất hiện kỹ năng ngoài profile ở coreSkills → bịa.
+ *  Thực thể danh tính cũng phải có thật: từng mục experiences (cặp công ty+chức danh),
+ *  projects, certifications phải đối chiếu được với profile. */
+export function tailoredCvViolations(cv: TailoredCV, profile: CVProfile): string[] {
+  const violations: string[] = [];
+  const outside = skillsOutsideProfile(cv.coreSkills, profile);
+  if (outside.length > 0) {
+    violations.push(`coreSkills chứa kỹ năng không thấy trong profile: ${outside.join(', ')}`);
+  }
+
+  const profileCompanies = profile.experiences.map((e) => e.company);
+  const profileTitles = profile.experiences.map((e) => e.title);
+  const fakeExperiences = cv.experiences.filter(
+    (e) => !nameKnown(e.company, profileCompanies) || !nameKnown(e.title, profileTitles)
+  );
+  if (fakeExperiences.length > 0) {
+    violations.push(
+      `experiences chứa công ty/chức danh không thấy trong profile: ${fakeExperiences
+        .map((e) => `${e.company || '?'} — ${e.title || '?'}`)
+        .join('; ')}`
+    );
+  }
+
+  const fakeProjects = cv.projects.filter((p) => !nameKnown(p.name, profile.projects.map((p) => p.name)));
+  if (fakeProjects.length > 0) {
+    violations.push(`projects chứa dự án không thấy trong profile: ${fakeProjects.map((p) => p.name).join(', ')}`);
+  }
+
+  const fakeCerts = cv.certifications.filter((c) =>
+    !nameKnown(c.name, profile.certifications.map((c) => c.name))
+  );
+  if (fakeCerts.length > 0) {
+    violations.push(`certifications chứa chứng chỉ không thấy trong profile: ${fakeCerts.map((c) => c.name).join(', ')}`);
+  }
+
+  return violations;
+}
+
+/**
+ * Lộ trình học (FDD 4.2): mỗi bước phải nhắm vào MỘT kỹ năng còn thiếu của match
+ * — bước học kỹ năng ngoài missingSkills là bịa (hoặc học lại thứ ứng viên đã có,
+ * làm nhiễu UX). Dùng khớp mờ skillKnown để chấp nhận cách gọi khác một chút.
+ */
+export function roadmapViolations(roadmap: Roadmap, missingSkills: string[]): string[] {
+  const outside = roadmap.steps
+    .map((step) => step.skill)
+    .filter((skill) => !skillKnown(skill, missingSkills));
+  if (outside.length === 0) return [];
+  return [`steps chứa kỹ năng ngoài danh sách còn thiếu: ${outside.join(', ')}`];
 }

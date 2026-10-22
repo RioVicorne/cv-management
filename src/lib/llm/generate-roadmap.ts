@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import { chatJson } from './client';
+import { roadmapViolations } from './fabrication';
 import { roadmapSchema, type Roadmap } from '@/lib/schemas/roadmap';
 
 export interface RoadmapInput {
@@ -84,6 +85,9 @@ export async function generateRoadmap(
     system: SYSTEM_PROMPT,
     user: buildRoadmapPrompt(input),
     schema: roadmapSchema as z.ZodType<Roadmap>,
+    // Mỗi bước học phải nhắm vào một kỹ năng còn thiếu của match — bước học kỹ
+    // năng ngoài missingSkills là bịa/lệch mục tiêu (ADR-005).
+    validate: (parsed) => roadmapViolations(parsed, input.missingSkills),
     maxTokens: 4096,
     temperature: 0.2,
   });

@@ -776,3 +776,20 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** xóa matches khi ví đổi (dashboard trắng thoáng — chọn tính lại lười thay vì xóa chủ quan); bảng rate limit riêng (thừa — auth_rate_limits có sẵn purge cron); sanitize URL bằng `new URL()` lúc render (mỗi request trả lỗi — schema refine + regex là đủ); seed ở mọi đường mutation (hồi sinh dữ liệu đã xóa — vi phạm nguyên tắc "xóa vĩnh viễn" của spec v2).
 
 **Hệ quả:** sửa ví → lần "Đối chiếu" kế tiếp tính lại điểm thật (tốn thêm LLM đúng một lần mỗi lần sửa — đánh đổi chấp nhận được so với trả kết quả cũ); user khiêm tốn quota khi click lặp tailor/import; kho việc làm không còn chỗ trồng URL `javascript:`; lương EU hiển thị đúng bậc độ lớn; API-only user upload CV không còn mất extraction khi bắt đầu dùng ví; import CV dài không còn vỡ trần subrequest. Feature flag helper env-level (`src/lib/flags.ts`, đọc wrangler vars, mặc định: `wallet_enabled=true`, 4 flag còn lại `false` đến khi phase tương ứng ship) đặt nền cho ADR-053 mục 8.
+
+## ADR-055 — 2026-10-22 — accepted — Mở rộng kiểm chứng chống bịa: extract có validate hook, missingSkills đối chiếu JD, thực thể tailor đối chiếu profile, bước roadmap đúng gap
+
+**Bối cảnh:** Audit ADR-054 để hở vài lỗ validator (MEDIUM): `extractProfile` không có validate hook (skill bịa lúc extract được "rửa trắng" xuống match/tailor vì các tầng sau đối chiếu với chính profile đã bịa); `matchResultViolations` chỉ check matchedSkills (missingSkills bịa → sinh roadmap vô nghĩa + tốn LLM); `tailoredCvViolations` chỉ check coreSkills (bịa được công ty/chức danh/dự án/chứng chỉ); roadmap không check bước học có nhắm đúng gap. Chủ project yêu cầu vá trước Phase 1 vì `predict_roles` và cover letter (phase sau) xây trên nền này.
+
+**Quyết định:** giữ nguyên kiến trúc validate-hook của chatJson, mở rộng `src/lib/llm/fabrication.ts`:
+- `extractedProfileViolations(profile, rawText)`: mọi skill trích xuất phải thấy (chuỗi chuẩn hóa) trong CHÍNH text CV mà LLM được đọc (bản cắt 60k như prompt).
+- `matchResultViolationsWithJob(result, profile, job)`: thêm check missingSkills phải thấy trong JD (title + skills + description cùng bản cắt 3000 ký tự như prompt).
+- `tailoredCvViolations`: thêm check thực thể — cặp công ty+chức danh mỗi mục experiences, tên projects, tên certifications phải đối chiếu được với profile (khớp mờ containment ≥3 ký tự, "FPT" ≈ "FPT Software").
+- `roadmapViolations(roadmap, missingSkills)`: mỗi step.skill phải khớp một kỹ năng còn thiếu.
+- Giới hạn known: headline/summary/highlights là văn diễn lại tự do — không kiểm chứng chuỗi được; số liệu định lượng trong highlights chưa check (fragile khi LLM diễn lại).
+
+**Supersedes:** không — mở rộng phạm vi thực thi của ADR-005 (constraint #11).
+
+**Phương án đã loại:** check số liệu định lượng trong highlights bằng trích số (fragile — "tăng 300% doanh thu" diễn lại thành "doanh thu tăng gấp 3" vẫn hợp lệ nhưng fail check); whitelist cứng từng alias kỹ năng cho check JD (bộ từ điển ADR-051 không đủ phủ cách gọi của LLM).
+
+**Hệ quả:** các task LLM hiện có đều có validate hook; kết quả bịa tại bất kỳ tầng nào → rotate provider thay vì lưu xuống D1. Risk false positive: skill LLM chuẩn hóa theo cách gọi không xuất hiện trong text nguồn (vd "ML" ↔ "Machine Learning") sẽ bị rotate — hiếm, và rotate chỉ tốn thêm một call, không làm hỏng trải nghiệm. Task LLM mới (predict_roles, cover letter) PHẢI viết hàm violations riêng theo pattern này.
