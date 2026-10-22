@@ -8,6 +8,7 @@ import {
   moveWalletItem,
   planWalletImport,
   deleteWalletItem,
+  confirmWalletSkill,
   getWalletBundle,
   listWalletDocuments,
   rebuildActiveProfile,
@@ -536,5 +537,68 @@ describe('saveWalletImportBatch — import một transaction (ADR-054)', () => {
     expect(result.saved.skill).toBe(1);
     const bundle = await getWalletBundle(db, USER);
     expect(bundle.basicInfo!.data.fullName).toBe('Hiện Tại');
+  });
+});
+
+describe('kỹ năng mở rộng — source extracted/user_confirmed (ADR-056)', () => {
+  it('item cũ {name} parse thành user_confirmed (grandfathering); import đánh dấu extracted', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    await saveWalletItem(db, USER, 'skill', { name: 'React' }); // thêm tay → confirmed
+    const before = await getWalletBundle(db, USER);
+    expect(before.skills[0].data.source).toBe('user_confirmed');
+
+    const profile = parseCVProfile(JSON.stringify(RICH_PROFILE))!;
+    const plan = planWalletImport(profile, emptyWalletBundle());
+    const importedSkill = plan.items.find((i) => i.kind === 'skill');
+    expect(importedSkill?.data).toMatchObject({ name: 'React', source: 'extracted' });
+  });
+
+  it('confirmWalletSkill: extracted → user_confirmed + confirmedAt + audit; không phải skill → 400; user khác → 404', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    await seedUser(db, OTHER);
+    const batch = await saveWalletImportBatch(db, USER, {
+      basic: null,
+      items: [{ kind: 'skill', data: { name: 'Kubernetes', source: 'extracted' } }],
+    });
+    expect(batch.saved.skill).toBe(1);
+    const item = (await getWalletBundle(db, USER)).skills[0];
+    expect(item.data.source).toBe('extracted');
+
+    expect(await confirmWalletSkill(db, OTHER, item.id)).toMatchObject({ ok: false, status: 404 });
+    const confirmed = await confirmWalletSkill(db, USER, item.id);
+    expect(confirmed).toMatchObject({ ok: true });
+    const after = (await getWalletBundle(db, USER)).skills[0];
+    expect(after.data.source).toBe('user_confirmed');
+    expect(after.data.confirmedAt).toBeTruthy();
+
+    const audit = await db
+      .prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'skill_confirm' AND entity_id = ?")
+      .bind(item.id)
+      .first<{ n: number }>();
+    expect(audit?.n).toBe(1);
+
+    // item không phải skill → 400
+    const exp = await saveWalletItem(db, USER, 'experience', { company: 'FPT', title: 'Dev', start: '2024', current: true, description: '', highlights: [] });
+    expect(await confirmWalletSkill(db, USER, (exp as { id: string }).id)).toMatchObject({ ok: false, status: 400, code: 'not_a_skill' });
+  });
+
+  it('schema chấp nhận level/years/evidenceRefs; level sai → 400', async () => {
+    const db = createAuthDb();
+    await seedUser(db, USER);
+    const ok = await saveWalletItem(db, USER, 'skill', {
+      name: 'AWS',
+      level: 'advanced',
+      years: 3,
+      evidenceRefs: [{ documentId: 'doc-1' }],
+      source: 'user_confirmed',
+    });
+    expect(ok).toMatchObject({ ok: true });
+    const skill = (await getWalletBundle(db, USER)).skills[0];
+    expect(skill.data).toMatchObject({ name: 'AWS', level: 'advanced', years: 3 });
+
+    const bad = await saveWalletItem(db, USER, 'skill', { name: 'Go', level: 'expert' });
+    expect(bad).toMatchObject({ ok: false, status: 400, code: 'item_invalid' });
   });
 });

@@ -9,6 +9,7 @@ import {
   type Experience,
   type Project,
 } from '@/lib/schemas/profile';
+import { SKILL_LEVELS, SKILL_SOURCES, evidenceRefSchema } from '@/lib/schemas/document';
 
 // Ví hồ sơ (ADR-041): mỗi loại "giấy tờ" một schema con của wallet_items.data_json.
 // Reuse schema experience/education/project của cvProfileSchema để bản chiếu
@@ -41,7 +42,19 @@ export const walletBasicSchema = z.object({
   dateOfBirth: optionalString,
 });
 
-export const walletSkillSchema = z.object({ name: requiredString });
+// Kỹ năng (ADR-056): mở rộng trường ngay trong wallet_items — không bảng riêng.
+// Item cũ {name} vẫn hợp lệ: mọi trường mới optional, source mặc định
+// 'user_confirmed' (grandfathering — dữ liệu đã hiển thị/sửa từ trước). Item do
+// import/seed LLM tạo đánh dấu 'extracted' và chờ user xác nhận; phân tích
+// (Phase 2) ưu tiên user_confirmed.
+export const walletSkillSchema = z.object({
+  name: requiredString,
+  level: z.enum(SKILL_LEVELS).optional(),
+  years: z.number().min(0).max(60).optional(),
+  evidenceRefs: z.array(evidenceRefSchema).max(5).default([]),
+  source: z.enum(SKILL_SOURCES).default('user_confirmed'),
+  confirmedAt: z.string().optional(), // ISO datetime — set khi user bấm "Xác nhận"
+});
 
 export const walletLanguageSchema = z.object({ name: requiredString, level: optionalString });
 
