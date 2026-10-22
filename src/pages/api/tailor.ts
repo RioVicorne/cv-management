@@ -2,11 +2,13 @@
 // requireUser (401) → owner check profile qua user_id → load job → LLM tier premium
 // (ADR-007, tự fallback bulk) → INSERT tailored_cvs (template 'classic', ghi created_at).
 // Mỗi (profileId, jobId) tạo mới tự do — mỗi lần gọi là một bản ghi mới có dấu thời gian.
+// ADR-054: tier premium trả phí → rate limit 10 lượt / 15 phút / user (batch cap 8 + dư 2).
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
+import { allowUserAction } from '@/lib/auth/rate-limit';
 import { getOwnedParsedProfile } from '@/lib/profiles';
 import { parseStringArray } from '@/lib/json';
 import { saveTailoredCv } from '@/lib/tailored';
@@ -14,11 +16,17 @@ import type { TailoredCV } from '@/lib/schemas/tailored';
 import { tailorCvForJob } from '@/lib/llm/tailor-cv';
 import { LlmError } from '@/lib/llm/client';
 
+const TAILOR_ATTEMPT_LIMIT = 10;
+
 export const POST: APIRoute = async ({ request, locals, url }) => {
   const user = requireUser(locals);
   if (!user) return apiUnauthorized();
   if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   const env = getEnv(locals);
+
+  if (!(await allowUserAction(env.DB, 'llm-tailor', user.id, TAILOR_ATTEMPT_LIMIT))) {
+    return apiError(429, 'rate_limited', 'Bạn đã tạo quá nhiều CV trong thời gian ngắn — vui lòng thử lại sau ít phút.');
+  }
 
   const parsed = await parseJsonBody<{ profileId?: unknown; jobId?: unknown }>(request);
   if (!parsed.ok) return parsed.response;

@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
+import { allowUserAction } from '@/lib/auth/rate-limit';
 import { normalizeText, parseCvFile } from '@/lib/parsers';
 import { extractProfile } from '@/lib/llm/extract-profile';
 import { getWalletBundle, planWalletImport, saveWalletItem } from '@/lib/wallet';
@@ -11,9 +12,12 @@ import { getWalletBundle, planWalletImport, saveWalletItem } from '@/lib/wallet'
 // các phần còn trống (không đè dữ liệu user đã có) → saveWalletItem từng mục để
 // hưởng validate + write-through projection sẵn có. Cap theo ADR-048 (file 5MB,
 // text 200k ký tự) — chống đốt quota LLM/R2.
+// ADR-054: mỗi lần gọi = 1 call LLM bulk → rate limit chung 'llm-extract' với
+// POST /api/cv, 5 lượt / 15 phút / user.
 
 const MAX_CV_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_CV_TEXT_CHARS = 200_000;
+const EXTRACT_ATTEMPT_LIMIT = 5;
 
 const KIND_LABELS: Record<string, string> = {
   basic_info: 'hồ sơ cơ bản',
@@ -31,6 +35,10 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
 
   const env = getEnv(locals);
+
+  if (!(await allowUserAction(env.DB, 'llm-extract', user.id, EXTRACT_ATTEMPT_LIMIT))) {
+    return apiError(429, 'rate_limited', 'Bạn đã nhập quá nhiều CV trong thời gian ngắn — vui lòng thử lại sau ít phút.');
+  }
 
   let formData: FormData;
   try {

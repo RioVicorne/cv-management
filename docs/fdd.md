@@ -75,7 +75,7 @@ CV-Match
 │   ├── 1.5 Onboarding wallet-first: /wallet điền Hồ sơ cơ bản, thay wizard 4 bước (ADR-041; US-15 → US-17)
 │   ├── 1.6 /profile redirect sang /wallet (ADR-041; US-16 → US-17)
 │   ├── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041)
-│   └── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049)
+│   └── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049; rate limit llm-extract 5/15p/user — ADR-054)
 ├── 2. Job Ingestion
 │   ├── 2.1 Adapter Freelancer.com API
 │   ├── 2.2 Adapter vLance crawler
@@ -87,7 +87,7 @@ CV-Match
 │   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N
 │   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do (tái sử dụng match khi còn TTL 7 ngày VÀ profile chưa đổi — ADR-054)
 │   ├── 3.3 UI kết quả match (readiness gate + tabs band 70 — ADR-044)
-│   └── 3.4 Batch tailor: chọn nhiều vị trí → bộ CV + link nộp, cap 8 (ADR-044)
+│   └── 3.4 Batch tailor: chọn nhiều vị trí → bộ CV + link nộp, cap 8 (ADR-054; /api/tailor rate limit llm-tailor 10/15p/user)
 ├── 4. Gap Analysis & Roadmap
 │   ├── 4.1 Phân tích kỹ năng thiếu theo job
 │   ├── 4.2 LLM sinh lộ trình học (bước, tài nguyên, thời gian ước tính)

@@ -94,6 +94,7 @@ AC:
 - [ ] CV viết lại chỉ dùng sự thật có trong profile (không thêm kỹ năng/kinh nghiệm bịa; thiếu gì hiển thị ở phần gap, không che giấu).
 - [ ] Chèn từ khóa quan trọng của JD một cách tự nhiên.
 - [ ] Render template A4 print-CSS, xem trước được, có ≥ 1 template lựa chọn.
+- [ ] `POST /api/tailor` rate limit `llm-tailor` 10 lượt/15 phút/user (tier premium trả phí — ADR-054); vượt → 429 `rate_limited`.
 
 ## US-11 — Xuất CV ra PDF (FDD 5.3)
 **Là** người tìm việc, **tôi muốn** tải CV đã tối ưu về máy dạng PDF, **để** gửi ứng tuyển.
@@ -231,6 +232,7 @@ AC:
 AC:
 - [ ] Nút "Nhập từ file CV" trên `/wallet` mở chọn file; gửi `POST /api/wallet/import` (multipart, session + Origin check ADR-037); hiển thị trạng thái đang tách (10–30 giây).
 - [ ] File ≤ 5MB; text sau parse cắt 200k ký tự (cap ADR-048); sai giới hạn → 413 theo envelope.
+- [ ] Rate limit `llm-extract` 5 lượt/15 phút/user, chung ngân sách với `POST /api/cv` (ADR-054); vượt → 429 `rate_limited`.
 - [ ] `planWalletImport` (pure, có test): basic_info chỉ tạo khi ví trống; kỹ năng chỉ thêm tên chưa có (khớp hoa/thường, khử trùng); kind danh sách chỉ nhập khi đang trống; `skipped[]` nêu lý do từng phần bỏ qua.
 - [ ] Mục ghi qua `saveWalletItem` (validate zod + write-through projection); một mục hỏng không chặn các mục còn lại.
 - [ ] Thành công → toast tóm tắt số mục theo loại + reload ví; không có gì mới → toast giải thích bằng `skipped`.
