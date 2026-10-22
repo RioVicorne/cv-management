@@ -102,7 +102,8 @@ CV-Match
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
     ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile)
-    └── 6.6 Design System Zinc trung tính (Tailwind v4 + shadcn/ui; Geist Sans/Mono, hairline, bo góc nhỏ; ADR-043 supersedes ADR-042)
+    ├── 6.6 Design System Zinc trung tính (Tailwind v4 + shadcn/ui; Geist Sans/Mono, hairline, bo góc nhỏ; ADR-043 supersedes ADR-042)
+    └── 6.7 Feature flag env-level qua wrangler vars — src/lib/flags.ts, wallet bật mặc định, 4 phase sau tắt (ADR-053)
 └── 7. Quản trị
     ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs; đăng nhập quản trị riêng /admin/login, read-only (US-18, ADR-045/046/047)
     ├── 7.2 /admin/users — danh sách + chi tiết /admin/users/[id]: ví 7 nhóm giấy tờ, matches, CV đã tạo (US-18)

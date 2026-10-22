@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { getFeatureFlags } from './flags';
+import { testEnv } from '@/testing/d1';
+
+describe('getFeatureFlags — env-level (ADR-053 mục 8)', () => {
+  it('mặc định: wallet bật (đã ship), 4 phase sau tắt', () => {
+    const flags = getFeatureFlags(testEnv());
+    expect(flags).toEqual({
+      walletEnabled: true,
+      roleMatchEnabled: false,
+      gapRoadmapEnabled: false,
+      mcpEnabled: false,
+      multiApplyEnabled: false,
+    });
+  });
+
+  it("'true'/'1' bật, 'false'/'0' tắt, giá trị rác giữ mặc định", () => {
+    const flags = getFeatureFlags(
+      testEnv({
+        WALLET_ENABLED: 'false',
+        ROLE_MATCH_ENABLED: 'true',
+        GAP_ROADMAP_ENABLED: '1',
+        MCP_ENABLED: 'rác',
+        MULTI_APPLY_ENABLED: '0',
+      })
+    );
+    expect(flags).toEqual({
+      walletEnabled: false,
+      roleMatchEnabled: true,
+      gapRoadmapEnabled: true,
+      mcpEnabled: false, // rác → mặc định false
+      multiApplyEnabled: false,
+    });
+  });
+});

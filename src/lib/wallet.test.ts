@@ -461,7 +461,7 @@ describe('ensureWalletSeededFromProfile — bảo toàn dữ liệu profile uplo
     await saveWalletItem(db, USER, 'skill', { name: 'Golang' }); // seed mọi thứ
     const bundle = await getWalletBundle(db, USER);
     for (const item of [...bundle.skills, ...bundle.experiences, ...bundle.education, ...bundle.certifications, ...bundle.languages, ...bundle.projects]) {
-      if (item.data.name === 'Golang') continue;
+      if ('name' in item.data && item.data.name === 'Golang') continue;
       await deleteWalletItem(db, USER, item.id);
     }
     // sau khi xóa sạch, projection rỗng → structured_json không còn list → seed từ chối
