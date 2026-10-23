@@ -193,6 +193,26 @@ npx wrangler deploy --config wrangler.ingest.jsonc --env production
 
 Cron trigger: `0 */6 * * *` (mỗi 6 giờ) — khai báo trong `wrangler.ingest.jsonc`.
 
+### 7.2b Deploy MCP worker (`wrangler.mcp.jsonc`, ADR-061)
+
+CI (deploy.yml) tự deploy worker này cùng app chính khi push main. Deploy thủ công khi cần:
+
+```bash
+npx wrangler deploy --config wrangler.mcp.jsonc --env staging
+npx wrangler deploy --config wrangler.mcp.jsonc --env production
+```
+
+Tool `run_match` gọi LLM tier bulk nên worker cần secret LLM **riêng** (per-worker, không kế thừa từ app chính) — thiếu thì tools đọc vẫn chạy, chỉ run_match báo failed:
+
+```bash
+npx wrangler secret put BULK_LLM_BASE_URL --config wrangler.mcp.jsonc --env staging
+npx wrangler secret put BULK_LLM_API_KEY --config wrangler.mcp.jsonc --env staging
+npx wrangler secret put BULK_LLM_MODEL --config wrangler.mcp.jsonc --env staging
+# hoặc free tier: GEMINI_API_KEY / GROQ_API_KEY / MISTRAL_API_KEY / CEREBRAS_API_KEY
+```
+
+Sau deploy lần đầu, điền URL workers.dev của worker vào var `MCP_PUBLIC_URL` của **app chính** (wrangler.jsonc env tương ứng) để trang `/mcp` hiển thị endpoint. Smoke-test: `curl -s -X POST https://<mcp-host>/ -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'` → 401 thiếu token là đúng.
+
 ### 7.3 Sync job thủ công (không đợi cron)
 
 ```bash

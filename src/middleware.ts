@@ -40,7 +40,8 @@ function withSecurityHeaders(response: Response): Response {
 // còn hoạt động. ADR-044: /jobs (cả danh sách lẫn chi tiết) vào vùng riêng tư —
 // việc làm là database ngầm, không còn trang public; danh sách redirect về /dashboard.
 // /admin có nhánh riêng bên dưới (ADR-045/046) — KHÔNG nằm trong PRIVATE_PREFIXES.
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/profile', '/profiles', '/wallet'];
+// /mcp = trang quản lý token MCP (ADR-061) — riêng tư, không ép onboarding.
+const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/mcp', '/profile', '/profiles', '/wallet'];
 // Route ép onboarding (ADR-041/044, wallet-first): đã đăng nhập mà chưa onboarded thì
 // đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
 // /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra

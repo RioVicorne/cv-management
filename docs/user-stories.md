@@ -259,3 +259,15 @@ AC:
 - [ ] Kỹ năng do import/seed tạo mang `source=extracted`; tab Kỹ năng hiển thị màn "chờ xác nhận" (Xác nhận / Bỏ) — Xác nhận ghi `confirmedAt` + audit `skill_confirm` + bump projection (match tính lại lần sau).
 - [ ] Chứng chỉ có ngày hết hạn trong 60 ngày tới → banner cảnh báo trên trang tài liệu (đã quá hạn cũng liệt kê, nhãn riêng).
 - [ ] Phân tích (từ Phase 2) ưu tiên `user_confirmed`; dữ liệu `extracted` chỉ dùng khi ghi rõ "chưa xác nhận".
+
+## US-26 — Kết nối AI: cho agent ngoài đọc dữ liệu và chạy đối chiếu qua MCP (FDD 3.5, ADR-061)
+**Là** người tìm việc dùng trợ lý AI (Claude, Cursor, ZCode…), **tôi muốn** cấp cho agent một token để nó đọc việc làm, hồ sơ, kết quả đối chiếu và chạy đối chiếu mới thay tôi, **để** tôi hỏi việc trên chat của agent mình mà dữ liệu vẫn nằm trong RESUFORGE và tôi thu hồi quyền được bất cứ lúc nào.
+
+AC:
+- [ ] Trang `/mcp` (flag `MCP_ENABLED`, sidebar "Kết nối AI") hiển thị endpoint + hướng dẫn cấu hình Claude Code / MCP HTTP client.
+- [ ] Tạo token: đặt tên (1–60 ký tự), tick thêm "cho phép chạy đối chiếu mới" (scope `match:run`) hoặc giữ chỉ đọc; token raw `cvmpt_…` hiển thị đúng 1 lần kèm nút copy; DB chỉ lưu SHA-256 hash.
+- [ ] Giới hạn: tối đa 10 token active/user; tạo tối đa 10 lần/15 phút (429 `rate_limited`); thu hồi 2 bước ngay trong dòng (soft revoke — token chết ở request kế tiếp); danh sách hiện scopes, ngày tạo, dùng gần nhất, trạng thái đã thu hồi.
+- [ ] Worker `cv-match-mcp` (Streamable HTTP stateless): initialize/ping/tools/list/tools/call; thiếu/sai token → 401; flag tắt → 404; tool lỗi nghiệp vụ trả `isError` kèm mã (`insufficient_scope`, `no_profile`, `rate_limited`, `not_found`…).
+- [ ] `run_match` chạy đúng chuỗi app (prefilter 25 → LLM bulk → chống bịa ADR-005 → TTL ADR-054 → upsert), rate limit riêng 5 lần/15 phút/user; token chỉ đọc gọi run_match → `insufficient_scope`.
+- [ ] `get_profile` chỉ trả dữ liệu nghề nghiệp rút gọn (headline, skills, ≤5 kinh nghiệm, học vấn, ngôn ngữ) — không fullName/email/phone.
+- [ ] Không bao giờ trả file gốc (worker không binding R2); mọi truy vấn matches/profile ràng buộc user của token.

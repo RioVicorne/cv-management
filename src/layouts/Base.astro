@@ -12,6 +12,7 @@ import {
   FileTextIcon,
   GaugeIcon,
   LayoutDashboardIcon,
+  PlugZapIcon,
   RefreshCcwIcon,
   RssIcon,
   ShieldCheckIcon,
@@ -53,13 +54,15 @@ const ADMIN_MOBILE_NAV_ITEMS = [
 // '/admin' so khớp chính xác để /admin/users không kích hoạt mục "Tổng quan"
 const isActive = (href: string): boolean =>
   href === '/' || href === '/admin' ? currentPath === href : currentPath.startsWith(href);
-const PRIVATE_HREFS = new Set(['/admin', '/dashboard', '/profiles', '/wallet']);
+const PRIVATE_HREFS = new Set(['/admin', '/dashboard', '/mcp', '/profiles', '/wallet']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
+// ADR-061: /mcp = trang token kết nối AI agent (sidebar desktop; mobile nav giữ 3 mục chính)
 const USER_NAV_ITEMS = [
   { href: '/wallet', label: 'Ví hồ sơ', icon: WalletCardsIcon },
   { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon },
   { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
+  { href: '/mcp', label: 'Kết nối AI', icon: PlugZapIcon },
 ];
 const NAV_SECTIONS = admin
   ? [
