@@ -2,7 +2,7 @@
 // Job nào lỗi (LlmError sau khi hết provider để rotate) thì bỏ qua, không làm sập batch.
 
 import { chatJson, LlmError } from './client';
-import { matchResultViolations } from './fabrication';
+import { matchResultViolationsWithJob } from './fabrication';
 import type { CVProfile } from '@/lib/schemas/profile';
 import { matchResultSchema, type MatchResult } from '@/lib/schemas/match';
 import type { CandidateJob } from '@/lib/matching/prefilter';
@@ -81,8 +81,14 @@ async function matchOneJob(env: CloudflareEnv, profile: CVProfile, job: Candidat
       system: SYSTEM_PROMPT,
       user: buildUserPrompt(profile, job),
       schema: matchResultSchema,
-      // LLM tuyên bố ứng viên "CÓ" kỹ năng nào đó mà profile không thấy → rotate (ADR-005)
-      validate: (result) => matchResultViolations(result, profile),
+      // matchedSkills phải có trong profile, missingSkills phải thấy trong JD
+      // (cùng bản cắt 3000 ký tự như prompt) — vi phạm → rotate (ADR-005)
+      validate: (result) =>
+        matchResultViolationsWithJob(result, profile, {
+          title: job.title,
+          skills: job.skills,
+          description: job.description.slice(0, MAX_JOB_DESCRIPTION_CHARS),
+        }),
     });
     return { jobId: job.id, result: data, provider };
   } catch (err) {

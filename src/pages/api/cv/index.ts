@@ -12,8 +12,8 @@ import { cvFileKey, putCvFile } from '@/lib/r2';
 // (hard constraint #3). Text sau parse cũng cắt theo cùng trần trước khi đưa vào LLM.
 const MAX_CV_FILE_BYTES = 5 * 1024 * 1024; // 5MB — đủ cho CV pdf/docx thật
 const MAX_CV_TEXT_CHARS = 200_000; // ~200KB text — dư ngữ cảnh cho một CV
-// ADR-054: mỗi lần gọi = 1 call LLM bulk → rate limit chung 'llm-extract' với
-// /api/wallet/import, 5 lượt / 15 phút / user.
+// ADR-054: mỗi lần gọi = 1 call LLM bulk → rate limit theo user (ADR-056 tách
+// riêng action 'cv-upload' thay vì chung 'llm-extract' với /api/wallet/import).
 const EXTRACT_ATTEMPT_LIMIT = 5;
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
@@ -23,7 +23,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   const env = getEnv(locals);
 
-  if (!(await allowUserAction(env.DB, 'llm-extract', user.id, EXTRACT_ATTEMPT_LIMIT))) {
+  if (!(await allowUserAction(env.DB, 'cv-upload', user.id, EXTRACT_ATTEMPT_LIMIT))) {
     return apiError(429, 'rate_limited', 'Bạn đã tải lên quá nhiều CV trong thời gian ngắn — vui lòng thử lại sau ít phút.');
   }
 

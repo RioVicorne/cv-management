@@ -4,6 +4,7 @@
 
 import { z } from 'zod';
 import { chatJson } from './client';
+import { extractedProfileViolations } from './fabrication';
 import { cvProfileSchema, type CVProfile } from '@/lib/schemas/profile';
 
 export const SYSTEM_PROMPT = `Bạn là bộ trích xuất dữ liệu CV. Nhiệm vụ: đọc nội dung CV (tiếng Việt hoặc tiếng Anh) và trả về JSON đúng schema.
@@ -68,6 +69,9 @@ export async function extractProfile(rawText: string, env: CloudflareEnv): Promi
     system: SYSTEM_PROMPT,
     user: `Nội dung CV:\n\n<cv>\n${text}\n</cv>\n\nTrả về JSON theo schema profile.`,
     schema: llmOutputSchema as z.ZodType<CVProfile>,
+    // Skill bịa lúc extract sẽ thành "sự thật" cho match/tailor phía sau — chặn
+    // tại gốc: mọi skill phải thấy trong chính text CV LLM được đọc (ADR-005).
+    validate: (parsed) => extractedProfileViolations(parsed, text),
     maxTokens: 4096,
     temperature: 0,
   });
