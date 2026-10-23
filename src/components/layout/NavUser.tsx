@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Avatar,
   AvatarFallback,
@@ -10,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import LogoutConfirmDialog from '@/components/layout/LogoutConfirmDialog';
 import { displayName } from '@/lib/utils';
 import {
   ChevronUpIcon,
@@ -34,6 +36,7 @@ interface NavUserProps {
 }
 
 export default function NavUser({ user, variant = 'user' }: NavUserProps) {
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const name = displayName(user.name, user.email);
   const initials = name
     .split(' ')
@@ -42,17 +45,9 @@ export default function NavUser({ user, variant = 'user' }: NavUserProps) {
     .map((s) => s[0].toUpperCase())
     .join('');
 
-  const handleLogout = () => {
-    if (!window.confirm('Bạn có chắc chắn muốn đăng xuất?')) return;
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = '/api/auth/logout';
-    document.body.appendChild(form);
-    form.submit();
-  };
-
   return (
-    <DropdownMenu>
+    <>
+      <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -113,11 +108,13 @@ export default function NavUser({ user, variant = 'user' }: NavUserProps) {
           </>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={handleLogout} className="cursor-pointer gap-2.5">
+        <DropdownMenuItem variant="destructive" onSelect={() => setLogoutOpen(true)} className="cursor-pointer gap-2.5">
           <LogOutIcon className="size-4" />
           <span>Đăng xuất</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenu>
+      <LogoutConfirmDialog open={logoutOpen} onOpenChange={setLogoutOpen} />
+    </>
   );
 }

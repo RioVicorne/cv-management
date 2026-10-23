@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   MenuIcon,
   WalletIcon,
@@ -21,6 +22,7 @@ import {
   SheetClose,
 } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import LogoutConfirmDialog from '@/components/layout/LogoutConfirmDialog';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import { displayName } from '@/lib/utils';
 
@@ -37,6 +39,7 @@ interface MobileNavProps {
 }
 
 export default function MobileNav({ user, variant = 'user' }: MobileNavProps) {
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const name = user ? displayName(user.name, user.email) : '';
   const initials = name
     .split(' ')
@@ -114,18 +117,17 @@ export default function MobileNav({ user, variant = 'user' }: MobileNavProps) {
                     <p className="truncate text-sm font-medium text-foreground">{name}</p>
                     <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                   </div>
-                  <form method="post" action="/api/auth/logout" data-confirm-logout>
-                    <Button
-                      type="submit"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Đăng xuất"
-                      title="Đăng xuất"
-                      className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <LogOutIcon className="size-4" />
-                    </Button>
-                  </form>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Đăng xuất"
+                    title="Đăng xuất"
+                    onClick={() => setLogoutOpen(true)}
+                    className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <LogOutIcon className="size-4" />
+                  </Button>
                 </div>
                 <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
                   RESUFORGE
@@ -147,6 +149,7 @@ export default function MobileNav({ user, variant = 'user' }: MobileNavProps) {
           </div>
         </SheetContent>
       </Sheet>
+      <LogoutConfirmDialog open={logoutOpen} onOpenChange={setLogoutOpen} />
     </div>
   );
 }
