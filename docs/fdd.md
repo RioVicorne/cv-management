@@ -75,7 +75,9 @@ CV-Match
 │   ├── 1.5 Onboarding wallet-first: /wallet điền Hồ sơ cơ bản, thay wizard 4 bước (ADR-041; US-15 → US-17)
 │   ├── 1.6 /profile redirect sang /wallet (ADR-041; US-16 → US-17)
 │   ├── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041)
-│   └── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049; rate limit wallet-import 5/15p/user riêng với cv-upload — ADR-054/056)
+│   ├── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049; rate limit wallet-import 5/15p/user riêng với cv-upload — ADR-054/056)
+│   ├── 1.9 Ví tài liệu gốc: documents + document_versions + audit_logs — upload MIME-sniff 10MB, versioning, soft-delete/purge kèm xóa R2, tải xuống URL HMAC 5 phút, backfill CV gốc từ profiles.file_key (US-24, ADR-056)
+│   └── 1.10 Xác nhận kỹ năng: skill items mở rộng level/years/evidence_refs/source — extracted chờ user xác nhận; cảnh báo chứng chỉ sắp hết hạn 60 ngày (US-25, ADR-056)
 ├── 2. Job Ingestion
 │   ├── 2.1 Adapter Freelancer.com API
 │   ├── 2.2 Adapter vLance crawler
@@ -125,6 +127,8 @@ CV-Match
 | 1.6 | US-16 (→ US-17, ADR-041) | F1 — CV Ingestion (redirect /profile → /wallet) |
 | 1.7 | US-17 | F1 — CV Ingestion (ví hồ sơ, ADR-041) |
 | 1.8 | US-23 | F1 — CV Ingestion (nhập CV vào ví, ADR-049) |
+| 1.9 | US-24 | F1 — CV Ingestion (ví tài liệu gốc, ADR-056) |
+| 1.10 | US-25 | F1 — CV Ingestion (xác nhận kỹ năng + cảnh báo hạn, ADR-056) |
 | 2.1, 2.2, 2.3, 2.4 | US-04 (admin/ops) | F2 — Job Ingestion |
 | 2.5, 2.6 | US-05 | F2 — Job Ingestion |
 | 3.1, 3.2 | US-06 | F3 — Matching |

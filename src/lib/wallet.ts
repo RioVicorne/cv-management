@@ -159,7 +159,8 @@ async function ensureWalletSeededFromProfile(db: D1Database, userId: string): Pr
   }
 
   const listKinds: Array<{ kind: WalletKind; rows: unknown[] }> = [
-    { kind: 'skill', rows: profile.skills.map((name) => ({ name })) },
+    // skill từ LLM seed/import đánh dấu 'extracted' — chờ user xác nhận (ADR-056)
+    { kind: 'skill', rows: profile.skills.map((name) => ({ name, source: 'extracted' })) },
     { kind: 'experience', rows: profile.experiences },
     { kind: 'education', rows: profile.education },
     { kind: 'project', rows: profile.projects },
@@ -330,8 +331,46 @@ export async function moveWalletItem(
   return { ok: true, id: itemId };
 }
 
-function bundleHasAnyItem(bundle: WalletBundle): boolean {
-  return (
+/**
+ * Xác nhận kỹ năng do LLM trích xuất (ADR-056): chuyển source 'extracted' →
+ * 'user_confirmed', ghi mốc confirmedAt, audit skill_confirm và chiếu lại
+ * profile (bump updated_at → match tính lại ở lần chạy kế tiếp). Chỉ áp dụng
+ * cho kind 'skill'; user khác → 404 như mọi mutation ví.
+ */
+export async function confirmWalletSkill(db: D1Database, userId: string, itemId: string): Promise<WalletMutationResult> {
+  const row = await db
+    .prepare('SELECT kind, data_json FROM wallet_items WHERE id = ? AND user_id = ?')
+    .bind(itemId, userId)
+    .first<{ kind: string; data_json: string }>();
+  if (!row) return { ok: false, status: 404, code: 'item_not_found', message: 'Không tìm thấy mục ví.' };
+  if (row.kind !== 'skill') {
+    return { ok: false, status: 400, code: 'not_a_skill', message: 'Chỉ kỹ năng mới cần xác nhận.' };
+  }
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(row.data_json) as Record<string, unknown>;
+  } catch {
+    return { ok: false, status: 400, code: 'item_invalid', message: 'Dữ liệu mục ví không hợp lệ.' };
+  }
+  data.source = 'user_confirmed';
+  data.confirmedAt = new Date().toISOString();
+  const validated = validateItemData('skill', data);
+  if (!validated.ok) {
+    return { ok: false, status: 400, code: 'item_invalid', message: 'Dữ liệu mục ví không hợp lệ.', issues: validated.issues };
+  }
+  await db.batch([
+    db
+      .prepare("UPDATE wallet_items SET data_json = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?")
+      .bind(JSON.stringify(validated.data), itemId, userId),
+    db
+      .prepare('INSERT INTO audit_logs (id, user_id, action, entity_type, entity_id, meta_json) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(crypto.randomUUID(), userId, 'skill_confirm', 'wallet_item', itemId, JSON.stringify({ name: data.name })),
+  ]);
+  await rebuildActiveProfile(db, userId);
+  return { ok: true, id: itemId };
+}
+
+function bundleHasAnyItem(bundle: WalletBundle): boolean {  return (
     !!bundle.basicInfo ||
     bundle.experiences.length > 0 ||
     bundle.education.length > 0 ||
@@ -523,7 +562,8 @@ export function planWalletImport(profile: CVProfile, bundle: WalletBundle): Wall
     const key = name.toLowerCase();
     if (!name || seen.has(key) || existingSkills.has(key)) continue;
     seen.add(key);
-    items.push({ kind: 'skill', data: { name } });
+    // source 'extracted' — chờ user xác nhận ở tab Kỹ năng (ADR-056)
+    items.push({ kind: 'skill', data: { name, source: 'extracted' } });
   }
 
   const listKinds: Array<{ kind: WalletKind; empty: boolean; label: string; rows: unknown[] }> = [
