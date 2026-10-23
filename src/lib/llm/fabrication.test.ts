@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { matchResultViolations, tailoredCvViolations } from './fabrication';
+import {
+  extractedProfileViolations,
+  matchResultViolations,
+  matchResultViolationsWithJob,
+  roadmapViolations,
+  tailoredCvViolations,
+} from './fabrication';
 import type { CVProfile } from '@/lib/schemas/profile';
 import type { MatchResult } from '@/lib/schemas/match';
+import type { Roadmap } from '@/lib/schemas/roadmap';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 
 const profile: CVProfile = {
@@ -69,5 +76,122 @@ describe('tailoredCvViolations', () => {
   it('gapNote chứa gì cũng không thuộc phạm vi check này', () => {
     const cv = { ...baseCv, gapNote: 'Bạn chưa có Docker và Kubernetes' };
     expect(tailoredCvViolations(cv, profile)).toEqual([]);
+  });
+
+  it('experiences: cặp công ty+chức danh có trong profile → không vi phạm (khớp mờ FPT ≈ FPT Software)', () => {
+    const rich: CVProfile = {
+      ...profile,
+      experiences: [{ company: 'FPT Software', title: 'Senior Dev', start: '2020', current: true, description: '', highlights: [] }],
+    };
+    const cv = {
+      ...baseCv,
+      experiences: [{ company: 'FPT', title: 'senior dev', period: '2020 → nay', highlights: [] }],
+    } as TailoredCV;
+    expect(tailoredCvViolations(cv, rich)).toEqual([]);
+  });
+
+  it('experiences bịa công ty hoặc chức danh → vi phạm', () => {
+    const rich: CVProfile = {
+      ...profile,
+      experiences: [{ company: 'FPT', title: 'Dev', start: '2020', current: true, description: '', highlights: [] }],
+    };
+    const cv = {
+      ...baseCv,
+      experiences: [{ company: 'Google', title: 'Dev', period: '', highlights: [] }],
+    } as TailoredCV;
+    const violations = tailoredCvViolations(cv, rich);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('Google');
+  });
+
+  it('projects/certifications bịa tên → vi phạm; tên thật → không', () => {
+    const rich: CVProfile = {
+      ...profile,
+      projects: [{ name: 'App bán hàng', description: '', tech: [] }],
+      certifications: [{ name: 'AWS SAA', issuer: 'Amazon', year: '2023' }],
+    };
+    const ok = {
+      ...baseCv,
+      projects: [{ name: 'app bán hàng', description: '', tech: [] }],
+      certifications: [{ name: 'AWS SAA' }],
+    } as TailoredCV;
+    expect(tailoredCvViolations(ok, rich)).toEqual([]);
+
+    const fabricated = {
+      ...baseCv,
+      projects: [{ name: 'Hệ thống ngân hàng', description: '', tech: [] }],
+      certifications: [{ name: 'CKA' }],
+    } as TailoredCV;
+    const violations = tailoredCvViolations(fabricated, rich);
+    expect(violations).toHaveLength(2);
+    expect(violations[0]).toContain('Hệ thống ngân hàng');
+    expect(violations[1]).toContain('CKA');
+  });
+});
+
+describe('extractedProfileViolations — skill phải thấy trong CV gốc', () => {
+  it('skill nằm trong text (kể cả khớp biến thể ReactJS ⊇ React) → không vi phạm', () => {
+    const cv = { ...profile, skills: ['React', 'Node.js'] };
+    expect(extractedProfileViolations(cv, 'Kinh nghiệm ReactJS và Node.js tại FPT')).toEqual([]);
+  });
+
+  it('skill không hề xuất hiện trong text → vi phạm', () => {
+    const cv = { ...profile, skills: ['Kubernetes'] };
+    const violations = extractedProfileViolations(cv, 'CV chỉ nói về React và bán hàng');
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('Kubernetes');
+  });
+
+  it('không phân biệt hoa/thường và khoảng trắng', () => {
+    const cv = { ...profile, skills: ['quản lý dự án'] };
+    expect(extractedProfileViolations(cv, 'Vị trí QUẢN  LÝ   DỰ ÁN tại công ty X')).toEqual([]);
+  });
+});
+
+describe('matchResultViolationsWithJob — missingSkills phải thấy trong JD', () => {
+  const job = {
+    title: 'Senior React Developer',
+    skills: ['React', 'TypeScript'],
+    description: 'Yêu cầu kinh nghiệm React, TypeScript và testing với Vitest.',
+  };
+
+  it('missingSkill nhắc trong JD (title/skills/description) → không vi phạm', () => {
+    const result: MatchResult = { ...baseMatch, missingSkills: ['Vitest', 'typescript'] };
+    expect(matchResultViolationsWithJob(result, profile, job)).toEqual([]);
+  });
+
+  it('missingSkill JD không hề nhắc tới → vi phạm', () => {
+    const result: MatchResult = { ...baseMatch, missingSkills: ['Kubernetes'] };
+    const violations = matchResultViolationsWithJob(result, profile, job);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('Kubernetes');
+  });
+
+  it('vẫn giữ check matchedSkills ⊆ profile như bản cũ', () => {
+    const result: MatchResult = { ...baseMatch, matchedSkills: ['Kubernetes'] };
+    const violations = matchResultViolationsWithJob(result, profile, job);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('matchedSkills');
+  });
+});
+
+describe('roadmapViolations — bước học phải nhắm kỹ năng còn thiếu', () => {
+  const roadmap: Roadmap = {
+    summary: 'lộ trình',
+    totalHours: 10,
+    steps: [
+      { order: 1, skill: 'Docker', priority: 'bat_buoc', title: 'Học Docker', why: '', resourceType: 'khoa_hoc', resourceHint: 'khóa Docker cơ bản', estimatedHours: 10 },
+    ],
+  };
+
+  it('skill của bước nằm trong missingSkills (khớp mờ) → không vi phạm', () => {
+    expect(roadmapViolations(roadmap, ['Docker', 'Kubernetes'])).toEqual([]);
+    expect(roadmapViolations(roadmap, ['docker compose'])).toEqual([]);
+  });
+
+  it('bước học kỹ năng ngoài missingSkills → vi phạm (học lại thứ đã có)', () => {
+    const violations = roadmapViolations(roadmap, ['Kubernetes']);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('Docker');
   });
 });

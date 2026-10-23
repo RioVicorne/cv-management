@@ -94,14 +94,24 @@ done
 
 ### Ingest worker (`wrangler.ingest.jsonc`)
 
-Ingest worker cần `INGEST_TOKEN` (để đồng bộ với app chính). Lưu ý phải thêm `--config` vì file config khác tên mặc định:
+Ingest worker chạy cron `0 */6 * * *` và gọi thẳng `syncAll` (không HTTP tới app chính) — **không cần `INGEST_TOKEN`**. Nguồn Freelancer cần OAuth secret; secret là **per-worker** nên phải set riêng cho worker này (set trên app chính không ăn sang):
 
 ```bash
-npx wrangler secret put INGEST_TOKEN --config wrangler.ingest.jsonc --env staging
-npx wrangler secret put INGEST_TOKEN --config wrangler.ingest.jsonc --env production
+npx wrangler secret put FREELANCER_CLIENT_ID --config wrangler.ingest.jsonc --env staging
+npx wrangler secret put FREELANCER_CLIENT_SECRET --config wrangler.ingest.jsonc --env staging
+# và tương tự với --env production khi đưa worker lên production
 ```
 
-Khuyến nghị bảo mật: `AUTH_SECRET` và `INGEST_TOKEN` nên **khác nhau** giữa staging và production.
+Thiếu 2 secret này thì nguồn freelancer ghi `sync_runs` lỗi "Freelancer OAuth thất bại" mỗi lần chạy — các nguồn khác (RemoteOK/Remotive/vLance) vẫn bình thường.
+
+Sau khi set secret, deploy worker (không deploy thì cron không tồn tại):
+
+```bash
+npx wrangler deploy --config wrangler.ingest.jsonc --env staging
+npx wrangler deploy --config wrangler.ingest.jsonc --env production
+```
+
+Khuyến nghị bảo mật: `AUTH_SECRET` (app chính) nên **khác nhau** giữa staging và production.
 
 ## 4. OAuth providers
 

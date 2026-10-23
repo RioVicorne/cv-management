@@ -12,8 +12,8 @@ import { getWalletBundle, planWalletImport, saveWalletImportBatch } from '@/lib/
 // các phần còn trống (không đè dữ liệu user đã có) → saveWalletImportBatch ghi
 // CẢ LOẠT trong một db.batch (transaction) + một lần chiếu projection (ADR-054).
 // Cap theo ADR-048 (file 5MB, text 200k ký tự) — chống đốt quota LLM/R2.
-// ADR-054: mỗi lần gọi = 1 call LLM bulk → rate limit chung 'llm-extract' với
-// POST /api/cv, 5 lượt / 15 phút / user.
+// Mỗi lần gọi = 1 call LLM bulk → rate limit theo user (ADR-054; ADR-056 tách
+// riêng action 'wallet-import' thay vì chung 'llm-extract' với POST /api/cv).
 
 const MAX_CV_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_CV_TEXT_CHARS = 200_000;
@@ -36,7 +36,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   const env = getEnv(locals);
 
-  if (!(await allowUserAction(env.DB, 'llm-extract', user.id, EXTRACT_ATTEMPT_LIMIT))) {
+  if (!(await allowUserAction(env.DB, 'wallet-import', user.id, EXTRACT_ATTEMPT_LIMIT))) {
     return apiError(429, 'rate_limited', 'Bạn đã nhập quá nhiều CV trong thời gian ngắn — vui lòng thử lại sau ít phút.');
   }
 
