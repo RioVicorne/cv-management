@@ -1,10 +1,21 @@
 ---
 import Base from '@/layouts/Base.astro';
-import { ArrowLeftIcon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  AwardIcon,
+  BriefcaseIcon,
+  ChevronRightIcon,
+  FolderGit2Icon,
+  GraduationCapIcon,
+  LanguagesIcon,
+  SparklesIcon,
+  UserRoundIcon,
+} from 'lucide-react';
 import { getEnv } from '@/lib/env';
 import { getWalletBundle } from '@/lib/wallet';
 import { WALLET_SECTIONS, walletSectionBySlug } from '@/lib/wallet-ui';
 import WalletSectionEditor, { type WalletItemProp } from '@/components/wallet/WalletSectionEditor';
+import ConfirmSkills from '@/components/wallet/ConfirmSkills';
 
 // US-17 (ADR-041): chi tiết một loại "giấy tờ" — danh sách mục + thêm/sửa/xóa
 // inline qua island. Slug sai (không nằm trong WALLET_SECTIONS) → về /wallet.
@@ -38,31 +49,83 @@ const items: WalletItemProp[] = (() => {
       return bundle.projects.map((i) => ({ id: i.id, updatedAt: i.updatedAt, data: i.data as unknown as Record<string, unknown> }));
   }
 })();
+
+const SECTION_ICONS = {
+  basic_info: UserRoundIcon,
+  experience: BriefcaseIcon,
+  education: GraduationCapIcon,
+  certification: AwardIcon,
+  skill: SparklesIcon,
+  language: LanguagesIcon,
+  project: FolderGit2Icon,
+};
+const SectionIcon = SECTION_ICONS[section.kind] ?? SparklesIcon;
+
+// ADR-056: kỹ năng 'extracted' chờ user xác nhận — chỉ tab skill có
+const unconfirmedSkills =
+  section.kind === 'skill'
+    ? bundle.skills.filter((i) => (i.data as { source?: string }).source !== 'user_confirmed').map((i) => ({ id: i.id, name: i.data.name }))
+    : [];
 ---
 
 <Base title={`${section.label} — Ví hồ sơ — RESUFORGE`}>
-  <div class="mx-auto w-full max-w-4xl">
-    <a
-      href="/wallet"
-      class="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary"
-    >
-      <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-      Quay lại Ví hồ sơ
-    </a>
-
-    <header class="folio-panel mt-4 flex flex-col gap-3 p-6 sm:p-8">
-      <div class="flex flex-wrap items-baseline justify-between gap-3">
-        <div class="flex items-baseline gap-3 sm:gap-4">
-          <span class="font-mono text-xs tabular-nums text-muted-foreground">GIẤY TỜ {String(index).padStart(2, '0')}</span>
-          <h1 class="text-2xl font-semibold tracking-[-.04em] text-foreground sm:text-4xl">{section.label}</h1>
-        </div>
-        {section.kind !== 'basic_info' && <span class="font-mono text-xs tabular-nums text-muted-foreground">{String(items.length).padStart(2, '0')} mục</span>}
+  <div class="mx-auto w-full max-w-4xl pb-10">
+    <!-- Breadcrumb bar -->
+    <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3 text-xs">
+      <div class="flex items-center gap-1.5 font-medium text-muted-foreground">
+        <a href="/wallet" class="inline-flex items-center gap-1.5 transition-colors hover:text-foreground">
+          <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+          Ví hồ sơ
+        </a>
+        <ChevronRightIcon className="size-3 text-muted-foreground/40" aria-hidden="true" />
+        <span class="font-semibold text-foreground">{section.label}</span>
       </div>
-      <p class="max-w-[62ch] text-sm leading-6 text-muted-foreground">{section.description}</p>
-      <p class="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">Thay đổi được đồng bộ vào Hồ sơ hiện hành</p>
+
+      <div class="flex items-center gap-2">
+        <span class="font-mono text-[11px] tabular-nums text-muted-foreground">
+          GIẤY TỜ {String(index).padStart(2, '0')}/{String(WALLET_SECTIONS.length).padStart(2, '0')}
+        </span>
+        <a
+          href="/wallet"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted/50 hover:text-foreground"
+        >
+          Tất cả giấy tờ
+        </a>
+      </div>
+    </nav>
+
+    <!-- Header (Rule 12: mobile flush, desktop card) -->
+    <header class="mb-6 border-0 md:border border-border/80 md:rounded-2xl bg-transparent md:bg-card/40 md:p-6 md:shadow-xs">
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="inline-flex items-center gap-2 rounded-full border border-border/80 bg-secondary/60 px-3 py-1 font-mono text-xs text-muted-foreground">
+            <SectionIcon className="size-3.5 text-primary" aria-hidden="true" />
+            <span>GIẤY TỜ {String(index).padStart(2, '0')}</span>
+            <span class="text-border">•</span>
+            <span>{section.kind === 'basic_info' ? 'Định danh' : `${items.length} mục đã lưu`}</span>
+          </div>
+
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-mono text-muted-foreground">
+            <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
+            <span>Đồng bộ tự động vào Hồ sơ hiện hành</span>
+          </div>
+        </div>
+
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{section.label}</h1>
+          <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">{section.description}</p>
+        </div>
+      </div>
     </header>
 
-    <div class="mt-2">
+    {section.kind === 'skill' && unconfirmedSkills.length > 0 && (
+      <div class="mb-4">
+        <ConfirmSkills client:load items={unconfirmedSkills} />
+      </div>
+    )}
+
+    <!-- Interactive Editor Island -->
+    <div>
       <WalletSectionEditor client:load kind={section.kind} items={items} />
     </div>
   </div>

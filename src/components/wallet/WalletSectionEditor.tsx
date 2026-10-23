@@ -1,10 +1,34 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { ChevronDownIcon, ChevronUpIcon, PenLineIcon, PlusIcon, TrashIcon, XIcon } from 'lucide-react';
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  CheckCircle2Icon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  LightbulbIcon,
+  PenLineIcon,
+  PlusIcon,
+  SearchIcon,
+  SparklesIcon,
+  TrashIcon,
+  XIcon,
+  ZapIcon,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 import type { WalletKind } from '@/lib/schemas/wallet';
 
 // US-17 (ADR-041): editor cho một loại "giấy tờ" trong ví. Trang SSR truyền sẵn
@@ -43,7 +67,7 @@ const labelClass = 'text-xs font-semibold text-foreground';
 const iconBtnClass =
   'flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50';
 
-async function callWalletApi(url: string, method: string, body?: unknown): Promise<void> {
+async function callWalletApi<T = { ok: boolean; id?: string }>(url: string, method: string, body?: unknown): Promise<T> {
   const response = await fetch(url, {
     method,
     credentials: 'same-origin',
@@ -59,6 +83,11 @@ async function callWalletApi(url: string, method: string, body?: unknown): Promi
       // body lỗi không phải JSON — dùng message mặc định
     }
     throw new Error(message);
+  }
+  try {
+    return (await response.json()) as T;
+  } catch {
+    return { ok: true } as unknown as T;
   }
 }
 
@@ -360,7 +389,19 @@ function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }
   return (
     <div>
       {items.length === 0 && !editing && (
-        <p className="py-6 text-sm text-muted-foreground">Chưa có mục nào — thêm mục đầu tiên bên dưới.</p>
+        <div className="my-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 p-8 text-center">
+          <div className="mb-3 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <PlusIcon className="size-5" />
+          </div>
+          <p className="text-sm font-semibold text-foreground">Chưa có mục nào</p>
+          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+            Thêm thông tin để hồ sơ của bạn hoàn thiện hơn và tăng điểm phù hợp khi đối chiếu việc làm.
+          </p>
+          <Button size="sm" onClick={startAdd} className="mt-4 gap-1.5 font-semibold">
+            <PlusIcon className="size-3.5" />
+            Thêm mục đầu tiên
+          </Button>
+        </div>
       )}
 
       <div className="border-t border-border">
@@ -590,86 +631,419 @@ function BasicInfoEditor({
   );
 }
 
-function SkillEditor({ items }: { items: WalletItemProp[] }) {
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
+interface SkillDraft {
+  name: string;
+  level: string;
+  years: string;
+}
 
-  const add = async () => {
-    const trimmed = name.trim();
-    if (!trimmed || busy) return;
+const EMPTY_SKILL_DRAFT: SkillDraft = {
+  name: '',
+  level: '',
+  years: '',
+};
+
+const POPULAR_SKILL_CHIPS = [
+  'React',
+  'TypeScript',
+  'Node.js',
+  'Python',
+  'Tailwind CSS',
+  'Docker',
+  'PostgreSQL',
+  'Next.js',
+  'Figma',
+  'AWS',
+  'Git',
+];
+
+function SkillEditor({ items }: { items: WalletItemProp[] }) {
+  const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [armedId, setArmedId] = useState<string | null>(null);
+
+  const isDialogOpen = editing !== null;
+
+  const startAdd = () => {
+    setArmedId(null);
+    setEditing({ id: null, draft: { ...EMPTY_SKILL_DRAFT } });
+  };
+
+  const startEdit = (item: WalletItemProp) => {
+    setArmedId(null);
+    setEditing({
+      id: item.id,
+      draft: {
+        name: String(item.data.name ?? ''),
+        level: item.data.level ? String(item.data.level) : '',
+        years: item.data.years != null ? String(item.data.years) : '',
+      },
+    });
+  };
+
+  const setDraftValue = (key: keyof SkillDraft, value: string) => {
+    setEditing((prev) => (prev ? { ...prev, draft: { ...prev.draft, [key]: value } } : prev));
+  };
+
+  const closeDialog = () => {
+    if (busy) return;
+    setEditing(null);
+  };
+
+  const move = async (id: string, direction: 'up' | 'down') => {
+    if (busy) return;
     setBusy(true);
     try {
-      await callWalletApi('/api/wallet/items', 'POST', { kind: 'skill', data: { name: trimmed } });
-      toast.success(`Đã thêm kỹ năng "${trimmed}".`);
+      await callWalletApi(`/api/wallet/items/${id}`, 'PATCH', { move: direction });
       window.location.reload();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể thêm lúc này.');
+      toast.error(error instanceof Error ? error.message : 'Không thể đổi thứ tự lúc này.');
       setBusy(false);
     }
   };
 
-  const remove = async (id: string, label: string) => {
+  const remove = async (id: string) => {
     if (busy) return;
     setBusy(true);
     try {
       await callWalletApi(`/api/wallet/items/${id}`, 'DELETE');
-      toast.success(`Đã xóa kỹ năng "${label}".`);
+      toast.success('Đã xóa kỹ năng khỏi ví.');
       window.location.reload();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể xóa lúc này.');
       setBusy(false);
+      setArmedId(null);
     }
   };
 
+  const save = async () => {
+    if (!editing || busy) return;
+    const rawName = editing.draft.name.trim();
+    if (!rawName) {
+      toast.error('Hãy nhập tên kỹ năng.');
+      return;
+    }
+
+    setBusy(true);
+    const level = editing.draft.level ? editing.draft.level : undefined;
+    const yearsNum = editing.draft.years.trim() ? Number(editing.draft.years) : undefined;
+    const years = yearsNum != null && !Number.isNaN(yearsNum) && yearsNum >= 0 ? yearsNum : undefined;
+
+    try {
+      if (editing.id) {
+        // Edit single skill
+        await callWalletApi(`/api/wallet/items/${editing.id}`, 'PATCH', {
+          data: { name: rawName, level, years },
+        });
+        toast.success('Đã lưu thay đổi kỹ năng.');
+      } else {
+        // Check if multiple comma-separated
+        const tokens = rawName
+          .split(/[,;\n]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+        if (tokens.length > 1) {
+          for (const token of tokens) {
+            await callWalletApi('/api/wallet/items', 'POST', {
+              kind: 'skill',
+              data: { name: token, level, years },
+            });
+          }
+          toast.success(`Đã thêm ${tokens.length} kỹ năng vào ví.`);
+        } else {
+          await callWalletApi('/api/wallet/items', 'POST', {
+            kind: 'skill',
+            data: { name: rawName, level, years },
+          });
+          toast.success(`Đã thêm kỹ năng "${rawName}".`);
+        }
+      }
+      setEditing(null);
+      window.location.reload();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể lưu lúc này.');
+      setBusy(false);
+    }
+  };
+
+  const count = items.length;
+  const isReady = count >= 3;
+
   return (
     <div>
-      {items.length === 0 ? (
-        <p className="py-6 text-sm text-muted-foreground">Chưa có kỹ năng nào — thêm ngay bên dưới.</p>
-      ) : (
-        <div className="flex flex-wrap gap-1.5 border-t border-b border-border py-4">
-          {items.map((skill) => (
-            <span
-              key={skill.id}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 py-1 pl-2 pr-1 font-mono text-[11px] text-foreground"
+      {/* Readiness Strip */}
+      <div className="mb-4">
+        {count === 0 ? (
+          <div className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200">
+            <div className="flex items-center gap-2">
+              <AlertCircleIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>Cần tối thiểu 3 kỹ năng để mở khóa tính năng đối chiếu việc làm.</span>
+            </div>
+          </div>
+        ) : !isReady ? (
+          <div className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200">
+            <div className="flex items-center gap-2">
+              <AlertCircleIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                Cần thêm {3 - count} kỹ năng nữa để đủ điều kiện đối chiếu (hiện có <strong>{count}/3</strong>).
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-950 dark:text-emerald-200">
+            <div className="flex items-center gap-2">
+              <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>Đã đủ điều kiện đối chiếu việc làm ({count} kỹ năng đã lưu).</span>
+            </div>
+            <a
+              href="/dashboard"
+              className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
             >
-              {String(skill.data.name)}
-              <button
-                type="button"
-                onClick={() => remove(skill.id, String(skill.data.name))}
-                title="Xóa kỹ năng"
-                disabled={busy}
-                className="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-destructive disabled:opacity-50"
-              >
-                <XIcon className="size-3" />
-              </button>
-            </span>
-          ))}
+              Xem việc làm <ArrowRightIcon className="size-3" />
+            </a>
+          </div>
+        )}
+      </div>
+
+      {/* Empty State */}
+      {items.length === 0 && (
+        <div className="my-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 p-8 text-center">
+          <div className="mb-3 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <SparklesIcon className="size-5" />
+          </div>
+          <p className="text-sm font-semibold text-foreground">Chưa có kỹ năng nào trong ví</p>
+          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+            Nhập các kỹ năng chuyên môn của bạn để hệ thống tính điểm phù hợp với việc làm và may đo CV.
+          </p>
+          <Button size="sm" onClick={startAdd} className="mt-4 gap-1.5 font-semibold">
+            <PlusIcon className="size-3.5" />
+            Thêm kỹ năng đầu tiên
+          </Button>
         </div>
       )}
 
-      <div className="mt-5 flex max-w-md items-center gap-2.5">
-        <Input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              void add();
-            }
-          }}
-          disabled={busy}
-          placeholder="React, Docker, Figma…"
-          className={inputClass}
-        />
-        <Button size="sm" onClick={add} disabled={busy || !name.trim()} className="gap-1.5">
-          <PlusIcon className="size-3.5" />
-          Thêm
-        </Button>
-      </div>
-      <p className="mt-3 text-[11px] leading-4 text-muted-foreground">
-        Kỹ năng là đơn vị chấm điểm fit với job — thêm đủ những gì bạn làm tốt.
-      </p>
+      {/* Skills List */}
+      {items.length > 0 && (
+        <div className="border-t border-border">
+          {items.map((item, i) => {
+            const name = String(item.data.name ?? '');
+            const level = item.data.level ? String(item.data.level) : '';
+            const years = item.data.years != null ? Number(item.data.years) : undefined;
+            const levelLabel =
+              level === 'beginner'
+                ? 'Cơ bản'
+                : level === 'intermediate'
+                  ? 'Trung cấp'
+                  : level === 'advanced'
+                    ? 'Thành thạo'
+                    : null;
+
+            return (
+              <div key={item.id} className="border-b border-border py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+                        {levelLabel && (
+                          <span className="rounded-md border border-border bg-secondary/80 px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">
+                            {levelLabel}
+                          </span>
+                        )}
+                        {years !== undefined && years > 0 && (
+                          <span className="rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                            {years} năm KN
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => move(item.id, 'up')}
+                      title="Di chuyển lên"
+                      aria-label={`Di chuyển ${name} lên`}
+                      disabled={busy || i === 0}
+                      className={iconBtnClass}
+                    >
+                      <ChevronUpIcon className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => move(item.id, 'down')}
+                      title="Di chuyển xuống"
+                      aria-label={`Di chuyển ${name} xuống`}
+                      disabled={busy || i === items.length - 1}
+                      className={iconBtnClass}
+                    >
+                      <ChevronDownIcon className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(item)}
+                      title="Sửa kỹ năng"
+                      aria-label={`Sửa kỹ năng ${name}`}
+                      disabled={busy}
+                      className={iconBtnClass}
+                    >
+                      <PenLineIcon className="size-3.5" />
+                    </button>
+                    {armedId === item.id ? (
+                      <button
+                        type="button"
+                        onClick={() => remove(item.id)}
+                        disabled={busy}
+                        className="rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase text-destructive transition-colors hover:bg-destructive/10"
+                      >
+                        Xóa?
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setArmedId(item.id)}
+                        title="Xóa kỹ năng"
+                        aria-label={`Xóa kỹ năng ${name}`}
+                        disabled={busy}
+                        className={iconBtnClass}
+                      >
+                        <TrashIcon className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Button to open popup form */}
+      {items.length > 0 && (
+        <div className="mt-5">
+          <Button size="sm" variant="outline" onClick={startAdd} disabled={busy} className="gap-1.5 font-semibold">
+            <PlusIcon className="size-3.5" />
+            Thêm kỹ năng
+          </Button>
+        </div>
+      )}
+
+      {/* Pop-up Dialog for Add / Edit Skill */}
+      <Dialog open={isDialogOpen} onOpenChange={(open) => !open && closeDialog()}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editing?.id ? 'Chỉnh sửa kỹ năng' : 'Thêm kỹ năng mới'}</DialogTitle>
+            <DialogDescription>
+              {editing?.id
+                ? 'Cập nhật lại thông tin kỹ năng chuyên môn của bạn.'
+                : 'Nhập tên kỹ năng, trình độ và số năm kinh nghiệm để đối chiếu việc làm.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          {editing && (
+            <div className="flex flex-col gap-4 py-2">
+              <div className="space-y-1.5">
+                <label htmlFor="skill-dialog-name" className={labelClass}>
+                  Tên kỹ năng <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  id="skill-dialog-name"
+                  type="text"
+                  value={editing.draft.name}
+                  onChange={(e) => setDraftValue('name', e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void save();
+                    }
+                  }}
+                  disabled={busy}
+                  placeholder="ví dụ: React, TypeScript, Docker..."
+                  className={inputClass}
+                  autoFocus
+                />
+                {!editing.id && (
+                  <div className="pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-muted-foreground">Gợi ý nhanh:</span>
+                      {POPULAR_SKILL_CHIPS.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setDraftValue('name', chip)}
+                          disabled={busy}
+                          className="rounded-md border border-border/80 bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          + {chip}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-muted-foreground">
+                      Có thể nhập nhiều kỹ năng cách nhau bởi dấu phẩy (vd: <code>React, Docker, Figma</code>).
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="skill-dialog-level" className={labelClass}>
+                    Trình độ / Mức độ thành thạo
+                  </label>
+                  <select
+                    id="skill-dialog-level"
+                    value={editing.draft.level}
+                    onChange={(e) => setDraftValue('level', e.target.value)}
+                    disabled={busy}
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                  >
+                    <option value="">-- Chưa chỉ định --</option>
+                    <option value="beginner">Cơ bản (Beginner - Nắm khái niệm)</option>
+                    <option value="intermediate">Trung cấp (Intermediate - Đã làm thực tế)</option>
+                    <option value="advanced">Thành thạo (Advanced - Chuyên sâu)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="skill-dialog-years" className={labelClass}>
+                    Số năm kinh nghiệm
+                  </label>
+                  <Input
+                    id="skill-dialog-years"
+                    type="number"
+                    min="0"
+                    max="60"
+                    step="1"
+                    value={editing.draft.years}
+                    onChange={(e) => setDraftValue('years', e.target.value)}
+                    disabled={busy}
+                    placeholder="ví dụ: 2"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0 pt-2">
+            <Button size="sm" variant="outline" onClick={closeDialog} disabled={busy}>
+              Hủy
+            </Button>
+            <Button
+              size="sm"
+              onClick={save}
+              disabled={busy || !editing?.draft.name.trim()}
+              className="font-semibold"
+            >
+              {busy ? 'Đang lưu…' : editing?.id ? 'Lưu thay đổi' : 'Thêm kỹ năng'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

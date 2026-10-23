@@ -6,12 +6,12 @@ import NavUser from '@/components/layout/NavUser';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import UserNav from '@/components/layout/UserNav';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
+import AdminLogoutRow from '@/components/layout/AdminLogoutRow';
 import {
   BriefcaseIcon,
   FileTextIcon,
   GaugeIcon,
   LayoutDashboardIcon,
-  LogOutIcon,
   RefreshCcwIcon,
   RssIcon,
   ShieldCheckIcon,
@@ -132,27 +132,10 @@ const MOBILE_ITEMS = admin ? ADMIN_MOBILE_NAV_ITEMS : MOBILE_NAV_ITEMS;
         ))}
 
         <div class="mt-auto">
-          {!admin && (
-            <div class="rounded-lg border border-sidebar-border bg-sidebar-accent/60 p-4">
-              <p class="flex items-center gap-2 text-xs font-semibold"><span class="size-2 rounded-full bg-sidebar-primary"></span> Riêng tư theo mặc định</p>
-              <p class="mt-2 text-[11px] leading-5 text-sidebar-foreground/65">Hồ sơ nghề nghiệp chỉ dùng để đối chiếu cơ hội trong tài khoản của bạn.</p>
-            </div>
-          )}
           {user ? (
             <NavUser client:load variant={admin ? 'admin' : 'user'} user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
           ) : cookieAdmin ? (
-            <form method="post" action="/api/admin/logout" data-confirm-logout class="mt-4 flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-sidebar-accent/70">
-              <span class="grid size-9 shrink-0 place-items-center rounded-full bg-foreground text-background">
-                <ShieldCheckIcon className="size-4" aria-hidden="true" />
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-xs font-semibold text-sidebar-foreground">Quản trị viên</span>
-                <span class="mt-0.5 block truncate text-[10px] text-sidebar-foreground/55">Phiên đăng nhập riêng</span>
-              </span>
-              <button type="submit" aria-label="Đăng xuất quản trị" title="Đăng xuất quản trị" class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-destructive transition-colors hover:bg-destructive/10">
-                <LogOutIcon className="size-4" />
-              </button>
-            </form>
+            <AdminLogoutRow client:load />
           ) : (
             <a href="/login" class="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-sidebar-primary px-4 text-sm font-semibold text-sidebar-primary-foreground transition-transform hover:-translate-y-0.5">Tạo tài khoản</a>
           )}
@@ -239,11 +222,5 @@ const MOBILE_ITEMS = admin ? ADMIN_MOBILE_NAV_ITEMS : MOBILE_NAV_ITEMS;
 
     <Toaster client:load position="top-right" richColors closeButton />
     {!user && <AuthPromptDialog client:load />}
-    <script>
-      document.addEventListener('submit', (event) => {
-        if (!(event.target instanceof HTMLFormElement) || !event.target.hasAttribute('data-confirm-logout')) return;
-        if (!window.confirm('Bạn có chắc chắn muốn đăng xuất?')) event.preventDefault();
-      });
-    </script>
   </body>
 </html>
