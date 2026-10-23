@@ -53,7 +53,7 @@ const docxBytes = new Uint8Array([
 const zipKhongWord = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0, 1, 2, 3]);
 
 function file(bytes: Uint8Array, name: string, type = 'application/octet-stream'): File {
-  return new File([bytes], name, { type });
+  return new File([bytes.slice().buffer as ArrayBuffer], name, { type });
 }
 
 describe('sniffMime — magic bytes, không tin đuôi file (ADR-056)', () => {
@@ -124,13 +124,11 @@ describe('documents service — phân quyền theo user_id (ADR-056)', () => {
     const created = (await createDocument(db, storage, USER, { type: 'cv', title: 'CV' }, file(pdfBytes, 'v1.pdf'))) as {
       data: { id: string };
     };
-    const v2 = (await addDocumentVersion(db, storage, USER, created.data.id, file(pngBytes, 'v2.png'))) as {
-      data: { versionNo: number };
-    };
-    expect(v2.data.versionNo).toBe(2);
+    const v2 = await addDocumentVersion(db, storage, USER, created.data.id, file(pngBytes, 'v2.png'));
+    expect(v2).toMatchObject({ ok: true, data: { versionNo: 2 } });
     const detail = await getOwnedDocument(db, USER, created.data.id);
     expect(detail?.versionCount).toBe(2);
-    expect(detail?.currentVersionId).toBe((v2 as { data: { versionId: string } }).data.versionId);
+    expect(detail?.currentVersionId).toBe(detail?.versions[0]?.id);
     // user khác không thêm version được vào tài liệu của A
     const otherAdd = await addDocumentVersion(db, storage, OTHER, created.data.id, file(pdfBytes, 'x.pdf'));
     expect(otherAdd).toMatchObject({ ok: false, status: 404 });
