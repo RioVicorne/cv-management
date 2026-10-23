@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,6 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import LogoutConfirmDialog from '@/components/layout/LogoutConfirmDialog';
 import { displayName } from '@/lib/utils';
 import { FileTextIcon, LogOutIcon, ChevronDownIcon, WalletIcon } from 'lucide-react';
 
@@ -21,6 +23,7 @@ interface UserNavProps {
 }
 
 export default function UserNav({ user }: UserNavProps) {
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const name = displayName(user.name, user.email);
   const initials = name
     .split(' ')
@@ -29,17 +32,9 @@ export default function UserNav({ user }: UserNavProps) {
     .map((s) => s[0].toUpperCase())
     .join('');
 
-  const handleLogout = () => {
-    if (!window.confirm('Bạn có chắc chắn muốn đăng xuất?')) return;
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = '/api/auth/logout';
-    document.body.appendChild(form);
-    form.submit();
-  };
-
   return (
-    <DropdownMenu>
+    <>
+      <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
@@ -82,13 +77,15 @@ export default function UserNav({ user }: UserNavProps) {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
-          onClick={handleLogout}
+          onSelect={() => setLogoutOpen(true)}
           className="cursor-pointer gap-2.5"
         >
           <LogOutIcon className="size-4" />
           <span>Đăng xuất</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenu>
+      <LogoutConfirmDialog open={logoutOpen} onOpenChange={setLogoutOpen} />
+    </>
   );
 }
