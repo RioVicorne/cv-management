@@ -27,6 +27,7 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClockIcon,
   MapPinIcon,
   PuzzleIcon,
   RotateCcwIcon,
@@ -488,17 +489,17 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
           <!-- View Switcher (đúng mẫu màn 2): Kanban / Lịch / Todos — Lịch & Todos là UI shell nối sau (ADR-067) -->
           <div class="flex flex-col gap-3 rounded-xl bg-secondary/50 p-2 md:flex-row md:items-center md:justify-between">
             <div class="flex items-center rounded-lg border border-border/60 bg-card p-1 shadow-xs" role="tablist" aria-label="Chọn góc nhìn">
-              <button type="button" data-view-btn="kanban" aria-pressed="true" class="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-[13px] font-semibold text-primary-foreground transition-colors">
-                <KanbanIcon className="size-4" aria-hidden="true" />
-                <span>Kanban &amp; Scenarios (Tất cả)</span>
+              <button type="button" data-view-btn="kanban" aria-pressed="true" class="flex min-w-0 items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-[13px] font-semibold text-primary-foreground transition-colors">
+                <KanbanIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span class="view-tab-label">Kanban &amp; Scenarios (Tất cả)</span>
               </button>
-              <button type="button" data-view-btn="calendar" aria-pressed="false" class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                <CalendarDaysIcon className="size-4" aria-hidden="true" />
-                <span class="hidden sm:inline">Lịch biểu &amp; Slots</span>
+              <button type="button" data-view-btn="calendar" aria-pressed="false" class="flex min-w-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <CalendarDaysIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span class="view-tab-label">Lịch biểu &amp; Slots</span>
               </button>
-              <button type="button" data-view-btn="todos" aria-pressed="false" class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                <ListTodoIcon className="size-4" aria-hidden="true" />
-                <span class="hidden sm:inline">Todos Quyết định Hôm nay</span>
+              <button type="button" data-view-btn="todos" aria-pressed="false" class="flex min-w-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <ListTodoIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span class="view-tab-label">Todos Quyết định Hôm nay</span>
               </button>
             </div>
             <div class="flex items-center gap-3 px-2 text-[11px] text-muted-foreground">
@@ -1117,9 +1118,30 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                 </div>
               </section>
 
-              <!-- Slots & sự kiện: timeline trong ngày giãn full-height (đồng bộ rhythm ADR-074) -->
-              <section class="flex min-w-0 flex-col gap-5 lg:col-span-7" data-reveal aria-label="Slots và sự kiện">
-                <div class="folio-panel flex flex-1 flex-col gap-4 p-5">
+              <!-- Slots & sự kiện: timeline trong ngày giãn full-height (ADR-074); mobile accordion (ADR-078) -->
+              <section class="m-sec flex min-w-0 flex-col gap-5 lg:col-span-7" aria-label="Slots và sự kiện">
+                <button
+                  type="button"
+                  class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
+                  data-msec-btn
+                  id="msec-slots-btn"
+                  aria-expanded="false"
+                  aria-controls="msec-slots-body"
+                >
+                  <span class="flex min-w-0 items-center gap-2.5">
+                    <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+                      <ClockIcon className="size-4" aria-hidden="true" />
+                    </span>
+                    <span class="flex min-w-0 flex-col items-start text-left">
+                      <span class="truncate text-[14px] font-bold text-foreground">Slots &amp; sự kiện hôm nay</span>
+                      <span class="truncate text-[11px] text-muted-foreground">2 slot · bản xem trước</span>
+                    </span>
+                  </span>
+                  <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+                <div class="m-sec-body" id="msec-slots-body" role="region" aria-labelledby="msec-slots-btn">
+                  <div class="m-sec-inner flex min-w-0 flex-col gap-5">
+                    <div class="folio-panel flex flex-1 flex-col gap-4 p-5" data-reveal>
                   <div class="flex items-center justify-between gap-2 border-b border-border pb-3">
                     <h3 class="text-[15px] font-bold text-foreground">Slots &amp; sự kiện hôm nay</h3>
                     <span class="folio-stamp stamp-neutral shrink-0">Bản xem trước</span>
@@ -1185,11 +1207,35 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                     <p class="text-[11px] leading-4 text-muted-foreground">Lịch hai chiều (Google Calendar / deadline deal) sẽ tự xuất hiện ở đây khi được kết nối.</p>
                   </div>
                 </div>
+                  </div>
+                </div>
               </section>
             </div>
 
-            <!-- Hàng chuẩn bị trước slot: mock đồng nhất với view Todos (ADR-067) -->
-            <section class="folio-panel flex flex-col gap-3.5 p-5" data-reveal aria-label="Việc cần làm trước slot">
+            <!-- Hàng chuẩn bị trước slot: mock đồng nhất với view Todos (ADR-067); mobile accordion (ADR-078) -->
+            <section class="m-sec flex flex-col gap-3" aria-label="Việc cần làm trước slot">
+              <button
+                type="button"
+                class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
+                data-msec-btn
+                id="msec-prep-btn"
+                aria-expanded="false"
+                aria-controls="msec-prep-body"
+              >
+                <span class="flex min-w-0 items-center gap-2.5">
+                  <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+                    <ListTodoIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span class="flex min-w-0 flex-col items-start text-left">
+                    <span class="truncate text-[14px] font-bold text-foreground">Việc cần làm trước slot</span>
+                    <span class="truncate text-[11px] text-muted-foreground">3 việc theo slot hôm nay</span>
+                  </span>
+                </span>
+                <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+              <div class="m-sec-body" id="msec-prep-body" role="region" aria-labelledby="msec-prep-btn">
+                <div class="m-sec-inner">
+              <div class="folio-panel flex flex-col gap-3.5 p-5" data-reveal>
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <h3 class="flex items-center gap-2 text-[15px] font-bold text-foreground">
                   <ListTodoIcon className="size-4 text-primary" aria-hidden="true" />
@@ -1221,6 +1267,9 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                   </div>
                   <p class="text-[14px] font-semibold leading-5 text-foreground">Nộp hồ sơ bổ sung vị trí Lead Architect</p>
                   <p class="text-[12px] leading-4 text-muted-foreground">CV chuẩn ATS sẽ xuất trực tiếp từ Ví hồ sơ cá nhân.</p>
+                </div>
+              </div>
+              </div>
                 </div>
               </div>
             </section>

@@ -1108,7 +1108,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** smoke mobile 390px: 5 bar hiển thị, body 0px trừ featured 819px; bấm "Cần bổ sung" → mở 1197px + featured thu; desktop 1480px 5 btn display:none, body 458/568/740/250/235 như cũ. Icon dùng toàn bộ lucide đã import (Kanban/CheckCircle2/Target/Puzzle/TrendingUp + ChevronDown mới, đã verify tồn tại v1.59).
 
-## ADR-076 — 2026-10-24 — accepted — /pipeline: graph wires data-driven (NODES/WIRES) + runtime refine theo pin + layer tương tác canvas (hover focus, run animation, pan, minimap sống)
+## ADR-078 — 2026-10-24 — accepted — /pipeline: graph wires data-driven (NODES/WIRES) + runtime refine theo pin + layer tương tác canvas (hover focus, run animation, pan, minimap sống)
 
 **Bối cảnh:** canvas node màn 3 (`/pipeline`, ADR-067) vẽ 8 đường nối bằng toạ độ `d` hardcode trong template: bezier thoái hoá (control point trùng nhau → đường thẳng), nhiều path lệch 8–22px so với pin thật của card (path cùng y cho các card khác chiều cao, toạ độ 250/320/240/510 đo tay), 2 màu off-token (`#3525cd`, `#ba1a1a`), không nhãn True/False trên cạnh. SVG `pointer-events-none` nên wire không hover được; chọn node không ảnh hưởng wires; "Run Workflow" chỉ đổi chữ nút; Hand tool và minimap là mock tĩnh. Chủ project yêu cầu "làm tương tác lại + tối ưu các đường nối".
 
@@ -1122,3 +1122,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** giữ hardcode + chỉnh số từng path (sửa 1 lần lại lệch khi card đổi nội dung — chính gốc của bug); dùng thư viện graph (react-flow/x6) — overkill cho mockup 9 node, kéo thêm dependency vi phạm tinh thần client-side mock ADR-067; vẽ toàn bộ wire bằng JS sau load (flash trống khi JS chậm) — chọn SSR precompute + refine im lặng.
 
 **Hệ quả:** công thức bezier viết 2 lần (TS frontmatter cho SSR, JS inline cho refine) — chấp nhận cho trang mockup, đã note trong comment; node-6 được thêm width cố định `w-[230px]` để layout deterministic; verify bằng DOM-stub test chạy script thật (15 assert: refine/hover/click/run/pan/minimap) vì không có jsdom trong repo — test này nằm /tmp, không vào CI; US-30 thêm AC canvas tương tác; reduced-motion tắt toàn bộ animation wire/node.
+
+## ADR-078 — 2026-10-24 — accepted — View switcher mobile: tab đang active hiện full, tab không active thu icon + mở rộng accordion sang view Lịch
+
+**Bối cảnh:** phản hồi sau ADR-077: chủ project ví dụ "đang ở tab Lịch mà nó chỉ hiển thị icon, tab Kanban không hiển thị lại hiện full" — vấn đề thật nằm ở **thanh view switcher**: label các tab dùng `hidden sm:inline` cứng theo nút (Kanban luôn hiện nhãn dài kể cả khi không active; Lịch/Todos luôn chỉ icon kể cả khi đang active), ngược với kỳ vọng "tab đang xem full, tab còn lại icon".
+
+**Quyết định:**
+
+1. **Tab bar mobile (<640px)**: mọi label dùng class `.view-tab-label`; CSS hook vào `aria-pressed` (JS switcher đã toggle sẵn) — `[aria-pressed='true'] .view-tab-label` hiện `block` (max-width 12rem, ellipsis; <380px thu 9rem), tab không active `display:none` (icon-only); giảm padding nút mobile để vừa 375-390px; `min-w-0 + shrink-0` icon. ≥640px mọi tab hiện nhãn như cũ. Không đổi JS.
+2. **Đồng bộ accordion (ADR-077) sang view Lịch**: panel lịch tháng giữ full (nội dung chính của tab), 2 section phụ — "Slots & sự kiện hôm nay" (ClockIcon) và "Việc cần làm trước slot" (ListTodoIcon) — thu bar icon trên mobile. View Todos giữ nguyên (1 panel duy nhất).
+
+**Hệ quả:** smoke mobile 390px: tab Kanban active → label "Kanban & Scenarios (Tất cả)" hiện, 2 tab kia icon; bấm Lịch → label chuyển sang "Lịch biểu & Slots", Kanban thu icon; 2 bar accordion của Lịch height 0. Desktop 1480px: 3 label full, 2 bar `display:none`, body 399/216px như cũ. Icon mới: ClockIcon (đã verify tồn tại lucide v1.59).

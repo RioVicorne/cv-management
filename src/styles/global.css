@@ -311,6 +311,33 @@
     rotate: 180deg;
   }
 }
+/* ===== View switcher mobile (ADR-078): tab đang active hiện full label,
+   tab không active thu gọn còn icon. Hook vào aria-pressed do JS toggle sẵn.
+   ≥sm mọi tab hiện label như cũ. ===== */
+.view-tab-label {
+  display: inline;
+}
+@media (max-width: 639.98px) {
+  [data-view-btn] {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  [data-view-btn] .view-tab-label {
+    display: none;
+  }
+  [data-view-btn][aria-pressed='true'] .view-tab-label {
+    display: block;
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 379.98px) {
+  [data-view-btn][aria-pressed='true'] .view-tab-label {
+    max-width: 9rem;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .m-sec-body,
   .m-sec-btn .m-chev {
