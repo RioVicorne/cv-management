@@ -322,6 +322,7 @@ AC:
 - [ ] Menu avatar (đăng nhập): Cài đặt, Bảo mật, Kết nối AI, Đăng xuất (có xác nhận); khách: nút Đăng nhập/Tạo tài khoản.
 - [ ] Các trang chính dựng lại markup đúng hệt 3 màn asset; shell = sidebar toàn chiều cao kiểu ADR-065 khôi phục theo ảnh mẫu (ADR-069): nhóm gập có label, tìm nhanh `/`, rail 64px + Ctrl+B, thẻ user đáy, V1.0.0, không navbar trên; khối chưa có backend vẫn dựng đầy đủ như UI shell client-side đúng behavior mockup, không ghi DB; dữ liệu thật (ví, matches, tài liệu, trạng thái) chiếm các slot tương ứng.
 - [ ] `/settings` droplist "Thanh bên mặc định" được bỏ (sidebar không còn); build + vitest + tsc pass.
+- [ ] `/pipeline` canvas tương tác (ADR-076): đường nối render từ NODES/WIRES (bezier khớp pin thật — client đo `data-pin` vẽ lại path), có nhãn TRUE/FALSE/GAP ALERT/INJECT; hover node/wire làm sáng liên quan + mờ phần còn lại, click wire chọn node đích; Run Workflow animate tuần tự node + dòng chảy trên edge theo topology (nhánh FALSE bypass); Hand tool kéo pan + chuột giữa; minimap sống có khung viewport theo scroll/zoom, click để nhảy.
 ## US-31 — Landing page tại "/" + Tổng quan dashboard tại /overview (FDD 6.11, ADR-072)
 **Là** khách chưa đăng nhập, **tôi muốn** thấy trang landing giới thiệu RESUFORGE làm được gì, **để** tôi hiểu giá trị sản phẩm trước khi tạo tài khoản; còn khi đã đăng nhập, "/" đưa tôi thẳng tới Tổng quan dạng dashboard tóm tắt trạng thái hồ sơ của mình.
 
