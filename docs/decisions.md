@@ -1094,3 +1094,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 3. **Hàng full-width "Việc cần làm trước slot"** dưới 2 panel: 3 card (Trước 14:30 Ôn tập Core Banking / Trước 17:00 Phản hồi Offer / Trước 19:30 Nộp hồ sơ VNG) — dùng NGUYÊN copy mock của view Todos (ADR-067), không bịa nội dung mới; stamp thời gian "Trước HH:MM" thay checkbox để không đụng counter `.todo-check` của view Todos.
 
 **Hệ quả:** đáy nội dung view Lịch giờ vượt viewport (1012px > 900px đo DOM) — hết vùng trống chết; các id/logic JS cũ (`mini-calendar-*`, `cal-prev/next`, `cal-week`) giữ nguyên.
+
+## ADR-077 — 2026-10-24 — accepted — Mobile: section đang xem mở full, section chưa xem thu gọn dạng bar icon (accordion đơn)
+
+**Bối cảnh:** chủ project yêu cầu trên mobile view: section đang xem hiển thị đầy đủ, các section chưa hiển thị thu gọn "dạng icon" — trang `/dashboard` mobile dài (rail + featured + ledger + stats + charts xếp dọc ~3500px) gây mệt khi scroll.
+
+**Quyết định:** pattern `.m-sec` (mobile section accordion) áp cho 5 section của view Kanban:
+
+1. **Cấu trúc**: mỗi section bọc `.m-sec` gồm `.m-sec-btn` (bar icon 44px+: icon tile + tên + sub-label/count + chevron) và `.m-sec-body > .m-sec-inner` (nội dung gốc). CSS: mobile (<lg) body `grid-template-rows: 0fr→1fr` animate cubic-bezier(0.16,1,0.3,1) (không animate height — imperceptible reflow); `≥lg` btn `display:none`, body luôn full — desktop không đổi.
+2. **Accordion đơn**: mở section mới tự thu section đang mở (một "trang" full tại một thời điểm đúng yêu cầu); `aria-expanded`/`aria-controls`/`role="region"` đầy đủ; tôn trọng `prefers-reduced-motion` (transition none).
+3. **Mặc định**: chỉ "Cơ hội sẵn sàng" (featured, section chính) mở sẵn; Pipeline/Cần bổ sung/Phân tích & chỉ số/Xu hướng đối chiếu thu gọn. Header gốc từng section `hidden lg:flex` (mobile btn thay thế).
+4. **Tương tác với motion layer sẵn có**: section thu gọn height 0 → `[data-reveal]` và CountingNumber `client:visible` bên trong chưa fire; khi mở section, IO fires → stagger reveal + counter đếm — animation chạy đúng lúc nội dung thực sự nhìn thấy.
+
+**Hệ quả:** smoke mobile 390px: 5 bar hiển thị, body 0px trừ featured 819px; bấm "Cần bổ sung" → mở 1197px + featured thu; desktop 1480px 5 btn display:none, body 458/568/740/250/235 như cũ. Icon dùng toàn bộ lucide đã import (Kanban/CheckCircle2/Target/Puzzle/TrendingUp + ChevronDown mới, đã verify tồn tại v1.59).

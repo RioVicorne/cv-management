@@ -282,6 +282,41 @@
     translate: 0 8px;
   }
 }
+/* ===== Mobile section accordion (ADR-077): mobile chỉ mở section đang xem,
+   các section còn lại thu gọn thành bar icon; desktop (≥lg) luôn mở full.
+   Chiều cao animate bằng grid-template-rows (không animate height). ===== */
+.m-sec-btn {
+  display: none;
+}
+@media (max-width: 1023.98px) {
+  .m-sec-btn {
+    display: flex;
+  }
+  .m-sec-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .m-sec-body > .m-sec-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .m-sec.m-open .m-sec-body {
+    grid-template-rows: 1fr;
+  }
+  .m-sec-btn .m-chev {
+    transition: rotate 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .m-sec.m-open .m-sec-btn .m-chev {
+    rotate: 180deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-sec-body,
+  .m-sec-btn .m-chev {
+    transition: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .js-reveal [data-reveal],
   .js-reveal [data-reveal].is-in {

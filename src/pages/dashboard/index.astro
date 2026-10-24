@@ -24,6 +24,7 @@ import {
   ListFilterIcon,
   ListTodoIcon,
   CalendarDaysIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   MapPinIcon,
@@ -600,8 +601,29 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                 )
               ) : (
                 <div class="flex flex-col gap-5 xl:grid xl:grid-cols-[264px_minmax(0,1fr)] xl:items-start">
-                  <!-- Rail tổng quan pipeline (ADR-074): sticky trên xl, mobile xếp dọc trên cùng -->
-                  <aside class="flex flex-col gap-3 xl:sticky xl:top-[76px] xl:self-start" aria-label="Tổng quan pipeline đối chiếu">
+                  <!-- Rail tổng quan pipeline (ADR-074): sticky trên xl, mobile là accordion thu gọn (ADR-077) -->
+                  <aside class="m-sec flex flex-col gap-3 xl:sticky xl:top-[76px] xl:self-start" aria-label="Tổng quan pipeline đối chiếu">
+                    <button
+                      type="button"
+                      class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
+                      data-msec-btn
+                      id="msec-pipeline-btn"
+                      aria-expanded="false"
+                      aria-controls="msec-pipeline-body"
+                    >
+                      <span class="flex min-w-0 items-center gap-2.5">
+                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+                          <KanbanIcon className="size-4" aria-hidden="true" />
+                        </span>
+                        <span class="flex min-w-0 flex-col items-start text-left">
+                          <span class="truncate text-[14px] font-bold text-foreground">Pipeline đối chiếu</span>
+                          <span class="truncate text-[11px] text-muted-foreground">{readyCount}/{allMatches.length} vị trí đủ apply</span>
+                        </span>
+                      </span>
+                      <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </button>
+                    <div class="m-sec-body" id="msec-pipeline-body" role="region" aria-labelledby="msec-pipeline-btn">
+                      <div class="m-sec-inner flex flex-col gap-3">
                     <div class="folio-panel flex flex-col gap-3.5 p-4" data-reveal>
                       <div class="flex items-center justify-between gap-2 border-b border-border pb-2.5">
                         <h2 class="flex items-center gap-2 text-[13px] font-bold text-foreground">
@@ -648,23 +670,49 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                       </div>
                       <p class="text-[11px] leading-4 text-muted-foreground">Cơ hội đã tạo CV riêng sẽ được lưu trữ ở đây — bấm “Tạo CV” ở khung Cơ hội sẵn sàng để bắt đầu.</p>
                     </div>
+                      </div>
+                    </div>
                   </aside>
 
                   <div class="flex min-w-0 flex-col gap-6">
-                    <!-- A. FEATURED: Đủ apply ngay — card giàu cấu trúc (ADR-074) -->
-                    <section aria-labelledby="ready-heading" class="flex flex-col gap-3">
-                      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-                        <div class="flex items-center gap-2.5">
-                          <span class="folio-stamp stamp-success gap-1.5 px-2 py-1">
-                            <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
-                            Đủ apply ngay
+                    <!-- A. FEATURED: Đủ apply ngay — card giàu cấu trúc (ADR-074); mobile mở sẵn (ADR-077) -->
+                    <section class="m-sec m-open flex flex-col gap-3" aria-label="Cơ hội sẵn sàng">
+                      <button
+                        type="button"
+                        class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-primary/25 bg-card px-3.5 py-3 shadow-xs"
+                        data-msec-btn
+                        id="msec-ready-btn"
+                        aria-expanded="true"
+                        aria-controls="msec-ready-body"
+                      >
+                        <span class="flex min-w-0 items-center gap-2.5">
+                          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
+                            <CheckCircle2Icon className="size-4" aria-hidden="true" />
                           </span>
-                          <h2 id="ready-heading" class="text-lg font-bold tracking-[-0.01em] text-foreground">Cơ hội sẵn sàng</h2>
+                          <span class="flex min-w-0 flex-col items-start text-left">
+                            <span class="truncate text-[14px] font-bold text-foreground">Cơ hội sẵn sàng</span>
+                            <span class="truncate text-[11px] text-muted-foreground">{readyCards.length} vị trí ≥ {APPLY_THRESHOLD} điểm</span>
+                          </span>
+                        </span>
+                        <span class="flex shrink-0 items-center gap-2">
                           <span class="font-mono text-[13px] font-bold tabular-nums text-primary">{readyCards.length}</span>
-                        </div>
-                        <span class="text-[11px] text-muted-foreground">Điểm ≥ {APPLY_THRESHOLD} — tạo CV riêng cho từng vị trí</span>
-                      </div>
-                      {readyCards.length === 0 ? (
+                          <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        </span>
+                      </button>
+                      <div class="m-sec-body" id="msec-ready-body" role="region" aria-labelledby="msec-ready-btn">
+                        <div class="m-sec-inner flex flex-col gap-3">
+                          <div class="hidden flex-wrap items-center justify-between gap-2 px-1 lg:flex">
+                            <div class="flex items-center gap-2.5">
+                              <span class="folio-stamp stamp-success gap-1.5 px-2 py-1">
+                                <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
+                                Đủ apply ngay
+                              </span>
+                              <h2 id="ready-heading" class="text-lg font-bold tracking-[-0.01em] text-foreground">Cơ hội sẵn sàng</h2>
+                              <span class="font-mono text-[13px] font-bold tabular-nums text-primary">{readyCards.length}</span>
+                            </div>
+                            <span class="text-[11px] text-muted-foreground">Điểm ≥ {APPLY_THRESHOLD} — tạo CV riêng cho từng vị trí</span>
+                          </div>
+                          {readyCards.length === 0 ? (
                         <div class="rounded-xl border border-dashed border-primary/25 bg-secondary/30 px-4 py-3 text-[13px] text-muted-foreground">
                           Chưa có vị trí nào đạt ngưỡng ≥ {APPLY_THRESHOLD} điểm. Xem lộ trình bù kỹ năng ở bảng bên dưới.
                         </div>
@@ -734,19 +782,45 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                           ))}
                         </div>
                       )}
+                        </div>
+                      </div>
                     </section>
 
                     <!-- B. LEDGER: Cần bổ sung — dòng dày đặc đánh số (ADR-074) -->
-                    <section aria-labelledby="gap-heading" class="flex flex-col gap-3">
-                      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-                        <div class="flex items-center gap-2.5">
-                          <span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>
-                          <h2 id="gap-heading" class="text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Cần bổ sung</h2>
+                    <section class="m-sec flex flex-col gap-3" aria-label="Cần bổ sung">
+                      <button
+                        type="button"
+                        class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
+                        data-msec-btn
+                        id="msec-gap-btn"
+                        aria-expanded="false"
+                        aria-controls="msec-gap-body"
+                      >
+                        <span class="flex min-w-0 items-center gap-2.5">
+                          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+                            <TargetIcon className="size-4" aria-hidden="true" />
+                          </span>
+                          <span class="flex min-w-0 flex-col items-start text-left">
+                            <span class="truncate text-[14px] font-bold text-foreground">Cần bổ sung</span>
+                            <span class="truncate text-[11px] text-muted-foreground">{gapRows.length} vị trí theo điểm phù hợp</span>
+                          </span>
+                        </span>
+                        <span class="flex shrink-0 items-center gap-2">
                           <span class="font-mono text-[13px] font-bold tabular-nums text-amber-700 dark:text-amber-400">{gapRows.length}</span>
-                        </div>
-                        <span class="text-[11px] text-muted-foreground">xếp theo {sortParam === 'recent' ? 'thời gian đối chiếu' : 'điểm phù hợp'}</span>
-                      </div>
-                      {gapRows.length === 0 ? (
+                          <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        </span>
+                      </button>
+                      <div class="m-sec-body" id="msec-gap-body" role="region" aria-labelledby="msec-gap-btn">
+                        <div class="m-sec-inner flex flex-col gap-3">
+                          <div class="hidden flex-wrap items-center justify-between gap-2 px-1 lg:flex">
+                            <div class="flex items-center gap-2.5">
+                              <span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>
+                              <h2 id="gap-heading" class="text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Cần bổ sung</h2>
+                              <span class="font-mono text-[13px] font-bold tabular-nums text-amber-700 dark:text-amber-400">{gapRows.length}</span>
+                            </div>
+                            <span class="text-[11px] text-muted-foreground">xếp theo {sortParam === 'recent' ? 'thời gian đối chiếu' : 'điểm phù hợp'}</span>
+                          </div>
+                          {gapRows.length === 0 ? (
                         <div class="rounded-xl border border-dashed border-amber-600/25 bg-secondary/30 px-4 py-3 text-[13px] text-muted-foreground">
                           Không có vị trí nào ở mức này.
                         </div>
@@ -803,7 +877,9 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                             </li>
                           ))}
                         </ol>
-                      )}
+                          )}
+                        </div>
+                      </div>
                     </section>
                   </div>
                 </div>
@@ -820,8 +896,29 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
             {allMatches.length > 0 && (
               <>
                 <!-- 4 stat card dạng chỉ số vận hành -->
-                <!-- Zone chỉ số (ADR-074): panel readiness (donut + %) + 3 ô stat hairline -->
-                <section class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <!-- Zone chỉ số (ADR-074): panel readiness (donut + %) + 3 ô stat hairline; mobile accordion (ADR-077) -->
+                <section class="m-sec flex flex-col gap-3" aria-label="Phân tích & chỉ số">
+                  <button
+                    type="button"
+                    class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
+                    data-msec-btn
+                    id="msec-stats-btn"
+                    aria-expanded="false"
+                    aria-controls="msec-stats-body"
+                  >
+                    <span class="flex min-w-0 items-center gap-2.5">
+                      <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+                        <PuzzleIcon className="size-4" aria-hidden="true" />
+                      </span>
+                      <span class="flex min-w-0 flex-col items-start text-left">
+                        <span class="truncate text-[14px] font-bold text-foreground">Phân tích &amp; chỉ số</span>
+                        <span class="truncate text-[11px] text-muted-foreground">Đủ apply {readyPct}% · {uniqueMissing.size} kỹ năng cần bù</span>
+                      </span>
+                    </span>
+                    <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </button>
+                  <div class="m-sec-body" id="msec-stats-body" role="region" aria-labelledby="msec-stats-btn">
+                    <div class="m-sec-inner grid grid-cols-1 gap-4 lg:grid-cols-12">
                   <div class="flex flex-col gap-3 rounded-lg bg-card p-5 shadow-sm lg:col-span-5" data-reveal>
                     <div class="flex items-start justify-between gap-2">
                       <div>
@@ -907,11 +1004,33 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                       </div>
                       <p class="text-[11px] text-muted-foreground">Tỷ lệ {readyPct}% · ngưỡng ≥ {APPLY_THRESHOLD}</p>
                     </div>
+                    </div>
                   </div>
                 </section>
 
-                <!-- Hàng telemetry: 2 area chart (ADR-074) -->
-                <section class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <!-- Hàng telemetry: 2 area chart (ADR-074); mobile accordion (ADR-077) -->
+                <section class="m-sec flex flex-col gap-3" aria-label="Xu hướng đối chiếu">
+                  <button
+                    type="button"
+                    class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
+                    data-msec-btn
+                    id="msec-charts-btn"
+                    aria-expanded="false"
+                    aria-controls="msec-charts-body"
+                  >
+                    <span class="flex min-w-0 items-center gap-2.5">
+                      <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+                        <TrendingUpIcon className="size-4" aria-hidden="true" />
+                      </span>
+                      <span class="flex min-w-0 flex-col items-start text-left">
+                        <span class="truncate text-[14px] font-bold text-foreground">Xu hướng đối chiếu</span>
+                        <span class="truncate text-[11px] text-muted-foreground">Điểm &amp; khớp kỹ năng theo ngày</span>
+                      </span>
+                    </span>
+                    <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </button>
+                  <div class="m-sec-body" id="msec-charts-body" role="region" aria-labelledby="msec-charts-btn">
+                    <div class="m-sec-inner grid grid-cols-1 gap-4 lg:grid-cols-12">
                   {areaCharts.map((c) => (
                     <div class:list={['flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm', c.span]}>
                       <div class="mb-3 flex items-start justify-between gap-2 pb-2">
@@ -950,6 +1069,8 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                     </div>
                   ))}
 
+                    </div>
+                  </div>
                 </section>
               </>
             )}
@@ -1397,5 +1518,23 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
     } else {
       revealEls.forEach((el) => el.classList.add('is-in'));
     }
+
+    // ===== Mobile section accordion (ADR-077): chỉ section đang xem mở full —
+    // chạm bar icon để mở, mở section khác thì thu section cũ lại.
+    // Desktop vô hiệu vì .m-sec-btn ẩn từ lg (CSS), handler chỉ chạy khi bấm được.
+    document.querySelectorAll<HTMLButtonElement>('[data-msec-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sec = btn.closest('.m-sec');
+        if (!sec) return;
+        const willOpen = !sec.classList.contains('m-open');
+        document.querySelectorAll('.m-sec.m-open').forEach((other) => {
+          if (other === sec) return;
+          other.classList.remove('m-open');
+          other.querySelector('[data-msec-btn]')?.setAttribute('aria-expanded', 'false');
+        });
+        sec.classList.toggle('m-open', willOpen);
+        btn.setAttribute('aria-expanded', String(willOpen));
+      });
+    });
   </script>
 </Base>
