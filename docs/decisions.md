@@ -1163,3 +1163,19 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** giữ month grid restyle lần nữa (user yêu cầu khác hoàn toàn); view Tuần/Gantt ngang (khó mobile, thêm phức tạp); heatmap năm (đẹp nhưng vô dụng với mật độ sự kiện thấp).
 
 - **Hệ quả:** US-32 AC trang Lịch viết lại theo agenda flow; `ScheduleCalendar.tsx` bỏ state viewYear/viewMonth/gridCells/selectedDay, thêm mode/kindFilter/filteredByDay/visibleDays/stats; h1 trang là sr-only (bỏ folio-panel header); ISO-week helper bỏ. Component giữ tên + props nên `calendar.astro` không đổi interface.
+
+## ADR-082 — 2026-10-25 — accepted — Trang Lịch: week time-grid chuẩn (cột ngày × trục giờ 24h) — supersedes ADR-081
+
+- **Bối cảnh:** sau ADR-081 (agenda flow "Dòng sự kiện"), chủ project phản ứng "giao diện này mà gọi là lịch à" — trang tên Lịch phải nhìn vào thấy khung thời gian, không phải danh sách sự kiện. Month grid (ADR-080 gốc) thì đã bị yêu cầu "làm lại khác hoàn toàn".
+
+- **Quyết định:**
+  1. `/dashboard/calendar` = **lịch tuần time-grid**: 7 cột ngày (T2–CN, tuần bắt đầu thứ Hai) × trục giờ 00:00–23:00 (1 giờ = 44px); sự kiện là khối đặt đúng vị trí giờ bắt đầu (viền trái + nền tint theo loại sự kiện, cùng giờ bắt đầu thì chia bề ngang cột), cao 1 giờ mặc định (schema chỉ có startsAt, không có endAt).
+  2. **Bấm ô trống bất kỳ** mở dialog thêm sự kiện với sẵn ngày + giờ của ô đó (tính năng lịch thật); click khối sự kiện = đánh dấu hoàn tất (optimistic); nút xóa hiện khi hover khối.
+  3. **Now-indicator**: đường đỏ + chấm tại giờ hiện tại trên cột hôm nay, cập nhật mỗi phút; lưới tự cuộn về khung giờ hiện tại khi mở trang; cột hôm nay nền tím nhạt + chip số ngày nền tím.
+  4. **Mobile**: dải 7 ngày của tuần cuộn ngang (chip thứ + số + chấm loại sự kiện) + lưới giờ 1 ngày; desktop ẩn/hiện qua `lg:` breakpoint (2 lưới đều render SSR).
+  5. Toolbar: khoảng tuần ("20 – 26 tháng 10, 2026") + stepper ‹ Tuần này ›; pill lọc loại sự kiện giữ từ ADR-081; dialog thêm sự kiện giữ nguyên.
+  6. Supersedes ADR-081 (agenda flow) — data model + API `/api/events` vẫn như ADR-080.
+
+- **Phương án đã loại:** về lại month grid (bị bác trước đó); view tháng mini + agenda song song (Outlook style — vẫn "danh sách" là chính); time-grid 7 cột cho cả mobile (cột quá hẹp).
+
+- **Hệ quả:** US-32 AC trang Lịch viết lại theo week time-grid; `ScheduleCalendar.tsx` có component con `TimeColumn` (24 slot button + khối sự kiện absolute + now-line), state weekOffset/mobileDay/kindFilter thay mode/visibleDays/stats; giờ hiện tại qua `setInterval` 60s. Bài học ghi nhận: khi user yêu cầu "khác hoàn toàn" với trang mang tên một hình thức quen thuộc (lịch/bảng đồ), đổi cách thể hiện cùng hình thức đó (grid tháng → grid tuần theo giờ), đừng đổi sang hình thức khác hẳn (agenda) làm mất bản chất.

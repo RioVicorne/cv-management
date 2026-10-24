@@ -1,15 +1,13 @@
-import { Fragment, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  CalendarCheckIcon,
-  CalendarClockIcon,
-  CalendarDaysIcon,
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   Loader2Icon,
-  PlusIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -22,12 +20,12 @@ import {
 import { EVENT_KIND_LABELS, type EventKind } from '@/lib/schemas/application';
 import { cn } from '@/lib/utils';
 
-// Khối Lịch (ADR-080/081): "Dòng sự kiện" — agenda flow thay month grid.
-// Timeline dọc theo NGÀY: khối ngày to bên trái (số cỡ lớn + tháng + badge độ
-// gần), thẻ sự kiện chạy trên trục dọc bên phải; stats row + pill lọc loại +
-// segmented Sắp tới / Đã qua. Sự kiện gắn vị trí trên bảng hoặc tự do; thêm
-// qua dialog nổi, đánh dấu xong / xóa trực tiếp, optimistic + hoàn nguyên
-// khi lỗi. Bảng màu aura-* (asset Material 3, global.css); số liệu thật.
+// Khối Lịch (ADR-080/082): lịch TUẦN time-grid — cột ngày (T2–CN) × trục giờ
+// 24h, sự kiện là khối đặt đúng vị trí giờ; now-indicator trên cột hôm nay;
+// bấm ô trống bất kỳ để thêm sự kiện đúng giờ đó. Mobile: dải ngày cuộn ngang
+// + lưới giờ 1 ngày. Sự kiện gắn vị trí trên bảng hoặc tự do; thêm qua dialog
+// nổi, đánh dấu xong / xóa trực tiếp, optimistic + hoàn nguyên khi lỗi. Bảng
+// màu aura-* (Material 3, global.css).
 
 export interface CalendarEventData {
   id: string;
@@ -53,32 +51,42 @@ interface ScheduleCalendarProps {
 }
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const HOUR_ROW = 44; // px cho 1 giờ — khớp h-11 của ô slot
 
-/** Màu theo loại sự kiện theo palette asset — chấm (+ring), chip, nền nút chọn. */
-const KIND_STYLE: Record<string, { dot: string; ring: string; chip: string; solid: string }> = {
+/** Màu theo loại sự kiện theo palette asset — khối time-grid: viền trái + nền tint. */
+const KIND_STYLE: Record<string, { dot: string; ring: string; chip: string; solid: string; edge: string; tint: string }> = {
   deadline: {
     dot: 'bg-aura-error',
     ring: 'ring-2 ring-aura-error-container/60',
     chip: 'bg-aura-error-container/70 text-aura-on-error-container',
     solid: 'bg-aura-error text-aura-on-error shadow-sm',
+    edge: 'border-aura-error',
+    tint: 'bg-aura-error-container/50',
   },
   interview: {
     dot: 'bg-aura-primary',
     ring: 'ring-2 ring-aura-primary-fixed/70',
     chip: 'bg-aura-primary-fixed/80 text-aura-primary',
     solid: 'bg-aura-primary text-aura-on-primary shadow-sm',
+    edge: 'border-aura-primary',
+    tint: 'bg-aura-primary-fixed/60',
   },
   followup: {
     dot: 'bg-aura-secondary',
     ring: 'ring-2 ring-aura-secondary-container/70',
     chip: 'bg-aura-secondary-container/50 text-aura-on-secondary-container',
     solid: 'bg-aura-secondary text-aura-on-secondary shadow-sm',
+    edge: 'border-aura-secondary',
+    tint: 'bg-aura-secondary-container/40',
   },
   reminder: {
     dot: 'bg-aura-outline',
     ring: 'ring-2 ring-aura-surface-highest',
     chip: 'bg-aura-surface-high/70 text-aura-on-surface-variant',
     solid: 'bg-aura-outline text-white shadow-sm',
+    edge: 'border-aura-outline',
+    tint: 'bg-aura-surface-high/50',
   },
 };
 
@@ -98,6 +106,13 @@ function toDayKey(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** Thứ Hai của tuần chứa d (tuần VN bắt đầu T2). */
+function weekStartOf(d: Date): Date {
+  const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  s.setDate(s.getDate() - ((s.getDay() + 6) % 7));
+  return s;
+}
+
 async function api(path: string, method: string, body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(path, {
     method,
@@ -109,14 +124,115 @@ async function api(path: string, method: string, body?: unknown): Promise<Record
   return data as Record<string, unknown>;
 }
 
+interface TimeColumnProps {
+  dayKey: string;
+  dayEvents: CalendarEventData[];
+  isToday: boolean;
+  isWeekend: boolean;
+  now: Date;
+  onSlotClick: (startsAt: string) => void;
+  onToggleDone: (event: CalendarEventData) => void;
+  onDelete: (event: CalendarEventData) => void;
+}
+
+/** Một cột ngày: 24 ô giờ bấm được + khối sự kiện + now-indicator. */
+function TimeColumn({ dayKey, dayEvents, isToday, isWeekend, now, onSlotClick, onToggleDone, onDelete }: TimeColumnProps) {
+  const evs = useMemo(
+    () => dayEvents.slice().sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    [dayEvents]
+  );
+  const nowTop = ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR_ROW;
+  return (
+    <div
+      className={cn(
+        'relative min-w-0 flex-1',
+        isWeekend && 'bg-aura-surface/40',
+        isToday && 'bg-aura-primary-fixed/10'
+      )}
+    >
+      {HOURS.map((h) => (
+        <button
+          key={h}
+          type="button"
+          onClick={() => onSlotClick(`${dayKey}T${pad(h)}:00`)}
+          aria-label={`Thêm sự kiện lúc ${pad(h)}:00, ngày ${dayKey.slice(8, 10)}/${dayKey.slice(5, 7)}`}
+          className="block h-11 w-full border-t border-aura-outline-variant/20 transition-colors first:border-t-0 hover:bg-aura-primary-fixed/25"
+        />
+      ))}
+      {evs.map((event) => {
+        const hh = Number(event.startsAt.slice(11, 13));
+        const mm = Number(event.startsAt.slice(14, 16));
+        const top = ((hh * 60 + mm) / 60) * HOUR_ROW;
+        // Cùng giờ bắt đầu → chia bề ngang cột
+        const sameStart = evs.filter((o) => o.startsAt === event.startsAt);
+        const idx = sameStart.indexOf(event);
+        const w = 100 / sameStart.length;
+        const label = isEventKind(event.kind) ? EVENT_KIND_LABELS[event.kind] : event.kind;
+        return (
+          <div
+            key={event.id}
+            className="group absolute z-10"
+            style={{ top: top + 1, height: HOUR_ROW - 5, left: `calc(${idx * w}% + 2px)`, width: `calc(${w}% - 4px)` }}
+          >
+            <button
+              type="button"
+              onClick={() => onToggleDone(event)}
+              aria-pressed={event.done}
+              aria-label={event.done ? `Đánh dấu chưa xong: ${event.title}` : `Đánh dấu đã xong: ${event.title}`}
+              title={`${label} · ${event.startsAt.slice(11, 16)} · ${event.title}`}
+              className={cn(
+                'flex h-full w-full flex-col justify-center gap-0.5 overflow-hidden rounded-lg border-l-[3px] px-1.5 py-1 text-left shadow-[0_1px_4px_rgba(11,28,48,0.08)] transition-opacity',
+                kindStyle(event.kind).edge,
+                kindStyle(event.kind).tint,
+                event.done && 'opacity-55'
+              )}
+            >
+              <span className="font-mono text-[10px] font-bold leading-none tabular-nums text-aura-on-surface-variant">
+                {event.startsAt.slice(11, 16)}
+              </span>
+              <span
+                className={cn(
+                  'truncate text-[11px] font-semibold leading-tight text-aura-on-surface',
+                  event.done && 'line-through decoration-aura-outline-variant'
+                )}
+              >
+                {event.title}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(event)}
+              aria-label={`Xóa sự kiện ${event.title}`}
+              className="absolute -right-1 -top-1.5 hidden size-5 place-items-center rounded-full border border-aura-outline-variant/40 bg-aura-surface-lowest text-aura-on-surface-variant shadow-sm group-hover:grid hover:bg-aura-error-container/70 hover:text-aura-on-error-container"
+            >
+              <Trash2Icon className="size-2.5" />
+            </button>
+          </div>
+        );
+      })}
+      {isToday && (
+        <div className="pointer-events-none absolute inset-x-0 z-20" style={{ top: nowTop }} aria-hidden="true">
+          <div className="relative h-0 border-t-2 border-aura-error">
+            <span className="absolute -top-[5px] -left-1 size-2.5 rounded-full bg-aura-error shadow-sm" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ScheduleCalendar({ events, applications, className }: ScheduleCalendarProps) {
   const today = useMemo(() => new Date(), []);
   const todayKey = toDayKey(today);
   const [eventState, setEventState] = useState<CalendarEventData[]>(events);
-  const [mode, setMode] = useState<'upcoming' | 'past'>('upcoming');
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [mobileDay, setMobileDay] = useState(todayKey);
   const [kindFilter, setKindFilter] = useState<Record<string, boolean>>({});
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const desktopScrollRef = useRef<HTMLDivElement>(null);
+  const mobileScrollRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<{
     kind: EventKind;
     title: string;
@@ -131,7 +247,33 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     notes: '',
   });
 
-  // Sự kiện theo ngày sau khi áp pill lọc loại (mặc định hiện tất cả).
+  // Now-indicator đi theo phút thật.
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Mở lưới ở khung giờ hiện tại (trừ hôm sau 2 giờ).
+  useEffect(() => {
+    const target = Math.max(0, (today.getHours() - 2) * HOUR_ROW);
+    if (desktopScrollRef.current) desktopScrollRef.current.scrollTop = target;
+    if (mobileScrollRef.current) mobileScrollRef.current.scrollTop = target;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const weekDays = useMemo(() => {
+    const start = weekStartOf(today);
+    start.setDate(start.getDate() + weekOffset * 7);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      return { key: toDayKey(d), day: d.getDate(), weekday: i, date: d };
+    });
+  }, [weekOffset, today]);
+
+  // Đổi tuần trên mobile → ngày đang chọn không thuộc tuần mới thì nhảy về đầu tuần.
+  useEffect(() => {
+    if (!weekDays.some((d) => d.key === mobileDay)) setMobileDay(weekDays[0].key);
+  }, [weekDays, mobileDay]);
+
   const filteredByDay = useMemo(() => {
     const map = new Map<string, CalendarEventData[]>();
     for (const event of eventState) {
@@ -144,50 +286,23 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     return map;
   }, [eventState, kindFilter]);
 
-  // Danh sách ngày hiển thị: Sắp tới tăng dần từ hôm nay, Đã qua giảm dần.
-  const visibleDays = useMemo(() => {
-    const keys = [...filteredByDay.keys()].filter((k) => (mode === 'upcoming' ? k >= todayKey : k < todayKey));
-    keys.sort(mode === 'upcoming' ? (a, b) => a.localeCompare(b) : (a, b) => b.localeCompare(a));
-    return keys;
-  }, [filteredByDay, mode, todayKey]);
-
-  // Chỉ số tổng quan (không áp filter) — 4 số thật cho stats row.
-  const stats = useMemo(() => {
-    let upcoming = 0;
-    let thisWeek = 0;
-    let done = 0;
-    let deadlineNext: string | null = null;
-    const weekAheadKey = toDayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6));
-    for (const event of eventState) {
-      if (event.done) done++;
-      const key = event.startsAt.slice(0, 10);
-      if (!event.done && key >= todayKey) {
-        upcoming++;
-        if (key <= weekAheadKey) thisWeek++;
-        if (event.kind === 'deadline' && key >= todayKey && (!deadlineNext || key < deadlineNext)) {
-          deadlineNext = key;
-        }
-      }
-    }
-    return { upcoming, thisWeek, done, total: eventState.length, deadlineNext };
-  }, [eventState, today]);
-
-  function daysFromToday(key: string): number {
-    const [y, m, d] = key.split('-').map(Number);
-    const a = new Date(y, m - 1, d).getTime();
-    const b = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-    return Math.round((a - b) / 86400000);
-  }
+  const isCurrentWeek = weekDays.some((d) => d.key === todayKey);
+  const ws = weekDays[0];
+  const we = weekDays[6];
+  const weekLabel =
+    ws.date.getMonth() === we.date.getMonth()
+      ? `${ws.day} – ${we.day} tháng ${we.date.getMonth() + 1}, ${we.date.getFullYear()}`
+      : `${ws.day}/${ws.date.getMonth() + 1} – ${we.day}/${we.date.getMonth() + 1}`;
 
   function toggleKind(kind: string): void {
     setKindFilter((prev) => ({ ...prev, [kind]: prev[kind] === false }));
   }
 
-  function openForm(): void {
+  function openFormAt(startsAt: string): void {
     setDraft({
       kind: 'deadline',
       title: '',
-      startsAt: `${todayKey}T09:00`,
+      startsAt,
       applicationId: '',
       notes: '',
     });
@@ -254,85 +369,62 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     }
   }
 
-  return (
-    <div className={cn('flex min-h-0 flex-1 flex-col gap-4', className)}>
-      {/* Header: tiêu đề + segmented Sắp tới/Đã qua + nút thêm */}
-      <section className="flex flex-wrap items-center justify-between gap-3" aria-label="Điều khiển lịch trình">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-aura-outline">Lịch ứng tuyển</p>
-          <h2 className="text-[22px] font-bold tracking-tight text-aura-on-surface">Dòng sự kiện</h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-xl bg-aura-surface-container/70 p-0.5" role="tablist" aria-label="Khoảng thời gian">
-            {(
-              [
-                { id: 'upcoming', label: 'Sắp tới' },
-                { id: 'past', label: 'Đã qua' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={mode === tab.id}
-                onClick={() => setMode(tab.id)}
-                className={cn(
-                  'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
-                  mode === tab.id
-                    ? 'bg-aura-surface-lowest text-aura-on-surface shadow-sm'
-                    : 'text-aura-on-surface-variant hover:text-aura-on-surface'
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          <Button
-            size="sm"
-            className="rounded-xl bg-aura-primary text-aura-on-primary shadow-[0_2px_8px_rgba(67,56,202,0.16)] hover:bg-aura-primary-container"
-            onClick={openForm}
-          >
-            <CalendarPlusIcon className="size-3.5" aria-hidden="true" />
-            Thêm sự kiện
-          </Button>
-        </div>
-      </section>
+  const columnProps = {
+    now,
+    onSlotClick: (startsAt: string) => openFormAt(startsAt),
+    onToggleDone: (event: CalendarEventData) => void toggleDone(event),
+    onDelete: (event: CalendarEventData) => void removeEvent(event),
+  };
 
-      {/* Stats row — 4 số thật */}
-      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Tổng quan lịch trình">
-        <div className="rounded-xl bg-aura-surface-low px-3 py-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-aura-on-surface-variant">Sắp tới</span>
-            <CalendarClockIcon className="size-4 text-aura-primary" aria-hidden="true" />
+  return (
+    <div className={cn('flex min-h-0 flex-1 flex-col gap-3', className)}>
+      {/* Toolbar: khoảng tuần + stepper + nút thêm */}
+      <section className="flex flex-wrap items-center justify-between gap-3" aria-label="Điều khiển lịch tuần">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-aura-on-surface">Lịch tuần</h2>
+            <span className="text-[13px] font-medium text-aura-on-surface-variant">{weekLabel}</span>
           </div>
-          <p className="mt-0.5 text-xl font-bold tabular-nums text-aura-on-surface">{stats.upcoming}</p>
-        </div>
-        <div className="rounded-xl bg-aura-surface-low px-3 py-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-aura-on-surface-variant">Trong 7 ngày</span>
-            <CalendarCheckIcon className="size-4 text-aura-secondary" aria-hidden="true" />
+          <div className="flex items-center rounded-xl border border-aura-outline-variant/40 bg-aura-surface-lowest p-0.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setWeekOffset((w) => w - 1)}
+              className="grid size-7 place-items-center rounded-lg text-aura-on-surface-variant transition-colors hover:bg-aura-surface-container hover:text-aura-on-surface"
+              aria-label="Tuần trước"
+            >
+              <ChevronLeftIcon className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWeekOffset(0);
+                setMobileDay(todayKey);
+              }}
+              className={cn(
+                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors hover:bg-aura-surface-container',
+                isCurrentWeek ? 'text-aura-outline' : 'text-aura-on-surface'
+              )}
+            >
+              Tuần này
+            </button>
+            <button
+              type="button"
+              onClick={() => setWeekOffset((w) => w + 1)}
+              className="grid size-7 place-items-center rounded-lg text-aura-on-surface-variant transition-colors hover:bg-aura-surface-container hover:text-aura-on-surface"
+              aria-label="Tuần sau"
+            >
+              <ChevronRightIcon className="size-4" />
+            </button>
           </div>
-          <p className="mt-0.5 text-xl font-bold tabular-nums text-aura-on-surface">{stats.thisWeek}</p>
         </div>
-        <div className="rounded-xl bg-aura-surface-low px-3 py-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-aura-on-surface-variant">Hạn nộp gần nhất</span>
-            <CalendarDaysIcon className="size-4 text-aura-error" aria-hidden="true" />
-          </div>
-          <p className="mt-0.5 text-xl font-bold tabular-nums text-aura-on-surface">
-            {stats.deadlineNext ? `${stats.deadlineNext.slice(8, 10)}/${stats.deadlineNext.slice(5, 7)}` : '—'}
-          </p>
-        </div>
-        <div className="rounded-xl bg-aura-surface-low px-3 py-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-aura-on-surface-variant">Hoàn tất</span>
-            <CheckIcon className="size-4 text-aura-secondary" aria-hidden="true" />
-          </div>
-          <p className="mt-0.5 text-xl font-bold tabular-nums text-aura-on-surface">
-            {stats.done}
-            <span className="text-sm font-medium text-aura-on-surface-variant">/{stats.total}</span>
-          </p>
-        </div>
+        <Button
+          size="sm"
+          className="rounded-xl bg-aura-primary text-aura-on-primary shadow-[0_2px_8px_rgba(67,56,202,0.16)] hover:bg-aura-primary-container"
+          onClick={() => openFormAt(`${todayKey}T09:00`)}
+        >
+          <CalendarPlusIcon className="size-3.5" aria-hidden="true" />
+          Thêm sự kiện
+        </Button>
       </section>
 
       {/* Pill lọc loại sự kiện */}
@@ -360,157 +452,148 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             </button>
           );
         })}
+        <span className="ml-auto hidden items-center gap-1 text-[11px] text-aura-outline sm:flex">
+          <ClockIcon className="size-3" aria-hidden="true" />
+          Bấm ô trống để thêm sự kiện tại giờ đó
+        </span>
       </section>
 
-      {/* Dòng sự kiện — timeline dọc theo ngày */}
-      <section className="flex min-h-0 flex-1 flex-col gap-5" aria-label="Danh sách sự kiện theo ngày">
-        {visibleDays.length === 0 && (
-          <div className="rounded-xl border border-dashed border-aura-outline-variant/50 bg-aura-surface-low/40 p-6 text-center">
-            <p className="text-sm font-medium text-aura-on-surface">
-              {mode === 'upcoming' ? 'Không có sự kiện nào sắp tới.' : 'Không có sự kiện nào đã qua.'}
-            </p>
-            {mode === 'upcoming' && (
-              <Button variant="ghost" className="mt-2 h-8 gap-1.5 text-aura-primary" onClick={openForm}>
-                <PlusIcon className="size-3.5" />
-                Thêm sự kiện đầu tiên
-              </Button>
+      {/* Lưới tuần desktop: 7 cột ngày × 24 giờ */}
+      <div
+        ref={desktopScrollRef}
+        className="hidden min-h-0 flex-1 overflow-y-auto rounded-2xl border border-aura-outline-variant/40 bg-aura-surface-lowest shadow-[0_1px_8px_rgba(11,28,48,0.04)] lg:block"
+      >
+        <div className="sticky top-0 z-30 grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b border-aura-outline-variant/40 bg-aura-surface-low">
+          <div className="border-r border-aura-outline-variant/20" aria-hidden="true" />
+          {weekDays.map((d) => {
+            const isToday = d.key === todayKey;
+            return (
+              <div
+                key={d.key}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 border-r border-aura-outline-variant/20 py-2 last:border-r-0',
+                  d.weekday >= 5 && 'bg-aura-surface-container/40'
+                )}
+              >
+                <span
+                  className={cn(
+                    'text-[11px] font-semibold uppercase tracking-wider',
+                    isToday ? 'text-aura-primary' : d.weekday >= 5 ? 'text-aura-outline' : 'text-aura-on-surface-variant'
+                  )}
+                >
+                  {WEEKDAYS_VI[d.weekday]}
+                </span>
+                <span
+                  className={cn(
+                    'grid size-6 place-items-center rounded-lg text-[13px] font-bold tabular-nums',
+                    isToday ? 'bg-aura-primary text-aura-on-primary' : 'text-aura-on-surface'
+                  )}
+                >
+                  {d.day}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
+          <div className="border-r border-aura-outline-variant/20" aria-hidden="true">
+            {HOURS.map((h) => (
+              <div key={h} className="h-11 pr-1.5 pt-0.5 text-right font-mono text-[10px] tabular-nums text-aura-outline">
+                {h === 0 ? '' : `${pad(h)}:00`}
+              </div>
+            ))}
+          </div>
+          {weekDays.map((d) => (
+            <div key={d.key} className="border-r border-aura-outline-variant/20 last:border-r-0">
+              <TimeColumn
+                dayKey={d.key}
+                dayEvents={filteredByDay.get(d.key) ?? []}
+                isToday={d.key === todayKey}
+                isWeekend={d.weekday >= 5}
+                {...columnProps}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Mobile: dải ngày của tuần + lưới giờ 1 ngày */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:hidden">
+        <div className="flex gap-1 overflow-x-auto pb-1" role="tablist" aria-label="Chọn ngày trong tuần">
+          {weekDays.map((d) => {
+            const isToday = d.key === todayKey;
+            const selected = d.key === mobileDay;
+            const count = (filteredByDay.get(d.key) ?? []).length;
+            return (
+              <button
+                key={d.key}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setMobileDay(d.key)}
+                className={cn(
+                  'flex min-w-[3.25rem] flex-col items-center gap-0.5 rounded-xl border px-2 py-1.5 transition-colors',
+                  selected
+                    ? 'border-transparent bg-aura-primary text-aura-on-primary shadow-sm'
+                    : 'border-aura-outline-variant/40 bg-aura-surface-lowest text-aura-on-surface-variant hover:bg-aura-surface-container/60'
+                )}
+              >
+                <span className="text-[10px] font-semibold uppercase tracking-wider">{WEEKDAYS_VI[d.weekday]}</span>
+                <span className={cn('text-base font-bold tabular-nums', isToday && !selected && 'text-aura-primary')}>
+                  {d.day}
+                </span>
+                <span
+                  className={cn(
+                    'flex h-1 items-center gap-0.5',
+                    count === 0 && (isToday ? 'w-1' : 'w-0')
+                  )}
+                  aria-hidden="true"
+                >
+                  {count > 0 &&
+                    (filteredByDay.get(d.key) ?? []).slice(0, 3).map((event) => (
+                      <span key={event.id} className={cn('size-1 rounded-full', selected ? 'bg-white/80' : kindStyle(event.kind).dot)} />
+                    ))}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div
+          ref={mobileScrollRef}
+          className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-aura-outline-variant/40 bg-aura-surface-lowest shadow-[0_1px_8px_rgba(11,28,48,0.04)]"
+        >
+          <div className="sticky top-0 z-30 flex items-center justify-between border-b border-aura-outline-variant/40 bg-aura-surface-low px-3 py-2">
+            <span className="text-[13px] font-semibold text-aura-on-surface">
+              {WEEKDAYS_VI[weekDays.find((d) => d.key === mobileDay)?.weekday ?? 0]}, ngày{' '}
+              {mobileDay.slice(8, 10)}/{mobileDay.slice(5, 7)}
+            </span>
+            {mobileDay === todayKey && (
+              <span className="rounded-full bg-aura-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-aura-on-primary">
+                Hôm nay
+              </span>
             )}
           </div>
-        )}
-
-        {visibleDays.map((dayKey, di) => {
-          const dayEvents = (filteredByDay.get(dayKey) ?? []).slice().sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-          const [y, m, d] = dayKey.split('-').map(Number);
-          const date = new Date(y, m - 1, d);
-          const weekday = WEEKDAYS_VI[(date.getDay() + 6) % 7];
-          const diff = daysFromToday(dayKey);
-          const prevKey = di > 0 ? visibleDays[di - 1] : null;
-          const showMonthDivider = !prevKey || prevKey.slice(0, 7) !== dayKey.slice(0, 7);
-          return (
-            <Fragment key={dayKey}>
-              {showMonthDivider && (
-                <div className="flex items-center gap-3 pt-1 first:pt-0">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-aura-primary">
-                    Tháng {m} — {y}
-                  </span>
-                  <span className="h-px flex-1 bg-aura-outline-variant/40" aria-hidden="true" />
+          <div className="grid grid-cols-[3rem_1fr]">
+            <div className="border-r border-aura-outline-variant/20" aria-hidden="true">
+              {HOURS.map((h) => (
+                <div key={h} className="h-11 pr-1.5 pt-0.5 text-right font-mono text-[10px] tabular-nums text-aura-outline">
+                  {h === 0 ? '' : `${pad(h)}:00`}
                 </div>
-              )}
-              <div className="grid grid-cols-[auto_1fr] gap-x-3 sm:gap-x-5">
-                {/* Khối ngày */}
-                <div className="flex w-16 shrink-0 flex-col items-center gap-1 sm:w-20">
-                  <span
-                    className={cn(
-                      'text-3xl font-bold leading-none tabular-nums sm:text-4xl',
-                      diff < 0 ? 'text-aura-outline' : 'text-aura-on-surface'
-                    )}
-                  >
-                    {d}
-                  </span>
-                  <span className="text-[11px] font-medium text-aura-on-surface-variant">
-                    Th{m} · {weekday}
-                  </span>
-                  {diff === 0 ? (
-                    <span className="rounded-full bg-aura-primary px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-aura-on-primary">
-                      Hôm nay
-                    </span>
-                  ) : diff === 1 ? (
-                    <span className="rounded-full bg-aura-secondary px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-aura-on-secondary">
-                      Ngày mai
-                    </span>
-                  ) : diff > 1 && diff <= 7 ? (
-                    <span className="rounded-full bg-aura-surface-high px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-aura-on-surface-variant">
-                      Sau {diff} ngày
-                    </span>
-                  ) : diff < 0 ? (
-                    <span className="text-[9px] font-semibold uppercase tracking-wider text-aura-outline">Đã qua</span>
-                  ) : null}
-                </div>
+              ))}
+            </div>
+            <TimeColumn
+              dayKey={mobileDay}
+              dayEvents={filteredByDay.get(mobileDay) ?? []}
+              isToday={mobileDay === todayKey}
+              isWeekend={(weekDays.find((d) => d.key === mobileDay)?.weekday ?? 0) >= 5}
+              {...columnProps}
+            />
+          </div>
+        </div>
+      </div>
 
-                {/* Thẻ sự kiện trên trục dọc */}
-                <ol className="flex flex-col">
-                  {dayEvents.map((event, idx) => (
-                    <li key={event.id} className="flex items-stretch gap-3">
-                      <span className="relative flex w-5 shrink-0 flex-col items-center">
-                        <button
-                          type="button"
-                          onClick={() => void toggleDone(event)}
-                          aria-pressed={event.done}
-                          aria-label={event.done ? `Đánh dấu chưa xong: ${event.title}` : `Đánh dấu đã xong: ${event.title}`}
-                          className={cn(
-                            'z-10 grid size-5 shrink-0 place-items-center rounded-full transition-colors',
-                            event.done
-                              ? 'bg-aura-secondary text-aura-on-secondary hover:opacity-90'
-                              : cn(kindStyle(event.kind).dot, kindStyle(event.kind).ring, 'text-transparent hover:text-white/90')
-                          )}
-                        >
-                          <CheckIcon className="size-3" />
-                        </button>
-                        {idx < dayEvents.length - 1 && (
-                          <span className="w-px flex-1 bg-aura-outline-variant/40" aria-hidden="true" />
-                        )}
-                      </span>
-                      <div
-                        className={cn(
-                          'min-w-0 flex-1 rounded-xl border border-aura-outline-variant/40 bg-aura-surface-lowest p-3 shadow-[0_1px_8px_rgba(11,28,48,0.04)] transition-colors hover:border-aura-primary/40',
-                          idx < dayEvents.length - 1 && 'mb-2.5',
-                          event.done && 'opacity-60'
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                            <span
-                              className={cn(
-                                'rounded-md px-1.5 py-0.5 text-[11px] font-medium',
-                                kindStyle(event.kind).chip
-                              )}
-                            >
-                              {isEventKind(event.kind) ? EVENT_KIND_LABELS[event.kind] : event.kind}
-                            </span>
-                            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold tabular-nums text-aura-on-surface-variant">
-                              <ClockIcon className="size-3" aria-hidden="true" />
-                              {event.startsAt.slice(11, 16)}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => void removeEvent(event)}
-                            aria-label={`Xóa sự kiện ${event.title}`}
-                            className="grid size-7 shrink-0 place-items-center rounded-md text-aura-on-surface-variant transition-colors hover:bg-aura-error-container/60 hover:text-aura-on-error-container"
-                          >
-                            <Trash2Icon className="size-3.5" />
-                          </button>
-                        </div>
-                        <p
-                          className={cn(
-                            'mt-1.5 text-sm font-medium leading-snug text-aura-on-surface',
-                            event.done && 'line-through decoration-aura-outline-variant'
-                          )}
-                        >
-                          {event.title}
-                        </p>
-                        {event.jobTitle && (
-                          <p className="mt-0.5 truncate text-xs text-aura-on-surface-variant">
-                            Vị trí: {event.jobTitle}
-                            {event.jobCompany ? ` — ${event.jobCompany}` : ''}
-                          </p>
-                        )}
-                        {event.notes && (
-                          <p className="mt-1 text-xs leading-relaxed text-aura-on-surface-variant">{event.notes}</p>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </Fragment>
-          );
-        })}
-      </section>
-
-      {/* Dialog thêm sự kiện — asset "Thêm công việc": modal nổi max-w-xl, thanh
-          gradient đỉnh, segmented 4 loại theo màu, hàng ngày/giờ trong khung,
-          ghi chú tùy chọn; footer meta gắn vị trí động + Hủy/Thêm. */}
+      {/* Dialog thêm sự kiện: gradient đỉnh, segmented 4 loại màu, ngày/giờ
+          tách ô (click slot giờ sẽ mở sẵn đúng giờ), ghi chú tùy chọn. */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="gap-0 overflow-hidden border-aura-outline-variant/40 bg-aura-surface-lowest p-0 sm:max-w-xl">
           <div
@@ -526,7 +609,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 Thêm sự kiện lịch
               </DialogTitle>
               <DialogDescription className="text-left text-xs text-aura-on-surface-variant">
-                Sự kiện hiện trên dòng thời gian theo ngày đã chọn.
+                Sự kiện hiện trên lưới tuần đúng vị trí giờ đã chọn.
               </DialogDescription>
             </div>
           </div>
