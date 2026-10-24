@@ -1054,3 +1054,19 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Quyết định:** giữ `background-image` lưới 1px × `--border` pha 60% (`color-mix`), ô 32px, đặt trên `body` trong `@layer base` của `global.css` — mọi trang (kể cả landing standalone) đều nhận; tự đậm/nhạt theo light/dark vì dùng token `--border`. Không đổi gì khác của ADR-066 (token màu, font giữ nguyên).
 
 **Supersedes:** một phần ADR-066 (mục "bỏ lưới hairline" trong canvas nền). **Hệ quả:** lưới hiện xuyên mọi canvas trống; các panel đặc (card/sidebar) vẫn che như thường.
+
+## ADR-074 — 2026-10-24 — accepted — Redesign layout Không gian Quyết định: rail + featured + ledger + motion layer (animate-ui CountingNumber)
+
+**Bối cảnh:** `/dashboard` (màn 2 Decision Engine, ADR-067) sau thời gian dài adds-on trở nên đơn điệu: kanban 3 cột ngang cao lênh đênh (cột "Cần bổ sung" 9 card còn 2 cột kia gần trống), 12 card cùng một khuôn, 4 stat card + 3 chart card giống hệt nhau. Chủ project yêu cầu redesign layout "cho đa dạng" và dùng animate-ui (https://animate-ui.com) cho UI animation.
+
+**Quyết định:**
+
+1. **Kanban 3 cột → bố cục 2 vùng lệch tỷ lệ** (`xl:grid-cols-[264px_1fr]`): rail trái sticky (Pipeline đối chiếu: 2 stage Đủ apply/Cần bổ sung với count + thanh share; panel "Đã chốt & Lưu trữ" tách riêng — bỏ cột rỗng thứ 3), vùng phải chia 2 khu đối lập: **"Cơ hội sẵn sàng"** (score ≥ 70) = featured cards giàu cấu trúc grid 2 cột, và **"Cần bổ sung"** = ledger rows đánh số `#01…` hairline dày đặc (khớp ngôn ngữ ledger/folio ADR-061). Giữ nguyên contract của BatchApplyBar/SelectCheckbox (`data-batch-row`, `data-ready`, `data-job-id`, `data-title`, `data-apply-url`), `.tailor-btn`, `.run-match-btn`, filter GET, auto-run ADR-044.
+2. **Zone stats**: bỏ 4 stat card cùng khuôn → 1 panel readiness (donut 3 tier, tâm = % đủ apply counter) + 1 panel chia 3 ô stat (Điểm cao nhất / Kỹ năng cần bù / Việc làm phù hợp); 2 area chart đổi span 7/5 bất đối xứng.
+3. **Motion layer (nguồn animate-ui, license MIT + Commons Clause cho phép dùng trong app):**
+   - `src/components/animate-ui/counting-number.tsx` — vendored từ `@animate-ui/react` v2.2.1 `primitives/texts/counting-number`, lược tempo-provider, giữ spring + `prefers-reduced-motion` + sr-only giá trị cuối. Dependency mới: `motion` v14 (chunk riêng ~24.5KB gzip, lazy qua `client:visible`). Lưu ý: SSR hiển thị `fromNumber=0` trước khi hydrate — hành vi chuẩn animate-ui; không dùng cho số trên fold.
+   - Reveal stagger CSS thuần: `[data-reveal]` + `is-in` qua IntersectionObserver một lần (không scroll listener), delay theo `--reveal-i`; `js-reveal` class thêm bởi `is:inline` trước paint (không JS → hiện bình thường); `@media print` + `prefers-reduced-motion` luôn ép opacity 1.
+   - Đổi view pane (Kanban/Lịch/Todos) thêm fade-in CSS khi unhide.
+4. **Hard constraint #12 áp cho filter bar**: mobile bỏ shell card (flush `bg-secondary/50`, không viền/bo góc), chỉ viền+card từ `md`.
+
+**Supersedes:** một phần ADR-067 (layout cột kanban 3 cột của view Kanban; logic view switcher + Lịch/Todos shell giữ nguyên). **Hệ quả:** grip icon trang trí giả (fake affordance) bị bỏ; CountingNumber island hóa các con số (score card, count rail, stat) — thêm ~10 island nhỏ `client:visible` dùng chung 1 chunk motion; ledger cột phải `minmax(18rem,auto)` giữ score/tick-bar thẳng cột tuyệt đối.

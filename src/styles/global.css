@@ -250,3 +250,46 @@
   .app-sidebar, .app-navbar, .app-topbar, .app-mobile-header, .app-mobile-nav, .app-footer, .no-print { display: none !important; }
   main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
 }
+
+/* ===== Motion layer (ADR-074): reveal stagger cho [data-reveal] + fade khi đổi view pane.
+   js-reveal được thêm bởi script is:inline trước paint; không JS → nội dung hiện bình thường. ===== */
+.js-reveal [data-reveal] {
+  opacity: 0;
+  translate: 0 12px;
+}
+.js-reveal [data-reveal].is-in {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    translate 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--reveal-i, 0) * 55ms);
+}
+[data-view-pane] {
+  animation: pane-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* In/PDF và Ctrl+F luôn thấy nội dung, bất kể reveal đã chạy hay chưa */
+@media print {
+  .js-reveal [data-reveal],
+  .js-reveal [data-reveal].is-in {
+    opacity: 1 !important;
+    translate: none !important;
+  }
+}
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .js-reveal [data-reveal],
+  .js-reveal [data-reveal].is-in {
+    opacity: 1;
+    translate: none;
+    transition: none;
+  }
+  [data-view-pane] {
+    animation: none;
+  }
+}

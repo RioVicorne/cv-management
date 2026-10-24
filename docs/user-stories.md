@@ -71,6 +71,7 @@ AC:
 AC:
 - [ ] Dashboard hiển thị: điểm, tên job, công ty, budget, matched/missing skills.
 - [ ] Sắp theo score giảm dần; nhóm Tabs Tất cả / Đủ apply (≥ 70) / Cần bổ sung (< 70) + tìm kiếm từ khóa (ADR-044).
+- [ ] (ADR-074) Layout 2 vùng: "Cơ hội sẵn sàng" (featured cards, ≥ 70) + "Cần bổ sung" (ledger rows đánh số) + rail pipeline sticky; số đếm animate bằng CountingNumber (animate-ui), reveal stagger tôn trọng reduced-motion.
 - [ ] (ADR-044) Không hiển thị nguồn cào ở bất kỳ đâu trên UI user; `/jobs/[id]` là trang riêng tư "Chi tiết đối chiếu & lộ trình học".
 
 ## US-08 — Phân tích khoảng trống kỹ năng (FDD 4.1–4.2)
