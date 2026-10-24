@@ -1,5 +1,5 @@
 ---
-import Base from '@/layouts/Base.astro';
+import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
 import { hasAdminAccess } from '@/lib/admin';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
@@ -84,7 +84,7 @@ function duration(startedAt: string, finishedAt: string | null): string {
 }
 ---
 
-<Base admin title="Nguồn việc làm — Quản trị RESUFORGE">
+<AdminLayout title="Nguồn việc làm — Quản trị RESUFORGE">
   <div class="space-y-4">
     <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -179,4 +179,4 @@ function duration(startedAt: string, finishedAt: string | null): string {
       Nguồn chỉ kích hoạt/tắt qua cấu hình vận hành (cron worker + <span class="font-mono">POST /api/jobs/sync</span> với INGEST_TOKEN) — console giữ read-only theo ADR-045.
     </p>
   </div>
-</Base>
+</AdminLayout>

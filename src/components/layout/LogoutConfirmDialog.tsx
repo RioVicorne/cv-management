@@ -30,21 +30,21 @@ export default function LogoutConfirmDialog({ open, onOpenChange, action = '/api
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="max-w-sm">
-        <AlertDialogHeader>
-          <AlertDialogTitle>Bạn có chắc chắn muốn đăng xuất?</AlertDialogTitle>
-          <AlertDialogDescription>
+      <AlertDialogContent className="max-w-md gap-6 rounded-2xl p-6 shadow-xl">
+        <AlertDialogHeader className="items-center gap-3 text-center">
+          <AlertDialogTitle className="text-lg tracking-tight">Bạn có chắc chắn muốn đăng xuất?</AlertDialogTitle>
+          <AlertDialogDescription className="max-w-[38ch] text-sm leading-relaxed">
             Phiên đăng nhập hiện tại sẽ kết thúc. Bạn có thể đăng nhập lại bất cứ lúc nào.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="w-full sm:w-auto">Hủy</AlertDialogCancel>
+        <AlertDialogFooter className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:justify-stretch">
+          <AlertDialogCancel className="w-full">Hủy</AlertDialogCancel>
           <AlertDialogAction
             onClick={(event) => {
               event.preventDefault();
               handleConfirm();
             }}
-            className="w-full gap-2 bg-destructive text-white hover:bg-destructive/90 sm:w-auto"
+            className="w-full gap-2 bg-destructive text-white shadow-sm hover:bg-destructive/90"
           >
             <LogOutIcon className="size-4" />
             Đăng xuất

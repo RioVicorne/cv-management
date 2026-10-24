@@ -6,10 +6,6 @@ import {
   FileTextIcon,
   LogOutIcon,
   LogInIcon,
-  GaugeIcon,
-  UsersIcon,
-  BriefcaseIcon,
-  RefreshCcwIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,13 +28,12 @@ export interface NavUser {
   avatarUrl?: string | null;
 }
 
+// Menu mobile user-space (ADR-057: console admin có AdminLayout riêng, không dùng component này).
 interface MobileNavProps {
   user: NavUser | null;
-  /** ADR-045: menu quản trị trên trang /admin* thay cho menu user-space */
-  variant?: 'user' | 'admin';
 }
 
-export default function MobileNav({ user, variant = 'user' }: MobileNavProps) {
+export default function MobileNav({ user }: MobileNavProps) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const name = user ? displayName(user.name, user.email) : '';
   const initials = name
@@ -66,26 +61,17 @@ export default function MobileNav({ user, variant = 'user' }: MobileNavProps) {
               <span className="font-black tracking-tight text-foreground">RESU<span className="font-light text-muted-foreground">FORGE</span></span>
             </SheetTitle>
             <SheetDescription className="text-xs leading-relaxed text-muted-foreground">
-              {variant === 'admin' ? 'Console quản trị · Tổng quan nền tảng' : 'Ví hồ sơ · Đối chiếu · CV theo từng cơ hội'}
+              Ví hồ sơ · Đối chiếu · CV theo từng cơ hội
             </SheetDescription>
           </SheetHeader>
 
           {user && (
             <nav aria-label="Menu chính" className="p-3">
-              {(variant === 'admin'
-                ? [
-                    { href: '/admin', label: 'Tổng quan', icon: GaugeIcon },
-                    { href: '/admin/users', label: 'Người dùng', icon: UsersIcon },
-                    { href: '/admin/jobs', label: 'Kho việc làm', icon: BriefcaseIcon },
-                    { href: '/admin/matches', label: 'Lượt đối chiếu', icon: LayoutDashboardIcon },
-                    { href: '/admin/sync', label: 'Đồng bộ nguồn', icon: RefreshCcwIcon },
-                  ]
-                : [
+              {[
                     { href: '/wallet', label: 'Ví hồ sơ', icon: WalletIcon },
                     { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon },
                     { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
-                  ]
-              ).map(({ href, label, icon: Icon }) => (
+                  ].map(({ href, label, icon: Icon }) => (
                 <SheetClose asChild key={href}>
                   <a
                     href={href}

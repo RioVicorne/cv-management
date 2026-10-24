@@ -1,5 +1,5 @@
 ---
-import Base from '@/layouts/Base.astro';
+import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
 import { hasAdminAccess } from '@/lib/admin';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
@@ -219,7 +219,7 @@ const statCards: Array<{ label: string; value: number; sub: string; icon: typeof
 ];
 ---
 
-<Base admin title="Quản trị — RESUFORGE">
+<AdminLayout title="Quản trị — RESUFORGE">
   <div class="space-y-6">
     <!-- Header -->
     <section class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -246,30 +246,34 @@ const statCards: Array<{ label: string; value: number; sub: string; icon: typeof
       </div>
     </section>
 
-    <!-- Stat cards -->
-    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {statCards.map((s) => {
+    <!-- Stat cards — chỉ số vận hành (Stitch ADR-061) -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {statCards.map((s, i) => {
         const Icon = s.icon;
+        const hairline = ['bg-foreground', 'bg-emerald-600 dark:bg-emerald-400', 'bg-amber-500', 'bg-border'][i % 4];
         return (
-        <div class="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4 sm:p-5">
-          <div class="min-w-0">
-            <p class="text-xs font-medium text-muted-foreground">{s.label}</p>
-            <p class="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground sm:text-3xl">{s.value}</p>
-            <p class="mt-1 truncate text-xs text-muted-foreground">{s.sub}</p>
+        <div class="relative flex flex-col justify-between overflow-hidden rounded-lg bg-card p-4 shadow-sm">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
+              <p class="mt-2 font-mono text-[32px] font-bold leading-none tabular-nums text-foreground">{s.value}</p>
+            </div>
+            <span class="relative grid size-10 shrink-0 place-items-center">
+              {s.figure != null ? (
+                <>
+                  <svg class="absolute size-10" viewBox="0 0 36 36" role="img" aria-label={`${s.figure}%`}>
+                    <circle cx="18" cy="18" r="15.915" fill="none" class="stroke-muted" stroke-width="3.5" />
+                    <circle cx="18" cy="18" r="15.915" fill="none" class="stroke-foreground" stroke-width="3.5" stroke-linecap="round" stroke-dasharray={`${s.figure} ${100 - s.figure}`} stroke-dashoffset="25" />
+                  </svg>
+                  <span class="font-mono text-[9px] font-bold tabular-nums text-foreground">{s.figure}%</span>
+                </>
+              ) : (
+                <span class="grid size-9 place-items-center rounded-md border border-border bg-muted/50 text-muted-foreground"><Icon className="size-4" /></span>
+              )}
+            </span>
           </div>
-          <span class="relative grid size-10 shrink-0 place-items-center">
-            {s.figure != null ? (
-              <>
-                <svg class="absolute size-10" viewBox="0 0 36 36" role="img" aria-label={`${s.figure}%`}>
-                  <circle cx="18" cy="18" r="15.915" fill="none" class="stroke-muted" stroke-width="3.5" />
-                  <circle cx="18" cy="18" r="15.915" fill="none" class="stroke-foreground" stroke-width="3.5" stroke-linecap="round" stroke-dasharray={`${s.figure} ${100 - s.figure}`} stroke-dashoffset="25" />
-                </svg>
-                <span class="font-mono text-[9px] font-semibold tabular-nums text-foreground">{s.figure}%</span>
-              </>
-            ) : (
-              <span class="grid size-9 place-items-center rounded-md border border-border bg-muted/50 text-muted-foreground"><Icon className="size-4" /></span>
-            )}
-          </span>
+          <p class="mt-3 truncate font-mono text-[11px] text-muted-foreground">{s.sub}</p>
+          <div class:list={['absolute inset-x-0 bottom-0 h-0.5', hairline]} aria-hidden="true"></div>
         </div>
         );
       })}
@@ -515,4 +519,4 @@ const statCards: Array<{ label: string; value: number; sub: string; icon: typeof
       </div>
     </section>
   </div>
-</Base>
+</AdminLayout>

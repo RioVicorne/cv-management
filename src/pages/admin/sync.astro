@@ -1,5 +1,5 @@
 ---
-import Base from '@/layouts/Base.astro';
+import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
 import { hasAdminAccess, pageParam, pageUrl, paginationOf } from '@/lib/admin';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
@@ -46,7 +46,7 @@ function duration(start: string, end: string | null): string {
 }
 ---
 
-<Base admin title="Đồng bộ nguồn — Quản trị RESUFORGE">
+<AdminLayout title="Đồng bộ nguồn — Quản trị RESUFORGE">
   <div class="space-y-4">
     <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -105,4 +105,4 @@ function duration(start: string, end: string | null): string {
       )}
     </div>
   </div>
-</Base>
+</AdminLayout>

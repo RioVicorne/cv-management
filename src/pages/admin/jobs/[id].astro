@@ -1,5 +1,5 @@
 ---
-import Base from '@/layouts/Base.astro';
+import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
 import { hasAdminAccess } from '@/lib/admin';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
@@ -130,7 +130,7 @@ const budget = fmtBudget(job.budget_min, job.budget_max, job.currency);
 const matchedByAi = new Set(matchRows.map((m) => m.user_id));
 ---
 
-<Base admin title={`${job.title} — Quản trị RESUFORGE`}>
+<AdminLayout title={`${job.title} — Quản trị RESUFORGE`}>
   <div class="space-y-4">
     <p class="text-xs text-muted-foreground">
       <a href="/admin/jobs" class="inline-flex items-center gap-1 transition-colors hover:text-foreground">
@@ -245,4 +245,4 @@ const matchedByAi = new Set(matchRows.map((m) => m.user_id));
       )}
     </section>
   </div>
-</Base>
+</AdminLayout>

@@ -1,5 +1,5 @@
 ---
-import Base from '@/layouts/Base.astro';
+import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
 import { hasAdminAccess, likePattern, pageParam, pageUrl, paginationOf } from '@/lib/admin';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
@@ -58,7 +58,7 @@ function scoreDot(score: number): string {
 }
 ---
 
-<Base admin title="Lượt đối chiếu — Quản trị RESUFORGE">
+<AdminLayout title="Lượt đối chiếu — Quản trị RESUFORGE">
   <div class="space-y-4">
     <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -123,4 +123,4 @@ function scoreDot(score: number): string {
       )}
     </div>
   </div>
-</Base>
+</AdminLayout>
