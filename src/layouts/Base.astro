@@ -10,18 +10,26 @@ import UserNav from '@/components/layout/UserNav';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
 import { displayName } from '@/lib/utils';
 import {
-  FileTextIcon,
-  HouseIcon,
-  LayoutDashboardIcon,
   LockIcon,
-  PlugZapIcon,
-  WalletCardsIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PlusIcon,
 } from 'lucide-react';
+import type { IconType } from 'react-icons';
+import {
+  TiArrowShuffle,
+  TiDocumentText,
+  TiFolderOpen,
+  TiHomeOutline,
+  TiPlug,
+} from 'react-icons/ti';
 
 type NavItem = {
   href: string;
   label: string;
-  icon: typeof HouseIcon;
+  icon: IconType;
+  /** Màu riêng của icon — hiện khi hover mục nav (CSS var --ico) */
+  color?: string;
   badge?: string;
   badgeClass?: string;
 };
@@ -40,10 +48,10 @@ const user = Astro.locals.user;
 const currentPath = Astro.url.pathname;
 // ADR-044: menu chính 3 mục — /jobs rời UI người dùng, việc làm là database ngầm.
 const MOBILE_NAV_ITEMS: NavItem[] = [
-  { href: '/', label: 'Trang chủ', icon: HouseIcon },
-  { href: '/wallet', label: 'Ví hồ sơ', icon: WalletCardsIcon },
-  { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon },
-  { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
+  { href: '/', label: 'Trang chủ', icon: TiHomeOutline, color: '#10b981' },
+  { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b' },
+  { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9' },
+  { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
 ];
 const isActive = (href: string): boolean =>
   href === '/' ? currentPath === href : currentPath.startsWith(href);
@@ -52,13 +60,13 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
 
 // ADR-064: /mcp = trang token kết nối AI agent (sidebar desktop; mobile nav giữ 3 mục chính)
 const USER_NAV_ITEMS: NavItem[] = [
-  { href: '/wallet', label: 'Ví hồ sơ', icon: WalletCardsIcon, badge: '07', badgeClass: 'stamp-outline' },
-  { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon, badge: 'MATCH', badgeClass: 'stamp-success' },
-  { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
-  { href: '/mcp', label: 'Kết nối AI', icon: PlugZapIcon },
+  { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
+  { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9', badge: 'MATCH', badgeClass: 'stamp-success' },
+  { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
+  { href: '/mcp', label: 'Kết nối AI', icon: TiPlug, color: '#f43f5e' },
 ];
 const NAV_SECTIONS = [
-  { label: 'Điều hướng', items: [{ href: '/', label: 'Trang chủ', icon: HouseIcon }] as NavItem[] },
+  { label: 'Điều hướng', items: [{ href: '/', label: 'Trang chủ', icon: TiHomeOutline, color: '#10b981' }] as NavItem[] },
   { label: 'Không gian của tôi', items: USER_NAV_ITEMS },
 ];
 // Chip tên khu vực trên header mobile
@@ -89,6 +97,10 @@ const initials = name
           const stored = localStorage.getItem('theme');
           const isDark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.classList.toggle('dark', isDark);
+          // Trạng thái thu gọn sidebar — set trước paint để không nháy (giống theme)
+          if (localStorage.getItem('sidebar') === 'collapsed') {
+            document.documentElement.setAttribute('data-sidebar', 'collapsed');
+          }
         } catch (_) {}
       })();
     </script>
@@ -100,26 +112,42 @@ const initials = name
 
     <div class="app-frame min-h-svh lg:pl-[252px]">
       <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
-        <a href="/" class="flex h-14 shrink-0 items-center gap-2 border-b border-sidebar-border px-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring">
-          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary font-mono text-[13px] font-bold text-primary-foreground">RF</span>
-          <span class="text-[15px] font-semibold tracking-[-.02em]">RESUFORGE</span>
-          <span class="folio-stamp stamp-outline ml-auto">v1.0</span>
-        </a>
+        <!-- Hàng đầu sidebar: brand + nút thu gọn (expanded: nút bên phải;
+             collapsed: chuyển cột — logo căn giữa, nút nằm ngay dưới logo) -->
+        <div class="sidebar-header flex h-14 shrink-0 items-center gap-1 border-b border-sidebar-border px-2">
+          <a href="/" class="sidebar-brand flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring" title="RESUFORGE — Trang chủ">
+            <span class="brand-logo grid size-8 shrink-0 place-items-center rounded-lg bg-primary font-mono text-[13px] font-bold text-primary-foreground">RF</span>
+            <span class="sidebar-hide flex min-w-0 flex-col gap-0.5 leading-tight">
+              <span class="truncate text-[15px] font-semibold tracking-[-.02em]">RESUFORGE</span>
+              <span class="folio-stamp stamp-outline self-start">v1.0</span>
+            </span>
+          </a>
+          <button
+            id="sidebar-toggle"
+            type="button"
+            aria-expanded="true"
+            title="Thu gọn thanh bên"
+            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-sidebar-border text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          >
+            <PanelLeftCloseIcon className="icon-collapse size-[18px]" aria-hidden="true" />
+            <PanelLeftOpenIcon className="icon-expand size-[18px]" aria-hidden="true" />
+          </button>
+        </div>
 
         <div class="flex flex-1 flex-col gap-5 overflow-y-auto p-2">
           {NAV_SECTIONS.map((section) => (
             <div class="flex flex-col gap-1">
-              <p class="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[.04em] text-sidebar-foreground/50">{section.label}</p>
+              <p class="sidebar-hide px-2.5 py-1 font-mono text-[11px] uppercase tracking-[.04em] text-sidebar-foreground/50">{section.label}</p>
               <nav class="flex flex-col gap-1" aria-label={section.label}>
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const active = isActive(item.href);
                   return (
-                  <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} class:list={['flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors', active ? 'bg-primary font-medium text-primary-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
-                    <Icon className="size-[18px] shrink-0" aria-hidden="true" />
-                    <span class="truncate">{item.label}</span>
+                  <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} title={item.label} style={`--ico:${item.color}`} class:list={['nav-link relative flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm', active ? 'bg-primary font-medium text-primary-foreground' : 'text-sidebar-foreground/70 hover:text-sidebar-accent-foreground']}>
+                    <Icon className="nav-ico size-[18px] shrink-0" aria-hidden="true" />
+                    <span class="sidebar-hide truncate">{item.label}</span>
                     {item.badge && (
-                      <span class:list={['folio-stamp ml-auto', item.badgeClass ?? 'stamp-outline']}>{item.badge}</span>
+                      <span class:list={['sidebar-hide folio-stamp ml-auto', item.badgeClass ?? 'stamp-outline']}>{item.badge}</span>
                     )}
                   </a>
                   );
@@ -131,21 +159,21 @@ const initials = name
 
         <div class="border-t border-sidebar-border bg-muted/40 p-2">
           {user ? (
-            <div class="flex flex-col gap-1 rounded-lg border border-sidebar-border bg-sidebar p-2">
+            <div class="sidebar-user-card flex flex-col gap-1 rounded-lg border border-sidebar-border bg-sidebar p-2">
               <div class="flex items-center gap-2">
-                <span class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-mono text-[13px] font-bold text-primary-foreground">
+                <span class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-mono text-[13px] font-bold text-primary-foreground" title={name}>
                   {user.avatarUrl ? <img src={user.avatarUrl} alt={name} referrerpolicy="no-referrer" class="size-full object-cover" /> : (initials || 'U')}
                 </span>
-                <span class="flex min-w-0 flex-col leading-tight">
+                <span class="sidebar-hide flex min-w-0 flex-col leading-tight">
                   <span class="truncate text-[13px] font-semibold text-sidebar-foreground">{name}</span>
                   <span class="truncate font-mono text-[11px] text-sidebar-foreground/55">{user.email}</span>
                 </span>
               </div>
-              <div class="flex items-center justify-between pt-1">
+              <div class="sidebar-hide flex items-center justify-between pt-1">
                 <span class="folio-stamp stamp-success">Đã xác thực</span>
                 <span class="font-mono text-[11px] text-sidebar-foreground/55">#{user.id.slice(0, 4).toUpperCase()}</span>
               </div>
-              <div class="grid grid-cols-2 gap-1 border-t border-sidebar-border pt-1">
+              <div class="sidebar-hide grid grid-cols-2 gap-1 border-t border-sidebar-border pt-1">
                 <a href="/security" class="flex items-center gap-1.5 rounded p-1 font-mono text-[11px] text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
                   <LockIcon className="size-3.5" aria-hidden="true" />
                   <span>Bảo mật</span>
@@ -154,7 +182,10 @@ const initials = name
               </div>
             </div>
           ) : (
-            <a href="/login" class="flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">Tạo tài khoản</a>
+            <a href="/login" title="Tạo tài khoản" class="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
+              <PlusIcon className="size-4 shrink-0" aria-hidden="true" />
+              <span class="sidebar-hide">Tạo tài khoản</span>
+            </a>
           )}
         </div>
       </aside>
@@ -167,7 +198,7 @@ const initials = name
           </a>
           <div class="flex items-center gap-2">
             <span class="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[.04em] text-muted-foreground sm:inline-block">{pageLabel}</span>
-            <MobileNav client:load user={user ? { name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} />
+            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} />
           </div>
         </header>
 
@@ -222,5 +253,90 @@ const initials = name
 
     <Toaster client:load position="top-right" richColors closeButton />
     {!user && <AuthPromptDialog client:load />}
+
+    <style is:global>
+      /* Hover nav sidebar: nền hiện dần mềm (::before fade + trượt nhẹ) và icon
+         đổi sang màu riêng của từng mục (CSS var --ico đặt inline từng <a>). */
+      /* isolation: isolate + z-index:-1 — lớp nền ::before nằm TRÊN nền link nhưng
+         DƯỚI text/icon (khi không có stacking context, ::before absolute sẽ đè mất text) */
+      .app-sidebar nav a.nav-link { position: relative; isolation: isolate; }
+      .app-sidebar nav a.nav-link::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: 0.5rem;
+        background: var(--sidebar-accent);
+        opacity: 0;
+        transform: translateX(-6px);
+        transition: opacity 0.22s ease, transform 0.22s ease;
+        pointer-events: none;
+      }
+      .app-sidebar nav a.nav-link:not([aria-current='page']):hover::before,
+      .app-sidebar nav a.nav-link:not([aria-current='page']):focus-visible::before {
+        opacity: 1;
+        transform: translateX(0);
+      }
+      .app-sidebar nav a.nav-link .nav-ico {
+        transition: color 0.22s ease, transform 0.22s ease;
+      }
+      .app-sidebar nav a.nav-link:not([aria-current='page']):hover .nav-ico,
+      .app-sidebar nav a.nav-link:not([aria-current='page']):focus-visible .nav-ico {
+        color: var(--ico, currentColor);
+        transform: scale(1.12);
+      }
+
+      /* Sidebar thu gọn thành rail 64px (ADR-061 chrome): html[data-sidebar=collapsed]
+         do nút #sidebar-toggle (đặt ở hàng đầu sidebar) đặt; chỉ có tác dụng từ lg trở lên. */
+      .app-sidebar .icon-expand { display: none; }
+      @media (min-width: 1024px) {
+        .app-sidebar { transition: width 0.18s ease; }
+        .app-frame { transition: padding-left 0.18s ease; }
+        html[data-sidebar='collapsed'] .app-frame { padding-left: 4rem; }
+        html[data-sidebar='collapsed'] .app-sidebar { width: 4rem; }
+        html[data-sidebar='collapsed'] .app-sidebar .sidebar-hide { display: none; }
+        html[data-sidebar='collapsed'] .app-sidebar nav a { justify-content: center; padding-inline: 0; }
+        /* Hàng đầu rail 64px: chuyển cột — logo RF căn giữa, nút mở rộng nằm ngay dưới logo */
+        html[data-sidebar='collapsed'] .app-sidebar .sidebar-header {
+          flex-direction: column;
+          height: auto;
+          gap: 0.5rem;
+          padding-block: 0.75rem 0.625rem;
+        }
+        html[data-sidebar='collapsed'] .app-sidebar .sidebar-header .sidebar-brand {
+          flex: none;
+          width: 100%;
+          justify-content: center;
+          padding-inline: 0;
+        }
+        html[data-sidebar='collapsed'] #sidebar-toggle { width: 1.75rem; height: 1.75rem; }
+        html[data-sidebar='collapsed'] #sidebar-toggle .icon-collapse { display: none; }
+        html[data-sidebar='collapsed'] #sidebar-toggle .icon-expand { display: inline-block; }
+        html[data-sidebar='collapsed'] .app-sidebar .sidebar-user-card { padding: 0.375rem; }
+        html[data-sidebar='collapsed'] .app-sidebar .sidebar-user-card > div:first-child { justify-content: center; }
+      }
+    </style>
+
+    <script>
+      // Thu gọn/mở rộng sidebar (desktop ≥lg): toggle attr trên <html>, lưu localStorage,
+      // trạng thái được khôi phục ở head script trước paint để không nháy.
+      const sidebarToggle = document.getElementById('sidebar-toggle');
+      sidebarToggle?.addEventListener('click', () => {
+        const root = document.documentElement;
+        const willCollapse = root.getAttribute('data-sidebar') !== 'collapsed';
+        if (willCollapse) root.setAttribute('data-sidebar', 'collapsed');
+        else root.removeAttribute('data-sidebar');
+        sidebarToggle.setAttribute('aria-expanded', willCollapse ? 'false' : 'true');
+        sidebarToggle.title = willCollapse ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên';
+        try {
+          localStorage.setItem('sidebar', willCollapse ? 'collapsed' : 'expanded');
+        } catch {}
+      });
+      // Khớp aria/title với trạng thái khôi phục từ localStorage
+      if (document.documentElement.getAttribute('data-sidebar') === 'collapsed' && sidebarToggle) {
+        sidebarToggle.setAttribute('aria-expanded', 'false');
+        sidebarToggle.title = 'Mở rộng thanh bên';
+      }
+    </script>
   </body>
 </html>
