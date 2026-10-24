@@ -51,6 +51,7 @@ interface ScheduleCalendarProps {
 }
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAYS_FULL = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const HOUR_ROW = 44; // px cho 1 giờ — khớp h-11 của ô slot
 
@@ -231,6 +232,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  const [miniMonthOffset, setMiniMonthOffset] = useState(0);
   const desktopScrollRef = useRef<HTMLDivElement>(null);
   const mobileScrollRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<{
@@ -285,6 +287,31 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     }
     return map;
   }, [eventState, kindFilter]);
+
+  // Mini-month (widget kiểu iOS): tháng đang mở — ô trống cho ngày tháng kề.
+  const miniMonth = useMemo(() => {
+    const base = new Date(today.getFullYear(), today.getMonth() + miniMonthOffset, 1);
+    return {
+      year: base.getFullYear(),
+      month: base.getMonth(),
+      startOffset: (base.getDay() + 6) % 7,
+      days: new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate(),
+    };
+  }, [miniMonthOffset, today]);
+
+  // Mini-month bám theo tuần đang xem trên lưới chính.
+  useEffect(() => {
+    const mid = weekDays[3].date;
+    setMiniMonthOffset(mid.getFullYear() * 12 + mid.getMonth() - (today.getFullYear() * 12 + today.getMonth()));
+  }, [weekDays, today]);
+
+  function jumpToWeek(dayKey: string): void {
+    const [y, m, d] = dayKey.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    const weeks = Math.round((weekStartOf(date).getTime() - weekStartOf(today).getTime()) / (7 * 86400000));
+    setWeekOffset(weeks);
+    setMobileDay(dayKey);
+  }
 
   const isCurrentWeek = weekDays.some((d) => d.key === todayKey);
   const ws = weekDays[0];
@@ -377,9 +404,9 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   };
 
   return (
-    <div className={cn('flex min-h-0 flex-1 flex-col gap-3', className)}>
+    <div className={cn('grid min-h-0 flex-1 gap-3 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-4', className)}>
       {/* Toolbar: khoảng tuần + stepper + nút thêm */}
-      <section className="flex flex-wrap items-center justify-between gap-3" aria-label="Điều khiển lịch tuần">
+      <section className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2" aria-label="Điều khiển lịch tuần">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-baseline gap-2">
             <h2 className="text-xl font-bold tracking-tight text-aura-on-surface">Lịch tuần</h2>
@@ -428,7 +455,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
       </section>
 
       {/* Pill lọc loại sự kiện */}
-      <section className="flex flex-wrap items-center gap-1.5" aria-label="Lọc theo loại sự kiện">
+      <section className="flex flex-wrap items-center gap-1.5 lg:col-span-2" aria-label="Lọc theo loại sự kiện">
         {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => {
           const active = kindFilter[kind] !== false;
           return (
@@ -458,9 +485,81 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
         </span>
       </section>
 
-      {/* Lưới tuần desktop: 7 cột ngày × 24 giờ */}
-      <div
-        ref={desktopScrollRef}
+      {/* Mini-month lịch thu gọn (widget kiểu iOS, theo ảnh user gửi): trắng
+          tối giản, chỉ số ngày (ô tháng kề để trống), hôm nay nền tròn đặc,
+          tuần đang xem tô nhạt, chấm nhỏ = có sự kiện; bấm ngày nhảy lưới tuần
+          tới tuần đó. Tự bám theo tuần đang xem. */}
+      <aside className="flex flex-col" aria-label="Lịch tháng thu gọn">
+        <div className="rounded-2xl border border-aura-outline-variant/40 bg-aura-surface-lowest p-3.5 shadow-[0_1px_8px_rgba(11,28,48,0.04)]">
+          <div className="mb-2 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setMiniMonthOffset((m) => m - 1)}
+              className="grid size-7 place-items-center rounded-lg text-aura-on-surface-variant transition-colors hover:bg-aura-surface-container"
+              aria-label="Tháng trước"
+            >
+              <ChevronLeftIcon className="size-4" />
+            </button>
+            <span className="text-[13px] font-bold text-aura-on-surface">
+              Tháng {miniMonth.month + 1}, {miniMonth.year}
+            </span>
+            <button
+              type="button"
+              onClick={() => setMiniMonthOffset((m) => m + 1)}
+              className="grid size-7 place-items-center rounded-lg text-aura-on-surface-variant transition-colors hover:bg-aura-surface-container"
+              aria-label="Tháng sau"
+            >
+              <ChevronRightIcon className="size-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-7">
+            {WEEKDAYS_VI.map((wd) => (
+              <div key={wd} className="pb-1 text-center text-[10px] font-semibold uppercase tracking-wide text-aura-outline">
+                {wd}
+              </div>
+            ))}
+            {Array.from({ length: miniMonth.startOffset }, (_, i) => (
+              <div key={`blank-${i}`} aria-hidden="true" />
+            ))}
+            {Array.from({ length: miniMonth.days }, (_, i) => i + 1).map((day) => {
+              const key = `${miniMonth.year}-${pad(miniMonth.month + 1)}-${pad(day)}`;
+              const isToday = key === todayKey;
+              const inActiveWeek = weekDays.some((d) => d.key === key);
+              const hasEvents = filteredByDay.has(key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => jumpToWeek(key)}
+                  title={`${WEEKDAYS_FULL[(new Date(miniMonth.year, miniMonth.month, day).getDay() + 6) % 7]}, ngày ${day}/${miniMonth.month + 1}`}
+                  aria-label={`Xem tuần của ngày ${day} tháng ${miniMonth.month + 1} năm ${miniMonth.year}`}
+                  aria-current={isToday ? 'date' : undefined}
+                  className={cn(
+                    'flex h-9 flex-col items-center justify-center rounded-full transition-colors',
+                    isToday
+                      ? 'bg-aura-primary font-bold text-aura-on-primary'
+                      : inActiveWeek
+                        ? 'bg-aura-primary-fixed/60 font-semibold text-aura-on-surface'
+                        : 'text-aura-on-surface-variant hover:bg-aura-surface-container'
+                  )}
+                >
+                  <span className="text-[12.5px] leading-none tabular-nums">{day}</span>
+                  <span
+                    className={cn('mt-1 size-1 rounded-full bg-current', hasEvents ? 'opacity-70' : 'opacity-0')}
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </aside>
+
+      {/* Cột phải: lưới tuần (desktop + mobile) + dialog */}
+      <div className="flex min-h-0 flex-col">
+        {/* Lưới tuần desktop: 7 cột ngày × 24 giờ */}
+        <div
+          ref={desktopScrollRef}
         className="hidden min-h-0 flex-1 overflow-y-auto rounded-2xl border border-aura-outline-variant/40 bg-aura-surface-lowest shadow-[0_1px_8px_rgba(11,28,48,0.04)] lg:block"
       >
         <div className="sticky top-0 z-30 grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b border-aura-outline-variant/40 bg-aura-surface-low">
@@ -775,6 +874,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           </div>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }

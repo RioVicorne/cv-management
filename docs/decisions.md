@@ -1179,3 +1179,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** về lại month grid (bị bác trước đó); view tháng mini + agenda song song (Outlook style — vẫn "danh sách" là chính); time-grid 7 cột cho cả mobile (cột quá hẹp).
 
 - **Hệ quả:** US-32 AC trang Lịch viết lại theo week time-grid; `ScheduleCalendar.tsx` có component con `TimeColumn` (24 slot button + khối sự kiện absolute + now-line), state weekOffset/mobileDay/kindFilter thay mode/visibleDays/stats; giờ hiện tại qua `setInterval` 60s. Bài học ghi nhận: khi user yêu cầu "khác hoàn toàn" với trang mang tên một hình thức quen thuộc (lịch/bảng đồ), đổi cách thể hiện cùng hình thức đó (grid tháng → grid tuần theo giờ), đừng đổi sang hình thức khác hẳn (agenda) làm mất bản chất.
+
+## ADR-083 — 2026-10-25 — accepted — Trang Lịch thêm widget mini-month (cột trái), giữ week time-grid làm lưới chính
+
+- **Bối cảnh:** sau ADR-082, chủ project xác nhận UI week time-grid "ok rồi" nhưng muốn thêm một khối hiển thị "full lịch" theo ảnh minh họa gửi kèm — ảnh là **mini month calendar kiểu widget iOS** (trắng tối giản, tiêu đề tháng giữa + nút mũi tên, hàng weekday viết tắt, ô chỉ chứa SỐ NGÀY, ô tháng kề để trống, không gridline).
+
+- **Quyết định:**
+  1. Thêm **mini-month widget** vào cột trái trang `/dashboard/calendar` (desktop `lg:grid-cols-[248px_1fr]`; mobile xếp giữa pill lọc và lưới tuần): tiêu đề `‹ Tháng N, YYYY ›`, hàng T2–CN, grid 7 cột chỉ số ngày — đúng ảnh.
+  2. Trạng thái ô: **hôm nay = nền tròn đặc aura-primary chữ trắng**; các ngày **thuộc tuần đang xem = nền tròn aura-primary-fixed/60**; ngày có sự kiện có **chấm 1px** dưới số; hover nền nhạt; ngày tháng kề để trống (theo ảnh).
+  3. Tương tác: **bấm ngày → lưới tuần chính nhảy tới tuần chứa ngày đó** (đổi weekOffset + mobileDay); widget **tự bám theo tuần đang xem** (đổi tuần qua stepper → mini-month chuyển tháng theo); mũi tên mini chuyển tháng tự do để xem trước.
+  4. Week time-grid (ADR-082) giữ nguyên là lưới chính — không thêm tab/view thứ hai.
+
+- **Phương án đã loại:** tab Tuần/Tháng đầy đủ (user xác nhận UI tuần giữ nguyên, chỉ cần thêm khối "full lịch"); month grid to đè lưới tuần; mini-month có chip sự kiện trong ô (ảnh là mini tối giản chỉ số).
+
+- **Hệ quả:** US-32 AC thêm câu mini-month; `ScheduleCalendar.tsx` root đổi sang grid 2 cột lg, thêm state miniMonthOffset + miniMonth memo + effect bám weekDays + jumpToWeek(); WEEKDAYS_FULL dùng làm title tooltip ô mini.
