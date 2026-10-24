@@ -140,6 +140,63 @@ describe('handleEmailAction — login', () => {
     const res2 = await call(db, cookies, 'login', { email: EMAIL, password: PASSWORD, redirect: '//evil.example' });
     expect(res2.body.redirect).toBe('/dashboard');
   });
+
+  it('ADR-058: sai 5 lần từ 5 IP khác nhau → email bị khóa 429 (khóa theo email, không theo IP)', async () => {
+    const db = createAuthDb();
+    const { cookies } = createTestCookies();
+    await registerVerified(db, createTestCookies());
+
+    const attempt = (password: string, ip: string) =>
+      handleEmailAction({
+        action: 'login',
+        payload: { email: EMAIL, password },
+        request: testRequest(`${BASE}/api/auth/email/login`, ip),
+        env: testEnv({ DB: db }),
+        cookies,
+      });
+
+    // 5 lần sai, mỗi lần một IP — bucket IP riêng từng IP không bao giờ chạm trần
+    for (let i = 1; i <= 5; i++) {
+      const res = await attempt('sai-mat-khau-roi-123', `${i}.1.1.1`);
+      expect(res.status).toBe(401);
+    }
+    // IP hoàn toàn mới + mật khẩu ĐÚNG vẫn bị chặn vì email đã khóa
+    const blocked = await attempt(PASSWORD, '9.9.9.9');
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toMatchObject({ error: 'rate_limited' });
+
+    // hết cửa sổ 15 phút → hết khóa, đăng nhập đúng xóa bucket fail
+    await db
+      .prepare("UPDATE auth_rate_limits SET reset_at = datetime('now', '-1 minute') WHERE bucket = ?")
+      .bind(`login-fail:${EMAIL}`)
+      .run();
+    const ok = await attempt(PASSWORD, '9.9.9.9');
+    expect(ok.status).toBe(200);
+    const bucket = await db.prepare('SELECT attempts FROM auth_rate_limits WHERE bucket = ?').bind(`login-fail:${EMAIL}`).first<{ attempts: number }>();
+    expect(bucket).toBeNull();
+  });
+
+  it('ADR-058: gõ nhầm vài lần rồi đúng → bucket fail bị xóa, người thật không tự khóa', async () => {
+    const db = createAuthDb();
+    const { cookies } = createTestCookies();
+    await registerVerified(db, createTestCookies());
+
+    const attempt = (password: string) =>
+      handleEmailAction({
+        action: 'login',
+        payload: { email: EMAIL, password },
+        request: testRequest(`${BASE}/api/auth/email/login`, '1.2.3.4'),
+        env: testEnv({ DB: db }),
+        cookies,
+      });
+
+    expect((await attempt('sai-lan-1-roi-123')).status).toBe(401);
+    expect((await attempt('sai-lan-2-roi-123')).status).toBe(401);
+    expect((await attempt(PASSWORD)).status).toBe(200); // đúng → clear bucket
+    // 4 lần sai nữa (đếm lại từ 0) → 4 < 5, chưa khóa
+    for (let i = 0; i < 4; i++) await attempt('sai-tiep-di-123');
+    expect((await attempt(PASSWORD)).status).toBe(200);
+  });
 });
 
 describe('handleEmailAction — forgot/reset', () => {

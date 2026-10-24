@@ -3,9 +3,14 @@ import { getEnv, isLocal } from '@/lib/env';
 import { buildAuthUrl } from '@/lib/auth/google';
 import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '@/lib/auth/index';
 import { createStateToken } from '@/lib/auth/state';
+import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 
-export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
+export const GET: APIRoute = async ({ cookies, url, locals, redirect, request }) => {
   const env = getEnv(locals);
+  // ADR-058: mọi lượt đăng nhập (kể cả OAuth) đều qua rate limit theo IP
+  if (!(await allowAuthAttempt(env.DB, 'oauth-start', request, 20))) {
+    return redirect('/login?error=rate_limited');
+  }
   let config;
   try {
     config = requireGoogleConfig(env);

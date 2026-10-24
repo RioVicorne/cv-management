@@ -2,7 +2,7 @@ import type { AstroCookies } from 'astro';
 import { sendAuthEmail } from '@/lib/auth/email';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { newAuthToken, hashAuthToken } from '@/lib/auth/tokens';
-import { allowAuthAttempt } from '@/lib/auth/rate-limit';
+import { allowAuthAttempt, clearAuthBucket, isAuthBlocked, recordAuthFailure } from '@/lib/auth/rate-limit';
 import { sanitizeRedirect } from '@/lib/auth/index';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
 
@@ -10,6 +10,10 @@ export type EmailAction = 'register' | 'login' | 'forgot' | 'reset';
 
 // Chính sách rate limit theo action (bảng auth_rate_limits, cửa sổ 15 phút — rate-limit.ts)
 const ACTION_LIMITS: Record<EmailAction, number> = { login: 10, reset: 8, register: 4, forgot: 4 };
+// ADR-058: sau 5 lần sai liên tiếp, email bị khóa 15 phút bất kể IP — chống
+// brute-force 1 tài khoản bằng cách xoay IP. Đăng nhập đúng sẽ xóa bucket fail.
+const LOGIN_FAIL_EMAIL_LIMIT = 5;
+const RATE_LIMITED_BODY = { error: 'rate_limited', message: 'Bạn thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.' };
 // Chính sách mật khẩu dùng chung mọi luồng (register + reset)
 const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 128;
@@ -148,7 +152,7 @@ export async function handleEmailAction(options: {
   }
   const email = normalizedEmail(payload.email);
   if (!(await allowAuthAttempt(env.DB, action, request, ACTION_LIMITS[action]))) {
-    return { status: 429, body: { error: 'rate_limited', message: 'Bạn thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.' } };
+    return { status: 429, body: RATE_LIMITED_BODY };
   }
 
   if (action === 'register') {
@@ -188,14 +192,22 @@ export async function handleEmailAction(options: {
     const password =
       typeof payload.password === 'string' && payload.password.length <= PASSWORD_MAX_LENGTH ? payload.password : '';
     if (!email || !password) return { status: 400, body: { error: 'invalid_input', message: 'Email hoặc mật khẩu chưa đúng.' } };
+    // ADR-058: email đã bị khóa do sai liên tiếp → chặn trước cả khi tra DB/verify
+    const failBucket = `login-fail:${email}`;
+    if (await isAuthBlocked(env.DB, failBucket, LOGIN_FAIL_EMAIL_LIMIT)) {
+      return { status: 429, body: RATE_LIMITED_BODY };
+    }
     const user = await env.DB.prepare(
       `SELECT u.id, u.password_hash, u.onboarded, e.verified_at
        FROM user_emails e JOIN users u ON u.id = e.user_id WHERE e.email = ? COLLATE NOCASE`
     ).bind(email).first<{ id: string; password_hash: string | null; onboarded: number; verified_at: string | null }>();
     const valid = await verifyPassword(password, user?.password_hash ?? null);
     if (!user || !user.verified_at || !valid) {
+      await recordAuthFailure(env.DB, failBucket);
       return { status: 401, body: { error: 'invalid_credentials', message: 'Email hoặc mật khẩu chưa đúng, hoặc email chưa được xác minh.' } };
     }
+    // Đăng nhập đúng → xóa bucket fail để người gõ nhầm không tự khóa mình (ADR-058)
+    await clearAuthBucket(env.DB, failBucket);
 
     const sessionId = await createSession(env.DB, user.id);
     cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));

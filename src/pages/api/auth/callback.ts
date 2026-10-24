@@ -6,9 +6,14 @@ import { timingSafeEqualString } from '@/lib/auth/codec';
 import { verifyStateToken } from '@/lib/auth/state';
 import { resolveOAuthUser } from '@/lib/auth/identity';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
+import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 
-export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
+export const GET: APIRoute = async ({ cookies, url, locals, redirect, request }) => {
   const env = getEnv(locals);
+  // ADR-058: callback OAuth chạm DB (resolveOAuthUser) — giới hạn theo IP chống dập
+  if (!(await allowAuthAttempt(env.DB, 'oauth-callback', request, 20))) {
+    return redirect('/login?error=rate_limited');
+  }
 
   const oauthError = url.searchParams.get('error');
   if (oauthError) {

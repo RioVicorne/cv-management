@@ -3,11 +3,16 @@ import { getEnv, isLocal } from '@/lib/env';
 import { buildGithubAuthUrl } from '@/lib/auth/github';
 import { requireGithubConfig, sanitizeRedirect } from '@/lib/auth/index';
 import { createStateToken } from '@/lib/auth/state';
+import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 
 const GITHUB_STATE_COOKIE = 'cvm_github_state';
 
-export const GET: APIRoute = async ({ cookies, url, locals, redirect }) => {
+export const GET: APIRoute = async ({ cookies, url, locals, redirect, request }) => {
   const env = getEnv(locals);
+  // ADR-058: mọi lượt đăng nhập (kể cả OAuth) đều qua rate limit theo IP
+  if (!(await allowAuthAttempt(env.DB, 'oauth-start', request, 20))) {
+    return redirect('/login?error=rate_limited');
+  }
   let config;
   try {
     config = requireGithubConfig(env);
