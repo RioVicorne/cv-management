@@ -52,9 +52,9 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
   {
     label: 'Career Studio',
     items: [
-      { href: '/wallet', label: 'Dữ liệu chuẩn xác', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
-      { href: '/dashboard', label: 'Quyết định & Scenarios', icon: TiArrowShuffle, color: '#0ea5e9' },
-      { href: '/pipeline', label: 'Analysis Pipeline', icon: TiFlowSwitch, color: '#f43f5e' },
+      { href: '/wallet', label: 'Ví', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
+      { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9' },
+      { href: '/pipeline', label: 'Phân tích', icon: TiFlowSwitch, color: '#f43f5e' },
     ],
   },
   {

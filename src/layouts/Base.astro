@@ -31,17 +31,17 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
 // KHÔNG đánh số theo yêu cầu chủ project. Trang chủ = brand logo;
 // mục phụ qua avatar menu + drawer + palette.
 const NAV_MAIN: { href: string; label: string; icon: typeof FolderOpenIcon }[] = [
-  { href: '/wallet', label: 'Dữ liệu chuẩn xác', icon: FolderOpenIcon },
-  { href: '/dashboard', label: 'Quyết định & Scenarios', icon: KanbanIcon },
-  { href: '/pipeline', label: 'Analysis Pipeline', icon: WorkflowIcon },
+  { href: '/wallet', label: 'Ví', icon: FolderOpenIcon },
+  { href: '/dashboard', label: 'Đối chiếu', icon: KanbanIcon },
+  { href: '/pipeline', label: 'Phân tích', icon: WorkflowIcon },
 ];
 
 // Palette ⌘K: toàn bộ đích điều hướng (chính + phụ), lọc client-side.
 const PALETTE_ITEMS: { href: string; label: string; hint: string }[] = [
   { href: '/', label: 'Trang chủ', hint: 'Giới thiệu RESUFORGE' },
-  { href: '/wallet', label: 'Dữ liệu chuẩn xác', hint: 'Ví giấy tờ nghề nghiệp 01–07' },
-  { href: '/dashboard', label: 'Quyết định & Scenarios', hint: 'Kanban, lịch và todos cơ hội' },
-  { href: '/pipeline', label: 'Analysis Pipeline', hint: 'Canvas quy trình phân tích' },
+  { href: '/wallet', label: 'Ví', hint: 'Giấy tờ nghề nghiệp 01–07, nhập dữ liệu chuẩn xác' },
+  { href: '/dashboard', label: 'Đối chiếu', hint: 'Kanban, lịch và todos cơ hội việc làm' },
+  { href: '/pipeline', label: 'Phân tích', hint: 'Canvas quy trình phân tích AI' },
   { href: '/profiles', label: 'CV đã lưu', hint: 'Danh sách hồ sơ đã nạp' },
   { href: '/settings', label: 'Cài đặt', hint: 'Tài khoản & giao diện' },
   { href: '/security', label: 'Bảo mật', hint: 'Passkey, mật khẩu, phiên đăng nhập' },
@@ -191,9 +191,9 @@ const PALETTE_ITEMS: { href: string; label: string; hint: string }[] = [
           <p class="text-xs text-muted-foreground"><span class="font-bold tracking-tight text-foreground">RESUFORGE</span><span class="mx-2 text-border">·</span>Dữ liệu trung thực &amp; Ra quyết định có bằng chứng.</p>
           <div class="flex items-center justify-center gap-4 text-xs text-muted-foreground sm:justify-end">
             <a href="/" class="hover:text-foreground">Trang chủ</a>
-            <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground">Dữ liệu chuẩn xác</a>
-            <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground">Quyết định &amp; Scenarios</a>
-            <a href="/pipeline" data-requires-auth={requiresAuth('/pipeline') ? '' : null} class="hover:text-foreground">Analysis Pipeline</a>
+            <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground">Ví</a>
+            <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground">Đối chiếu</a>
+            <a href="/pipeline" data-requires-auth={requiresAuth('/pipeline') ? '' : null} class="hover:text-foreground">Phân tích</a>
           </div>
         </div>
       </footer>

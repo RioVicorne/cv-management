@@ -989,6 +989,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Quyết định:**
 1. **Shell hybrid**: giữ top navbar h-16 (brand + palette ⌘K + ThemeToggle + avatar menu/login) nhưng chuyển 3 mục nav chính (Dữ liệu chuẩn xác / Quyết định & Scenarios / Analysis Pipeline) sang **sidebar trái cố định** (`top-16`, `w-60`, ẩn dưới `lg`, main `lg:pl-60`), mỗi mục icon lucide + active pill indigo; **bỏ tiền tố "1./2./3."** ở mọi nhãn nav (sidebar, drawer mobile, palette) và tiêu đề h1 trang ví.
 2. Sidebar có nhãn nhóm "Career Studio" (khớp nhóm drawer mobile); mobile vẫn drawer MobileNav (nhãn cũng bỏ số).
+3. **Nhãn nav rút gọn** theo chủ project ngay sau đó: `Ví / Đối chiếu / Phân tích` (sidebar + drawer + palette + footer + tiêu đề tab; hint palette giữ mô tả dài).
 
 **Phương án đã loại:** giữ nav ngang chỉ bỏ số (chủ project yêu cầu rõ "xuống dạng sidebar"); sidebar thu gọn/rail 64px lại (vừa bị thay thế hôm trước — giữ cố định đơn giản).
 
