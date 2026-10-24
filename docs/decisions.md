@@ -812,3 +812,109 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** bảng `skill_profile` riêng (quyết định lại lần nữa ở tầng chi tiết — wallet_items là truth, thêm join không cần thiết); presigned URL S3 (R2 binding không có, sinh S3 credentials chỉ để presign là mở rộng mặt tấn công); hard delete ngay (spec v2 đòi "xóa vĩnh viễn được" — có, qua purge 2 bước arming, không bắt buộc mất trắng ngay); migrate object `cvs/` sang `users/` (di chuyển hàng loạt object vì cái tên — rủi ro hơn lợi ích).
 
 **Hệ quả:** UI thêm tab/quyền "Tài liệu gốc" tại `/wallet/documents` (flag `WALLET_ENABLED`); màn đang chạy của /wallet không viết lại; `StatusBadge`/`EvidenceChip` đặt `src/components/shared/` làm chỗ chung cho RequirementRow của Phase 2; audit_logs không có cơ chế retention tự động ở Phase 1 (phình chậm — 1 dòng/user-action; cân nhắc purge >180 ngày ở phase sau cùng với cron cleanup sẵn có).
+
+## ADR-057 — 2026-10-23 — accepted — Console quản trị tách layout riêng (AdminLayout) — không hiển thị tài khoản user trong /admin
+
+**Bối cảnh:** ADR-045 đặt console `/admin` dùng chung `Base.astro` qua prop `admin` (sidebar/topbar/mobile nav có nhánh riêng). Khi người vận hành vừa có session user vừa có cookie quản trị, sidebar admin hiển thị tài khoản user đó (NavUser variant admin) — chủ project nhầm là "user thường vào được admin" (thực chất do cookie `cvm_admin` TTL 8h còn hạn; middleware vẫn chỉ tin cookie quản trị). Yêu cầu 2026-10-23: console admin độc lập hẳn khỏi trang user để khỏi nhầm.
+
+**Quyết định:**
+- Tạo `src/layouts/AdminLayout.astro` riêng cho 8 trang `/admin/*`: sidebar chỉ menu quản trị + hàng "Quản trị viên / Phiên đăng nhập riêng" (`AdminLogoutRow` → popup `LogoutConfirmDialog` → POST `/api/admin/logout`); topbar badge "Phiên quản trị" + ThemeToggle; mobile header có nút đăng xuất icon (`AdminLogoutButton`) + bottom nav 5 mục quản trị server-rendered; `meta noindex`.
+- AdminLayout tự guard `adminAuthed !== true → redirect /admin/login` — defense-in-depth ngoài middleware cho route tương lai dùng nhầm layout.
+- `Base.astro` bỏ hẳn prop `admin` và mọi nhánh admin — thuần user-space. `NavUser` bỏ variant admin (chỉ còn user menu), `MobileNav` bỏ variant admin.
+- Gate truy cập KHÔNG đổi: vẫn chỉ cookie `cvm_admin` (ADR-046/047) — session user không có giá trị trên `/admin`, giờ cũng không hiển thị.
+- `/admin/login` giữ nguyên standalone (không Base/AdminLayout).
+
+**Supersedes:** một phần ADR-045 (console chia sẻ Base + nhánh admin trong app shell, NavUser variant admin). ADR-046/047 (gate cookie) giữ nguyên.
+
+**Phương án đã loại:** tách subdomain/domain riêng cho admin (overkill cho 1 người vận hành, thêm DNS + secret riêng); chặn người có session user vào /admin (sai hướng — session user không ảnh hưởng an ninh, chỉ gây nhầm lẫn hiển thị).
+
+**Hệ quả:** người vận hành đang logged-in user mở `/admin` không còn thấy tài khoản user; mọi nút đăng xuất trong app (user + admin) đều qua popup AlertDialog chung; Base.astro đơn giản đi (~50 dòng ít hơn), không còn nhánh kép admin/user trong 1 layout.
+
+## ADR-058 — 2026-10-23 — accepted — Hoàn thiện rate limit auth: khóa email sau 5 lần sai + rate limit OAuth start/callback
+
+**Bối cảnh:** Yêu cầu chủ project "thêm rate limit cho login/signup". Kiểm tra hiện trạng: email login/register/forgot/reset/verify, đổi mật khẩu và `/admin/login` ĐÃ có limit theo IP (bảng `auth_rate_limits`, cửa sổ 15 phút). Còn 2 hở: (1) brute-force 1 tài khoản bằng cách xoay nhiều IP — bucket IP không chặn được; (2) 4 route OAuth (Google/GitHub start + callback) không có limit, trong đó callback chạm DB (`resolveOAuthUser`) mỗi request.
+
+**Quyết định:**
+- **Khóa theo EMAIL cho login mật khẩu:** bucket `login-fail:<email>` — sau 5 lần sai liên tiếp trả 429 trong 15 phút bất kể IP (kiểm tra trước cả khi tra DB/verify). Chỉ đếm THẤT BẠI (`recordAuthFailure`); đăng nhập ĐÚNG xóa bucket (`clearAuthBucket`) để người gõ nhầm không tự khóa mình.
+- `rate-limit.ts` thêm `isAuthBlocked` (đọc, không tăng) / `recordAuthFailure` (chỉ tăng) / `clearAuthBucket` (xóa) — dùng chung upsert với `allowBucket`.
+- **4 route OAuth** (`api/auth/login`, `api/auth/github/login`, `api/auth/callback`, `api/auth/github/callback`) thêm `allowAuthAttempt` theo IP: `oauth-start` 20/15p, `oauth-callback` 20/15p; vượt limit redirect `/login?error=rate_limited` (AuthScreen thêm message tiếng Việt).
+- Signup (register) giữ limit IP 4/15p như cũ — khóa theo email vô nghĩa với email chưa tồn tại.
+
+**Tradeoff chấp nhận:** kẻ tấn công biết email nạn nhân có thể cố ý sai 5 lần để khóa email đó 15 phút (DoS nhắm mục tiêu) — đây là tradeoff chuẩn của account-lockout; mức 5 + cửa sổ 15 phút + tự mở khi đúng là cân bằng chấp nhận được.
+
+**Hệ quả:** brute-force 1 tài khoản bị chặn sau 5 lần thử/15 phút dù xoay IP; OAuth callback không còn dập tự do; bảng `auth_rate_limits` thêm dòng `login-fail:*` — cron `purgeExpiredAuthData` dọn như mọi bucket khác.
+
+## ADR-063 — 2026-10-24 — accepted — Restyle /security theo template Stitch "Cài đặt Bảo mật & Khóa xác thực": layout 2 cột + tab SSR
+
+**Bối cảnh:** Sau khi tách trang /security (ADR-062), chủ project gửi tiếp template Stitch riêng cho trang này (dual-column: "Danh mục xác thực" 4 cột + panel chi tiết 8 cột, tab Passkey/Mật khẩu/2FA/Phiên/Khóa ký số, form mật khẩu có thanh độ mạnh) và yêu cầu edit UI theo đúng template.
+
+**Quyết định:**
+- **Layout theo template:** header ledger (stamps `TÀI KHOẢN // BẢO MẬT & XÁC THỰC // #SEC-xxxx` + stamp `[ĐÃ XÁC THỰC EMAIL]` + chip đếm phiên/passkey + ô "Trạng thái đăng nhập"); grid 12 cột: trái = nav "DANH MỤC XÁC THỰC" (item icon-box + badge stamp, active nền đen) + hộp "TIÊU CHUẨN BẢO MẬT" (fact thật: FIDO2, PBKDF2-SHA256, session SHA-256); phải = panel chi tiết của tab đang chọn.
+- **Tab = SSR qua query `?tab=`** (passkey mặc định | password | sessions) — không island tab-switch, link được bookmark/share.
+- **3 tab thật** (template có 5): Passkey (PasskeyManager restyle: item có stamp `ĐANG HOẠT ĐỘNG/CHƯA DÙNG` theo lastUsedAt, `CRED_ID: <hash-prefix>`, nút "Xóa khóa" + footer "+ Thêm Passkey mới" đen); Mật khẩu (ChangePasswordForm restyle: input mono + eye toggle từng ô + **thanh độ mạnh 4 khe tính client-side** theo 12+/hoa-thường/số/ký tự đặc biệt — thuần UX, không claim entropy; stamp `PBKDF2-SHA256` là thuật toán thật của `password.ts`); Phiên đăng nhập (SSR list từ bảng sessions: `Phiên #<hash8>`, tạo/hết hạn, **đánh dấu "HIỆN TẠI" bằng sha256(cookie)** — ADR-036; hướng dẫn thu hồi = đổi mật khẩu vì API password có thu hồi session khác).
+- **Bỏ 2 tab bịa** của template: 2FA TOTP và Khóa ký số RSA-4096/HARDWARE PROTECTED (backend không tồn tại); "Đổi tên passkey" của template cũng bỏ (chưa có PATCH endpoint); "Đăng xuất tất cả thiết bị khác" thay bằng dẫn tới tab mật khẩu (hành vi thật tương đương).
+- Stamp `SEC_LEVEL/LEDGER_HASH/E2EE_ACTIVE/AAGUID` của template không implement — số liệu hư cấu.
+
+**Phương án đã loại:** tab-switch bằng React island (thêm JS không cần thiết — SSR query param đủ); dựng 5 tab với 2 tab disabled "coming soon" (hiện feature giả, gây hiểu lầm).
+
+**Hệ quả:** gotcha lặp lần 2 (đã ghi memory): **tsc + astro build KHÔNG bắt lỗi undefined identifier trong template .astro** (GlobeIcon thiếu import chỉ lộ ở runtime — dev server trả 200 kèm trang khuyết nội dung); mọi trang .astro mới phải smoke test runtime từng nhánh render. Template passkey Stitch giờ đạt ~75% (phần thật).
+
+## ADR-062 — 2026-10-24 — accepted — Tách "Bảo mật" khỏi /wallet thành trang riêng /security
+
+**Bối cảnh:** Chủ project xem /wallet sau restyle ADR-061 và đánh giá section "Bảo mật" (đổi mật khẩu + passkey) nằm lệch chủ đề: /wallet là "Ví hồ sơ nghề nghiệp" (giấy tờ 01–07 + tài liệu), còn bảo mật là vấn đề tài khoản — không phải tài liệu nghề nghiệp. Bộ Stitch cũng có màn "Cài đặt bảo mật" riêng mà lúc implement ADR-061 chỉ đạt ~20% (bỏ vì 4/5 tab là tính năng bịa).
+
+**Quyết định:**
+- Trang mới **`/security`** (private qua middleware `PRIVATE_PREFIXES`, nhưng KHÔNG thuộc `FORCE_ONBOARDING_PREFIXES` — user mới chưa lấp ví vẫn có quyền đổi mật khẩu/thêm passkey). Nội dung chỉ tính năng thật: chỉ số nhanh (số phương thức đăng nhập, số passkey, số phiên còn hiệu lực — query COUNT sessions), panel "Phương thức đăng nhập" (OAuth từ `auth_identities` + Email&mk + passkey rows, stamp ĐÃ KẾT NỐI/ĐANG DÙNG), panel Mật khẩu (ADR-034 — chỉ tài khoản email, OAuth chỉ ghi chú), panel Passkey (ADR-059).
+- `/wallet`: gỡ hẳn section Bảo mật (kèm query hasPassword/listPasskeys), panel "Tài liệu đã lưu" chiếm toàn hàng; anchor `#bao-mat` chết — mọi link cập nhật: thẻ user đáy sidebar (Base), menu NavUser, comment PasskeyManager.
+- Không dựng 5 tab như mockup Stitch (2FA TOTP, lịch sử phiên chi tiết, khóa ký số RSA) — vẫn là tính năng chưa tồn tại; số phiên còn hiệu lực là dữ liệu thật duy nhất triển khai được từ mockup đó.
+
+**Phương án đã loại:** giữ `/wallet#bao-mat` + đổi tên (vẫn sai chủ đề); đặt dưới `/wallet/security` (user yêu cầu "tách hẳn khỏi /wallet" — path tách_top-level cho ngữ nghĩa rõ); thêm vào FORCE_ONBOARDING (bất hợp lý — chặn user mới quản lý tài khoản của chính họ).
+
+**Hệ quả:** gotcha lucide-react v1.59 không còn brand icon (GithubIcon undefined) — dùng SVG inline như AuthScreen; /security cần thêm vào PRIVATE_HREFS của Base để AuthPromptDialog xử lý đúng; phạm vi mockup passkey Stitch giờ đạt ~55% (phần thật).
+
+## ADR-061 — 2026-10-23 — accepted — Áp dụng design system Stitch (RESUFORGE UI): Space Mono stamps, tick bar, ledger table — restyle toàn bộ 16 màn
+
+**Bối cảnh:** Chủ project tạo UI bằng Stitch (Google) theo brief `docs/ui-design-prompt.md` (16 màn hình mobile + desktop, deliver ở `~/Downloads/stitch_resuforge_ui_design_system`) và yêu cầu implement vào repo. Thiết kế giữ đúng token zinc ADR-043 nhưng nâng cấp ngôn ngữ hình ảnh: phong cách "hành chính kỹ thuật" — stamp mono, thanh tick 10 khe, bảng ledger, viền hairline, không gradient.
+
+**Quyết định:**
+- **Font:** `@fontsource/space-mono` (400/700, subset latin + vietnamese) thay Geist Mono làm `--font-mono` — mọi nhãn mono/stamp/telemetry dùng Space Mono; Geist Sans giữ làm `--font-sans`.
+- **Utilities mới trong `global.css`:** `.folio-stamp` (Space Mono 10px bold uppercase tracking .08em) + biến thể `stamp-outline/neutral/solid/success/warning` (mint/amber theo DESIGN.md); `.folio-paper` về 8px + hover nhấc nhẹ; `.folio-kicker` đậm hơn.
+- **Chrome (`Base.astro` + `AdminLayout.astro`):** sidebar header h-14 (RF size-8 + RESUFORGE + stamp `v1.0`), nav active nền đen, badge stamp `07`/`MATCH` trên mục nav, thẻ user đáy sidebar (stamp "Đã xác thực" + `#RF-xxxx` từ user id + Bảo mật/Đăng xuất — thay dropdown NavUser), topbar h-14 + chip `WORKSPACE`/`CONSOLE`, mobile: header pill logo + tab bar đáy full-width (user 4 nút, admin 5 nút) thay pill nổi.
+- **Từng trang:** /wallet (thẻ căn cước + lưới 7 giấy tờ stamp `[Đã có]`/`[Cần thêm]` + panel 2 cột), /dashboard (4 stat card có hairline màu + charts 5/4/3 + bảng ledger 12 cột với REF, pill điểm, tick bar 10 khe theo fit, chips kỹ năng/`Thiếu:` + BatchApplyBar dock trắng), /jobs/[id] (hero dossier + meta grid mono + cột phải sticky: score tile 80×80, tick bar, chips khớp/thiếu kèm nút +Ví, đánh giá AI; anchor `#lo-trinh`), landing (status bar + hero telemetry widget + 4 trụ cột + workflow 3 bước + CTA banner đen), /login (card đơn giữa màn: băng RF + tabs đen, input icon focus-ring, 3 nút OAuth có label, giữ passkey ADR-059), /wallet/[slug] (header dossier + info panel 8/4 với micro-card đen write-through; ConfirmSkills thành card grid), /cv/[id] (toolbar sticky + chỉ dẫn khổ A4 + canvas xám + section đánh số `01 //` mono + gapnote box), /wallet/documents (header + alert hạn chứng chỉ amber + drop-zone), /profiles + admin (stamp vocabulary, stat card hairline).
+- **Không implement (giữ no-go của brief):** các chi tiết Stitch bịa dữ liệu — LATENCY/HASH/CHECK_SUM, "2FA TOTP", "Lịch sử phiên", "Khóa ký số RSA-4096", grouping kỹ năng theo category, fit-gauge trên profile card, nút share/bookmark; trạng thái stamp luôn bind dữ liệu thật (đã xác thực = email verified, `#RF-xxxx` = user id, MATCH = score). Tab "Quản trị" trong mobile nav của thiết kế bị bỏ (ADR-057 tách console).
+- Icon Material Symbols của mockup map sang lucide; giữ constraint #12 (form mobile flush) — login mobile vẫn full-bleed, chỉ md+ thành card.
+
+**Phương án đã loại:** giữ Geist Mono (thiết kế Space Mono là đặc trưng nhận diện mới); restyle `WalletSectionEditor` island 1056 dòng (vừa được ADR-056/43b78d1 redesign, rủi ro đụng island lớn không tương xứng — để lượt sau); implement trang "Cài đặt bảo mật" riêng 5 tab theo mockup passkey (4/5 tab là tính năng chưa tồn tại — bịa tính năng violates no-go).
+
+**Hệ quả:** mọi chỗ dùng `font-mono` đổi diện mạo (Space Mono rộng hơn Geist Mono — các chỗ truncate cần lưu ý khi thêm UI mới); admin pages giữ IA của session song song (ADR-057) nhưng chrome đã đồng bộ với Base mới; `WalletImportCv` trigger thành nút 2 dòng; `formatBudget` chuyển từ `[id].astro` vào `src/lib/labels.ts` dùng chung dashboard + job detail.
+
+## ADR-060 — 2026-10-23 — accepted — Landing hero chia đôi: copy flush + composition preview kết quả đối chiếu (thay card 1 cột lệch trái)
+
+**Bối cảnh:** Chủ project yêu cầu "cải thiện UI/UX layout hero" kèm screenshot: hero cũ là card full-width nhưng nội dung kẹt `max-w-3xl` bên trái → nửa phải trống trơn trên desktop, mất cân đối. AC "hero chia đôi với minh họa folio" (US-11) từ trước chưa được thỏa.
+
+**Quyết định:**
+- Hero bỏ shell card, nằm flush trên canvas (đúng tinh thần Hard constraint #12); desktop chia 2 cột `lg:grid-cols-[1.02fr_.98fr]`, items-center: copy bên trái, composition preview bên phải; mobile stacked copy → preview.
+- Composition preview mô phỏng 1 kết quả đối chiếu dựng bằng token nhà (card + hairline + mono label + chips): tên vị trí, điểm 87/100 + thanh tiến trình, chips "Đã khớp" (check) / "Cần bù" (plus, viền đứt), footer mini-giấy A4 "CV dựng riêng". Thuần trang trí (`aria-hidden="true"`), tĩnh SSR — không island, không JS mới.
+- Preview không hiển thị nguồn việc làm — giữ nguyên ADR-044 (kho việc làm là database ngầm, landing không "chợ việc làm").
+- Depth kiểu zinc: card nền lệch phía sau (`bg-muted/50`) + lưới chấm `radial-gradient` fade bằng mask (chỉ `lg`).
+
+**Phương án đã loại:** ảnh minh họa tĩnh (thêm asset, khó đồng bộ dark mode và house style); nhét stats strip vào hero (trùng thông tin với section kế tiếp); giữ card và chia cột bên trong (vẫn là "form nhốt trong card" mà chủ project không thích).
+
+**Hệ quả:** hero cân đối desktop, sản phẩm được giải thích bằng "show, don't tell" (điểm fit → kỹ năng bù → CV riêng đúng 3 bước của luồng); DOM hero tăng nhẹ nhưng vẫn 1 card chính + 1 card nền, thuần CSS.
+
+## ADR-059 — 2026-10-23 — accepted — Passkey (WebAuthn): đăng nhập không mật khẩu + quản lý ở phần Bảo mật
+
+**Bối cảnh:** Yêu cầu chủ project: passkey cho phần Bảo mật. Hiện auth có Google/GitHub OAuth + email/password (ADR-006/016). Passkey = credential công khai gắn thiết bị (vân tay/khuôn mặt/PIN/ảnh khóa), chống phishing tốt hơn mật khẩu.
+
+**Quyết định:**
+- Thư viện `@simplewebauthn/server` + `@simplewebauthn/browser` v14 — chỉ dùng WebCrypto, chạy được trên Workers.
+- **Migration 0008:** `passkey_credentials` (public key COSE base64url, counter chống replay, transports, device_type, backed_up, name, last_used_at; FK users cascade) + `passkey_challenges` (challenge một lần TTL 5 phút; 'register' gắn user_id, 'auth' usernameless NULL).
+- **Usernameless:** đăng ký dùng `residentKey: 'required'`; đăng nhập KHÔNG truyền allowCredentials — authenticator tự đề xuất passkey đã lưu cho rpID, server chỉ biết user khi verify. Đăng nhập xong tạo session D1 như mọi luồng (ADR-006), redirect onboarding giống password login.
+- **RP suy từ request URL** (`rpID = hostname`, `origin = url.origin`): localhost:4321 / staging / production tự đúng, không cần cấu hình — passkey gắn từng môi trường (không chuyển được, đây là chuẩn WebAuthn).
+- **5 route** `/api/auth/passkey/*`: register options/verify (session + `allowUserAction` 5/15p), auth options/verify (public + `allowAuthAttempt` IP 10/15p), DELETE `[id]` (ownership qua WHERE user_id). Tất cả mutating route qua `assertSameOrigin` (ADR-037). Challenge verify bằng predicate `consumePasskeyChallenge` trong `expectedChallenge` — client không tự khai được challenge.
+- **UI:** PasskeyManager island ở `/wallet#bao-mat` (thêm với nhãn tùy chọn, liệt kê, xóa qua AlertDialog); nút vân tay cạnh Google/GitHub ở `/login` (ẩn khi trình duyệt không hỗ trợ).
+- Xóa passkey có popup xác nhận AlertDialog; challenge hết hạn được cron `purgeExpiredAuthData` dọn.
+
+**Phương án đã loại:** conditional UI/autofill passkey (phức tạp tích hợp form, làm sau nếu cần); passkey làm 2FA bắt buộc bước 2 (WebAuthn userVerification đã là xác thực mạnh, 2FA bước 2 gây phiền); bảng credential chung với auth_identities (khác bản chất — auth_identities là liên kết OAuth, passkey cần counter/public key riêng).
+
+**Hệ quả:** mỗi passkey gắn một môi trường — user phải thêm lại passkey khi đổi domain/staging; migration 0008 cần áp remote trước khi deploy (như 0007); tài khoản chỉ có thể THÊM passkey khi đang đăng nhập nên không bao giờ có tài khoản "chỉ passkey" (không có bài toán khóa tài khoản/mất recovery).

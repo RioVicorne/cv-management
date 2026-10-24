@@ -114,6 +114,8 @@ AC:
 - [ ] Route private (dashboard, cv, profile, profiles) redirect về login nếu chưa đăng nhập; logout xóa session.
 - [ ] Google và GitHub redirect URI cấu hình riêng cho staging và production.
 - [ ] Người dùng có mật khẩu đổi được mật khẩu tại `/profile` (mục Bảo mật): bắt buộc mật khẩu hiện tại, mật khẩu mới 12–128 ký tự và khác mật khẩu cũ; thành công thì mọi session khác bị thu hồi, session hiện tại giữ nguyên (ADR-034). Tài khoản Google/GitHub không có mật khẩu không thấy form.
+- [ ] (ADR-058) Rate limit auth: mọi luồng đăng nhập/đăng ký email + admin + đổi mật khẩu limit theo IP (4–10 lần/15 phút tùy action); login mật khẩu thêm khóa theo EMAIL sau 5 lần sai liên tiếp (429, bất kể IP, tự mở khi đăng nhập đúng); 4 route OAuth (Google/GitHub start + callback) limit 20 lần/15 phút theo IP, vượt thì redirect `/login?error=rate_limited` với thông báo tiếng Việt.
+- [ ] (ADR-059) Passkey: đã đăng nhập thì thêm/xóa passkey ở phần Bảo mật `/wallet#bao-mat` (nhãn tùy chọn, danh sách kèm lần dùng cuối, xóa có popup xác nhận); đăng nhập passkey không cần gõ email (usernameless) bằng nút vân tay cạnh Google/GitHub ở `/login`; passkey gắn từng môi trường (localhost/staging/production riêng); trình duyệt không hỗ trợ thì ẩn nút và hiện ghi chú thay thế.
 
 ## US-13 — Deploy CI/CD (FDD 6.4)
 **Là** maintainer, **tôi muốn** CI/CD tự build + test trên PR, deploy staging khi merge main và production khi được duyệt tay, **để** phát hành an toàn.
@@ -129,7 +131,7 @@ AC:
 AC:
 - [ ] Hệ token Career Folio dùng nền giấy ấm, bề mặt giấy, xanh rừng và xanh chanh; dark mode tương ứng, contrast đủ dùng, Geist Sans + Geist Mono cho metadata.
 - [ ] Desktop dùng rail điều hướng dọc; mobile/tablet dùng header gọn và bottom navigation có safe area, trạng thái active và chừa khoảng trống cuối trang.
-- [ ] Trang chủ có hero chia đôi với minh họa folio, CTA vào Ví hồ sơ/Việc làm và giải thích rõ luồng sản phẩm.
+- [ ] (ADR-060) Trang chủ có hero chia đôi với minh họa folio, CTA vào Ví hồ sơ/Việc làm và giải thích rõ luồng sản phẩm.
 - [ ] Ví hồ sơ trình bày bảy loại mục thành lưới dossier có số mục, preview, trạng thái hoàn thiện; giữ form mở sẵn cho onboarding, khu tài liệu và bảo mật.
 - [ ] Trang chi tiết giấy tờ, việc làm, chi tiết việc làm, đối chiếu, hồ sơ đã lưu, xác thực và CV dùng chung hệ màu, hierarchy và trạng thái; không đổi API hoặc luồng nghiệp vụ.
 - [ ] Chi tiết việc làm giữ layout mô tả + sidebar đối chiếu ghim ở desktop; CV vẫn xem/in đúng khổ A4, các thành phần app ẩn khi in.
@@ -219,7 +221,7 @@ AC:
 - [ ] Trang chỉ đọc: không có nút sync hay hành động ghi nào; mọi số liệu là COUNT/GROUP BY.
 - [ ] Khi deploy: `npx wrangler secret put ADMIN_USERNAME --env staging|production` + `npx wrangler secret put ADMIN_PASSWORD_HASH --env staging|production`; local: `.dev.vars`.
 - [ ] Console đa trang theo cấu trúc dashboard quản trị mẫu: `/admin` (tổng quan), `/admin/users` (tìm email/tên; trạng thái ví, mục ví, lượt match), `/admin/jobs` (tìm; lọc nguồn, còn hạn/hết hạn, remote, đã/chưa match; thẻ thống kê tổng/còn hạn/mới 24h/đã match; badge màu + icon theo nguồn, chip kỹ năng + ngân sách; lượt match, ngày đăng/cào), `/admin/matches` (tìm theo job; điểm + provider + người dùng), `/admin/sync` (lịch sử sync_runs + thời lượng) — đều read-only, tìm kiếm + phân trang 25 dòng, gate 404 như /admin.
-- [ ] Ở chế độ admin, app shell (sidebar, mobile nav, footer, menu tài khoản) chỉ chứa mục quản trị — không lộ menu user-space.
+- [ ] (ADR-057) Console dùng layout riêng `AdminLayout` — không dùng chung Base.astro, không bao giờ hiển thị tài khoản user (kể cả khi người vận hành đang có session user); sidebar/bottom nav chỉ có mục quản trị, đáy sidebar là hàng "Quản trị viên / Phiên đăng nhập riêng" với popup xác nhận đăng xuất. Supersede mục "app shell dùng chung có nhánh admin" của ADR-045.
 - [ ] (ADR-050) `/admin/sources`: mỗi nguồn một dòng — tổng việc + tỷ trọng kho, mới 24h/7 ngày, còn hạn, TB kỹ năng/job, lần sync cuối (trạng thái, +mới/cào, thời lượng); đủ 4 nguồn luôn hiển thị kể cả chưa có job; read-only.
 - [ ] (ADR-050) `/admin/jobs/[id]` (vào từ cột "Gợi ý" của `/admin/jobs`): chi tiết việc làm + "Ứng viên phù hợp nhất" theo heuristic overlap kỹ năng với Hồ sơ hiện hành (cap 500 profile, không gọi LLM, % = kỹ năng khớp/yêu cầu, badge "đã có điểm AI" nếu user từng được matches chấm) + danh sách "Kết quả đối chiếu AI đã có" của job.
 - [ ] Đăng nhập quản trị riêng (ADR-046): form `/admin/login` nhập `ADMIN_USERNAME` + mật khẩu (hash PBKDF2 cùng format user); sai → thông báo tiếng Việt; đúng → cookie `cvm_admin` HMAC AUTH_SECRET TTL 8h (HttpOnly/Secure/Lax) → vào console không cần tài khoản user.
@@ -259,3 +261,30 @@ AC:
 - [ ] Kỹ năng do import/seed tạo mang `source=extracted`; tab Kỹ năng hiển thị màn "chờ xác nhận" (Xác nhận / Bỏ) — Xác nhận ghi `confirmedAt` + audit `skill_confirm` + bump projection (match tính lại lần sau).
 - [ ] Chứng chỉ có ngày hết hạn trong 60 ngày tới → banner cảnh báo trên trang tài liệu (đã quá hạn cũng liệt kê, nhãn riêng).
 - [ ] Phân tích (từ Phase 2) ưu tiên `user_confirmed`; dữ liệu `extracted` chỉ dùng khi ghi rõ "chưa xác nhận".
+
+## US-26 — Restyle toàn bộ UI theo design system Stitch (FDD 6.7, ADR-061)
+**Là** người dùng, **tôi muốn** giao diện theo ngôn ngữ "hành chính kỹ thuật" (stamp mono, tick bar, ledger table) từ bộ thiết kế Stitch, **để** app nhìn chuyên nghiệp, nhất quán và dữ liệu dễ quét.
+
+AC:
+- [ ] Font mono toàn app là Space Mono (stamp/kicker/telemetry/điểm); Geist Sans giữ cho nội dung.
+- [ ] Stamp vocabulary (`.folio-stamp` + biến thể success/warning/neutral/outline/solid) dùng cho trạng thái: `[Đã có]`/`[Cần thêm]` giấy tờ, `Đủ apply`/`Cần bổ sung` match, `Đã xác thực`, version `v1.0`.
+- [ ] Chrome: sidebar h-14 + nav active nền đen + badge stamp (07/MATCH) + thẻ user đáy sidebar (Bảo mật/Đăng xuất); topbar h-14 chip WORKSPACE; mobile tab bar đáy full-width 4 nút (user) / 5 nút (admin).
+- [ ] /dashboard: bảng ledger 12 cột (REF + checkbox, việc làm + ngân sách mono, pill điểm theo dải, tick bar 10 khe theo fit, chips khớp/`Thiếu:`, thao tác Tạo CV/Xem lộ trình) + BatchApplyBar dock trắng nổi.
+- [ ] /jobs/[id]: hero dossier + meta grid; cột phải sticky có score tile 80×80, tick bar, chips thiếu kèm nút +Ví, khối đánh giá AI; anchor `#lo-trinh` cho link "Xem lộ trình" từ dashboard.
+- [ ] /cv/[id]: toolbar sticky (REF + engine + fit score), chỉ dẫn khổ A4, canvas xám, section đánh số `01 //` mono, gapnote hộp cuối trang — in vẫn chuẩn A4.
+- [ ] /login: card đơn giữa màn (md+), tabs Đăng nhập/Tạo tài khoản nền đen, input icon + focus ring, 3 nút OAuth/passkey có nhãn; mobile flush không card (constraint #12).
+- [ ] Landing: status bar nguồn + hero telemetry widget + 4 trụ cột đánh số + workflow 3 bước sticky + CTA banner đen.
+- [ ] Không thêm tính năng bịa từ mockup (LATENCY/HASH, 2FA TOTP, session ledger, category kỹ năng, share/bookmark); mọi stamp bind dữ liệu thật.
+
+## US-27 — Bảo mật tách trang riêng /security (FDD 6.8, ADR-062; UI theo ADR-063)
+**Là** người dùng, **tôi muốn** cài đặt bảo mật tài khoản (passkey, mật khẩu, phiên đăng nhập) nằm ở trang riêng theo layout "Danh mục xác thực + panel chi tiết", **để** /wallet giữ đúng chủ đề "Ví hồ sơ nghề nghiệp" và tôi quản lý tài khoản ở một nơi rõ ràng.
+
+AC:
+- [ ] `/security` là trang riêng tư (middleware PRIVATE_PREFIXES) nhưng KHÔNG ép onboarding — user mới chưa lấp ví vẫn đổi mật khẩu/thêm passkey được.
+- [ ] (ADR-063) Layout 2 cột: nav "Danh mục xác thực" (item active nền đen + badge stamp) + panel chi tiết; tab = SSR qua `?tab=passkey|password|sessions`, mặc định passkey.
+- [ ] Tab Passkey: item có stamp ĐANG HOẠT ĐỘNG/CHƯA DÙNG theo lastUsedAt, CRED_ID hash-prefix, nút Xóa khóa (AlertDialog 2 bước), footer thêm passkey kèm tên tùy chọn.
+- [ ] Tab Mật khẩu: form 3 ô mono + eye toggle + thanh độ mạnh 4 khe (client-side); chỉ tài khoản email (ADR-034), OAuth ghi chú; đổi xong thu hồi session khác.
+- [ ] Tab Phiên đăng nhập: SSR list phiên còn hiệu lực (tạo/hết hạn), phiên hiện tại đánh dấu qua sha256(cookie); hướng dẫn thu hồi = đổi mật khẩu.
+- [ ] Header: stamps TÀI KHOẢN // BẢO MẬT & XÁC THỰC // #SEC-xxxx + [ĐÃ XÁC THỰC EMAIL] + chip đếm; hộp "Tiêu chuẩn bảo mật" chỉ ghi fact thật (FIDO2/PBKDF2-SHA256/SHA-256 session).
+- [ ] /wallet không còn section Bảo mật; mọi link cũ (`/wallet#bao-mat`) chuyển sang `/security` (sidebar Base + NavUser).
+- [ ] Không có 2FA TOTP / khóa ký số RSA / đổi tên passkey / đăng xuất tất cả thiết bị (chưa tồn tại — không bịa).
