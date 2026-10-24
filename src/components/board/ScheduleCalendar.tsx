@@ -19,11 +19,11 @@ import {
 import { EVENT_KIND_LABELS, type EventKind } from '@/lib/schemas/application';
 import { cn } from '@/lib/utils';
 
-// Khối Lịch (ADR-080/084): MONTH calendar làm main section — phong cách
-// mini-calendar iOS (ảnh user) phóng lớn: trắng tối giản, chỉ số ngày, không
-// kẻ ô; hôm nay nền tròn đặc, ngày đang chọn nền tím nhạt, chấm nhỏ = có sự
-// kiện; bấm ngày để chọn. Sự kiện gắn vị trí trên bảng hoặc tự do; thêm qua
-// dialog nổi, optimistic + hoàn nguyên khi lỗi. Bảng màu aura-* (M3).
+// Khối Lịch (ADR-080/084): MONTH calendar làm main section — month view chuẩn
+// (Apple/Google Calendar): kere hairline, số ngày góc ô, chip sự kiện trong ô
+// (chấm màu + tiêu đề), hôm nay badge tròn đặc, ngày tháng kề mờ (bấm nhảy
+// tháng). Sự kiện gắn vị trí trên bảng hoặc tự do; thêm qua dialog nổi,
+// optimistic + hoàn nguyên khi lỗi. Bảng màu aura-* (M3).
 
 export interface CalendarEventData {
   id: string;
@@ -50,27 +50,31 @@ interface ScheduleCalendarProps {
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
-/** Màu theo loại sự kiện theo palette asset — chấm (+ring), nền nút chọn. */
-const KIND_STYLE: Record<string, { dot: string; ring: string; solid: string }> = {
+/** Màu theo loại sự kiện theo palette asset — chấm (+ring), nền nút chọn, tint chip trong ô. */
+const KIND_STYLE: Record<string, { dot: string; ring: string; solid: string; tint: string }> = {
   deadline: {
     dot: 'bg-aura-error',
     ring: 'ring-2 ring-aura-error-container/60',
     solid: 'bg-aura-error text-aura-on-error shadow-sm',
+    tint: 'bg-aura-error-container/50',
   },
   interview: {
     dot: 'bg-aura-primary',
     ring: 'ring-2 ring-aura-primary-fixed/70',
     solid: 'bg-aura-primary text-aura-on-primary shadow-sm',
+    tint: 'bg-aura-primary-fixed/60',
   },
   followup: {
     dot: 'bg-aura-secondary',
     ring: 'ring-2 ring-aura-secondary-container/70',
     solid: 'bg-aura-secondary text-aura-on-secondary shadow-sm',
+    tint: 'bg-aura-secondary-container/40',
   },
   reminder: {
     dot: 'bg-aura-outline',
     ring: 'ring-2 ring-aura-surface-highest',
     solid: 'bg-aura-outline text-white shadow-sm',
+    tint: 'bg-aura-surface-high/50',
   },
 };
 
@@ -133,18 +137,22 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     return map;
   }, [eventState, kindFilter]);
 
-  // Tháng đang xem + cấu trúc lưới (ô tháng kề để trống — theo ảnh).
+  // Tháng đang xem + lưới 6 tuần tròn (ngày tháng kề hiện mờ, bấm để nhảy).
   const month = useMemo(() => {
     const base = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
-    return {
-      year: base.getFullYear(),
-      month: base.getMonth(),
-      startOffset: (base.getDay() + 6) % 7, // T2 = 0
-      days: new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate(),
-    };
+    const startOffset = (base.getDay() + 6) % 7; // T2 = 0
+    const daysInMonth = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+    const total = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+    const cells: Array<{ key: string; day: number; adjacent: boolean }> = [];
+    for (let n = -startOffset; n < total - startOffset; n++) {
+      const d = new Date(base.getFullYear(), base.getMonth(), n);
+      cells.push({ key: toDayKey(d), day: d.getDate(), adjacent: n < 1 || n > daysInMonth });
+    }
+    return { year: base.getFullYear(), month: base.getMonth(), cells };
   }, [monthOffset, today]);
 
   const isCurrentMonth = monthOffset === 0;
+  const todayCol = (today.getDay() + 6) % 7;
 
   function toggleKind(kind: string): void {
     setKindFilter((prev) => ({ ...prev, [kind]: prev[kind] === false }));
@@ -153,6 +161,13 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   function goToday(): void {
     setMonthOffset(0);
     setSelectedDay(todayKey);
+  }
+
+  function selectDay(key: string): void {
+    setSelectedDay(key);
+    const [y, m] = key.split('-').map(Number);
+    const target = y * 12 + (m - 1) - (today.getFullYear() * 12 + today.getMonth());
+    if (target !== monthOffset) setMonthOffset(target);
   }
 
   function openFormAt(startsAt: string): void {
@@ -248,18 +263,19 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
         })}
       </section>
 
-      {/* MAIN: lịch tháng phong cách mini-calendar iOS phóng lớn (theo ảnh) —
-          trắng, chỉ số ngày, không kere ô; hôm nay tròn đặc tím, ngày chọn
-          nền tím nhạt, chấm nhỏ = ngày có sự kiện. Grid giãn full chiều cao
-          còn lại (auto-rows-fr). */}
+      {/* MAIN: month view chuẩn (Apple/Google Calendar) — kere hairline giữa
+          các ô, số ngày góc trên trái, CHIP SỰ KIỆN nằm ngay trong ô (chấm màu
+          + tiêu đề, tối đa 2 + "+N"), hôm nay badge tròn đặc, ngày tháng kề
+          hiện mờ và bấm nhảy tháng; grid giãn full chiều cao (auto-rows-fr). */}
       <section
         className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-aura-outline-variant/40 bg-aura-surface-lowest shadow-[0_1px_8px_rgba(11,28,48,0.04)]"
         aria-label="Lịch tháng"
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-aura-outline-variant/30 bg-aura-surface-low px-4 py-3">
-          <h3 className="text-lg font-bold tracking-tight text-aura-on-surface">
-            Tháng {month.month + 1}, {month.year}
-          </h3>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-aura-outline-variant/30 bg-aura-surface-low px-4 py-3 sm:px-5">
+          <div className="flex items-baseline gap-1.5">
+            <h3 className="text-xl font-bold tracking-tight text-aura-on-surface">Tháng {month.month + 1}</h3>
+            <span className="text-sm font-light text-aura-on-surface-variant">{month.year}</span>
+          </div>
           <div className="flex items-center rounded-xl border border-aura-outline-variant/40 bg-aura-surface-lowest p-0.5 shadow-sm">
             <button
               type="button"
@@ -291,58 +307,105 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
         </div>
 
         <div className="grid shrink-0 grid-cols-7 border-b border-aura-outline-variant/30 bg-aura-surface-low/60">
-          {WEEKDAYS_VI.map((wd) => (
+          {WEEKDAYS_VI.map((wd, i) => (
             <div
               key={wd}
-              className="py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-aura-on-surface-variant"
+              className={cn(
+                'py-2 text-center text-[11px] font-semibold uppercase tracking-wider',
+                isCurrentMonth && i === todayCol
+                  ? 'text-aura-primary'
+                  : i >= 5
+                    ? 'text-aura-outline'
+                    : 'text-aura-on-surface-variant'
+              )}
             >
               {wd}
             </div>
           ))}
         </div>
 
-        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7">
-          {Array.from({ length: month.startOffset }, (_, i) => (
-            <div key={`blank-${i}`} aria-hidden="true" />
-          ))}
-          {Array.from({ length: month.days }, (_, i) => i + 1).map((day) => {
-            const key = `${month.year}-${pad(month.month + 1)}-${pad(day)}`;
-            const isToday = key === todayKey;
-            const isSelected = selectedDay === key;
-            const dayEvents = filteredByDay.get(key) ?? [];
+        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-px bg-aura-outline-variant/25">
+          {month.cells.map((cell, i) => {
+            const cellEvents = filteredByDay.get(cell.key) ?? [];
+            const isToday = cell.key === todayKey;
+            const isSelected = selectedDay === cell.key;
+            const isWeekend = i % 7 >= 5;
             return (
               <button
-                key={key}
+                key={cell.key}
                 type="button"
-                onClick={() => setSelectedDay(key)}
+                onClick={() => selectDay(cell.key)}
                 aria-pressed={isSelected}
                 aria-current={isToday ? 'date' : undefined}
-                aria-label={`Ngày ${day} tháng ${month.month + 1} năm ${month.year}${
-                  isToday ? ', hôm nay' : ''
-                }${dayEvents.length > 0 ? `, ${dayEvents.length} sự kiện` : ''}`}
+                aria-label={`Ngày ${cell.day} tháng ${month.month + 1} năm ${month.year}${
+                  cell.adjacent ? ' (tháng kề)' : ''
+                }${isToday ? ', hôm nay' : ''}${cellEvents.length > 0 ? `, ${cellEvents.length} sự kiện` : ''}`}
                 className={cn(
-                  'flex min-h-14 flex-col items-center justify-center gap-1 transition-colors sm:min-h-20 sm:gap-1.5',
-                  isSelected
-                    ? 'bg-aura-primary-fixed/45'
-                    : isToday
-                      ? 'bg-aura-primary-fixed/15'
-                      : 'hover:bg-aura-surface-low'
+                  'flex min-h-16 flex-col items-stretch gap-1 p-1 text-left transition-colors sm:min-h-24 sm:p-2',
+                  cell.adjacent
+                    ? 'bg-aura-surface/20'
+                    : isWeekend
+                      ? 'bg-aura-surface/40'
+                      : 'bg-aura-surface-lowest',
+                  !cell.adjacent && 'hover:bg-aura-surface-low/70',
+                  isSelected && !isToday && 'bg-aura-primary-fixed/15 ring-1 ring-inset ring-aura-primary/50',
+                  isToday && 'bg-aura-primary-fixed/20'
                 )}
               >
-                <span
-                  className={cn(
-                    'grid place-items-center rounded-full text-[15px] font-semibold tabular-nums sm:text-lg',
-                    isToday
-                      ? 'size-8 bg-aura-primary text-[15px] font-bold text-aura-on-primary sm:size-9 sm:text-xl'
-                      : 'text-aura-on-surface'
+                <span className="flex items-center justify-between">
+                  {isToday ? (
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-aura-primary text-xs font-bold tabular-nums text-aura-on-primary">
+                      {cell.day}
+                    </span>
+                  ) : (
+                    <span
+                      className={cn(
+                        'text-[13px] font-semibold tabular-nums',
+                        cell.adjacent
+                          ? 'text-aura-outline/60'
+                          : cell.key < todayKey
+                            ? 'text-aura-outline'
+                            : 'text-aura-on-surface'
+                      )}
+                    >
+                      {cell.day}
+                    </span>
                   )}
-                >
-                  {day}
+                  {cellEvents.length > 2 && (
+                    <span className="text-[10px] font-semibold text-aura-primary sm:hidden" aria-hidden="true">
+                      +{cellEvents.length - 2}
+                    </span>
+                  )}
                 </span>
-                <span
-                  className={cn('size-1.5 rounded-full', dayEvents.length > 0 ? 'bg-aura-primary' : 'opacity-0')}
-                  aria-hidden="true"
-                />
+                {/* Chip sự kiện trong ô (desktop) */}
+                <span className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-hidden sm:flex" aria-hidden="true">
+                  {cellEvents.slice(0, 2).map((event) => (
+                    <span
+                      key={event.id}
+                      className={cn(
+                        'flex h-[22px] items-center gap-1.5 truncate rounded-md px-1.5 text-[11px] font-medium text-aura-on-surface',
+                        kindStyle(event.kind).tint,
+                        event.done && 'opacity-55 line-through'
+                      )}
+                    >
+                      <span className={cn('size-1.5 shrink-0 rounded-full', kindStyle(event.kind).dot)} />
+                      <span className="truncate">{event.title}</span>
+                    </span>
+                  ))}
+                  {cellEvents.length > 2 && (
+                    <span className="px-1.5 text-[10px] font-semibold text-aura-primary">
+                      +{cellEvents.length - 2} sự kiện
+                    </span>
+                  )}
+                </span>
+                {/* Chấm sự kiện (mobile) */}
+                <span className="flex items-center justify-center gap-1 sm:hidden" aria-hidden="true">
+                  {cellEvents.length > 0
+                    ? cellEvents.slice(0, 3).map((event) => (
+                        <span key={event.id} className={cn('size-1.5 rounded-full', kindStyle(event.kind).dot)} />
+                      ))
+                    : null}
+                </span>
               </button>
             );
           })}
