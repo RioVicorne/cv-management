@@ -5,7 +5,9 @@
 import type { z } from 'zod';
 import { resolveProviders, type LlmEnv, type LlmProvider, type LlmTier } from './providers';
 
-const REQUEST_TIMEOUT_MS = 60_000;
+// 120s: pool proxy tự host (ADR-010 bulk-custom) có target free chậm (25–70s cho
+// prompt lớn); 60s cũ cắt ngang các target vẫn đang trả kết quả hợp lệ.
+const REQUEST_TIMEOUT_MS = 120_000;
 
 // Cooldown ngắn sau lỗi (ADR-007 hứa retry/backoff): provider vừa 429/5xx/sai schema
 // không bị đập vào đầu tiên ở call kế tiếp — một run match có tới 25 call LLM liên tiếp.

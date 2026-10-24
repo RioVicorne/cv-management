@@ -81,7 +81,9 @@ export async function tailorCvForJob(
     // coreSkills không nằm trong profile → rotate provider thay vì lưu CV bịa (ADR-005)
     validate: (cv) => tailoredCvViolations(cv, input.profile),
     temperature: 0.3,
-    maxTokens: 4096,
+    // 8192: pool free (proxy tự host) nhiều model reasoning — token suy nghĩ ăn vào
+    // completion, 4096 cũ khiến JSON bị cắt giữa dòng ("Unterminated string").
+    maxTokens: 8192,
   });
   return { cv: data, provider };
 }
