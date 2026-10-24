@@ -81,7 +81,7 @@ const STEPS = [
         <div class="max-w-2xl">
           <div class="flex flex-wrap items-center gap-2">
             <span class="folio-stamp stamp-neutral">Ví hồ sơ / Tài liệu đã lưu</span>
-            <span class="font-mono text-[11px] text-muted-foreground">Index: {pad2(profiles.length)}</span>
+            <span class="text-[11px] text-muted-foreground">Index: {pad2(profiles.length)}</span>
           </div>
           <h1 class="mt-3 text-[26px] font-semibold leading-8 tracking-[-0.025em] sm:text-[32px] sm:leading-10 lg:text-[32px]">CV đã lưu</h1>
           <p class="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
@@ -118,7 +118,7 @@ const STEPS = [
               </Button>
             )
           }
-          <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground lg:text-right">
+          <p class="text-[11px] uppercase tracking-[0.16em] text-muted-foreground lg:text-right">
             Tài liệu — {pad2(profiles.length)}
           </p>
         </div>
@@ -147,13 +147,13 @@ const STEPS = [
                   <span>Mở Ví hồ sơ</span>
                 </Button>
               </div>
-              <p class="mt-5 font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+              <p class="mt-5 text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
                 Ước lượng 2 phút · không cần file CV
               </p>
             </div>
 
             <div class="lg:border-l lg:border-border lg:pl-12">
-              <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Cách hoạt động
               </p>
               <ol class="mt-6">
@@ -179,7 +179,7 @@ const STEPS = [
         <section class="space-y-4">
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 class="flex items-center gap-2 font-mono text-[13px] font-bold uppercase tracking-wide text-foreground">
+              <h2 class="flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.06em] text-foreground">
                 <span class="h-3.5 w-1.5 rounded-full bg-foreground" aria-hidden="true"></span>
                 Hồ sơ đã lưu
               </h2>
@@ -258,7 +258,7 @@ const STEPS = [
                         >
                           <span
                             class={cn(
-                              'max-w-full truncate rounded-md border px-2.5 py-1 font-mono text-[11px] sm:max-w-64',
+                              'max-w-full truncate rounded-md border px-2.5 py-1 text-[11px] sm:max-w-64',
                               p.active ? 'border-background/25 bg-background/10 text-background' : 'border-border bg-muted text-foreground'
                             )}
                           >
@@ -275,7 +275,7 @@ const STEPS = [
                               <Badge
                                 variant="outline"
                                 className={cn(
-                                  'font-mono text-[11px] font-normal',
+                                  'text-[11px] font-normal',
                                   p.active
                                     ? 'border-background/25 bg-background/10 text-background hover:bg-background/10'
                                     : 'border-border bg-muted/40 text-foreground'
@@ -287,7 +287,7 @@ const STEPS = [
                             {p.skillsTotal > p.skills.length && (
                               <span
                                 class={cn(
-                                  'px-1 font-mono text-[11px]',
+                                  'px-1 text-[11px]',
                                   p.active ? 'text-background/50' : 'text-muted-foreground'
                                 )}
                               >

@@ -76,7 +76,7 @@ export default function ConfirmSkills({ items }: { items: SkillItem[] }) {
                 type="button"
                 disabled={busyId === skill.id}
                 onClick={() => void act(skill.id, 'confirm')}
-                className="flex items-center justify-center gap-1 rounded bg-primary px-2 py-1.5 font-mono text-[11px] font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="flex items-center justify-center gap-1 rounded bg-primary px-2 py-1.5 text-[11px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 <CheckIcon className="size-3.5" aria-hidden="true" />
                 + Thêm vào ví
@@ -85,7 +85,7 @@ export default function ConfirmSkills({ items }: { items: SkillItem[] }) {
                 type="button"
                 disabled={busyId === skill.id}
                 onClick={() => void act(skill.id, 'discard')}
-                className="flex items-center justify-center gap-1 rounded bg-muted px-2 py-1.5 font-mono text-[11px] text-foreground transition-colors hover:bg-muted/70 disabled:opacity-50"
+                className="flex items-center justify-center gap-1 rounded bg-muted px-2 py-1.5 text-[11px] text-foreground transition-colors hover:bg-muted/70 disabled:opacity-50"
               >
                 <XIcon className="size-3.5" aria-hidden="true" />
                 Bỏ qua

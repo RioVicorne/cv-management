@@ -85,7 +85,7 @@ export default function WalletImportCv() {
         )}
         <span className="flex flex-col leading-tight">
           <span className="text-sm font-semibold">Nhập từ file CV</span>
-          <span className="font-mono text-[11px] font-normal text-muted-foreground">
+          <span className="text-[11px] font-normal text-muted-foreground">
             {busy ? 'Đang tách CV… 10–30 giây' : 'AI phân tích & trích xuất'}
           </span>
         </span>

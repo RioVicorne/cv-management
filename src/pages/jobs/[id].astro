@@ -150,13 +150,13 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
       </a>
       <ChevronRightIcon className="size-3 shrink-0" aria-hidden="true" />
       <span class="max-w-md truncate font-medium text-foreground">{job.title}</span>
-      <span class="ml-1 hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-bold text-foreground sm:inline-block">{jobRef}</span>
+      <span class="ml-1 hidden rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-foreground sm:inline-block">{jobRef}</span>
     </nav>
 
     <!-- Sub-header: kicker audit + tiêu đề hồ sơ vị trí -->
     <div class="flex flex-col gap-2 border-b border-border pb-3 md:flex-row md:items-end md:justify-between">
       <div>
-        <div class="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+        <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
           <span class="folio-stamp stamp-solid">Audit</span>
           <span>Đối chiếu AI · Chi tiết công việc</span>
         </div>
@@ -185,7 +185,7 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
                 </span>
               )}
             </div>
-            <span class="font-mono text-[11px] tabular-nums text-muted-foreground">SYNC {fetchedDate}</span>
+            <span class="text-[11px] tabular-nums text-muted-foreground">SYNC {fetchedDate}</span>
           </div>
 
           <div class="flex flex-col gap-1">
@@ -193,9 +193,9 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               {job.company && <span class="text-[15px] font-semibold">{job.company}</span>}
               {job.location && <span class="text-border" aria-hidden="true">·</span>}
-              {job.location && <span class="font-mono text-[11px] text-muted-foreground">{job.location}</span>}
+              {job.location && <span class="text-[11px] text-muted-foreground">{job.location}</span>}
               {safeUrl && (
-                <a href={job.url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 border-b border-foreground pb-0.5 font-mono text-[11px] text-foreground transition-colors hover:border-emerald-700 hover:text-emerald-700 dark:hover:border-emerald-400 dark:hover:text-emerald-400">
+                <a href={job.url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 border-b border-foreground pb-0.5 text-[11px] text-foreground transition-colors hover:border-emerald-700 hover:text-emerald-700 dark:hover:border-emerald-400 dark:hover:text-emerald-400">
                   <span>Xem tin gốc</span>
                   <ExternalLinkIcon className="size-3" aria-hidden="true" />
                 </a>
@@ -204,7 +204,7 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
           </div>
 
           <!-- Meta grid: ngân sách / địa điểm / ngày đăng / ngày cào -->
-          <div class="grid grid-cols-2 gap-x-3 gap-y-3 rounded-lg border border-border bg-muted/30 p-3 font-mono text-[11px] sm:grid-cols-3">
+          <div class="grid grid-cols-2 gap-x-3 gap-y-3 rounded-lg border border-border bg-muted/30 p-3 text-[11px] sm:grid-cols-3">
             <div class="flex flex-col">
               <span class="text-[10px] uppercase text-muted-foreground">Ngân sách / Lương</span>
               <span class="mt-0.5 font-bold text-foreground">{budget ?? '—'}</span>
@@ -236,9 +236,9 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
               <p class="folio-kicker">Kỹ năng yêu cầu ({skills.length})</p>
               <div class="mt-2 flex flex-wrap gap-1.5">
                 {skills.slice(0, 15).map((skill) => (
-                  <span class="rounded border border-border bg-muted/40 px-2 py-0.5 font-mono text-[11px] text-foreground">{skill}</span>
+                  <span class="rounded border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-foreground">{skill}</span>
                 ))}
-                {skills.length > 15 && <span class="rounded border border-dashed border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground">+{skills.length - 15}</span>}
+                {skills.length > 15 && <span class="rounded border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground">+{skills.length - 15}</span>}
               </div>
             </div>
           )}
@@ -247,7 +247,7 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
         <!-- JD: bài viết chuẩn hoá -->
         <article class="flex flex-col gap-5 rounded-lg border border-border bg-card p-4 shadow-sm sm:p-6">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-            <span class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Mô tả chi tiết công việc</span>
+            <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Mô tả chi tiết công việc</span>
             <span class="folio-stamp stamp-success">Đã chuẩn hoá</span>
           </div>
           <!-- ADR-048: JD cào từ nguồn ngoài — nội dung do bên đăng tin kiểm soát,
@@ -269,28 +269,28 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
         {match ? (
           <div class="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-sm sm:p-6">
             <div class="flex items-center justify-between border-b border-border pb-3">
-              <span class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Hồ sơ đối chiếu AI</span>
+              <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Hồ sơ đối chiếu AI</span>
               <span class="folio-stamp stamp-outline">AI match</span>
             </div>
 
             <!-- Khối điểm lớn -->
             <div class="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/30 p-4">
               <div class="flex min-w-0 flex-col">
-                <span class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Độ phù hợp hồ sơ</span>
+                <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Độ phù hợp hồ sơ</span>
                 <span class="mt-0.5 text-lg font-bold leading-6">{scoreLabel(match.score)}</span>
-                <span class:list={['font-mono text-[11px]', isReady ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400']}>
+                <span class:list={['text-[11px]', isReady ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400']}>
                   {isReady ? 'Đủ điều kiện nộp đơn ngay lập tức' : 'Nên bổ sung kỹ năng trước khi apply'}
                 </span>
               </div>
               <div class:list={['flex size-20 shrink-0 flex-col items-center justify-center rounded-lg', scoreClass(match.score)]}>
                 <span class="font-mono text-[28px] font-bold leading-none tracking-tighter">{match.score}</span>
-                <span class="mt-1 font-mono text-[10px] uppercase tracking-wider opacity-70">/ 100 pts</span>
+                <span class="mt-1 text-[11px] font-semibold uppercase tracking-[0.06em]r opacity-70">/ 100 pts</span>
               </div>
             </div>
 
             <!-- Tick bar đáp ứng -->
             <div class="flex flex-col gap-1.5">
-              <div class="flex items-center justify-between font-mono text-[11px]">
+              <div class="flex items-center justify-between text-[11px]">
                 <span class="text-muted-foreground">Chỉ số đáp ứng yêu cầu</span>
                 <span class="font-bold text-foreground tabular-nums">{fitPct}%</span>
               </div>
@@ -303,14 +303,14 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
 
             <!-- Kỹ năng khớp -->
             <div class="flex flex-col gap-2 pt-1">
-              <div class="flex items-center justify-between font-mono text-[11px]">
+              <div class="flex items-center justify-between text-[11px]">
                 <span class="font-bold uppercase text-foreground">Kỹ năng đã đáp ứng ({String(match.matched.length).padStart(2, '0')}/{matchTotal})</span>
                 <span class="font-semibold text-emerald-700 dark:text-emerald-400">Match {fitPct}%</span>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 {match.matched.length > 0 ? (
                   match.matched.map((skill) => (
-                    <span class="inline-flex items-center gap-1 rounded border border-border bg-muted/40 px-2 py-1 font-mono text-[11px] text-foreground">
+                    <span class="inline-flex items-center gap-1 rounded border border-border bg-muted/40 px-2 py-1 text-[11px] text-foreground">
                       <CheckIcon className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                       {skill}
                     </span>
@@ -324,13 +324,13 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
             <!-- Kỹ năng thiếu + nút +Ví (thêm thẳng vào ví, ADR-041 write-through) -->
             {match.missing.length > 0 && (
               <div class="flex flex-col gap-2 pt-1">
-                <div class="flex items-center justify-between font-mono text-[11px]">
+                <div class="flex items-center justify-between text-[11px]">
                   <span class="font-bold uppercase text-foreground">Kỹ năng còn thiếu ({String(match.missing.length).padStart(2, '0')})</span>
                   <span class="font-semibold text-amber-700 dark:text-amber-400">Cần bổ trợ</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                   {match.missing.map((skill) => (
-                    <span class="inline-flex items-center gap-1 rounded border border-dashed border-amber-600/50 bg-amber-100/40 px-2 py-1 font-mono text-[11px] text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200">
+                    <span class="inline-flex items-center gap-1 rounded border border-dashed border-amber-600/50 bg-amber-100/40 px-2 py-1 text-[11px] text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200">
                       <span>{skill}</span>
                       <button
                         type="button"
@@ -349,7 +349,7 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
             <!-- Đánh giá AI -->
             {match.reasons && (
               <div class="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-3">
-                <div class="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">
                   <BrainCircuitIcon className="size-3.5" aria-hidden="true" />
                   <span>Đánh giá tổng hợp của hệ thống</span>
                 </div>
@@ -383,7 +383,7 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
           <!-- Lộ trình học bù kỹ năng -->
           <section id="lo-trinh" class="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-sm sm:p-6">
             <div class="flex items-center justify-between border-b border-border pb-3">
-              <span class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Lộ trình học tập · AI roadmap</span>
+              <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Lộ trình học tập · AI roadmap</span>
               <span class="folio-stamp stamp-outline">Auto-gen</span>
             </div>
             <Roadmap client:visible matchId={match.id} />

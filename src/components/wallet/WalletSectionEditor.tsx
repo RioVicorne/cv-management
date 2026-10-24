@@ -428,7 +428,7 @@ function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-foreground">{title}</p>
-                      {metaText && <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">{metaText}</p>}
+                      {metaText && <p className="mt-1 truncate text-[11px] text-muted-foreground">{metaText}</p>}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -460,7 +460,7 @@ function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }
                         type="button"
                         onClick={() => remove(item.id)}
                         disabled={busy}
-                        className="rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase text-destructive transition-colors hover:bg-destructive/10"
+                        className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold uppercase text-destructive transition-colors hover:bg-destructive/10"
                       >
                         Xóa?
                       </button>
@@ -855,7 +855,7 @@ function SkillEditor({ items }: { items: WalletItemProp[] }) {
                           </span>
                         )}
                         {years !== undefined && years > 0 && (
-                          <span className="rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                          <span className="rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground">
                             {years} năm KN
                           </span>
                         )}
@@ -898,7 +898,7 @@ function SkillEditor({ items }: { items: WalletItemProp[] }) {
                         type="button"
                         onClick={() => remove(item.id)}
                         disabled={busy}
-                        className="rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase text-destructive transition-colors hover:bg-destructive/10"
+                        className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold uppercase text-destructive transition-colors hover:bg-destructive/10"
                       >
                         Xóa?
                       </button>

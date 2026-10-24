@@ -220,7 +220,7 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
         {skills.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {skills.map((skill) => (
-              <Badge key={skill} variant="secondary" className="gap-1 py-1 pl-2.5 font-mono text-xs">
+              <Badge key={skill} variant="secondary" className="gap-1 py-1 pl-2.5 text-xs">
                 {skill}
                 <button
                   type="button"

@@ -154,7 +154,7 @@ export default function DocumentBoard({ initialDocuments }: Props) {
             </span>
             <span className="mt-1 max-w-md text-[13px] leading-5 text-muted-foreground">
               Định dạng hỗ trợ: <strong className="font-medium text-foreground">PDF, DOCX, PNG, JPG</strong> — tối đa{' '}
-              <span className="font-mono text-[11px]">10MB/tập tin</span>.
+              <span className="text-[11px]">10MB/tập tin</span>.
             </span>
           </button>
         </div>
@@ -173,7 +173,7 @@ export default function DocumentBoard({ initialDocuments }: Props) {
           onClick={() => setFilter('all')}
           className={`rounded px-3 py-1.5 text-[13px] font-medium transition-colors ${filter === 'all' ? 'bg-primary text-primary-foreground' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'}`}
         >
-          Tất cả <span className="ml-1 font-mono text-[10px] font-bold">{documents.length}</span>
+          Tất cả <span className="ml-1 text-[11px] font-semibold">{documents.length}</span>
         </button>
         {DOCUMENT_TYPE_META.filter((m) => (typeCounts.get(m.type) ?? 0) > 0).map((m) => (
           <button
@@ -182,7 +182,7 @@ export default function DocumentBoard({ initialDocuments }: Props) {
             onClick={() => setFilter(m.type)}
             className={`rounded px-3 py-1.5 text-[13px] font-medium transition-colors ${filter === m.type ? 'bg-primary text-primary-foreground' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'}`}
           >
-            {m.label} <span className="ml-1 font-mono text-[10px] font-bold">{typeCounts.get(m.type)}</span>
+            {m.label} <span className="ml-1 text-[11px] font-semibold">{typeCounts.get(m.type)}</span>
           </button>
         ))}
       </div>
@@ -204,7 +204,7 @@ export default function DocumentBoard({ initialDocuments }: Props) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-foreground">{doc.title}</span>
-                    <span className="mt-0.5 block font-mono text-[10px] text-muted-foreground">
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
                       {documentTypeMeta(doc.type).label}
                       {doc.issuer ? ` · ${doc.issuer}` : ''}
                       {doc.sizeBytes != null ? ` · ${fmtBytes(doc.sizeBytes)}` : ''}

@@ -123,14 +123,14 @@ export default function PasskeyManager({ passkeys }: PasskeyManagerProps) {
                       <span className="folio-stamp stamp-neutral px-1.5 py-px">Chưa dùng</span>
                     )}
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                     <span>Tạo ngày: {passkey.createdAt}</span>
                     <span aria-hidden="true">•</span>
                     <span className={passkey.lastUsedAt ? 'font-medium text-emerald-700 dark:text-emerald-400' : undefined}>
                       {passkey.lastUsedAt ? `Đăng nhập: ${passkey.lastUsedAt}` : 'Chưa dùng lần nào'}
                     </span>
                   </div>
-                  <span className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground/60">
+                  <span className="mt-0.5 truncate text-[11px] text-muted-foreground/60">
                     CRED_ID: {passkey.id.slice(0, 16)}…
                   </span>
                 </div>
@@ -140,7 +140,7 @@ export default function PasskeyManager({ passkeys }: PasskeyManagerProps) {
                   type="button"
                   onClick={() => setPendingDelete(passkey)}
                   disabled={busy}
-                  className="rounded-lg bg-destructive/10 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-destructive transition-opacity hover:opacity-80 disabled:opacity-50"
+                  className="rounded-lg bg-destructive/10 px-2.5 py-1.5 text-[11px] font-semibold text-destructive transition-opacity hover:opacity-80 disabled:opacity-50"
                 >
                   Xóa khóa
                 </button>
@@ -164,7 +164,7 @@ export default function PasskeyManager({ passkeys }: PasskeyManagerProps) {
             type="button"
             onClick={addPasskey}
             disabled={busy}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-mono text-[13px] font-bold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60 sm:w-auto"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-[13px] font-bold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60 sm:w-auto"
           >
             {busy ? (
               <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
@@ -174,13 +174,13 @@ export default function PasskeyManager({ passkeys }: PasskeyManagerProps) {
             {busy ? 'Đang khởi tạo…' : '+ Thêm Passkey mới'}
           </button>
         </div>
-        <span className="hidden items-center gap-1 font-mono text-[11px] text-muted-foreground lg:flex">
+        <span className="hidden items-center gap-1 text-[11px] text-muted-foreground lg:flex">
           <KeyRoundIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           Chống phishing theo chuẩn FIDO2
         </span>
       </div>
 
-      <p className="flex items-center gap-1.5 px-1 font-mono text-[11px] text-muted-foreground">
+      <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
         <LaptopIcon className="size-3.5 shrink-0" aria-hidden="true" />
         Passkey gắn từng tên miền — không dùng chéo môi trường.
       </p>

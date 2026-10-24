@@ -26,20 +26,20 @@ const expiring = await certificatesExpiringSoon(env.DB, user.id);
     <header class="mb-6">
       <a
         href="/wallet"
-        class="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+        class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
         Quay lại Ví hồ sơ
       </a>
       <div class="mt-2 flex flex-wrap items-center gap-2">
         <span class="folio-stamp stamp-neutral tracking-[.08em]">Giấy tờ 00 // Kho tài liệu gốc</span>
-        <span class="font-mono text-[11px] text-muted-foreground">{String(documents.length).padStart(2, '0')} mục</span>
+        <span class="text-[11px] text-muted-foreground">{String(documents.length).padStart(2, '0')} mục</span>
       </div>
       <h1 class="mt-1.5 text-[26px] font-semibold leading-8 tracking-[-0.025em] lg:text-[32px] lg:leading-10">Quản lý tài liệu gốc</h1>
       <p class="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
         CV, bằng cấp, chứng chỉ, portfolio dạng file — lưu bản gốc kèm lịch sử phiên bản. AI chỉ nhận phần văn bản đã bóc tách để đối chiếu, tuyệt đối không gửi file gốc cho bên thứ ba.
       </p>
-      <p class="mt-2 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+      <p class="mt-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
         <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
         Mỗi lần tải lên là một phiên bản mới — không mất bản cũ
       </p>
@@ -59,10 +59,10 @@ const expiring = await certificatesExpiringSoon(env.DB, user.id);
                 return (
                   <li class="text-sm leading-6">
                     <strong class="font-semibold">{cert.title}</strong>{' '}
-                    <span class="font-mono text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                    <span class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
                       {days < 0 ? `đã hết hạn ${Math.abs(days)} ngày` : `còn ${days} ngày`}
                     </span>{' '}
-                    <span class="font-mono text-[11px] text-muted-foreground">(Hạn: {String(cert.expiresAt).slice(0, 10)})</span>
+                    <span class="text-[11px] text-muted-foreground">(Hạn: {String(cert.expiresAt).slice(0, 10)})</span>
                   </li>
                 );
               })}

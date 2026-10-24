@@ -65,7 +65,7 @@ export default function ChangePasswordForm() {
     minLength?: number,
   ) => (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-mono text-[11px] font-semibold uppercase tracking-wide text-foreground">
+      <label htmlFor={id} className="text-[11px] font-semibold uppercase tracking-wide text-foreground">
         {label}
       </label>
       <div className="relative flex items-center">
@@ -105,7 +105,7 @@ export default function ChangePasswordForm() {
       {/* Thanh độ mạnh — thuần client-side theo 4 tiêu chí phía trên */}
       <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/50 p-3">
         <div className="flex items-center justify-between">
-          <span className="font-mono text-[11px] font-medium text-muted-foreground">ĐỘ MẠNH MẬT KHẨU:</span>
+          <span className="text-[11px] font-medium text-muted-foreground">ĐỘ MẠNH MẬT KHẨU:</span>
           <span
             className={`folio-stamp font-bold ${strength >= 3 ? 'stamp-success' : strength >= 2 ? 'stamp-neutral' : next.length > 0 ? 'stamp-warning' : 'stamp-neutral'}`}
           >
@@ -117,7 +117,7 @@ export default function ChangePasswordForm() {
             <div key={c.label} className={c.ok ? 'h-2 rounded bg-emerald-600 dark:bg-emerald-400' : 'h-2 rounded bg-muted'} />
           ))}
         </div>
-        <span className="font-mono text-[11px] text-muted-foreground">
+        <span className="text-[11px] text-muted-foreground">
           {checks.map((c, i) => (
             <span key={c.label}>
               {i > 0 && ' '}
@@ -143,7 +143,7 @@ export default function ChangePasswordForm() {
         >
           {busy ? 'Đang cập nhật…' : 'Cập nhật mật khẩu'}
         </button>
-        <a href="/login?mode=forgot" className="font-mono text-[11px] text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground">
+        <a href="/login?mode=forgot" className="text-[11px] text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground">
           Quên mật khẩu?
         </a>
       </div>

@@ -49,7 +49,7 @@ function Field({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <label htmlFor={id} className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+        <label htmlFor={id} className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
           {label} <span className="text-destructive" aria-hidden="true">*</span>
         </label>
         {hint}
@@ -169,14 +169,14 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
             <span className="grid size-7 place-items-center rounded bg-primary font-mono text-[13px] font-bold text-primary-foreground">RF</span>
             <span className="flex flex-col leading-none">
               <span className="block text-lg font-semibold tracking-tight">RESUFORGE</span>
-              <span className="mt-1 block font-mono text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground">v1.0</span>
+              <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">v1.0</span>
             </span>
           </a>
           <span className="folio-stamp stamp-success">Secure auth</span>
         </div>
 
         {isSubMode && (
-          <button type="button" onClick={() => switchMode('login')} className="mb-5 inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground">
+          <button type="button" onClick={() => switchMode('login')} className="mb-5 inline-flex items-center gap-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground">
             <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
             Quay lại đăng nhập
           </button>
@@ -184,7 +184,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
         <div className="mb-6">
           <h1 className="mb-1 text-[22px] font-semibold leading-7 tracking-[-0.02em]">{formTitle}</h1>
-          <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Hệ thống phân tích &amp; đối chiếu CV kỹ thuật số</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Hệ thống phân tích &amp; đối chiếu CV kỹ thuật số</p>
         </div>
 
         {/* Tabs Đăng nhập / Tạo tài khoản — chỉ ở 2 mode chính */}
@@ -237,7 +237,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
               hint={
                 mode === 'login' ? (
-                  <button type="button" onClick={() => switchMode('forgot')} className="font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground">
+                  <button type="button" onClick={() => switchMode('forgot')} className="text-[11px] text-muted-foreground transition-colors hover:text-foreground">
                     Quên mật khẩu?
                   </button>
                 ) : undefined
@@ -303,7 +303,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
                 <div className="h-px w-full bg-border" />
               </div>
-              <span className="relative bg-card px-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground max-md:bg-background">
+              <span className="relative bg-card px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground max-md:bg-background">
                 Hoặc đăng nhập với
               </span>
             </div>
@@ -344,7 +344,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </>
         )}
 
-        <p className="mt-8 text-center font-mono text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+        <p className="mt-8 text-center text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">
           © 2026 RESUFORGE · Bảo mật hồ sơ tại chỗ
         </p>
       </section>

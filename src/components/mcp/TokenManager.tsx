@@ -189,7 +189,7 @@ export default function TokenManager() {
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {t.scopes.map((s) => (
-                    <Badge key={s} variant="secondary" className="font-mono text-[10px]">
+                    <Badge key={s} variant="secondary" className="text-[11px]">
                       {s}
                     </Badge>
                   ))}

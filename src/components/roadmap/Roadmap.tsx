@@ -126,7 +126,7 @@ export default function Roadmap({ matchId }: { matchId: string }) {
             <h3 className="text-sm font-semibold text-foreground">
               Lộ trình học bù kỹ năng
             </h3>
-            <p className="font-mono text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground">
               Thứ tự ưu tiên học và tài nguyên gợi ý từ AI
             </p>
           </div>
@@ -242,7 +242,7 @@ export default function Roadmap({ matchId }: { matchId: string }) {
                         )}
                       </div>
 
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
                         <span>Thời lượng: ~{step.estimatedHours} giờ</span>
                         <span aria-hidden="true">·</span>
                         <span>{RESOURCE_LABELS[step.resourceType] ?? step.resourceType}</span>
@@ -269,7 +269,7 @@ export default function Roadmap({ matchId }: { matchId: string }) {
               })}
             </ol>
 
-            <div className="flex items-start gap-2 border-t border-border pt-3 font-mono text-[11px] text-muted-foreground">
+            <div className="flex items-start gap-2 border-t border-border pt-3 text-[11px] text-muted-foreground">
               <ClockIcon className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <span>
                 Tiến độ được lưu cục bộ trên thiết bị này — tổng thời lượng ước tính{' '}
