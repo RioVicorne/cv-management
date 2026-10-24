@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MenuIcon, LockIcon, LogOutIcon, LogInIcon } from 'lucide-react';
+import { MenuIcon, LogInIcon } from 'lucide-react';
 import type { IconType } from 'react-icons';
 import {
   TiArrowShuffle,
@@ -19,9 +19,7 @@ import {
   SheetTrigger,
   SheetClose,
 } from '@/components/ui/sheet';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import LogoutConfirmDialog from '@/components/layout/LogoutConfirmDialog';
-import { displayName } from '@/lib/utils';
+import SidebarUserMenu from '@/components/layout/SidebarUserMenu';
 
 export interface NavUser {
   id?: string;
@@ -70,7 +68,6 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
 ];
 
 export default function MobileNav({ user }: MobileNavProps) {
-  const [logoutOpen, setLogoutOpen] = useState(false);
   // Path lấy sau mount để tránh hydration mismatch (island được SSR trước)
   const [path, setPath] = useState('');
   useEffect(() => {
@@ -78,15 +75,6 @@ export default function MobileNav({ user }: MobileNavProps) {
   }, []);
   const isActive = (href: string) =>
     href === '/' ? path === '/' : path.startsWith(href);
-
-  const name = user ? displayName(user.name, user.email) : '';
-  const initials = name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0].toUpperCase())
-    .join('');
-  const userRef = user?.id ? `#RF-${user.id.slice(0, 4).toUpperCase()}` : '';
 
   return (
     <>
@@ -153,46 +141,8 @@ export default function MobileNav({ user }: MobileNavProps) {
 
           <div className="border-t border-border/70 p-2">
             {user ? (
-              <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/40 p-2">
-                <div className="flex items-center gap-2">
-                  <Avatar className="size-8 ring-1 ring-border">
-                    {user.avatarUrl && (
-                      <AvatarImage src={user.avatarUrl} alt={name} referrerPolicy="no-referrer" />
-                    )}
-                    <AvatarFallback className="bg-primary font-mono text-[13px] font-bold text-primary-foreground">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex min-w-0 flex-col leading-tight">
-                    <p className="truncate text-[13px] font-semibold text-foreground">{name}</p>
-                    <p className="truncate font-mono text-[11px] text-muted-foreground">{user.email}</p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between pt-1">
-                  <span className="folio-stamp stamp-success">Đã xác thực</span>
-                  {userRef && (
-                    <span className="font-mono text-[11px] text-muted-foreground">{userRef}</span>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-1 border-t border-border pt-1">
-                  <SheetClose asChild>
-                    <a
-                      href="/security"
-                      className="flex items-center gap-1.5 rounded p-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                      <LockIcon className="size-3.5" />
-                      <span>Bảo mật</span>
-                    </a>
-                  </SheetClose>
-                  <button
-                    type="button"
-                    onClick={() => setLogoutOpen(true)}
-                    className="flex items-center gap-1.5 rounded p-1 text-left text-[11px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <LogOutIcon className="size-3.5" />
-                    <span>Đăng xuất</span>
-                  </button>
-                </div>
+              <div className="rounded-xl border border-border bg-card p-1.5">
+                <SidebarUserMenu user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
               </div>
             ) : (
               <div className="flex flex-col gap-2 p-1">
@@ -210,7 +160,6 @@ export default function MobileNav({ user }: MobileNavProps) {
           </div>
         </SheetContent>
       </Sheet>
-      <LogoutConfirmDialog open={logoutOpen} onOpenChange={setLogoutOpen} />
     </>
   );
 }

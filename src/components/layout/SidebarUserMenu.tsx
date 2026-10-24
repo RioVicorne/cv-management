@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -25,10 +26,21 @@ interface SidebarUserMenuProps {
 }
 
 // Thẻ user đáy sidebar (ADR-070): bấm mở menu nhiều lựa chọn thay vì link
-// thẳng /settings. Giữ nguyên/classes hàng cũ (sidebar-hide hoạt động với
-// rail 64px nhờ CSS global của Base).
+// thẳng /settings. Đồng bộ dùng chung cho drawer mobile; khi sidebar thu gọn
+// (rail 64px, html[data-sidebar=collapsed] — theo dõi bằng MutationObserver)
+// menu bật sang PHẢI avatar và có thêm header tên/email vì card chỉ còn avatar.
 export default function SidebarUserMenu({ user }: SidebarUserMenuProps) {
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setCollapsed(root.getAttribute('data-sidebar') === 'collapsed');
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(root, { attributes: true, attributeFilter: ['data-sidebar'] });
+    return () => obs.disconnect();
+  }, []);
 
   const name = displayName(user.name, user.email);
   const initials = name
@@ -64,7 +76,23 @@ export default function SidebarUserMenu({ user }: SidebarUserMenuProps) {
             aria-hidden="true"
           />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" side="top" sideOffset={6} className="w-56 p-1.5">
+        <DropdownMenuContent
+          align={collapsed ? 'end' : 'start'}
+          side={collapsed ? 'right' : 'top'}
+          sideOffset={collapsed ? 8 : 6}
+          className="w-56 p-1.5"
+        >
+          {collapsed && (
+            <>
+              <DropdownMenuLabel className="px-2.5 py-2 font-normal">
+                <div className="flex flex-col space-y-0.5">
+                  <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem asChild>
             <a href="/settings" className="flex w-full cursor-pointer items-center gap-2.5">
               <SettingsIcon className="size-4 opacity-75" />
