@@ -71,6 +71,7 @@ Notes:
 - `src/lib/utils.ts` is the standard shadcn/ui `cn` re-export — keep it.
 - Unused GET endpoints kept as future API surface (no client calls them today): `GET /api/jobs`, `GET /api/cv` (list), `GET /api/cv/active`, `GET /api/cv/[id]`. `POST /api/cv` (upload) is kept per ADR-028 even without UI.
 - Naming trap: `/api/cv/*` maps to the `profiles` table; page `/cv/[id]` is the tailored-CV preview; `/wallet` is the document wallet (wallet_items + write-through projection, ADR-041) — `/profile` redirects there; `/profiles` is the legacy CV list. Onboarding is wallet-first at `/wallet` (no more wizard/`/onboarding`, ADR-041).
+- Passkey gotcha (ADR-059): `@simplewebauthn/server` v14 `verifyRegistrationResponse` defaults `requireUserVerification: true` — Chrome on Linux creates software passkeys with UV=false, so registration 400s on every Linux machine. We pass `requireUserVerification: false` (matches our `userVerification: 'preferred'` policy; UP stays required). `verifyAuthenticationResponse` does NOT enforce UV unless `advancedFIDOConfig.userVerification: 'required'` — leave it that way.
 
 ## Hard constraints
 

@@ -37,6 +37,11 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
         (await consumePasskeyChallenge(env.DB, challenge, 'register')) === user.id,
       expectedOrigin: origin,
       expectedRPID: rpID,
+      // options đặt userVerification: 'preferred' — authenticator không có sinh trắc
+      // (Chrome Linux tạo passkey phần mềm, UV=false) vẫn hợp lệ; v14 mặc định
+      // requireUserVerification=true sẽ từ chối hết máy không có Touch ID/Hello.
+      // User PRESENCE vẫn bắt buộc (mặc định requireUserPresence=true).
+      requireUserVerification: false,
     });
     if (!verification.verified || !verification.registrationInfo) {
       return apiError(400, 'passkey_invalid', 'Không thể xác minh passkey. Hãy thử lại.');
@@ -54,7 +59,9 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
       name: label,
     });
     return Response.json({ ok: true });
-  } catch {
+  } catch (err) {
+    // Lỗi thật của WebAuthn xuống console server — không còn debug mù như trước
+    console.error('[passkey-register]', err instanceof Error ? `${err.name}: ${err.message}` : err);
     return apiError(400, 'passkey_invalid', 'Không thể xác minh passkey. Hãy thử lại.');
   }
 };
