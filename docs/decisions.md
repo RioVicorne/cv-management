@@ -981,3 +981,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** chỉ re-skin class giữ markup cũ (bác bỏ — không "đúng hệt"); dựng khối giả có ghi DB (chưa có schema — nguy cơ rác dữ liệu; client-side trước); bỏ khối thiếu backend (bác bỏ bởi chủ project).
 
 **Hệ quả:** US-30 AC cập nhật theo cách làm này; `/pipeline` thêm vào PRIVATE_PREFIXES middleware + palette; các hòn đảo React (OnboardingBoard, WalletSectionEditor, BatchApplyBar) giữ nguyên props/chức năng, chỉ đổi lớp bọc; mockup JS (zoom canvas, chọn node, submit form) chuyển sang TS inline trong trang, không dependency mới.
+
+## ADR-068 — 2026-10-24 — accepted — Nav chính chuyển sang sidebar trái dưới navbar, bỏ đánh số 1/2/3 (điều chỉnh shell ADR-066/067 theo feedback chủ project)
+
+**Bối cảnh:** Chủ project xem navbar ngang sau khi ship ADR-066/067 và yêu cầu: "chuyển các cái này xuống dạng sidebar, đừng đánh số 1-2-3" — không thích 3 mục nav nằm ngang trên navbar kèm tiền tố số.
+
+**Quyết định:**
+1. **Shell hybrid**: giữ top navbar h-16 (brand + palette ⌘K + ThemeToggle + avatar menu/login) nhưng chuyển 3 mục nav chính (Dữ liệu chuẩn xác / Quyết định & Scenarios / Analysis Pipeline) sang **sidebar trái cố định** (`top-16`, `w-60`, ẩn dưới `lg`, main `lg:pl-60`), mỗi mục icon lucide + active pill indigo; **bỏ tiền tố "1./2./3."** ở mọi nhãn nav (sidebar, drawer mobile, palette) và tiêu đề h1 trang ví.
+2. Sidebar có nhãn nhóm "Career Studio" (khớp nhóm drawer mobile); mobile vẫn drawer MobileNav (nhãn cũng bỏ số).
+
+**Phương án đã loại:** giữ nav ngang chỉ bỏ số (chủ project yêu cầu rõ "xuống dạng sidebar"); sidebar thu gọn/rail 64px lại (vừa bị thay thế hôm trước — giữ cố định đơn giản).
+
+**Hệ quả:** ADR-066 phần "nav ngang giữa navbar" được thay thế bởi ADR-068; palette/footer/avatar menu không đổi; print CSS đã ẩn `.app-sidebar` sẵn trong global.css.

@@ -319,5 +319,5 @@ AC:
 - [ ] Font Be Vietnam Pro toàn app (self-host, tiếng Việt hiển thị đúng); mono chỉ còn cho mã/số (JetBrains Mono, tabular).
 - [ ] Shell: navbar ngang cố định trên đầu (brand + chip v1.0, nav chính desktop, nút tìm kiếm mở palette ⌘K hoặc `/`, menu avatar người dùng); mobile: hamburger mở drawer, không còn tab bar đáy.
 - [ ] Menu avatar (đăng nhập): Cài đặt, Bảo mật, Kết nối AI, Đăng xuất (có xác nhận); khách: nút Đăng nhập/Tạo tài khoản.
-- [ ] Các trang chính dựng lại markup đúng hệt 3 màn asset (nav 3 phần: Dữ liệu chuẩn xác / Quyết định & Scenarios / Analysis Pipeline); khối chưa có backend vẫn dựng đầy đủ như UI shell client-side đúng behavior mockup, không ghi DB; dữ liệu thật (ví, matches, tài liệu, trạng thái) chiếm các slot tương ứng.
+- [ ] Các trang chính dựng lại markup đúng hệt 3 màn asset; nav chính (Dữ liệu chuẩn xác / Quyết định & Scenarios / Analysis Pipeline, không đánh số) ở sidebar trái dưới navbar (ADR-068); khối chưa có backend vẫn dựng đầy đủ như UI shell client-side đúng behavior mockup, không ghi DB; dữ liệu thật (ví, matches, tài liệu, trạng thái) chiếm các slot tương ứng.
 - [ ] `/settings` droplist "Thanh bên mặc định" được bỏ (sidebar không còn); build + vitest + tsc pass.

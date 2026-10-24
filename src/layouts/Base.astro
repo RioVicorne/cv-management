@@ -8,7 +8,7 @@ import MobileNav from '@/components/layout/MobileNav';
 import UserNav from '@/components/layout/UserNav';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
-import { SearchIcon } from 'lucide-react';
+import { FolderOpenIcon, KanbanIcon, SearchIcon, WorkflowIcon } from 'lucide-react';
 
 interface Props {
   title?: string;
@@ -27,20 +27,21 @@ const isActive = (href: string): boolean =>
 const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet', '/security', '/settings', '/mcp', '/pipeline']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
-// Nav chính đúng mockup Stitch (ADR-067): 3 phần của Career Studio.
-// Trang chủ = brand logo; mục phụ qua avatar menu + drawer + palette.
-const NAV_MAIN: { href: string; label: string }[] = [
-  { href: '/wallet', label: '1. Dữ liệu chuẩn xác' },
-  { href: '/dashboard', label: '2. Quyết định & Scenarios' },
-  { href: '/pipeline', label: '3. Analysis Pipeline' },
+// Nav chính (ADR-068): 3 phần Career Studio ở SIDEBAR TRÁI (dưới navbar),
+// KHÔNG đánh số theo yêu cầu chủ project. Trang chủ = brand logo;
+// mục phụ qua avatar menu + drawer + palette.
+const NAV_MAIN: { href: string; label: string; icon: typeof FolderOpenIcon }[] = [
+  { href: '/wallet', label: 'Dữ liệu chuẩn xác', icon: FolderOpenIcon },
+  { href: '/dashboard', label: 'Quyết định & Scenarios', icon: KanbanIcon },
+  { href: '/pipeline', label: 'Analysis Pipeline', icon: WorkflowIcon },
 ];
 
 // Palette ⌘K: toàn bộ đích điều hướng (chính + phụ), lọc client-side.
 const PALETTE_ITEMS: { href: string; label: string; hint: string }[] = [
   { href: '/', label: 'Trang chủ', hint: 'Giới thiệu RESUFORGE' },
-  { href: '/wallet', label: '1. Dữ liệu chuẩn xác', hint: 'Ví giấy tờ nghề nghiệp 01–07' },
-  { href: '/dashboard', label: '2. Quyết định & Scenarios', hint: 'Kanban, lịch và todos cơ hội' },
-  { href: '/pipeline', label: '3. Analysis Pipeline', hint: 'Canvas quy trình phân tích' },
+  { href: '/wallet', label: 'Dữ liệu chuẩn xác', hint: 'Ví giấy tờ nghề nghiệp 01–07' },
+  { href: '/dashboard', label: 'Quyết định & Scenarios', hint: 'Kanban, lịch và todos cơ hội' },
+  { href: '/pipeline', label: 'Analysis Pipeline', hint: 'Canvas quy trình phân tích' },
   { href: '/profiles', label: 'CV đã lưu', hint: 'Danh sách hồ sơ đã nạp' },
   { href: '/settings', label: 'Cài đặt', hint: 'Tài khoản & giao diện' },
   { href: '/security', label: 'Bảo mật', hint: 'Passkey, mật khẩu, phiên đăng nhập' },
@@ -87,30 +88,8 @@ const PALETTE_ITEMS: { href: string; label: string; hint: string }[] = [
           </a>
         </div>
 
-        <!-- Center: nav chính (desktop) -->
-        <nav class="hidden items-center gap-1 lg:flex" aria-label="Điều hướng chính">
-          {NAV_MAIN.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <a
-                href={item.href}
-                data-requires-auth={requiresAuth(item.href) ? '' : null}
-                aria-current={active ? 'page' : undefined}
-                class:list={[
-                  'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-                  active
-                    ? 'bg-primary text-primary-foreground shadow-[0_1px_2px_0_rgba(79,70,229,0.2)]'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                ]}
-              >
-                {item.label}
-              </a>
-            );
-          })}
-        </nav>
-
         <!-- Right: palette search + theme + user -->
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="ml-auto flex shrink-0 items-center gap-2">
           <button
             id="palette-open"
             type="button"
@@ -173,7 +152,36 @@ const PALETTE_ITEMS: { href: string; label: string; hint: string }[] = [
       </div>
     </dialog>
 
-    <div class="app-frame flex min-h-svh flex-col pt-16">
+    <!-- Sidebar trái (ADR-068): 3 phần Career Studio, dọc dưới navbar, không đánh số -->
+    <aside class="app-sidebar fixed bottom-0 left-0 top-16 z-40 hidden w-60 flex-col border-r border-border/70 bg-card/80 backdrop-blur-sm lg:flex">
+      <nav class="flex flex-col gap-4 p-3" aria-label="Điều hướng chính">
+        <div class="flex flex-col gap-1">
+          <p class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70">Career Studio</p>
+          {NAV_MAIN.map((item) => {
+            const active = isActive(item.href);
+            const Icon = item.icon;
+            return (
+              <a
+                href={item.href}
+                data-requires-auth={requiresAuth(item.href) ? '' : null}
+                aria-current={active ? 'page' : undefined}
+                class:list={[
+                  'flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-primary text-primary-foreground shadow-[0_1px_2px_0_rgba(79,70,229,0.2)]'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                ]}
+              >
+                <Icon className="size-[18px] shrink-0" aria-hidden="true" />
+                <span class="truncate">{item.label}</span>
+              </a>
+            );
+          })}
+        </div>
+      </nav>
+    </aside>
+
+    <div class="app-frame flex min-h-svh flex-col pt-16 lg:pl-60">
       <main id="main-content" class="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-10 pt-6 md:px-6">
         <slot />
       </main>
