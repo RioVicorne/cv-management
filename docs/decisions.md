@@ -1133,3 +1133,19 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 2. **Đồng bộ accordion (ADR-077) sang view Lịch**: panel lịch tháng giữ full (nội dung chính của tab), 2 section phụ — "Slots & sự kiện hôm nay" (ClockIcon) và "Việc cần làm trước slot" (ListTodoIcon) — thu bar icon trên mobile. View Todos giữ nguyên (1 panel duy nhất).
 
 **Hệ quả:** smoke mobile 390px: tab Kanban active → label "Kanban & Scenarios (Tất cả)" hiện, 2 tab kia icon; bấm Lịch → label chuyển sang "Lịch biểu & Slots", Kanban thu icon; 2 bar accordion của Lịch height 0. Desktop 1480px: 3 label full, 2 bar `display:none`, body 399/216px như cũ. Icon mới: ClockIcon (đã verify tồn tại lucide v1.59).
+
+## ADR-080 — 2026-10-24 — accepted — Bỏ trang /pipeline + tổ chức lại /dashboard thành "Hành trình ứng tuyển" (Quyết định / Lịch / Tiến độ)
+
+**Bối cảnh:** chủ project chốt hướng sản phẩm 2026-10-24: (1) màn pipeline mô phỏng hệ thống xử lý (`/pipeline`, dựng từ ADR-067 mockup + wires tương tác ADR-078) mô tả *máy* chứ không phải *việc của người dùng* — chưa cần triển khai cho người dùng cuối; (2) sản phẩm tập trung 3 năng lực ra quyết định nghề nghiệp: **ra quyết định** (todo list), **lên lịch** (calendar), **track trạng thái** (kanban), cùng quay quanh **hành trình ứng tuyển từng vị trí**. Các view Lịch/Todos hiện tại là mock tĩnh không có DB (ADR-067); view Kanban đang là layout featured+ledger của matches (ADR-074/075). Wording toàn bộ UI viết lại theo ngữ nghĩa business (bỏ "Decision Engine & Execution Hub", "Slots", "Scenarios", stamps MEAN/CURR/Gap scan).
+
+**Quyết định:**
+
+1. **Xóa hẳn `/pipeline`** (supersedes phần màn 3 ADR-067 + toàn bộ ADR-078): xóa `src/pages/pipeline.astro`, bỏ mục nav "Phân tích" (Base.astro + MobileNav.tsx), bỏ `/pipeline` khỏi `PRIVATE_PREFIXES` (middleware.ts). Không giữ redirect.
+2. **Data model hành trình ứng tuyển** (migration 0010): bảng `board_columns` (cột kanban do user tự định nghĩa theo phong cách Trello), `job_applications` (1 row = 1 vị trí user theo dõi: user_id + job_id UNIQUE, column_id, position, dismissed_at nullable = "đã bỏ qua"), `application_events` (sự kiện lịch: deadline/phỏng vấn/follow-up/nhắc việc, gắn application hoặc tự do). Trạng thái nằm ở bảng riêng user-level, KHÔNG thêm cột vào `matches` (matches là kết quả đối chiếu gắn profile, có thể re-run; quyết định ứng tuyển là của user, độc lập profile).
+3. **Cột kanban seed 6 cột chuẩn** lần đầu user mở board (lazy seed): Quan tâm → Đã lên lịch → Đã nộp → Phỏng vấn → Thư mời → Đã đóng; user thêm/đổi tên/xóa (cột trống)/sắp xếp lại cột. Không ép CHECK cứng stage.
+4. **`/dashboard` thay toàn bộ view cũ** bằng 3 khối: **Quyết định** (todo list matches chưa quyết — "Sẽ ứng tuyển"/"Bỏ qua"), **Tiến độ** (kanban + custom columns, DnD HTML5 native), **Lịch** (month calendar + sự kiện). Bỏ featured/ledger/rail/stats/donut/charts (ADR-074/075 layout về dần; đối chiếu sâu từng job vẫn ở /jobs/[id]). Giữ readiness gate, auto-run match, batch tailor.
+5. **Không thêm dependency**: DnD HTML5 native (mobile fallback menu "Chuyển cột"), ngày tháng bằng Intl có sẵn. Đảo chiều quyết định: nav label "Đối chiếu" → "Ứng tuyển".
+
+**Phương án đã loại:** thêm cột status vào matches (matches gắn profile_id, re-run đối chiếu sẽ ghi đè; quyết định là user-level); dùng stage CHECK cứng (user muốn custom cột như Trello); drag-drop lib @dnd-kit (thêm dependency, board nhỏ không cần); giữ /pipeline ẩn nav (user chọn xóa hẳn).
+
+**Hệ quả:** ADR-078 (pipeline wires) hết hiệu lực cùng trang; fdd 6.10 + US-30 đánh dấu bỏ /pipeline; API routes mới theo ADR-037 (envelope + assertSameOrigin) cho applications/columns/events; mobile tuân thủ constraint #12 (không card quanh form).

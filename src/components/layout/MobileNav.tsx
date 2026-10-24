@@ -4,7 +4,6 @@ import type { IconType } from 'react-icons';
 import {
   TiArrowShuffle,
   TiDocumentText,
-  TiFlowSwitch,
   TiFolderOpen,
   TiThLarge,
   TiPlug,
@@ -58,7 +57,6 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
     label: 'Đối chiếu',
     items: [
       { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9', badge: 'MATCH', badgeClass: 'stamp-success' },
-      { href: '/pipeline', label: 'Phân tích', icon: TiFlowSwitch, color: '#f43f5e' },
     ],
   },
   {

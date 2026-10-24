@@ -19,7 +19,6 @@ import type { IconType } from 'react-icons';
 import {
   TiArrowShuffle,
   TiDocumentText,
-  TiFlowSwitch,
   TiFolderOpen,
   TiThLarge,
   TiPlug,
@@ -57,13 +56,12 @@ const MOBILE_NAV_ITEMS: NavItem[] = [
 ];
 const isActive = (href: string): boolean =>
   href === '/' ? currentPath === href : currentPath.startsWith(href);
-const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet', '/security', '/mcp', '/pipeline']);
+const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet', '/security', '/mcp']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
-// ADR-064: /mcp = trang token kết nối AI agent. ADR-069: /pipeline (Phân tích)
-// vào nhóm Đối chiếu theo layout mẫu. Sidebar chia nhóm theo label: mục lẻ
-// trên cùng không label, mỗi nhóm có label + chevron gập/mở + divider hairline;
-// trạng thái gập lưu localStorage.
+// ADR-064: /mcp = trang token kết nối AI agent. Sidebar chia nhóm theo label:
+// mục lẻ trên cùng không label, mỗi nhóm có label + chevron gập/mở + divider
+// hairline; trạng thái gập lưu localStorage.
 const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
   { id: 'home', items: [{ href: '/overview', label: 'Tổng quan', icon: TiThLarge, color: '#10b981' }] },
   {
@@ -79,7 +77,6 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
     label: 'Đối chiếu',
     items: [
       { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9', badge: 'MATCH', badgeClass: 'stamp-success' },
-      { href: '/pipeline', label: 'Phân tích', icon: TiFlowSwitch, color: '#f43f5e' },
     ],
   },
   {

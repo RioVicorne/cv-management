@@ -43,9 +43,8 @@ function withSecurityHeaders(response: Response): Response {
 // KHÔNG ép onboarding (user mới có quyền thêm passkey/đổi mật khẩu trước khi lấp ví).
 // /admin có nhánh riêng bên dưới (ADR-045/046) — KHÔNG nằm trong PRIVATE_PREFIXES.
 // /mcp (ADR-064) = trang quản lý token MCP — riêng tư, không ép onboarding.
-// /pipeline (ADR-067) = canvas Analysis Pipeline — riêng tư, không ép onboarding.
 // /overview (ADR-071) = Tổng quan dashboard — riêng tư, không ép onboarding (empty-state dẫn về /wallet).
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/mcp', '/overview', '/pipeline', '/profile', '/profiles', '/settings', '/wallet', '/security'];
+const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/mcp', '/overview', '/profile', '/profiles', '/settings', '/wallet', '/security'];
 // Route ép onboarding (ADR-041/044, wallet-first): đã đăng nhập mà chưa onboarded thì
 // đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
 // /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra
