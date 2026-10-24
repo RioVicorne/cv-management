@@ -92,6 +92,7 @@ Notes:
 - One logical step/feature = one commit. Commit before moving to the next step.
 - Commit message prefix: `docs:` / `feat:` / `fix:` / `chore:` / `test:` (+ scope, e.g. `feat(matching): ...`).
 - Never commit `.dev.vars`, `.env*`, `.wrangler/`, `node_modules/` (see `.gitignore`).
+- **ADR/US numbering on parallel branches:** đã 2 lần nhánh song song đụng số (ADR-059/060 hero↔passkey, ADR-061 Stitch↔MCP). Khi viết ADR/US mới trên nhánh không phải main, ĐỪNG lấy "số kế tiếp" từ nhánh đó — fetch main và đọc số cao nhất hiện có của `docs/decisions.md` / `docs/user-stories.md` trước khi mở số; khi merge nhánh có ADR/US mới, kiểm tra trùng số rồi renumber + sửa tham chiếu chéo (fdd mapping, code comments) TRƯỚC khi merge.
 
 ## Self-evolve protocol (mandatory)
 
