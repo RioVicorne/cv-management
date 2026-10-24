@@ -1,0 +1,475 @@
+// Service Hành trình ứng tuyển (ADR-080, migration 0010) — CRUD board_columns +
+// job_applications + application_events cho 3 khối /dashboard: Quyết định (todo),
+// Tiến độ (kanban custom cột kiểu Trello), Lịch (sự kiện). Ownership luôn qua
+// WHERE user_id (user khác không thấy sự tồn tại — 404 chung, như wallet).
+// Trạng thái nằm ở đây, KHÔNG nằm trong matches (matches gắn profile và bị
+// re-run ghi đè; quyết định ứng tuyển là của user — xem ADR-080).
+
+import type {
+  ApplicationAction,
+  CreateEventInput,
+  MoveApplicationInput,
+  UpdateEventInput,
+} from '@/lib/schemas/application';
+
+export type ApplicationMutationResult =
+  | { ok: true; id?: string }
+  | { ok: false; status: number; code: string; message: string };
+
+/** 6 cột chuẩn seed lần đầu user mở board (ADR-080 #3) — user đổi tự do sau đó. */
+export const DEFAULT_BOARD_COLUMNS = [
+  'Quan tâm',
+  'Đã lên lịch',
+  'Đã nộp',
+  'Phỏng vấn',
+  'Thư mời',
+  'Đã đóng',
+] as const;
+
+export interface BoardColumn {
+  id: string;
+  label: string;
+  position: number;
+}
+
+export interface ApplicationRow {
+  id: string;
+  jobId: string;
+  columnId: string;
+  position: number;
+  note: string | null;
+  dismissedAt: string | null;
+  createdAt: string;
+  /** Hiển thị card (JOIN jobs) + điểm đối chiếu hiện hành (LEFT JOIN matches). */
+  jobTitle: string;
+  jobCompany: string;
+  jobUrl: string;
+  score: number | null;
+}
+
+export interface ApplicationEventRow {
+  id: string;
+  applicationId: string | null;
+  kind: string;
+  title: string;
+  startsAt: string;
+  notes: string | null;
+  done: boolean;
+  /** Tiêu đề việc làm ứng với application (LEFT JOIN) — null với sự kiện tự do. */
+  jobTitle: string | null;
+  jobCompany: string | null;
+}
+
+interface ColumnRow {
+  id: string;
+  label: string;
+  position: number;
+}
+
+const notFoundColumn = (message = 'Không tìm thấy cột.') =>
+  ({ ok: false, status: 404, code: 'column_not_found', message }) as const;
+
+/** JSON seed 6 cột chuẩn: [[label, position], …] — tránh UNION ALL compound SELECT (D1/workerd giới hạn số term). */
+const DEFAULT_COLUMN_SEED = JSON.stringify(DEFAULT_BOARD_COLUMNS.map((label, position) => [label, position]));
+
+/**
+ * Đảm bảo user đã có cột board. Seed 6 cột chuẩn bằng MỘT statement
+ * INSERT … SELECT từ json_each + WHERE NOT EXISTS — nguyên tố, an toàn khi 2
+ * request lần-đầu-tiên đua nhau (không thể nhân đôi cột như check-then-insert).
+ * Gotcha: D1/workerd chặn compound SELECT nhiều term (SQLITE_MAX_COMPOUND_SELECT
+ * thấp) nên KHÔNG dùng chuỗi UNION ALL 6 dòng — node:sqlite trong test vẫn chạy
+ * được nên chỉ lỗi này lộ ở runtime thật.
+ */
+export async function getBoardColumns(db: D1Database, userId: string): Promise<BoardColumn[]> {
+  await db
+    .prepare(
+      `INSERT INTO board_columns (id, user_id, label, position)
+       SELECT lower(hex(randomblob(16))), ?, json_extract(j.value, '$[0]'), CAST(json_extract(j.value, '$[1]') AS INTEGER)
+       FROM json_each(?) j
+       WHERE NOT EXISTS (SELECT 1 FROM board_columns WHERE user_id = ?)`
+    )
+    .bind(userId, DEFAULT_COLUMN_SEED, userId)
+    .run();
+
+  const { results } = await db
+    .prepare('SELECT id, label, position FROM board_columns WHERE user_id = ? ORDER BY position, created_at')
+    .bind(userId)
+    .all<ColumnRow>();
+  return results.map((r) => ({ id: r.id, label: r.label, position: r.position }));
+}
+
+/**
+ * Danh sách application của user (kể cả dismissed — khối Quyết định lọc phía
+ * dashboard). profileId để LEFT JOIN matches lấy điểm hiện hành của từng job.
+ */
+export async function listApplications(
+  db: D1Database,
+  userId: string,
+  profileId: string | null
+): Promise<ApplicationRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT a.id, a.job_id, a.column_id, a.position, a.note, a.dismissed_at, a.created_at,
+              j.title AS job_title, j.company AS job_company, j.url AS job_url,
+              (SELECT m.score FROM matches m WHERE m.job_id = a.job_id AND m.profile_id = ? LIMIT 1) AS score
+       FROM job_applications a
+       JOIN jobs j ON j.id = a.job_id
+       WHERE a.user_id = ?
+       ORDER BY a.position, a.created_at`
+    )
+    .bind(profileId, userId)
+    .all<{
+      id: string;
+      job_id: string;
+      column_id: string;
+      position: number;
+      note: string | null;
+      dismissed_at: string | null;
+      created_at: string;
+      job_title: string;
+      job_company: string;
+      job_url: string;
+      score: number | null;
+    }>();
+  return results.map((r) => ({
+    id: r.id,
+    jobId: r.job_id,
+    columnId: r.column_id,
+    position: r.position,
+    note: r.note,
+    dismissedAt: r.dismissed_at,
+    createdAt: r.created_at,
+    jobTitle: r.job_title,
+    jobCompany: r.job_company,
+    jobUrl: r.job_url,
+    score: r.score,
+  }));
+}
+
+/** Sự kiện lịch của user, kèm tên việc làm khi gắn application (khối Lịch). */
+export async function listEvents(db: D1Database, userId: string): Promise<ApplicationEventRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT e.id, e.application_id, e.kind, e.title, e.starts_at, e.notes, e.done,
+              j.title AS job_title, j.company AS job_company
+       FROM application_events e
+       LEFT JOIN job_applications a ON a.id = e.application_id
+       LEFT JOIN jobs j ON j.id = a.job_id
+       WHERE e.user_id = ?
+       ORDER BY e.starts_at`
+    )
+    .bind(userId)
+    .all<{
+      id: string;
+      application_id: string | null;
+      kind: string;
+      title: string;
+      starts_at: string;
+      notes: string | null;
+      done: number;
+      job_title: string | null;
+      job_company: string | null;
+    }>();
+  return results.map((r) => ({
+    id: r.id,
+    applicationId: r.application_id,
+    kind: r.kind,
+    title: r.title,
+    startsAt: r.starts_at,
+    notes: r.notes,
+    done: r.done === 1,
+    jobTitle: r.job_title,
+    jobCompany: r.job_company,
+  }));
+}
+
+/**
+ * Quyết định ở khối Quyết định (ADR-080 #4):
+ * - shortlist: đưa việc lên cột đầu board (revive nếu từng bỏ qua);
+ * - dismiss: đánh dấu "Bỏ qua" (ẩn khỏi board + todo, hoàn tác bằng shortlist lại).
+ */
+export async function decideMatch(
+  db: D1Database,
+  userId: string,
+  jobId: string,
+  action: ApplicationAction
+): Promise<ApplicationMutationResult> {
+  const job = await db.prepare('SELECT id FROM jobs WHERE id = ?').bind(jobId).first<{ id: string }>();
+  if (!job) return { ok: false, status: 404, code: 'job_not_found', message: 'Không tìm thấy việc làm.' };
+
+  const columns = await getBoardColumns(db, userId);
+  const firstColumn = columns[0];
+  if (!firstColumn) return { ok: false, status: 500, code: 'board_unavailable', message: 'Bảng ứng tuyển chưa sẵn sàng.' };
+
+  if (action === 'dismiss') {
+    await db
+      .prepare(
+        `INSERT INTO job_applications (id, user_id, job_id, column_id, position, dismissed_at)
+         VALUES (?, ?, ?, ?, 0, datetime('now'))
+         ON CONFLICT(user_id, job_id) DO UPDATE SET
+           dismissed_at = datetime('now'),
+           updated_at = datetime('now')`
+      )
+      .bind(crypto.randomUUID(), userId, jobId, firstColumn.id)
+      .run();
+    return { ok: true };
+  }
+
+  // shortlist: nối cuối cột đầu; revive_reset về cột đầu nếu từng bị bỏ qua.
+  const next = await db
+    .prepare(
+      'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM job_applications WHERE column_id = ? AND dismissed_at IS NULL'
+    )
+    .bind(firstColumn.id)
+    .first<{ next: number }>();
+  await db
+    .prepare(
+      `INSERT INTO job_applications (id, user_id, job_id, column_id, position, dismissed_at)
+       VALUES (?, ?, ?, ?, ?, NULL)
+       ON CONFLICT(user_id, job_id) DO UPDATE SET
+         dismissed_at = NULL,
+         column_id = excluded.column_id,
+         position = excluded.position,
+         updated_at = datetime('now')`
+    )
+    .bind(crypto.randomUUID(), userId, jobId, firstColumn.id, next?.next ?? 0)
+    .run();
+  return { ok: true };
+}
+
+/**
+ * Kéo card giữa cột / sắp xếp lại trong cột / sửa ghi chú (khối Tiến độ).
+ * Renumber toàn bộ cột đích theo thứ tự mới để tự chữa lệch position cũ.
+ */
+export async function moveApplication(
+  db: D1Database,
+  userId: string,
+  applicationId: string,
+  patch: MoveApplicationInput
+): Promise<ApplicationMutationResult> {
+  const app = await db
+    .prepare('SELECT id, column_id FROM job_applications WHERE id = ? AND user_id = ?')
+    .bind(applicationId, userId)
+    .first<{ id: string; column_id: string }>();
+  if (!app) return { ok: false, status: 404, code: 'application_not_found', message: 'Không tìm thấy vị trí trên bảng.' };
+
+  if (patch.columnId === undefined && patch.position === undefined) {
+    if (patch.note === undefined) return { ok: true, id: applicationId };
+    await db
+      .prepare("UPDATE job_applications SET note = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?")
+      .bind(patch.note, applicationId, userId)
+      .run();
+    return { ok: true, id: applicationId };
+  }
+
+  const targetColumnId = patch.columnId ?? app.column_id;
+  if (patch.columnId !== undefined) {
+    const column = await db
+      .prepare('SELECT id FROM board_columns WHERE id = ? AND user_id = ?')
+      .bind(patch.columnId, userId)
+      .first<{ id: string }>();
+    if (!column) return notFoundColumn();
+  }
+
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM job_applications
+       WHERE column_id = ? AND user_id = ? AND dismissed_at IS NULL AND id != ?
+       ORDER BY position, created_at`
+    )
+    .bind(targetColumnId, userId, applicationId)
+    .all<{ id: string }>();
+  const ids = results.map((r) => r.id);
+  const index = Math.min(Math.max(patch.position ?? ids.length, 0), ids.length);
+  ids.splice(index, 0, applicationId);
+
+  await db.batch([
+    db
+      .prepare("UPDATE job_applications SET column_id = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?")
+      .bind(targetColumnId, applicationId, userId),
+    ...ids.map((id, i) =>
+      db
+        .prepare("UPDATE job_applications SET position = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?")
+        .bind(i, id, userId)
+    ),
+  ]);
+  return { ok: true, id: applicationId };
+}
+
+/** Bỏ khỏi bảng (DELETE row) — việc quay lại khối Quyết định nếu còn khớp. */
+export async function deleteApplication(
+  db: D1Database,
+  userId: string,
+  applicationId: string
+): Promise<ApplicationMutationResult> {
+  const app = await db
+    .prepare('SELECT id FROM job_applications WHERE id = ? AND user_id = ?')
+    .bind(applicationId, userId)
+    .first<{ id: string }>();
+  if (!app) return { ok: false, status: 404, code: 'application_not_found', message: 'Không tìm thấy vị trí trên bảng.' };
+  await db.prepare('DELETE FROM job_applications WHERE id = ? AND user_id = ?').bind(applicationId, userId).run();
+  return { ok: true, id: applicationId };
+}
+
+export async function createBoardColumn(
+  db: D1Database,
+  userId: string,
+  label: string
+): Promise<ApplicationMutationResult> {
+  const next = await db
+    .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM board_columns WHERE user_id = ?')
+    .bind(userId)
+    .first<{ next: number }>();
+  const id = crypto.randomUUID();
+  await db
+    .prepare('INSERT INTO board_columns (id, user_id, label, position) VALUES (?, ?, ?, ?)')
+    .bind(id, userId, label, next?.next ?? 0)
+    .run();
+  return { ok: true, id };
+}
+
+export async function renameBoardColumn(
+  db: D1Database,
+  userId: string,
+  columnId: string,
+  label: string
+): Promise<ApplicationMutationResult> {
+  const column = await db
+    .prepare('SELECT id FROM board_columns WHERE id = ? AND user_id = ?')
+    .bind(columnId, userId)
+    .first<{ id: string }>();
+  if (!column) return notFoundColumn();
+  await db.prepare('UPDATE board_columns SET label = ? WHERE id = ?').bind(label, columnId).run();
+  return { ok: true, id: columnId };
+}
+
+/** Xóa cột: chỉ khi trống và không phải cột cuối cùng (luôn giữ ≥1 cột). */
+export async function deleteBoardColumn(
+  db: D1Database,
+  userId: string,
+  columnId: string
+): Promise<ApplicationMutationResult> {
+  const column = await db
+    .prepare('SELECT id FROM board_columns WHERE id = ? AND user_id = ?')
+    .bind(columnId, userId)
+    .first<{ id: string }>();
+  if (!column) return notFoundColumn();
+
+  const count = await db
+    .prepare('SELECT COUNT(*) AS n FROM board_columns WHERE user_id = ?')
+    .bind(userId)
+    .first<{ n: number }>();
+  if ((count?.n ?? 0) <= 1) {
+    return { ok: false, status: 400, code: 'last_column', message: 'Bảng cần ít nhất một cột.' };
+  }
+
+  const apps = await db
+    .prepare('SELECT COUNT(*) AS n FROM job_applications WHERE column_id = ?')
+    .bind(columnId)
+    .first<{ n: number }>();
+  if ((apps?.n ?? 0) > 0) {
+    return { ok: false, status: 400, code: 'column_not_empty', message: 'Cột còn chứa vị trí — di chuyển hoặc bỏ khỏi bảng trước.' };
+  }
+
+  await db.prepare('DELETE FROM board_columns WHERE id = ? AND user_id = ?').bind(columnId, userId).run();
+  return { ok: true, id: columnId };
+}
+
+/** Sắp xếp lại cột (kéo header): order là danh sách id đủ của user. */
+export async function reorderBoardColumns(
+  db: D1Database,
+  userId: string,
+  order: string[]
+): Promise<ApplicationMutationResult> {
+  const { results } = await db
+    .prepare('SELECT id FROM board_columns WHERE user_id = ?')
+    .bind(userId)
+    .all<{ id: string }>();
+  const owned = new Set(results.map((r) => r.id));
+  if (order.length !== owned.size || order.some((id) => !owned.has(id))) {
+    return { ok: false, status: 400, code: 'order_mismatch', message: 'Danh sách cột không khớp bảng hiện tại.' };
+  }
+  await db.batch(
+    order.map((id, i) => db.prepare('UPDATE board_columns SET position = ? WHERE id = ? AND user_id = ?').bind(i, id, userId))
+  );
+  return { ok: true };
+}
+
+export async function createEvent(
+  db: D1Database,
+  userId: string,
+  input: CreateEventInput
+): Promise<ApplicationMutationResult> {
+  if (input.applicationId) {
+    const app = await db
+      .prepare('SELECT id FROM job_applications WHERE id = ? AND user_id = ?')
+      .bind(input.applicationId, userId)
+      .first<{ id: string }>();
+    if (!app) return { ok: false, status: 404, code: 'application_not_found', message: 'Không tìm thấy vị trí trên bảng.' };
+  }
+  const id = crypto.randomUUID();
+  await db
+    .prepare(
+      'INSERT INTO application_events (id, user_id, application_id, kind, title, starts_at, notes) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    )
+    .bind(id, userId, input.applicationId ?? null, input.kind, input.title, input.startsAt, input.notes ?? null)
+    .run();
+  return { ok: true, id };
+}
+
+export async function updateEvent(
+  db: D1Database,
+  userId: string,
+  eventId: string,
+  input: UpdateEventInput
+): Promise<ApplicationMutationResult> {
+  const event = await db
+    .prepare('SELECT id FROM application_events WHERE id = ? AND user_id = ?')
+    .bind(eventId, userId)
+    .first<{ id: string }>();
+  if (!event) return { ok: false, status: 404, code: 'event_not_found', message: 'Không tìm thấy sự kiện.' };
+
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  if (input.kind !== undefined) {
+    sets.push('kind = ?');
+    values.push(input.kind);
+  }
+  if (input.title !== undefined) {
+    sets.push('title = ?');
+    values.push(input.title);
+  }
+  if (input.startsAt !== undefined) {
+    sets.push('starts_at = ?');
+    values.push(input.startsAt);
+  }
+  if (input.notes !== undefined) {
+    sets.push('notes = ?');
+    values.push(input.notes);
+  }
+  if (input.done !== undefined) {
+    sets.push('done = ?');
+    values.push(input.done ? 1 : 0);
+  }
+  if (sets.length === 0) return { ok: true, id: eventId };
+
+  await db
+    .prepare(`UPDATE application_events SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`)
+    .bind(...values, eventId, userId)
+    .run();
+  return { ok: true, id: eventId };
+}
+
+export async function deleteEvent(
+  db: D1Database,
+  userId: string,
+  eventId: string
+): Promise<ApplicationMutationResult> {
+  const event = await db
+    .prepare('SELECT id FROM application_events WHERE id = ? AND user_id = ?')
+    .bind(eventId, userId)
+    .first<{ id: string }>();
+  if (!event) return { ok: false, status: 404, code: 'event_not_found', message: 'Không tìm thấy sự kiện.' };
+  await db.prepare('DELETE FROM application_events WHERE id = ? AND user_id = ?').bind(eventId, userId).run();
+  return { ok: true, id: eventId };
+}

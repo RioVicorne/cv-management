@@ -1,0 +1,40 @@
+import type { APIRoute } from 'astro';
+import { getEnv } from '@/lib/env';
+import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
+import { requireUser } from '@/lib/auth/session';
+import { deleteApplication, moveApplication } from '@/lib/applications';
+import { moveApplicationSchema } from '@/lib/schemas/application';
+
+// ADR-080: kéo card giữa cột / sắp xếp trong cột / ghi chú (khối Tiến độ).
+// Ownership (WHERE user_id) nằm trong service — user khác thấy 404 chung.
+export const PATCH: APIRoute = async ({ params, request, locals, url }) => {
+  const user = requireUser(locals);
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
+
+  const parsedBody = await parseJsonBody<unknown>(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const input = moveApplicationSchema.safeParse(parsedBody.body);
+  if (!input.success) {
+    return apiError(400, 'invalid_body', 'Dữ liệu di chuyển không hợp lệ.', {
+      issues: input.error.issues.slice(0, 3),
+    });
+  }
+
+  const env = getEnv(locals);
+  const result = await moveApplication(env.DB, user.id, params.id!, input.data);
+  if (!result.ok) return apiError(result.status, result.code, result.message);
+  return Response.json({ ok: true, id: result.id });
+};
+
+// Bỏ khỏi bảng — việc quay lại khối Quyết định nếu còn khớp đối chiếu.
+export const DELETE: APIRoute = async ({ params, request, locals, url }) => {
+  const user = requireUser(locals);
+  if (!user) return apiUnauthorized();
+  if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
+
+  const env = getEnv(locals);
+  const result = await deleteApplication(env.DB, user.id, params.id!);
+  if (!result.ok) return apiError(result.status, result.code, result.message);
+  return Response.json({ ok: true, id: result.id });
+};

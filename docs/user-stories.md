@@ -333,3 +333,14 @@ AC:
 - [ ] Tổng quan gồm: 4 stat tile bấm được (Giấy tờ ví x/7, lượt đối chiếu, Fit cao nhất, CV đã tạo); top 5 đối chiếu theo điểm (score tile + tick bar 10 khe + company · budget · ngày); checklist readiness Ví (3 mục ADR-044) có link tới trang ví tương ứng; 3 nút việc cần làm tiếp.
 - [ ] Nav mọi bề mặt (sidebar desktop, drawer mobile, tab bar đáy) đổi "Trang chủ" → "Tổng quan" → /overview, icon lưới, active nền đen.
 - [ ] Landing responsive mobile (flush, không card bao hero copy), dark mode đúng.
+
+## US-32 — Hành trình ứng tuyển: Quyết định / Lịch / Tiến độ tại /dashboard (FDD 3.6, ADR-080)
+**Là** người tìm việc, **tôi muốn** theo dõi hành trình ứng tuyển từng vị trí — quyết định việc nào đáng nộp, đặt hạn và phỏng vấn vào lịch, kéo thẻ việc qua các bước tiến độ — **để** không bỏ lỡ cơ hội nào và luôn biết mình đang đứng ở đâu với từng vị trí.
+
+AC:
+- [ ] Khối **Quyết định** (todo list, mặc định): mỗi kết quả đối chiếu chưa quyết là 1 mục todo (điểm, việc làm, công ty, % khớp kỹ năng, nhãn "Đủ điều kiện nộp" ≥70 / "Cần bổ sung" kèm link lộ trình); hành động "Sẽ ứng tuyển" (thêm vào bảng) / "Bỏ qua" (ẩn, xem lại + hoàn tác được ở nhóm "Đã bỏ qua"); mục ≥70 chọn được cho bộ CV hàng loạt.
+- [ ] Khối **Tiến độ** (kanban): mỗi vị trí đang theo dõi là 1 thẻ (việc làm, công ty, điểm); kéo thẻ giữa các cột và sắp xếp trong cột (HTML5 DnD desktop, menu "Chuyển cột" mobile); optimistic update, lỗi → toast + hoàn tác.
+- [ ] Cột bảng tự định nghĩa kiểu Trello: seed 6 cột chuẩn (Quan tâm → Đã lên lịch → Đã nộp → Phỏng vấn → Thư mời → Đã đóng); thêm cột, đổi tên, kéo header sắp xếp lại, xóa cột trống (luôn giữ ≥1 cột).
+- [ ] Thẻ có menu: Tạo CV riêng (POST /api/tailor), Thêm hạn vào lịch (chọn loại + ngày giờ), Ghi chú, Bỏ khỏi bảng (việc quay lại khối Quyết định nếu còn khớp).
+- [ ] Khối **Lịch**: month grid tiếng Việt điều hướng tháng trước/sau; ngày có sự kiện có chấm màu theo loại (hạn nộp/phỏng vấn/nhắc theo dõi/lưu ý); bấm ngày xem + thêm sự kiện (gắn vị trí trên bảng hoặc tự do); đánh dấu xong / sửa / xóa sự kiện.
+- [ ] Toàn bộ mutation qua API envelope ADR-037 (requireUser + assertSameOrigin); dữ liệu ở bảng riêng user-level (không đụng matches — ADR-080); nav mục /dashboard đổi "Đối chiếu" → "Ứng tuyển", wording theo ngữ nghĩa business, không còn "Slots/Scenarios/Todos" hay stamp kỹ thuật.
