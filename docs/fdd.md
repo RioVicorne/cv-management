@@ -155,3 +155,4 @@ CV-Match
 | 6.8 | US-27 | F6 — Nền tảng UI: trang Bảo mật riêng /security (ADR-062) |
 | 6.9 | US-29 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065; shell navbar supersede ADR-066) |
 | 6.10 | US-30 | F6 — Nền tảng UI: redesign toàn diện Studio Velocity — sidebar toàn chiều cao ADR-065 khôi phục (ADR-066/067/069), Be Vietnam Pro, indigo/emerald |
+| 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072) |

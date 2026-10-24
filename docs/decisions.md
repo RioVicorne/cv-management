@@ -1032,3 +1032,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** xóa hẳn trang /settings (mất deep-link + SEO); embed iframe trang /settings vào dialog (không kiểm soát được layout/scroll).
 
 **Hệ quả:** `SidebarUserMenu` nhận thêm `user.id` (Base.astro + MobileNav truyền qua); popup xếp chồng trên drawer mobile (portal Dialog append sau Sheet); FDD 6.9 ghi bổ sung.
+
+## ADR-072 — 2026-10-24 — accepted — Tách "/" thành landing page standalone + trang Tổng quan /overview (dashboard aggregated)
+
+**Bối cảnh:** Chủ project yêu cầu "/" trở thành landing page giới thiệu sản phẩm (làm lại UIUX), còn nav "Trang chủ" đổi thành "Tổng quan" hiển thị dạng dashboard (nội dung do agent recommend). Trước đó "/" vừa là landing (ADR-060) vừa render trong khung Base có sidebar.
+
+**Quyết định:**
+- **"/" = landing standalone** (không Base/sidebar): tự render toàn bộ `<html>` — sticky header riêng (logo RF + Đăng nhập ghost + CTA "Tạo Ví hồ sơ"), hero lớn (H1 tới 52px) + scanner mock ADR-060 giữ làm minh hoạ có stamp "Minh hoạ", 4 trụ cột, quy trình 3 bước, CTA band, footer riêng; dark-mode pre-paint script copy từ Base; import trực tiếp `../styles/global.css` (kế thừa token Studio Velocity + nền lưới ADR-065... chú ý: lưới nền thuộc ADR-065). **User đã đăng nhập vào "/" → redirect "/overview"** (trừ khi có `?auth_error=` cần hiển thị lỗi OAuth).
+- **"/overview" = Tổng quan** (PRIVATE, KHÔNG ép onboarding; chưa có hồ sơ active → Empty-state dẫn về /wallet). Nội dung recommend: header chào tên + ngày vi-VN + #RF-id; 4 stat tile bấm được (Giấy tờ ví x/7 qua `walletFilledCount`, số match, Fit cao nhất, số CV đã tạo); panel "Đối chiếu cao nhất" (top 5 theo score, tick bar 10 khe, meta company · budget · ngày ghép sẵn); panel "Độ sẵn sàng của Ví" (checklist `walletReadiness` ADR-044, tick tròn xanh/chưa đạt); "Việc cần làm tiếp" (3 nút → /wallet, /dashboard, /profiles).
+- **Nav đổi tên**: "Trang chủ" → "Tổng quan" href `/overview`, icon TiThLarge (emerald giữ nguyên), áp cho sidebar desktop (Base.astro), drawer mobile (MobileNav) và tab bar đáy; pageLabel fallback "Tổng quan".
+- **Gotcha .astro (lần 2, nghiêm trọng hơn):** expression phức tạp trong template (nested ternary + `Math.round` trong `class:list`, template literal `${}` lồng expression, fragment `<>`) làm astro-compiler sinh TSX hỏng — esbuild báo "Expected ) but found }" ở vị trí SAI (stale sau nhiều edit, dev 500 nhưng tsc không bắt vì .astro không được tsc check). Nguyên tắc: **.astro template chỉ render thuần — mọi phép tính/ghép chuỗi/class điều kiện precompute trong frontmatter**; dùng `<Fragment>` không phải `<>`.
+
+**Phương án đã loại:** "/" phân nhánh theo auth (landing cho khách + dashboard cho user — navigation mơ hồ, SEO kém); Tổng quan đặt ở "/dashboard" (trang đó đã là Đối chiếu matching chi tiết ADR-044); landing dùng Base layout (sidebar bất tiện cho khách).
+
+**Hệ quả:** "/" không còn dùng Base → mọi thay đổi chrome sau này phải rà thêm landing; breadcrumb Base "Trang chủ" giờ là landing public; stat "Lượt đối chiếu" đang hiển thị số match của LIMIT 5 (báo cáo ≤5, đúng ngữ cảnh "gần nhất" — nếu cần tổng số thật phải đếm riêng); route "/overview" thêm vào PRIVATE_PREFIXES.

@@ -1,0 +1,227 @@
+---
+// Tổng quan (ADR-071): dashboard aggregated cho user đã đăng nhập — stat tiles
+// (ví/đối chiếu/fit/CV), checklist readiness ví (ADR-044), top match theo điểm,
+// quick actions. Trang "/" giờ là landing (ADR-071) nên nav "Tổng quan" trỏ đây.
+// Private nhưng KHÔNG ép onboarding — chưa nạp ví thì empty-state dẫn về /wallet.
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { parseCVProfile } from '@/lib/schemas/profile';
+import { walletReadiness } from '@/lib/wallet-readiness';
+import { getWalletBundle } from '@/lib/wallet';
+import { walletFilledCount } from '@/lib/wallet-ui';
+import { getActiveProfileId } from '@/lib/profiles';
+import { formatBudget } from '@/lib/labels';
+import { displayName } from '@/lib/utils';
+import {
+  ArrowRightIcon,
+  CheckIcon,
+  FileTextIcon,
+  GaugeIcon,
+  WalletCardsIcon,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+
+const env = getEnv(Astro.locals);
+const user = Astro.locals.user!;
+const firstName = displayName(user.name, user.email).split(' ').slice(-1)[0];
+const today = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+
+const activeProfileId = await getActiveProfileId(env.DB, user.id);
+const bundle = await getWalletBundle(env.DB, user.id);
+const walletFilled = walletFilledCount(bundle);
+
+const activeRow = activeProfileId
+  ? await env.DB
+      .prepare('SELECT structured_json FROM profiles WHERE id = ? AND user_id = ?')
+      .bind(activeProfileId, user.id)
+      .first<{ structured_json: string }>()
+  : null;
+const readiness = walletReadiness(activeRow ? parseCVProfile(activeRow.structured_json ?? '') : null);
+
+interface MatchRow {
+  jobId: string;
+  score: number;
+  created_at: string;
+  title: string | null;
+  company: string | null;
+  budget_min: number | null;
+  budget_max: number | null;
+  currency: string | null;
+}
+const { results: matchRows } = activeProfileId
+  ? await env.DB
+      .prepare(
+        `SELECT m.job_id AS jobId, m.score, m.created_at,
+                j.title, j.company, j.budget_min, j.budget_max, j.currency
+         FROM matches m JOIN jobs j ON j.id = m.job_id
+         WHERE m.profile_id = ?
+         ORDER BY m.score DESC LIMIT 5`
+      )
+      .bind(activeProfileId)
+      .all<MatchRow>()
+  : { results: [] as MatchRow[] };
+
+// Mọi phép tính/ghép chuỗi làm sẵn ở đây — template chỉ render thuần (gotcha
+// .astro: expression phức tạp trong attribute/class:list làm compiler sinh TSX hỏng).
+const topMatches = matchRows.map((r) => {
+  const filled = Math.round(r.score / 10);
+  const strong = r.score >= 70;
+  return {
+    jobId: r.jobId,
+    score: r.score,
+    title: r.title ?? 'Việc không tên',
+    meta: [r.company ?? '—', formatBudget(r.budget_min, r.budget_max, r.currency), new Date(r.created_at).toLocaleDateString('vi-VN')]
+      .filter(Boolean)
+      .join(' · '),
+    scoreClass: strong ? 'bg-emerald-600 text-white' : 'bg-muted text-foreground',
+    ticks: Array.from({ length: 10 }, (_, k) => (k < filled ? (strong ? 'bg-emerald-600' : 'bg-foreground/60') : 'bg-border')),
+  };
+});
+const bestScore = topMatches.length > 0 ? String(topMatches[0].score) : '—';
+
+const cvCountRow = await env.DB
+  .prepare('SELECT COUNT(*) AS count FROM profiles WHERE user_id = ?')
+  .bind(user.id)
+  .first<{ count: number }>();
+const cvCount = String(cvCountRow?.count ?? 0);
+
+const stats = [
+  { label: 'Giấy tờ trong ví', value: `${walletFilled.filled}/${walletFilled.total}`, hint: 'nhóm đã có dữ liệu', href: '/wallet', icon: 'wallet' },
+  { label: 'Lượt đối chiếu', value: String(matchRows.length), hint: 'match gần nhất', href: '/dashboard', icon: 'gauge' },
+  { label: 'Fit cao nhất', value: bestScore, hint: 'điểm đối chiếu cao nhất', href: '/dashboard', icon: 'gauge' },
+  { label: 'CV đã tạo', value: cvCount, hint: 'bản CV riêng theo việc', href: '/profiles', icon: 'file' },
+];
+---
+
+<Base title="Tổng quan — RESUFORGE">
+  <div class="flex flex-col gap-6">
+    <header class="flex flex-wrap items-end justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-[22px] font-semibold leading-7 tracking-[-.02em] lg:text-[26px]">Tổng quan</h1>
+          <span class="folio-stamp stamp-outline">OVERVIEW</span>
+        </div>
+        <p class="text-[13px] text-muted-foreground">Xin chào {firstName} · {today}</p>
+      </div>
+      <span class="font-mono text-[11px] text-muted-foreground">#RF-{user.id.slice(0, 4).toUpperCase()}</span>
+    </header>
+
+    {!activeProfileId ? (
+      <Empty class="rounded-lg border border-dashed border-border bg-card/50 lg:rounded-xl">
+        <EmptyHeader>
+          <EmptyMedia variant="icon"><WalletCardsIcon aria-hidden="true" /></EmptyMedia>
+          <EmptyTitle>Chưa có Hồ sơ active</EmptyTitle>
+          <EmptyDescription>
+            Nạp Ví hồ sơ trước — đối chiếu việc làm và Tổng quan cần dữ liệu từ Ví.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button href="/wallet">Mở Ví hồ sơ</Button>
+        </EmptyContent>
+      </Empty>
+    ) : (
+      <Fragment>
+        <div class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          {stats.map((s) => (
+            <a href={s.href} class="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 transition-colors hover:border-foreground/30 sm:rounded-xl sm:p-4">
+              <span class="flex items-center justify-between">
+                {s.icon === 'wallet' && <WalletCardsIcon className="size-4 text-muted-foreground/70" aria-hidden="true" />}
+                {s.icon === 'gauge' && <GaugeIcon className="size-4 text-muted-foreground/70" aria-hidden="true" />}
+                {s.icon === 'file' && <FileTextIcon className="size-4 text-muted-foreground/70" aria-hidden="true" />}
+                <ArrowRightIcon className="size-3.5 text-muted-foreground/40" aria-hidden="true" />
+              </span>
+              <span class="font-mono text-2xl font-bold leading-none tracking-tight">{s.value}</span>
+              <span class="flex flex-col leading-tight">
+                <span class="text-[13px] font-medium">{s.label}</span>
+                <span class="font-mono text-[10px] uppercase tracking-[.04em] text-muted-foreground">{s.hint}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-12">
+          <section class="lg:col-span-7">
+            <div class="flex items-center justify-between pb-2">
+              <h2 class="text-[15px] font-semibold tracking-[-.01em]">Đối chiếu cao nhất</h2>
+              <a href="/dashboard" class="flex items-center gap-1 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground">
+                Xem tất cả <ArrowRightIcon className="size-3" aria-hidden="true" />
+              </a>
+            </div>
+            {topMatches.length === 0 ? (
+              <Empty class="rounded-lg border border-dashed border-border bg-card/50 lg:rounded-xl">
+                <EmptyHeader>
+                  <EmptyTitle>Chưa có lượt đối chiếu nào</EmptyTitle>
+                  <EmptyDescription>Chạy đối chiếu để xem việc phù hợp với hồ sơ của bạn.</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent><Button href="/dashboard">Đối chiếu việc làm</Button></EmptyContent>
+              </Empty>
+            ) : (
+              <div class="overflow-hidden rounded-lg border border-border bg-card lg:rounded-xl">
+                {topMatches.map((m) => (
+                  <a href="/dashboard" class="flex items-center gap-3 border-b border-border/60 px-3 py-3 transition-colors last:border-b-0 hover:bg-muted/50 sm:px-4">
+                    <span class:list={['grid size-11 shrink-0 place-items-center rounded-lg font-mono text-[13px] font-bold', m.scoreClass]}>
+                      {m.score}
+                    </span>
+                    <span class="flex min-w-0 flex-1 flex-col leading-tight">
+                      <span class="truncate text-[13.5px] font-medium">{m.title}</span>
+                      <span class="truncate font-mono text-[11px] text-muted-foreground">{m.meta}</span>
+                    </span>
+                    <span class="hidden gap-0.5 sm:flex" aria-hidden="true">
+                      {m.ticks.map((c) => (
+                        <span class:list={['h-4 w-1 rounded-[1px]', c]}></span>
+                      ))}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section class="flex flex-col gap-6 lg:col-span-5">
+            <div class="rounded-lg border border-border bg-card p-4 lg:rounded-xl">
+              <div class="flex items-center justify-between pb-3">
+                <h2 class="text-[15px] font-semibold tracking-[-.01em]">Độ sẵn sàng của Ví</h2>
+                <span class:list={['folio-stamp', readiness.ready ? 'stamp-success' : 'stamp-warning']}>
+                  {readiness.ready ? 'SẴN SÀNG' : 'CHƯA ĐỦ'}
+                </span>
+              </div>
+              <div class="flex flex-col">
+                {readiness.checks.map((c) => (
+                  <a href={c.href} class="flex min-h-10 items-center justify-between gap-2 border-b border-border/60 py-2 last:border-b-0">
+                    <span class="flex min-w-0 flex-col leading-tight">
+                      <span class="truncate text-[13px]{c.detail ? '' : ''}">{c.label}</span>
+                      {c.detail && <span class="font-mono text-[10px] text-muted-foreground">{c.detail}</span>}
+                    </span>
+                    {c.done ? (
+                      <span class="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-white">
+                        <CheckIcon className="size-3" aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <span class="grid size-5 shrink-0 place-items-center rounded-full border border-dashed border-border font-mono text-[10px] text-muted-foreground">–</span>
+                    )}
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <h2 class="text-[15px] font-semibold tracking-[-.01em]">Việc cần làm tiếp</h2>
+              <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
+                <Button href="/wallet" variant="outline" class="h-11 justify-start gap-2.5 rounded-lg border-border/70">
+                  <WalletCardsIcon className="size-4 opacity-70" aria-hidden="true" /> Nạp thêm giấy tờ vào Ví
+                </Button>
+                <Button href="/dashboard" variant="outline" class="h-11 justify-start gap-2.5 rounded-lg border-border/70">
+                  <GaugeIcon className="size-4 opacity-70" aria-hidden="true" /> Chạy đối chiếu việc mới
+                </Button>
+                <Button href="/profiles" variant="outline" class="h-11 justify-start gap-2.5 rounded-lg border-border/70">
+                  <FileTextIcon className="size-4 opacity-70" aria-hidden="true" /> Xem CV đã lưu
+                </Button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </Fragment>
+    )}
+  </div>
+</Base>
