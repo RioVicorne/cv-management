@@ -23,3 +23,6 @@ dist/
 
 # zcode session data
 .zcode/
+
+# Python bytecode cache (skill tooling)
+__pycache__/
