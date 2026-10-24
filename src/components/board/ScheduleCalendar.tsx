@@ -219,10 +219,10 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   }, [selectedDay]);
 
   return (
-    <div className={cn('grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]', className)}>
+    <div className={cn('grid h-full min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]', className)}>
       {/* Lịch tháng */}
-      <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs" aria-label="Lịch tháng">
-        <div className="mb-3 flex items-center justify-between">
+      <section className="flex min-h-0 min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-xs" aria-label="Lịch tháng">
+        <div className="mb-3 flex shrink-0 items-center justify-between">
           <h2 className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
             Tháng {viewMonth + 1}, {viewYear}
           </h2>
@@ -245,12 +245,16 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             </button>
           </div>
         </div>
-        <div className="grid grid-cols-7 gap-1" role="row">
+        <div className="grid shrink-0 grid-cols-7 gap-1">
           {WEEKDAYS_VI.map((wd) => (
             <div key={wd} className="py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               {wd}
             </div>
           ))}
+        </div>
+        {/* Grid ngày giãn hết chiều cao còn lại của khối (fit body) — auto-rows-fr
+            chia đều cho mọi hàng tuần, bất kể tháng có 4–6 hàng. */}
+        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-1">
           {gridCells.map((cell, i) =>
             cell === null ? (
               <div key={`empty-${i}`} aria-hidden="true" />
@@ -285,7 +289,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
       </section>
 
       {/* Sự kiện trong ngày */}
-      <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs" aria-label="Sự kiện trong ngày">
+      <section className="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs" aria-label="Sự kiện trong ngày">
         <div className="flex items-center justify-between gap-2">
           <h2 className="min-w-0 text-[13px] font-semibold capitalize text-foreground">{selectedDayLabel}</h2>
           <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
@@ -299,7 +303,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           </div>
         )}
 
-        <ul className="flex flex-col gap-2">
+        <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
           {dayEvents
             .slice()
             .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
