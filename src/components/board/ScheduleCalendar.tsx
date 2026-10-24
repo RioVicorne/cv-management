@@ -390,7 +390,8 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
 
         {/* Grid ngày giãn hết chiều cao còn lại của khối (fit body) — auto-rows-fr
             chia đều cho mọi hàng tuần, bất kể tháng có 4–6 hàng; gap-px tạo
-            hairline liền mạch toàn lưới. */}
+            hairline liền mạch toàn lưới. Ô ngày = số to giữa + chấm loại sự
+            kiện bên dưới. */}
         <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-px bg-border/60">
           {gridCells.map((cell, i) => {
             const cellEvents = eventsByDay.get(cell.key) ?? [];
@@ -407,7 +408,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 }${isToday ? ', hôm nay' : ''}${cellEvents.length > 0 ? `, ${cellEvents.length} sự kiện` : ''}`}
                 aria-pressed={isSelected}
                 className={cn(
-                  'group flex min-h-16 flex-col justify-between gap-1 p-1.5 text-left transition-colors sm:min-h-24 sm:p-2',
+                  'group flex min-h-14 flex-col items-center justify-center gap-1.5 p-1 transition-colors sm:min-h-20 sm:gap-2 sm:p-2',
                   cell.adjacent
                     ? 'bg-muted/10 opacity-50 hover:opacity-100'
                     : isWeekend
@@ -418,62 +419,31 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                   isToday && 'bg-primary/5 ring-2 ring-inset ring-primary'
                 )}
               >
-                {/* Tầng đầu: số ngày + chấm mini góc phải */}
-                <span className="flex items-start justify-between gap-1">
-                  {isToday ? (
-                    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-xs font-bold tabular-nums text-primary-foreground">
-                      {cell.day}
-                    </span>
-                  ) : (
-                    <span
-                      className={cn(
-                        'text-[13px] font-semibold tabular-nums transition-colors',
-                        cell.adjacent
+                {isToday ? (
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-lg font-bold tabular-nums text-primary-foreground sm:size-9 sm:text-xl">
+                    {cell.day}
+                  </span>
+                ) : (
+                  <span
+                    className={cn(
+                      'text-lg font-semibold tabular-nums transition-colors sm:text-2xl',
+                      cell.adjacent
+                        ? 'text-muted-foreground/60'
+                        : cell.key < todayKey
                           ? 'text-muted-foreground/70'
-                          : cell.key < todayKey
-                            ? 'text-muted-foreground/60'
-                            : 'text-foreground group-hover:text-primary'
-                      )}
-                    >
-                      {cell.day}
-                    </span>
-                  )}
-                  {isToday ? (
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-primary">Hôm nay</span>
-                  ) : (
-                    cellEvents.length > 0 && (
-                      <span className="flex items-center gap-0.5 pt-1" aria-hidden="true">
-                        {cellEvents.slice(0, 3).map((event) => (
-                          <span key={event.id} className={cn('size-1.5 rounded-full', kindStyle(event.kind).dot)} />
-                        ))}
-                      </span>
-                    )
-                  )}
-                </span>
-                {/* Tầng giữa (desktop): chấm to + nhãn số sự kiện khi hover */}
-                <span className="hidden flex-col items-center gap-1 sm:flex" aria-hidden="true">
-                  {cellEvents.length > 0 ? (
-                    <>
-                      <span className="flex items-center gap-1.5">
-                        {cellEvents.slice(0, 3).map((event) => (
-                          <span key={event.id} className={cn('size-2 rounded-full', kindStyle(event.kind).dot)} />
-                        ))}
-                      </span>
-                      <span className="text-[10px] font-medium text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
-                        {cellEvents.length === 1 ? '1 sự kiện' : `${cellEvents.length} sự kiện`}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-[10px] italic text-muted-foreground/50">Trống</span>
-                  )}
-                </span>
-                {/* Tầng chân (desktop): nhãn thứ trong ô */}
-                <span
-                  className="hidden text-center text-[10px] font-medium text-muted-foreground/70 sm:block"
-                  aria-hidden="true"
-                >
-                  {WEEKDAYS_VI[i % 7]}
-                </span>
+                          : 'text-foreground group-hover:text-primary'
+                    )}
+                  >
+                    {cell.day}
+                  </span>
+                )}
+                {cellEvents.length > 0 && (
+                  <span className="flex items-center gap-1" aria-hidden="true">
+                    {cellEvents.slice(0, 3).map((event) => (
+                      <span key={event.id} className={cn('size-1.5 rounded-full sm:size-2', kindStyle(event.kind).dot)} />
+                    ))}
+                  </span>
+                )}
               </button>
             );
           })}
