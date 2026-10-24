@@ -142,7 +142,7 @@ export default function MobileNav({ user }: MobileNavProps) {
           <div className="border-t border-border/70 p-2">
             {user ? (
               <div className="rounded-xl border border-border bg-card p-1.5">
-                <SidebarUserMenu user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
+                <SidebarUserMenu mobile user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
               </div>
             ) : (
               <div className="flex flex-col gap-2 p-1">

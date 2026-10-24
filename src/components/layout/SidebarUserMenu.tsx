@@ -23,13 +23,15 @@ interface SidebarUserMenuProps {
     email: string;
     avatarUrl?: string | null;
   };
+  /** Trong drawer mobile: menu rộng gần bằng drawer (w-[85vw] max-w-xs) */
+  mobile?: boolean;
 }
 
 // Thẻ user đáy sidebar (ADR-070): bấm mở menu nhiều lựa chọn thay vì link
 // thẳng /settings. Đồng bộ dùng chung cho drawer mobile; khi sidebar thu gọn
 // (rail 64px, html[data-sidebar=collapsed] — theo dõi bằng MutationObserver)
 // menu bật sang PHẢI avatar và có thêm header tên/email vì card chỉ còn avatar.
-export default function SidebarUserMenu({ user }: SidebarUserMenuProps) {
+export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMenuProps) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -80,7 +82,7 @@ export default function SidebarUserMenu({ user }: SidebarUserMenuProps) {
           align={collapsed ? 'end' : 'start'}
           side={collapsed ? 'right' : 'top'}
           sideOffset={collapsed ? 8 : 6}
-          className="w-64 p-1.5"
+          className={mobile ? 'w-[calc(85vw-2rem)] max-w-[288px] p-2' : 'w-64 p-1.5'}
         >
           {collapsed && (
             <>
