@@ -1,25 +1,32 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClockIcon,
   Loader2Icon,
   PlusIcon,
   Trash2Icon,
-  XIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { EVENT_KIND_LABELS, type EventKind } from '@/lib/schemas/application';
 import { cn } from '@/lib/utils';
 
 // Khối Lịch (ADR-080): lịch tháng hành trình ứng tuyển. Sự kiện (hạn nộp /
-// phỏng vấn / nhắc theo dõi / lưu ý) gắn vị trí trên bảng hoặc tự do; thêm /
-// đánh dấu xong / xóa trực tiếp, optimistic + hoàn nguyên khi lỗi.
-// Bố cục theo asset "Aura Calendar": toolbar tháng + legend loại sự kiện,
-// grid full-bleed hairline (ô 3 tầng, ô hôm nay nổi ring), panel ngày dạng
-// timeline dọc bên phải. Mọi số liệu thống kê tính từ data thật của tháng.
+// phỏng vấn / nhắc theo dõi / lưu ý) gắn vị trí trên bảng hoặc tự do; thêm qua
+// dialog nổi (asset "Thêm công việc"), đánh dấu xong / xóa trực tiếp trên
+// timeline ngày, optimistic + hoàn nguyên khi lỗi. Bố cục theo asset "Aura
+// Calendar": toolbar tháng + legend loại sự kiện, grid full-bleed hairline
+// (ô 3 tầng, ô hôm nay nổi ring). Mọi số liệu thống kê tính từ data thật.
 
 export interface CalendarEventData {
   id: string;
@@ -47,23 +54,27 @@ interface ScheduleCalendarProps {
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const WEEKDAYS_FULL = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
 
-/** Màu theo loại sự kiện — chấm trên ô ngày + chip trong panel. */
-const KIND_STYLE: Record<string, { dot: string; chip: string }> = {
+/** Màu theo loại sự kiện — chấm trên ô ngày + chip panel + nền đặc nút chọn loại. */
+const KIND_STYLE: Record<string, { dot: string; chip: string; solid: string }> = {
   deadline: {
     dot: 'bg-red-500 dark:bg-red-400',
     chip: 'bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300',
+    solid: 'bg-red-600 text-white shadow-sm dark:bg-red-500',
   },
   interview: {
     dot: 'bg-primary',
     chip: 'bg-primary/10 text-primary',
+    solid: 'bg-primary text-primary-foreground shadow-sm',
   },
   followup: {
     dot: 'bg-amber-500 dark:bg-amber-400',
     chip: 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
+    solid: 'bg-amber-500 text-white shadow-sm dark:bg-amber-400 dark:text-amber-950',
   },
   reminder: {
     dot: 'bg-slate-400 dark:bg-slate-500',
     chip: 'bg-muted text-muted-foreground',
+    solid: 'bg-slate-500 text-white shadow-sm dark:bg-slate-400 dark:text-slate-900',
   },
 };
 
@@ -115,13 +126,20 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDay, setSelectedDay] = useState(todayKey);
-  const [formOpen, setFormOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState<{ kind: EventKind; title: string; startsAt: string; applicationId: string }>({
+  const [draft, setDraft] = useState<{
+    kind: EventKind;
+    title: string;
+    startsAt: string;
+    applicationId: string;
+    notes: string;
+  }>({
     kind: 'deadline',
     title: '',
     startsAt: `${todayKey}T09:00`,
     applicationId: '',
+    notes: '',
   });
 
   const eventsByDay = useMemo(() => {
@@ -190,7 +208,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
 
   function selectDay(key: string): void {
     setSelectedDay(key);
-    setFormOpen(false);
+    setDialogOpen(false);
     const [y, m] = key.split('-').map(Number);
     if (y !== viewYear || m - 1 !== viewMonth) {
       setViewYear(y);
@@ -199,8 +217,14 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   }
 
   function openForm(): void {
-    setDraft({ kind: 'deadline', title: '', startsAt: defaultTimeFor(selectedDay), applicationId: '' });
-    setFormOpen(true);
+    setDraft({
+      kind: 'deadline',
+      title: '',
+      startsAt: defaultTimeFor(selectedDay),
+      applicationId: '',
+      notes: '',
+    });
+    setDialogOpen(true);
   }
 
   async function addEvent(): Promise<void> {
@@ -212,6 +236,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
         kind: draft.kind,
         title: draft.title.trim(),
         startsAt: draft.startsAt,
+        notes: draft.notes.trim() || null,
       });
       const linked = draft.applicationId
         ? applications.find((a) => a.id === draft.applicationId)
@@ -224,14 +249,14 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           kind: draft.kind,
           title: draft.title.trim(),
           startsAt: draft.startsAt,
-          notes: null,
+          notes: draft.notes.trim() || null,
           done: false,
           jobTitle: linked ? linked.label.split(' — ')[0] : null,
           jobCompany: null,
         },
       ]);
       toast.success('Đã thêm sự kiện vào lịch.');
-      setFormOpen(false);
+      setDialogOpen(false);
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -467,7 +492,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           </span>
         </div>
 
-        {dayEvents.length === 0 && !formOpen && (
+        {dayEvents.length === 0 && !dialogOpen && (
           <div className="rounded-lg border border-dashed border-border/70 p-4 text-center text-xs text-muted-foreground">
             Không có sự kiện nào trong ngày.
           </div>
@@ -547,64 +572,132 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           ))}
         </ol>
 
-        {/* Form thêm sự kiện — các ô full-width: input datetime-local có bề rộng
-            intrinsic ~237px và select lấy min-content theo option dài nhất, để
-            auto sẽ tràn panel 340px (sm:w-auto của .select-native phải bị ép lại
-            bằng sm:w-full — media query thắng utility thường). */}
-        {formOpen ? (
-          <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-secondary/40 p-3">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <label htmlFor="cal-event-kind" className="text-[12px] font-medium text-foreground">
-                Loại
-              </label>
-              <select
-                id="cal-event-kind"
-                value={draft.kind}
-                onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as EventKind }))}
-                className="select-native h-9 w-full rounded-lg sm:w-full"
-              >
-                {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
-                  <option key={kind} value={kind}>
-                    {EVENT_KIND_LABELS[kind]}
-                  </option>
-                ))}
-              </select>
+        <Button variant="outline" className="h-9 gap-1.5" onClick={openForm}>
+          <PlusIcon className="size-3.5" />
+          Thêm sự kiện vào ngày này
+        </Button>
+      </section>
+
+      {/* Dialog thêm sự kiện — asset "Thêm công việc": modal nổi max-w-xl, thanh
+          gradient đỉnh, segmented 4 loại theo màu, hàng ngày/giờ trong khung,
+          ghi chú tùy chọn; footer meta gắn vị trí động + Hủy/Thêm. */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl">
+          <div className="h-1.5 w-full bg-gradient-to-r from-red-500 via-primary to-emerald-500" aria-hidden="true" />
+          <div className="flex items-center gap-3 px-5 pt-4 sm:px-6 sm:pt-5">
+            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+              <CalendarPlusIcon className="size-5" aria-hidden="true" />
             </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <label htmlFor="cal-event-at" className="text-[12px] font-medium text-foreground">
-                Thời gian
-              </label>
-              <input
-                id="cal-event-at"
-                type="datetime-local"
-                value={draft.startsAt}
-                onChange={(e) => setDraft((d) => ({ ...d, startsAt: e.target.value }))}
-                className="h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
-              />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <DialogTitle className="text-left text-base font-bold tracking-tight text-foreground">
+                Thêm sự kiện lịch
+              </DialogTitle>
+              <DialogDescription className="text-left text-xs">
+                Sự kiện hiện trên lưới tháng và timeline của ngày đã chọn.
+              </DialogDescription>
             </div>
+          </div>
+
+          <div className="flex flex-col gap-4 px-5 py-4 sm:px-6">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="cal-event-title" className="text-[12px] font-medium text-foreground">
-                Tiêu đề
+              <label
+                htmlFor="cal-event-title"
+                className="flex items-center justify-between text-[13px] font-semibold text-foreground"
+              >
+                <span>
+                  Tiêu đề sự kiện <span className="text-red-600 dark:text-red-400">*</span>
+                </span>
+                <span className="text-[11px] font-normal text-muted-foreground">Tối đa 120 ký tự</span>
               </label>
               <input
                 id="cal-event-title"
                 value={draft.title}
                 onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
                 maxLength={120}
+                autoFocus
                 placeholder="Ví dụ: Phỏng vấn kỹ thuật vòng 1"
-                className="h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-11 w-full min-w-0 rounded-xl border border-input bg-muted/50 px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/25"
               />
             </div>
+
+            {/* Hàng ngày + giờ trong khung nền */}
+            <div className="grid grid-cols-1 gap-3 rounded-xl bg-muted/40 p-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="cal-event-date" className="text-[11px] font-medium text-muted-foreground">
+                  Ngày
+                </label>
+                <div className="flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 shadow-xs">
+                  <CalendarIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <input
+                    id="cal-event-date"
+                    type="date"
+                    value={draft.startsAt.slice(0, 10)}
+                    onChange={(e) =>
+                      e.target.value &&
+                      setDraft((d) => ({ ...d, startsAt: `${e.target.value}T${d.startsAt.slice(11, 16)}` }))
+                    }
+                    className="w-full min-w-0 bg-transparent text-sm text-foreground outline-none"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="cal-event-time" className="text-[11px] font-medium text-muted-foreground">
+                  Giờ
+                </label>
+                <div className="flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 shadow-xs">
+                  <ClockIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <input
+                    id="cal-event-time"
+                    type="time"
+                    value={draft.startsAt.slice(11, 16)}
+                    onChange={(e) =>
+                      e.target.value &&
+                      setDraft((d) => ({ ...d, startsAt: `${d.startsAt.slice(0, 10)}T${e.target.value}` }))
+                    }
+                    className="w-full min-w-0 bg-transparent text-sm text-foreground outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Segmented chọn loại sự kiện */}
+            <div className="flex flex-col gap-1.5" role="group" aria-labelledby="cal-event-kind-label">
+              <span id="cal-event-kind-label" className="text-[13px] font-semibold text-foreground">
+                Loại sự kiện
+              </span>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
+                  <label key={kind} className="cursor-pointer">
+                    <input
+                      type="radio"
+                      name="cal-event-kind"
+                      className="sr-only"
+                      checked={draft.kind === kind}
+                      onChange={() => setDraft((d) => ({ ...d, kind }))}
+                    />
+                    <div
+                      className={cn(
+                        'flex h-9 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground transition-colors',
+                        draft.kind === kind && kindStyle(kind).solid
+                      )}
+                    >
+                      {EVENT_KIND_LABELS[kind]}
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+
             {applications.length > 0 && (
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="cal-event-app" className="text-[12px] font-medium text-foreground">
+                <label htmlFor="cal-event-app" className="text-[13px] font-semibold text-foreground">
                   Gắn vị trí đang theo dõi
                 </label>
                 <select
                   id="cal-event-app"
                   value={draft.applicationId}
                   onChange={(e) => setDraft((d) => ({ ...d, applicationId: e.target.value }))}
-                  className="select-native h-9 w-full rounded-lg sm:w-full"
+                  className="select-native h-10 w-full rounded-xl"
                 >
                   <option value="">Không gắn vị trí</option>
                   {applications.map((a) => (
@@ -615,24 +708,53 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 </select>
               </div>
             )}
-            <div className="flex items-center gap-2">
-              <Button size="sm" className="h-8 flex-1" onClick={() => void addEvent()} disabled={saving || !draft.title.trim() || !draft.startsAt}>
-                {saving ? <Loader2Icon className="size-3.5 animate-spin" /> : <CalendarPlusIcon className="size-3.5" />}
-                Thêm sự kiện
-              </Button>
-              <Button size="sm" variant="ghost" className="h-8" onClick={() => setFormOpen(false)}>
-                <XIcon className="size-3.5" />
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="cal-event-notes"
+                className="flex items-center justify-between text-[13px] font-semibold text-foreground"
+              >
+                Ghi chú
+                <span className="text-[11px] font-normal text-muted-foreground">Tùy chọn, tối đa 500 ký tự</span>
+              </label>
+              <textarea
+                id="cal-event-notes"
+                rows={3}
+                maxLength={500}
+                value={draft.notes}
+                onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
+                placeholder="Link họp, người gặp, việc cần chuẩn bị…"
+                className="w-full resize-none rounded-xl border border-input bg-muted/50 px-3.5 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/25"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-5 py-3 sm:px-6">
+            <p className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+              {draft.applicationId
+                ? `Gắn với vị trí: ${applications.find((a) => a.id === draft.applicationId)?.label ?? ''}`
+                : 'Sự kiện tự do, không gắn vị trí nào.'}
+            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="ghost" className="h-9" onClick={() => setDialogOpen(false)}>
                 Hủy
+              </Button>
+              <Button
+                className="h-9 gap-1.5"
+                onClick={() => void addEvent()}
+                disabled={saving || !draft.title.trim() || !draft.startsAt}
+              >
+                {saving ? (
+                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <CheckIcon className="size-3.5" aria-hidden="true" />
+                )}
+                Thêm sự kiện
               </Button>
             </div>
           </div>
-        ) : (
-          <Button variant="outline" className="h-9 gap-1.5" onClick={openForm}>
-            <PlusIcon className="size-3.5" />
-            Thêm sự kiện vào ngày này
-          </Button>
-        )}
-      </section>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
