@@ -219,7 +219,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   }, [selectedDay]);
 
   return (
-    <div className={cn('grid h-full min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]', className)}>
+    <div className={cn('grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]', className)}>
       {/* Lịch tháng */}
       <section className="flex min-h-0 min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-xs" aria-label="Lịch tháng">
         <div className="mb-3 flex shrink-0 items-center justify-between">
