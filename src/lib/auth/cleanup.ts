@@ -21,6 +21,7 @@ export interface PurgedAuthData {
   sessions: number;
   tokens: number;
   rateLimits: number;
+  passkeyChallenges: number;
 }
 
 export async function purgeExpiredAuthData(
@@ -28,17 +29,21 @@ export async function purgeExpiredAuthData(
   now: Date = new Date()
 ): Promise<PurgedAuthData> {
   const cutoff = sqliteNow(now);
-  const [sessions, tokens, rateLimits] = await Promise.all([
+  const [sessions, tokens, rateLimits, passkeyChallenges] = await Promise.all([
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(cutoff).run(),
     db
       .prepare('DELETE FROM auth_tokens WHERE used_at IS NOT NULL OR expires_at <= ?')
       .bind(cutoff)
       .run(),
     db.prepare('DELETE FROM auth_rate_limits WHERE reset_at <= ?').bind(cutoff).run(),
+    // Passkey challenge còn lại là challenge đã sinh nhưng user không hoàn tất ceremony
+    // (ADR-059) — challenge dùng rồi bị DELETE ngay tại consume nên ở đây chỉ dọn rác TTL 5 phút.
+    db.prepare('DELETE FROM passkey_challenges WHERE expires_at <= ?').bind(cutoff).run(),
   ]);
   return {
     sessions: sessions.meta.changes ?? 0,
     tokens: tokens.meta.changes ?? 0,
     rateLimits: rateLimits.meta.changes ?? 0,
+    passkeyChallenges: passkeyChallenges.meta.changes ?? 0,
   };
 }
