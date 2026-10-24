@@ -1,4 +1,4 @@
-// IaC cho MCP worker `resuforge-mcp` (ADR-061, ADR-053 mục 4) — expose matching
+// IaC cho MCP worker `resuforge-mcp` (ADR-064, ADR-053 mục 4) — expose matching
 // engine cho agent ngoài (Claude/Cursor/…) qua Model Context Protocol.
 // Dùng CÙNG D1 database với app chính của cùng môi trường; KHÔNG binding R2
 // (ADR-053: binding tối thiểu, không bao giờ trả file gốc).

@@ -62,7 +62,7 @@ jobs:
       - name: Deploy main app (staging)
         run: npx wrangler deploy --env staging
 
-      - name: Deploy MCP worker (staging, ADR-061)
+      - name: Deploy MCP worker (staging, ADR-064)
         run: npx wrangler deploy --config wrangler.mcp.jsonc --env staging
 
   deploy-production:
@@ -95,5 +95,5 @@ jobs:
       - name: Deploy main app (production)
         run: npx wrangler deploy --env production
 
-      - name: Deploy MCP worker (production, ADR-061)
+      - name: Deploy MCP worker (production, ADR-064)
         run: npx wrangler deploy --config wrangler.mcp.jsonc --env production

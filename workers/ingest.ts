@@ -1,7 +1,7 @@
 // Ingest cron worker (FDD 2.6) — chạy độc lập với app chính,
 // deploy bằng wrangler.ingest.jsonc. Logic sync dùng chung nằm ở src/ingest/
 // (F2). Import relative là thói quen từ wrangler 3; wrangler 4 (esbuild) đã
-// resolve alias @/ qua tsconfig paths (verify dry-run, ADR-061) — worker mcp.ts
+// resolve alias @/ qua tsconfig paths (verify dry-run, ADR-064) — worker mcp.ts
 // dùng alias bình thường.
 
 import { syncAll } from '../src/ingest/sync';

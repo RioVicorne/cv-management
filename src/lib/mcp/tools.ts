@@ -1,4 +1,4 @@
-// MCP tools (ADR-061) — expose đúng service layer của app cho agent ngoài:
+// MCP tools (ADR-064) — expose đúng service layer của app cho agent ngoài:
 // đọc jobs/matches/profile qua cùng query D1, chạy matching qua đúng chuỗi
 // prefilter → LLM bulk tier → validate chống bịa → upsert của /api/match.
 // ADR-053 mục 4: mặc định chỉ đọc; match:run là scope ghi duy nhất, rate limit
@@ -249,7 +249,7 @@ const getProfile: McpTool = {
 
 // Giới hạn CỨNG như /api/match — agent ngoài không tự nâng số job gửi LLM được.
 const MAX_JOBS_PER_RUN = 25;
-const MCP_RUN_MATCH_LIMIT = 5; // lần / 15 phút — riêng cho kênh MCP (ADR-061)
+const MCP_RUN_MATCH_LIMIT = 5; // lần / 15 phút — riêng cho kênh MCP (ADR-064)
 
 const runMatch: McpTool = {
   name: 'run_match',

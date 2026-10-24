@@ -260,7 +260,7 @@ AC:
 - [ ] Chứng chỉ có ngày hết hạn trong 60 ngày tới → banner cảnh báo trên trang tài liệu (đã quá hạn cũng liệt kê, nhãn riêng).
 - [ ] Phân tích (từ Phase 2) ưu tiên `user_confirmed`; dữ liệu `extracted` chỉ dùng khi ghi rõ "chưa xác nhận".
 
-## US-26 — Kết nối AI: cho agent ngoài đọc dữ liệu và chạy đối chiếu qua MCP (FDD 3.5, ADR-061)
+## US-26 — Kết nối AI: cho agent ngoài đọc dữ liệu và chạy đối chiếu qua MCP (FDD 3.5, ADR-064)
 **Là** người tìm việc dùng trợ lý AI (Claude, Cursor, ZCode…), **tôi muốn** cấp cho agent một token để nó đọc việc làm, hồ sơ, kết quả đối chiếu và chạy đối chiếu mới thay tôi, **để** tôi hỏi việc trên chat của agent mình mà dữ liệu vẫn nằm trong RESUFORGE và tôi thu hồi quyền được bất cứ lúc nào.
 
 AC:

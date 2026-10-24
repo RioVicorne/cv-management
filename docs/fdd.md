@@ -36,7 +36,7 @@ graph TD
     F3 --> F32[3.2 LLM scoring<br/>0–100 + lý do]
     F3 --> F33[3.3 UI kết quả match<br/>readiness gate + tabs band 70 (ADR-044)]
     F3 --> F34[3.4 Batch tailor: chọn nhiều vị trí →<br/>bộ CV + link nộp, cap 8 (ADR-044)]
-    F3 --> F35[3.5 MCP server cv-match-mcp<br/>5 tools + PAT token (ADR-061)]
+    F3 --> F35[3.5 MCP server cv-match-mcp<br/>5 tools + PAT token (ADR-064)]
 
     F4 --> F41[4.1 Phân tích kỹ năng thiếu]
     F4 --> F42[4.2 LLM sinh lộ trình học]
@@ -91,7 +91,7 @@ CV-Match
 │   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do (tái sử dụng match khi còn TTL 7 ngày VÀ profile chưa đổi — ADR-054)
 │   ├── 3.3 UI kết quả match (readiness gate + tabs band 70 — ADR-044)
 │   ├── 3.4 Batch tailor: chọn nhiều vị trí → bộ CV + link nộp, cap 8 (ADR-054; /api/tailor rate limit llm-tailor 10/15p/user)
-│   └── 3.5 MCP server worker cv-match-mcp: JSON-RPC Streamable HTTP stateless + PAT mcp_tokens (hash SHA-256, scope tách bậc, mặc định chỉ đọc) + tools list_jobs/get_job/list_matches/get_profile/run_match — chạy đúng chuỗi 3.1→3.2, rate limit riêng mcp-run-match 5/15p/user; UI quản lý token /mcp (US-26, ADR-061)
+│   └── 3.5 MCP server worker cv-match-mcp: JSON-RPC Streamable HTTP stateless + PAT mcp_tokens (hash SHA-256, scope tách bậc, mặc định chỉ đọc) + tools list_jobs/get_job/list_matches/get_profile/run_match — chạy đúng chuỗi 3.1→3.2, rate limit riêng mcp-run-match 5/15p/user; UI quản lý token /mcp (US-26, ADR-064)
 ├── 4. Gap Analysis & Roadmap
 │   ├── 4.1 Phân tích kỹ năng thiếu theo job
 │   ├── 4.2 LLM sinh lộ trình học (bước, tài nguyên, thời gian ước tính)
@@ -136,7 +136,7 @@ CV-Match
 | 3.1, 3.2 | US-06 | F3 — Matching |
 | 3.3 | US-07, US-20 | F3 — Matching (band 70 + readiness gate, ADR-044) |
 | 3.4 | US-22 | F3 — Matching (batch tailor, ADR-044) |
-| 3.5 | US-26 | F3 — Matching (MCP server, ADR-061) |
+| 3.5 | US-26 | F3 — Matching (MCP server, ADR-064) |
 | 4.1, 4.2 | US-08 | F4 — Gap & Roadmap |
 | 4.3 | US-09 | F4 — Gap & Roadmap |
 | 5.1, 5.2 | US-10 | F5 — Tailored CV & Export |

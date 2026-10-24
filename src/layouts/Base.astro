@@ -57,7 +57,7 @@ const isActive = (href: string): boolean =>
 const PRIVATE_HREFS = new Set(['/admin', '/dashboard', '/mcp', '/profiles', '/wallet']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
-// ADR-061: /mcp = trang token kết nối AI agent (sidebar desktop; mobile nav giữ 3 mục chính)
+// ADR-064: /mcp = trang token kết nối AI agent (sidebar desktop; mobile nav giữ 3 mục chính)
 const USER_NAV_ITEMS = [
   { href: '/wallet', label: 'Ví hồ sơ', icon: WalletCardsIcon },
   { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon },

@@ -1,4 +1,4 @@
-// Thu hồi token MCP (ADR-061) — soft revoke, token chết ngay ở request kế tiếp.
+// Thu hồi token MCP (ADR-064) — soft revoke, token chết ngay ở request kế tiếp.
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';

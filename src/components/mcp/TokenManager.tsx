@@ -1,4 +1,4 @@
-// Island quản lý token MCP (ADR-061) — tạo (hiển thị raw 1 lần), xem, thu hồi.
+// Island quản lý token MCP (ADR-064) — tạo (hiển thị raw 1 lần), xem, thu hồi.
 // Token raw KHÔNG bao giờ lưu state lâu hơn màn hình xác nhận — đóng là mất.
 
 import { useCallback, useEffect, useState } from 'react';

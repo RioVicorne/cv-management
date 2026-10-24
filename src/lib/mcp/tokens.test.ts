@@ -12,7 +12,7 @@ import {
   RUN_MATCH_SCOPE,
 } from './tokens';
 
-// ADR-061: PAT kiểu GitHub — D1 chỉ lưu SHA-256 hash (pattern ADR-036), raw chỉ
+// ADR-064: PAT kiểu GitHub — D1 chỉ lưu SHA-256 hash (pattern ADR-036), raw chỉ
 // hiện 1 lần; scope tách bậc, mặc định chỉ đọc; thu hồi là chết ngay.
 
 const USER_A = 'u-mcp-a';
@@ -29,7 +29,7 @@ async function setup(): Promise<D1Database> {
   return db;
 }
 
-describe('token MCP (ADR-061)', () => {
+describe('token MCP (ADR-064)', () => {
   it('token raw có prefix, chứa đủ entropy, khác nhau mỗi lần', () => {
     const t1 = newMcpToken();
     const t2 = newMcpToken();

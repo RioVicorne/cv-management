@@ -26,7 +26,7 @@
     "GAP_ROADMAP_ENABLED": "false",
     "MCP_ENABLED": "true",
     "MULTI_APPLY_ENABLED": "false",
-    // ADR-061 — URL worker MCP hiển thị trên /mcp (wrangler dev mặc định 8787)
+    // ADR-064 — URL worker MCP hiển thị trên /mcp (wrangler dev mặc định 8787)
     "MCP_PUBLIC_URL": "http://127.0.0.1:8787"
   },
   "d1_databases": [
@@ -52,7 +52,7 @@
         "GAP_ROADMAP_ENABLED": "false",
         "MCP_ENABLED": "true",
         "MULTI_APPLY_ENABLED": "false",
-        // ADR-061 — endpoint worker MCP (đã deploy, smoke-test end-to-end 2026-10-23)
+        // ADR-064 — endpoint worker MCP (đã deploy, smoke-test end-to-end 2026-10-23)
         "MCP_PUBLIC_URL": "https://cv-match-mcp-staging.cv-match.workers.dev"
       },
       "d1_databases": [

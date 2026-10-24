@@ -193,7 +193,7 @@ npx wrangler deploy --config wrangler.ingest.jsonc --env production
 
 Cron trigger: `0 */6 * * *` (mỗi 6 giờ) — khai báo trong `wrangler.ingest.jsonc`.
 
-### 7.2b Deploy MCP worker (`wrangler.mcp.jsonc`, ADR-061)
+### 7.2b Deploy MCP worker (`wrangler.mcp.jsonc`, ADR-064)
 
 CI (deploy.yml) tự deploy worker này cùng app chính khi push main. Deploy thủ công khi cần:
 

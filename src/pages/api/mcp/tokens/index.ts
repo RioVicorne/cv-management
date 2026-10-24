@@ -1,4 +1,4 @@
-// API quản lý token MCP (ADR-061) — sau flag MCP_ENABLED (ADR-053 mục 8).
+// API quản lý token MCP (ADR-064) — sau flag MCP_ENABLED (ADR-053 mục 8).
 // GET  : danh sách token của user (không bao giờ trả token raw).
 // POST : tạo token mặc định chỉ đọc — token raw hiển thị ĐÚNG 1 lần trong response.
 // Giới hạn: tối đa 10 token đang active + rate limit tạo 10 lần/15 phút.
@@ -45,7 +45,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     return apiError(400, 'too_many_tokens', `Đang có ${MAX_ACTIVE_TOKENS} token active — thu hồi bớt trước khi tạo mới.`);
   }
 
-  // ADR-061: mặc định chỉ đọc; match:run (scope ghi duy nhất) chỉ khi user chủ động tick
+  // ADR-064: mặc định chỉ đọc; match:run (scope ghi duy nhất) chỉ khi user chủ động tick
   const scopes = allowRunMatch ? [...READ_SCOPES, RUN_MATCH_SCOPE] : [...READ_SCOPES];
   const { id, token } = await createMcpToken(env.DB, user.id, name, scopes);
   return Response.json(

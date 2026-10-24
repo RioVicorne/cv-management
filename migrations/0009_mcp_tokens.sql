@@ -1,4 +1,4 @@
--- ADR-061: token truy cập MCP cho worker resuforge-mcp (Phase 2, ADR-053 mục 4).
+-- ADR-064: token truy cập MCP cho worker resuforge-mcp (Phase 2, ADR-053 mục 4).
 -- PAT kiểu GitHub: token raw chỉ hiển thị ĐÚNG 1 lần khi tạo, D1 chỉ lưu SHA-256
 -- hash (pattern ADR-036 của session). Scope tách bậc, mặc định chỉ đọc;
 -- match:run là scope ghi duy nhất (chạy LLM matching qua đúng service layer app).

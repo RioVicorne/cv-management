@@ -1,4 +1,4 @@
-// Token truy cập MCP (ADR-061) — PAT kiểu GitHub: token raw chỉ hiển thị ĐÚNG 1 lần
+// Token truy cập MCP (ADR-064) — PAT kiểu GitHub: token raw chỉ hiển thị ĐÚNG 1 lần
 // khi tạo, D1 chỉ lưu SHA-256 hash (cùng pattern ADR-036 của session id). Scope tách
 // bậc: mặc định chỉ đọc (jobs/matches/profile), match:run là scope ghi duy nhất.
 

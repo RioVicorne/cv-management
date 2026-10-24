@@ -813,7 +813,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** UI thêm tab/quyền "Tài liệu gốc" tại `/wallet/documents` (flag `WALLET_ENABLED`); màn đang chạy của /wallet không viết lại; `StatusBadge`/`EvidenceChip` đặt `src/components/shared/` làm chỗ chung cho RequirementRow của Phase 2; audit_logs không có cơ chế retention tự động ở Phase 1 (phình chậm — 1 dòng/user-action; cân nhắc purge >180 ngày ở phase sau cùng với cron cleanup sẵn có).
 
-## ADR-061 — 2026-10-23 — accepted — Phase 2 MCP: worker `resuforge-mcp` expose matching engine qua token PAT, server hand-rolled stateless Streamable HTTP
+## ADR-064 — 2026-10-23 — accepted — Phase 2 MCP: worker `resuforge-mcp` expose matching engine qua token PAT, server hand-rolled stateless Streamable HTTP
 
 **Bối cảnh:** ADR-053 mục 4 chốt Phase 2 có "bộ máy khớp đóng gói MCP server". Hướng đã xác nhận với chủ project trong chat: MCP là CỬA NGÕ cho agent ngoài (Claude/Cursor/…) gọi bộ máy match của app — tầng LLM bên trong vẫn gọi provider trực tiếp theo ADR-007 (đã từng cân nhắc "LLM-via-MCP" và loại: mất zod structured output + validate chống bịa ADR-005 + rotation free tier + kiểm soát chi phí).
 

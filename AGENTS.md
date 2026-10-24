@@ -21,7 +21,7 @@ CV-Match is a web app that helps job seekers: log in (Google, GitHub or email wi
 | Styling | Tailwind CSS; React islands for interactive parts |
 | LLM | Hybrid tiers in `src/lib/llm/` (ADR-007): `bulk` tasks (extract/match/roadmap) → free-tier rotation Gemini → Groq → Mistral/Cerebras (OpenAI-compatible endpoints); `premium` task (CV tailoring) → paid provider via `PREMIUM_LLM_*` secrets, falls back to `bulk`. Structured outputs via zod |
 | Auth | Google + GitHub OAuth and email/password (mandatory email verification), hand-rolled in `src/lib/auth/` (ADR-006/008, ADR-016/017/030); sessions in D1, httpOnly cookie |
-| IaC | `wrangler.jsonc` (main app) + `wrangler.ingest.jsonc` (cron worker) + `wrangler.mcp.jsonc` (MCP worker `cv-match-mcp`, ADR-061), each with `env.staging` + `env.production` |
+| IaC | `wrangler.jsonc` (main app) + `wrangler.ingest.jsonc` (cron worker) + `wrangler.mcp.jsonc` (MCP worker `cv-match-mcp`, ADR-064), each with `env.staging` + `env.production` |
 
 ## Commands
 
@@ -36,7 +36,7 @@ npx wrangler deploy --env staging
 npx wrangler deploy --env production
 npx wrangler d1 migrations apply cvmatch-staging --env staging --local   # local dev
 npx wrangler d1 migrations apply cvmatch-staging --env staging --remote # staging DB
-npx wrangler deploy --config wrangler.mcp.jsonc --env staging  # MCP worker (ADR-061)
+npx wrangler deploy --config wrangler.mcp.jsonc --env staging  # MCP worker (ADR-064)
 npx vitest                 # unit tests
 ```
 
@@ -56,14 +56,14 @@ src/
                  auth/ (hand-rolled auth; codec.ts = shared crypto helpers),
                  llm/ (provider rotation + fabrication.ts anti-hallucination checks; LlmEnv = env subset workers reuse),
                  matching/ (prefilter + TTL constants), parsers/ (pdf, docx),
-                 mcp/ (MCP server: tokens.ts PAT + server.ts JSON-RPC + tools.ts — ADR-061),
+                 mcp/ (MCP server: tokens.ts PAT + server.ts JSON-RPC + tools.ts — ADR-064),
                  schemas/ (zod — single source for LLM output AND D1 reads)
   ingest/        adapters/ (freelancer, vlance, remoteok, remotive, manual),
                  normalize.ts, sync.ts (shared by API endpoint + cron worker)
-workers/         worker entries: ingest.ts (cron trigger), mcp.ts (MCP server — ADR-061)
+workers/         worker entries: ingest.ts (cron trigger), mcp.ts (MCP server — ADR-064)
 wrangler.jsonc          main app IaC (env.staging, env.production)
 wrangler.ingest.jsonc   ingest cron worker IaC (env.staging, env.production)
-wrangler.mcp.jsonc      MCP worker IaC `cv-match-mcp` — 5 tools đọc + run_match, PAT mcp_tokens (ADR-061)
+wrangler.mcp.jsonc      MCP worker IaC `cv-match-mcp` — 5 tools đọc + run_match, PAT mcp_tokens (ADR-064)
 ```
 
 Notes:

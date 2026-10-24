@@ -5,7 +5,7 @@ import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
 import TokenManager from '@/components/mcp/TokenManager';
 
-// ADR-061: trang quản lý token MCP — sau flag MCP_ENABLED (ADR-053 mục 8).
+// ADR-064: trang quản lý token MCP — sau flag MCP_ENABLED (ADR-053 mục 8).
 // Token là PAT kiểu GitHub: raw chỉ hiện 1 lần, D1 lưu SHA-256 hash.
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);

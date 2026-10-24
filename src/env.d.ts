@@ -52,7 +52,7 @@ interface CloudflareEnv {
   MCP_ENABLED?: string;
   MULTI_APPLY_ENABLED?: string;
 
-  // ADR-061 — URL public của worker MCP (cv-match-mcp) hiển thị cho user trên /mcp;
+  // ADR-064 — URL public của worker MCP (cv-match-mcp) hiển thị cho user trên /mcp;
   // điền sau khi deploy worker ở từng môi trường.
   MCP_PUBLIC_URL?: string;
 }

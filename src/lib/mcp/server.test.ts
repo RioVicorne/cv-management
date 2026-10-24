@@ -4,7 +4,7 @@ import { createMcpToken, READ_SCOPES, RUN_MATCH_SCOPE } from './tokens';
 import { handleMcpRequest } from './server';
 import type { McpEnv } from './tools';
 
-// ADR-061: MCP server stateless qua Streamable HTTP — auth Bearer token trước,
+// ADR-064: MCP server stateless qua Streamable HTTP — auth Bearer token trước,
 // JSON-RPC 2.0 sau. Notification → 202; tool lỗi nghiệp vụ là kết quả isError,
 // chỉ lỗi protocol (unknown method/tool, parse) mới là JSON-RPC error.
 
@@ -46,7 +46,7 @@ async function resultJson(res: Response): Promise<Record<string, unknown>> {
   return (await res.json()) as Record<string, unknown>;
 }
 
-describe('MCP server — transport + auth (ADR-061)', () => {
+describe('MCP server — transport + auth (ADR-064)', () => {
   it('flag tắt → 404; method không phải POST → 405', async () => {
     const db = createAuthDb();
     const env = mcpEnv(db, { MCP_ENABLED: 'false' });
@@ -81,7 +81,7 @@ describe('MCP server — transport + auth (ADR-061)', () => {
   });
 });
 
-describe('MCP server — JSON-RPC (ADR-061)', () => {
+describe('MCP server — JSON-RPC (ADR-064)', () => {
   it('initialize đàm phán protocol version + trả serverInfo', async () => {
     const { env, token } = await setup();
     const res = await post(env, rpc('initialize', { protocolVersion: '2025-03-26' }), token);

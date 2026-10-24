@@ -1,4 +1,4 @@
-// MCP server (ADR-061) — JSON-RPC 2.0 qua Streamable HTTP, stateless (không
+// MCP server (ADR-064) — JSON-RPC 2.0 qua Streamable HTTP, stateless (không
 // Mcp-Session-Id): mỗi POST là một message, đáp bằng application/json đơn.
 // Hand-rolled như tầng auth (ADR-006) — không kéo SDK: đúng giao thức Streamable
 // HTTP ở mức server bắt buộc (initialize / notifications / tools/list / tools/call

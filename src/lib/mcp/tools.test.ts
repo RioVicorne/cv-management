@@ -3,7 +3,7 @@ import { createAuthDb } from '@/testing/d1';
 import { MCP_TOOLS, type McpEnv } from './tools';
 import { RUN_MATCH_SCOPE } from './tokens';
 
-// run_match (ADR-061) — agent ngoài chạy ĐÚNG chuỗi /api/match: prefilter → LLM
+// run_match (ADR-064) — agent ngoài chạy ĐÚNG chuỗi /api/match: prefilter → LLM
 // bulk tier → validate chống bịa (ADR-005) → upsert; rate limit riêng 5 lần/15 phút.
 
 const USER = 'u-mcp-run';
@@ -68,7 +68,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('run_match (ADR-061)', () => {
+describe('run_match (ADR-064)', () => {
   it('chạy đủ chuỗi prefilter → LLM → upsert, ghi match vào D1', async () => {
     const env = await setup();
     const fetchMock = vi.fn().mockResolvedValue(llmMatchResponse());
