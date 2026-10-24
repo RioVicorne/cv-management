@@ -1070,3 +1070,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 4. **Hard constraint #12 áp cho filter bar**: mobile bỏ shell card (flush `bg-secondary/50`, không viền/bo góc), chỉ viền+card từ `md`.
 
 **Supersedes:** một phần ADR-067 (layout cột kanban 3 cột của view Kanban; logic view switcher + Lịch/Todos shell giữ nguyên). **Hệ quả:** grip icon trang trí giả (fake affordance) bị bỏ; CountingNumber island hóa các con số (score card, count rail, stat) — thêm ~10 island nhỏ `client:visible` dùng chung 1 chunk motion; ledger cột phải `minmax(18rem,auto)` giữ score/tick-bar thẳng cột tuyệt đối.
+
+## ADR-075 — 2026-10-24 — accepted — Redesign view "Lịch biểu & Slots" thành timeline trong ngày + checklist kết nối (đồng bộ ADR-074)
+
+**Bối cảnh:** tiếp ADR-074, chủ project yêu cầu redesign nốt view "Lịch biểu & Slots" của `/dashboard` (màn 2, shell ADR-067): layout cũ là 2 panel trắng ngang (`max-w-md` + `flex-1`) với 2 row sự kiện đơn điệu, để khoảng trống chết lớn bên dưới panel phải.
+
+**Quyết định:** grid `lg:grid-cols-12` (5/7, cùng nhịp stats zone ADR-074):
+
+1. **Panel lịch tháng** (col-5, `self-start`): giữ nguyên toàn bộ id/logic JS (`mini-calendar-title`, `mini-calendar-grid`, `cal-prev/next`, `cal-week`) — chỉ nâng nhịp (header border-b, legend chips wrap).
+2. **Panel "Slots & sự kiện hôm nay"** (col-7): 2 row ngang → **timeline dọc 3 cột** (giờ mono căn phải | rail dot + line | card sự kiện): 14:30 Phỏng vấn Vòng 2 (stamp "Phỏng vấn", note dẫn chứng ví — nhất quán mock với view Todos), 17:00 Hạn phản hồi thư Offer (stamp "Hạn chót", note kịch bản A $4,700), slot cuối dashed "Chưa có slot khác trong ngày" thay khoảng trống chết. Đoạn văn mô tả "sẽ xuất hiện khi kết nối" → 2 chip "Sắp kết nối" (Google Calendar, Deadline deal lương) + 1 dòng chú thích.
+3. **Reveal trong pane ẩn hoạt động tự nhiên**: `[data-reveal]` được IO observe từ load; pane `hidden` không intersect → khi bấm tab mở pane, IO fires và stagger chạy (đã smoke: 2/2 is-in sau khi mở tab). Dot/line timeline cùng tâm cột (đo DOM x=870/870).
+
+**Supersedes:** một phần ADR-067 (trình bày view Lịch; tính chất shell mock + logic client-side giữ nguyên). **Hệ quả:** view Todos giữ nguyên cấu trúc (đã ổn, không trong phạm vi yêu cầu); copy mock calendar giờ đồng bộ nội dung với mock Todos ($4,700/+12%, bằng chứng ví).
