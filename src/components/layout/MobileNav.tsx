@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MenuIcon, LockIcon, LogOutIcon, LogInIcon } from 'lucide-react';
+import { MenuIcon, LockIcon, LogOutIcon, LogInIcon, SettingsIcon } from 'lucide-react';
 import type { IconType } from 'react-icons';
 import {
   TiArrowShuffle,
@@ -103,7 +103,7 @@ export default function MobileNav({ user }: MobileNavProps) {
               <span className="font-semibold tracking-[-.02em] text-foreground">RESUFORGE</span>
               <span className="folio-stamp stamp-outline ml-auto">v1.0</span>
             </SheetTitle>
-            <SheetDescription className="font-mono text-[10px] uppercase tracking-[.08em] text-muted-foreground">
+            <SheetDescription className="text-xs text-muted-foreground">
               Ví hồ sơ nghề nghiệp
             </SheetDescription>
           </SheetHeader>
@@ -172,20 +172,29 @@ export default function MobileNav({ user }: MobileNavProps) {
                     <span className="font-mono text-[11px] text-muted-foreground">{userRef}</span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-1 border-t border-border pt-1">
+                <div className="grid grid-cols-3 gap-1 border-t border-border pt-1">
                   <SheetClose asChild>
                     <a
                       href="/security"
-                      className="flex items-center gap-1.5 rounded p-1 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      className="flex items-center gap-1.5 rounded p-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     >
                       <LockIcon className="size-3.5" />
                       <span>Bảo mật</span>
                     </a>
                   </SheetClose>
+                  <SheetClose asChild>
+                    <a
+                      href="/settings"
+                      className="flex items-center justify-center gap-1.5 rounded p-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <SettingsIcon className="size-3.5" />
+                      <span>Cài đặt</span>
+                    </a>
+                  </SheetClose>
                   <button
                     type="button"
                     onClick={() => setLogoutOpen(true)}
-                    className="flex items-center gap-1.5 rounded p-1 text-left font-mono text-[11px] text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    className="flex items-center justify-end gap-1.5 rounded p-1 text-right text-[11px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                   >
                     <LogOutIcon className="size-3.5" />
                     <span>Đăng xuất</span>
@@ -200,7 +209,7 @@ export default function MobileNav({ user }: MobileNavProps) {
                     Đăng nhập
                   </Button>
                 </SheetClose>
-                <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
+                <p className="pt-1 text-center text-[11px] text-muted-foreground/70">
                   RESUFORGE · Ví hồ sơ nghề nghiệp
                 </p>
               </div>

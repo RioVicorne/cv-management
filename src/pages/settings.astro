@@ -1,9 +1,9 @@
 ---
 // Trang Cài đặt đầy đủ (2026-10-24): nav danh mục trái dạng pill + panel phải
 // chuyển bằng ?tab= (SSR như /security, ADR-063). Chỉ chứa tính năng THẬT:
-// tài khoản (view), giao diện (droplist theme + sidebar), lối tắt Bảo mật
-// (trang riêng ADR-062) và Kết nối AI (/mcp, ADR-064). Mobile: flush không card
-// (Hard constraint #12), card chỉ từ md+.
+// tài khoản (view), giao diện (droplist theme — ADR-066 bỏ droplist sidebar
+// theo shell navbar), lối tắt Bảo mật (trang riêng ADR-062) và Kết nối AI
+// (/mcp, ADR-064). Mobile: flush không card (Hard constraint #12), card chỉ từ md+.
 import Base from '@/layouts/Base.astro';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
 import { displayName } from '@/lib/utils';
