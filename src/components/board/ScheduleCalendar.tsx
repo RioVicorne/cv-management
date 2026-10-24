@@ -17,6 +17,9 @@ import { cn } from '@/lib/utils';
 // Khối Lịch (ADR-080): lịch tháng hành trình ứng tuyển. Sự kiện (hạn nộp /
 // phỏng vấn / nhắc theo dõi / lưu ý) gắn vị trí trên bảng hoặc tự do; thêm /
 // đánh dấu xong / xóa trực tiếp, optimistic + hoàn nguyên khi lỗi.
+// Bố cục theo asset "Aura Calendar": toolbar tháng + legend loại sự kiện,
+// grid full-bleed hairline (ô 3 tầng, ô hôm nay nổi ring), panel ngày dạng
+// timeline dọc bên phải. Mọi số liệu thống kê tính từ data thật của tháng.
 
 export interface CalendarEventData {
   id: string;
@@ -42,6 +45,7 @@ interface ScheduleCalendarProps {
 }
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAYS_FULL = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
 
 /** Màu theo loại sự kiện — chấm trên ô ngày + chip trong panel. */
 const KIND_STYLE: Record<string, { dot: string; chip: string }> = {
@@ -83,6 +87,16 @@ function defaultTimeFor(dayKey: string): string {
   return `${dayKey}T09:00`;
 }
 
+function isoWeek(d: Date): number {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - dayNum + 3);
+  const firstThursday = new Date(Date.UTC(date.getUTCFullYear(), 0, 4));
+  const firstDayNum = (firstThursday.getUTCDay() + 6) % 7;
+  firstThursday.setUTCDate(firstThursday.getUTCDate() - firstDayNum + 3);
+  return 1 + Math.round((date.getTime() - firstThursday.getTime()) / (7 * 86400000));
+}
+
 async function api(path: string, method: string, body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(path, {
     method,
@@ -121,19 +135,46 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     return map;
   }, [eventState]);
 
+  // Lưới 6 tuần tròn: ngày dẫn/đuôi của tháng kề được render mờ (bấm để nhảy
+  // sang tháng đó) — Date(y, m, n) tự tràn sang tháng kề với n ngoài 1..days.
   const gridCells = useMemo(() => {
     const first = new Date(viewYear, viewMonth, 1);
     const startOffset = (first.getDay() + 6) % 7; // T2 = 0
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const cells: Array<{ key: string; day: number } | null> = [];
-    for (let i = 0; i < startOffset; i++) cells.push(null);
-    for (let d = 1; d <= daysInMonth; d++) {
-      cells.push({ key: `${viewYear}-${pad(viewMonth + 1)}-${pad(d)}`, day: d });
+    const total = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+    const cells: Array<{ key: string; day: number; adjacent: boolean }> = [];
+    for (let n = -startOffset; n < total - startOffset; n++) {
+      const d = new Date(viewYear, viewMonth, n);
+      cells.push({ key: toDayKey(d), day: d.getDate(), adjacent: n < 1 || n > daysInMonth });
     }
     return cells;
   }, [viewYear, viewMonth]);
 
-  const dayEvents = eventsByDay.get(selectedDay) ?? [];
+  const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
+  const todayCol = (today.getDay() + 6) % 7;
+
+  const monthStats = useMemo(() => {
+    const prefix = `${viewYear}-${pad(viewMonth + 1)}`;
+    let total = 0;
+    let done = 0;
+    const days = new Set<string>();
+    for (const event of eventState) {
+      const key = event.startsAt.slice(0, 10);
+      if (!key.startsWith(prefix)) continue;
+      total++;
+      if (event.done) done++;
+      days.add(key);
+    }
+    return { total, done, days: days.size };
+  }, [eventState, viewYear, viewMonth]);
+
+  const dayEvents = useMemo(
+    () =>
+      (eventsByDay.get(selectedDay) ?? [])
+        .slice()
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    [eventsByDay, selectedDay]
+  );
 
   function shiftMonth(delta: number): void {
     const next = new Date(viewYear, viewMonth + delta, 1);
@@ -141,9 +182,20 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     setViewMonth(next.getMonth());
   }
 
+  function goToday(): void {
+    setViewYear(today.getFullYear());
+    setViewMonth(today.getMonth());
+    setSelectedDay(todayKey);
+  }
+
   function selectDay(key: string): void {
     setSelectedDay(key);
     setFormOpen(false);
+    const [y, m] = key.split('-').map(Number);
+    if (y !== viewYear || m - 1 !== viewMonth) {
+      setViewYear(y);
+      setViewMonth(m - 1);
+    }
   }
 
   function openForm(): void {
@@ -221,75 +273,193 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   return (
     <div className={cn('grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]', className)}>
       {/* Lịch tháng */}
-      <section className="flex min-h-0 min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-xs" aria-label="Lịch tháng">
-        <div className="mb-3 flex shrink-0 items-center justify-between">
-          <h2 className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-            Tháng {viewMonth + 1}, {viewYear}
-          </h2>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => shiftMonth(-1)}
-              className="grid size-8 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label="Tháng trước"
-            >
-              <ChevronLeftIcon className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => shiftMonth(1)}
-              className="grid size-8 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label="Tháng sau"
-            >
-              <ChevronRightIcon className="size-4" />
-            </button>
+      <section
+        className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+        aria-label="Lịch tháng"
+      >
+        {/* Toolbar tháng + legend loại sự kiện */}
+        <div className="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/30 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+              <div className="flex items-baseline gap-1.5">
+                <h2 className="text-xl font-bold tracking-tight text-foreground">Tháng {viewMonth + 1}</h2>
+                <span className="text-sm font-light text-muted-foreground">{viewYear}</span>
+              </div>
+              {isCurrentMonth && (
+                <span className="hidden items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground sm:inline-flex">
+                  <span
+                    className="size-1.5 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400"
+                    aria-hidden="true"
+                  />
+                  Tuần {isoWeek(today)} • Quý {Math.floor(viewMonth / 3) + 1}
+                </span>
+              )}
+              <div className="flex items-center rounded-lg border border-border bg-card p-0.5">
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(-1)}
+                  className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  aria-label="Tháng trước"
+                >
+                  <ChevronLeftIcon className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goToday}
+                  className="rounded-md px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  Hôm nay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(1)}
+                  className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  aria-label="Tháng sau"
+                >
+                  <ChevronRightIcon className="size-4" />
+                </button>
+              </div>
+            </div>
+            <Button size="sm" className="h-8 gap-1.5" onClick={openForm}>
+              <CalendarPlusIcon className="size-3.5" aria-hidden="true" />
+              Thêm sự kiện
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                Loại sự kiện:
+              </span>
+              {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
+                <span key={kind} className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+                  <span className={cn('size-2 rounded-full', kindStyle(kind).dot)} aria-hidden="true" />
+                  {EVENT_KIND_LABELS[kind]}
+                </span>
+              ))}
+            </div>
+            <span className="text-[11px] font-medium text-muted-foreground" aria-live="polite">
+              {monthStats.days} ngày có lịch • {monthStats.done}/{monthStats.total} đã hoàn tất
+            </span>
           </div>
         </div>
-        <div className="grid shrink-0 grid-cols-7 gap-1">
-          {WEEKDAYS_VI.map((wd) => (
-            <div key={wd} className="py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {wd}
+
+        {/* Hàng tiêu đề thứ */}
+        <div className="grid shrink-0 grid-cols-7 border-b border-border bg-muted/40">
+          {WEEKDAYS_FULL.map((wd, i) => (
+            <div
+              key={wd}
+              className={cn(
+                'py-2 text-center text-[11px] font-semibold uppercase tracking-wider',
+                isCurrentMonth && i === todayCol
+                  ? 'text-primary'
+                  : i >= 5
+                    ? 'text-muted-foreground/70'
+                    : 'text-muted-foreground'
+              )}
+            >
+              <span className="hidden sm:inline">{wd}</span>
+              <span className="sm:hidden">{WEEKDAYS_VI[i]}</span>
             </div>
           ))}
         </div>
+
         {/* Grid ngày giãn hết chiều cao còn lại của khối (fit body) — auto-rows-fr
-            chia đều cho mọi hàng tuần, bất kể tháng có 4–6 hàng. */}
-        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-1">
-          {gridCells.map((cell, i) =>
-            cell === null ? (
-              <div key={`empty-${i}`} aria-hidden="true" />
-            ) : (
+            chia đều cho mọi hàng tuần, bất kể tháng có 4–6 hàng; gap-px tạo
+            hairline liền mạch toàn lưới. */}
+        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-px bg-border/60">
+          {gridCells.map((cell, i) => {
+            const cellEvents = eventsByDay.get(cell.key) ?? [];
+            const isToday = cell.key === todayKey;
+            const isSelected = selectedDay === cell.key;
+            const isWeekend = i % 7 >= 5;
+            return (
               <button
                 key={cell.key}
                 type="button"
                 onClick={() => selectDay(cell.key)}
-                aria-label={`Ngày ${cell.day} tháng ${viewMonth + 1}, ${viewYear}`}
-                aria-pressed={selectedDay === cell.key}
+                aria-label={`Ngày ${cell.day} tháng ${viewMonth + 1} năm ${viewYear}${
+                  cell.adjacent ? ' (tháng kề)' : ''
+                }${isToday ? ', hôm nay' : ''}${cellEvents.length > 0 ? `, ${cellEvents.length} sự kiện` : ''}`}
+                aria-pressed={isSelected}
                 className={cn(
-                  'flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg py-1.5 transition-colors',
-                  cell.key === todayKey
-                    ? 'bg-primary font-bold text-primary-foreground'
-                    : selectedDay === cell.key
-                      ? 'bg-secondary font-semibold text-foreground ring-1 ring-primary/50'
-                      : 'text-foreground hover:bg-muted/60'
+                  'group flex min-h-16 flex-col justify-between gap-1 p-1.5 text-left transition-colors sm:min-h-24 sm:p-2',
+                  cell.adjacent
+                    ? 'bg-muted/10 opacity-50 hover:opacity-100'
+                    : isWeekend
+                      ? 'bg-muted/20'
+                      : 'bg-card',
+                  !cell.adjacent && 'hover:bg-muted/50',
+                  isSelected && !isToday && 'bg-muted/70 ring-1 ring-inset ring-primary/40',
+                  isToday && 'bg-primary/5 ring-2 ring-inset ring-primary'
                 )}
               >
-                <span className={cn('text-[13px] tabular-nums', cell.key !== todayKey && cell.key < todayKey && 'text-muted-foreground/60')}>
-                  {cell.day}
+                {/* Tầng đầu: số ngày + chấm mini góc phải */}
+                <span className="flex items-start justify-between gap-1">
+                  {isToday ? (
+                    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-xs font-bold tabular-nums text-primary-foreground">
+                      {cell.day}
+                    </span>
+                  ) : (
+                    <span
+                      className={cn(
+                        'text-[13px] font-semibold tabular-nums transition-colors',
+                        cell.adjacent
+                          ? 'text-muted-foreground/70'
+                          : cell.key < todayKey
+                            ? 'text-muted-foreground/60'
+                            : 'text-foreground group-hover:text-primary'
+                      )}
+                    >
+                      {cell.day}
+                    </span>
+                  )}
+                  {isToday ? (
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-primary">Hôm nay</span>
+                  ) : (
+                    cellEvents.length > 0 && (
+                      <span className="flex items-center gap-0.5 pt-1" aria-hidden="true">
+                        {cellEvents.slice(0, 3).map((event) => (
+                          <span key={event.id} className={cn('size-1.5 rounded-full', kindStyle(event.kind).dot)} />
+                        ))}
+                      </span>
+                    )
+                  )}
                 </span>
-                <span className="flex h-1.5 items-center gap-0.5" aria-hidden="true">
-                  {(eventsByDay.get(cell.key) ?? []).slice(0, 3).map((event) => (
-                    <span key={event.id} className={cn('size-1.5 rounded-full', kindStyle(event.kind).dot)} />
-                  ))}
+                {/* Tầng giữa (desktop): chấm to + nhãn số sự kiện khi hover */}
+                <span className="hidden flex-col items-center gap-1 sm:flex" aria-hidden="true">
+                  {cellEvents.length > 0 ? (
+                    <>
+                      <span className="flex items-center gap-1.5">
+                        {cellEvents.slice(0, 3).map((event) => (
+                          <span key={event.id} className={cn('size-2 rounded-full', kindStyle(event.kind).dot)} />
+                        ))}
+                      </span>
+                      <span className="text-[10px] font-medium text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
+                        {cellEvents.length === 1 ? '1 sự kiện' : `${cellEvents.length} sự kiện`}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[10px] italic text-muted-foreground/50">Trống</span>
+                  )}
+                </span>
+                {/* Tầng chân (desktop): nhãn thứ trong ô */}
+                <span
+                  className="hidden text-center text-[10px] font-medium text-muted-foreground/70 sm:block"
+                  aria-hidden="true"
+                >
+                  {WEEKDAYS_VI[i % 7]}
                 </span>
               </button>
-            )
-          )}
+            );
+          })}
         </div>
       </section>
 
-      {/* Sự kiện trong ngày */}
-      <section className="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs" aria-label="Sự kiện trong ngày">
+      {/* Tiến trình ngày — timeline dọc theo giờ */}
+      <section
+        className="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+        aria-label="Sự kiện trong ngày"
+      >
         <div className="flex items-center justify-between gap-2">
           <h2 className="min-w-0 text-[13px] font-semibold capitalize text-foreground">{selectedDayLabel}</h2>
           <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
@@ -303,68 +473,79 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           </div>
         )}
 
-        <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-          {dayEvents
-            .slice()
-            .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-            .map((event) => (
-              <li
-                key={event.id}
-                className={cn(
-                  'flex items-start gap-2.5 rounded-lg border border-border bg-secondary/40 p-3',
-                  event.done && 'opacity-60'
-                )}
-              >
+        <ol className="flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
+          {dayEvents.map((event, idx) => (
+            <li key={event.id} className="flex items-stretch gap-2.5">
+              <span className="w-10 shrink-0 pt-3 text-right font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
+                {event.startsAt.slice(11, 16)}
+              </span>
+              {/* Node trên trục = nút đánh dấu xong; gạch dọc nối các node */}
+              <span className="relative flex w-5 shrink-0 flex-col items-center">
                 <button
                   type="button"
                   onClick={() => void toggleDone(event)}
                   aria-pressed={event.done}
                   aria-label={event.done ? `Đánh dấu chưa xong: ${event.title}` : `Đánh dấu đã xong: ${event.title}`}
                   className={cn(
-                    'mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition-colors',
+                    'z-10 mt-2 grid size-5 shrink-0 place-items-center rounded-full transition-colors',
                     event.done
-                      ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500'
-                      : 'border-border bg-card text-transparent hover:border-emerald-600/60'
+                      ? 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400'
+                      : cn(kindStyle(event.kind).dot, 'text-transparent ring-2 ring-card hover:text-white/90')
                   )}
                 >
-                  <CheckIcon className="size-3.5" />
+                  <CheckIcon className="size-3" />
                 </button>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-mono text-[12px] font-semibold tabular-nums text-foreground">
-                      {event.startsAt.slice(11, 16)}
-                    </span>
+                {idx < dayEvents.length - 1 && (
+                  <span className="w-px flex-1 bg-border" aria-hidden="true" />
+                )}
+              </span>
+              <div
+                className={cn(
+                  'mb-3 min-w-0 flex-1 rounded-lg border border-border bg-secondary/40 p-2.5',
+                  event.done && 'opacity-60'
+                )}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
                     <span
                       className={cn(
-                        'rounded-md px-1.5 py-0.5 text-[11px] font-medium',
+                        'inline-block rounded-md px-1.5 py-0.5 text-[11px] font-medium',
                         kindStyle(event.kind).chip
                       )}
                     >
                       {isEventKind(event.kind) ? EVENT_KIND_LABELS[event.kind] : event.kind}
                     </span>
-                  </div>
-                  <p className={cn('mt-0.5 text-[13px] font-medium leading-snug text-foreground', event.done && 'line-through decoration-border')}>
-                    {event.title}
-                  </p>
-                  {event.jobTitle && (
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      Vị trí: {event.jobTitle}
-                      {event.jobCompany ? ` — ${event.jobCompany}` : ''}
+                    <p
+                      className={cn(
+                        'mt-1 text-[13px] font-medium leading-snug text-foreground',
+                        event.done && 'line-through decoration-border'
+                      )}
+                    >
+                      {event.title}
                     </p>
-                  )}
-                  {event.notes && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{event.notes}</p>}
+                    {event.jobTitle && (
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        Vị trí: {event.jobTitle}
+                        {event.jobCompany ? ` — ${event.jobCompany}` : ''}
+                      </p>
+                    )}
+                    {event.notes && (
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{event.notes}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void removeEvent(event)}
+                    aria-label={`Xóa sự kiện ${event.title}`}
+                    className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-400/10 dark:hover:text-red-300"
+                  >
+                    <Trash2Icon className="size-3.5" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void removeEvent(event)}
-                  aria-label={`Xóa sự kiện ${event.title}`}
-                  className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-400/10 dark:hover:text-red-300"
-                >
-                  <Trash2Icon className="size-3.5" />
-                </button>
-              </li>
-            ))}
-        </ul>
+              </div>
+            </li>
+          ))}
+        </ol>
 
         {/* Form thêm sự kiện — các ô full-width: input datetime-local có bề rộng
             intrinsic ~237px và select lấy min-content theo option dài nhất, để
@@ -376,31 +557,31 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
               <label htmlFor="cal-event-kind" className="text-[12px] font-medium text-foreground">
                 Loại
               </label>
-                <select
-                  id="cal-event-kind"
-                  value={draft.kind}
-                  onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as EventKind }))}
-                  className="select-native h-9 w-full rounded-lg sm:w-full"
-                >
-                  {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
-                    <option key={kind} value={kind}>
-                      {EVENT_KIND_LABELS[kind]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <label htmlFor="cal-event-at" className="text-[12px] font-medium text-foreground">
-                  Thời gian
-                </label>
-                <input
-                  id="cal-event-at"
-                  type="datetime-local"
-                  value={draft.startsAt}
-                  onChange={(e) => setDraft((d) => ({ ...d, startsAt: e.target.value }))}
-                  className="h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
-                />
-              </div>
+              <select
+                id="cal-event-kind"
+                value={draft.kind}
+                onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as EventKind }))}
+                className="select-native h-9 w-full rounded-lg sm:w-full"
+              >
+                {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
+                  <option key={kind} value={kind}>
+                    {EVENT_KIND_LABELS[kind]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor="cal-event-at" className="text-[12px] font-medium text-foreground">
+                Thời gian
+              </label>
+              <input
+                id="cal-event-at"
+                type="datetime-local"
+                value={draft.startsAt}
+                onChange={(e) => setDraft((d) => ({ ...d, startsAt: e.target.value }))}
+                className="h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+              />
+            </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="cal-event-title" className="text-[12px] font-medium text-foreground">
                 Tiêu đề
