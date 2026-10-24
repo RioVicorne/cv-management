@@ -80,7 +80,7 @@ export default function SidebarUserMenu({ user }: SidebarUserMenuProps) {
           align={collapsed ? 'end' : 'start'}
           side={collapsed ? 'right' : 'top'}
           sideOffset={collapsed ? 8 : 6}
-          className="w-56 p-1.5"
+          className="w-64 p-1.5"
         >
           {collapsed && (
             <>
