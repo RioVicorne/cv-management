@@ -1019,3 +1019,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 3. **Đồng bộ mobile + rail thu gọn** (cùng ngày, theo chủ project): drawer mobile dùng lại đúng `SidebarUserMenu` thay card + lưới Bảo mật/Đăng xuất cũ (bỏ stamp "Đã xác thực"/#RF khỏi drawer — xem ở /settings); khi sidebar thu gọn 64px, menu tự bật **sang phải avatar** (`side=right`) kèm header tên/email (theo dõi `html[data-sidebar]` bằng MutationObserver) vì card chỉ còn avatar.
 
 **Hệ quả:** ADR-065/069 pattern "thẻ user link /settings + hàng logout riêng" được thay bằng menu; US-29 AC ghi lịch sử cũ (không sửa — story append-only); chevron xoay 90° khi mở menu (`group-data-open`).
+
+## ADR-071 — 2026-10-24 — accepted — Cài đặt hiển thị dạng popup dialog 2 cột thay vì điều hướng trang (supersedes ADR-070 mục 1 phần "Cài đặt → /settings")
+
+**Bối cảnh:** Chủ project gửi 2 ảnh mẫu (pattern modal cài đặt kiểu Perplexity: modal lớn gần màn hình, nav danh mục trái có ô tìm kiếm + nhóm, panel phải tiêu đề lớn + nút ✕, các hàng label–giá trị) và yêu cầu: "khi click vào cài đặt thay vì hiển thị dạng page thì hiển thị dạng pop up như này thì sao".
+
+**Quyết định:**
+1. Island mới `src/components/settings/SettingsDialog.tsx`: Dialog lớn (`w-[min(1000px,94vw)] × h-[min(680px,88vh)]`, rounded-xl, ✕ built-in của dialog.tsx) mở từ mục "Cài đặt" trong `SidebarUserMenu` (cả sidebar lẫn drawer mobile). Bố cục 2 cột: trái nav danh mục (ô "Tìm mục cài đặt…" lọc client-side + nhóm "Tài khoản" / "Bảo mật & tích hợp"; mobile: dải chip cuộn ngang, ẩn ô tìm kiếm), phải panel tiêu đề + mô tả + nội dung.
+2. Panel **tái dùng nội dung thật của /settings**: Tài khoản (avatar + tên + stamp "Đã xác thực" + email + lối tắt /wallet + mã tài khoản — cần `user.id` truyền thêm qua prop), Giao diện (render `AppearanceSettings` — droplist theme/sidebar), Bảo mật (3 lối tắt /security?tab=…), Kết nối AI (/mcp). Link trong popup **đóng popup rồi điều hướng** (full page nav).
+3. Trang `/settings` **giữ nguyên** làm deep-link trực tiếp (SSR ?tab=, share/bookmark); popup là đường chính từ menu user. Mục "Bảo mật"/"Kết nối AI" trong menu user vẫn điều hướng thẳng trang (chỉ "Cài đặt" đổi sang popup).
+
+**Phương án đã loại:** xóa hẳn trang /settings (mất deep-link + SEO); embed iframe trang /settings vào dialog (không kiểm soát được layout/scroll).
+
+**Hệ quả:** `SidebarUserMenu` nhận thêm `user.id` (Base.astro + MobileNav truyền qua); popup xếp chồng trên drawer mobile (portal Dialog append sau Sheet); FDD 6.9 ghi bổ sung.

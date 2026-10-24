@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import LogoutConfirmDialog from '@/components/layout/LogoutConfirmDialog';
+import SettingsDialog from '@/components/settings/SettingsDialog';
 import { displayName } from '@/lib/utils';
 import {
   ChevronRightIcon,
@@ -19,6 +20,7 @@ import {
 
 interface SidebarUserMenuProps {
   user: {
+    id?: string;
     name?: string | null;
     email: string;
     avatarUrl?: string | null;
@@ -33,6 +35,7 @@ interface SidebarUserMenuProps {
 // menu bật sang PHẢI avatar và có thêm header tên/email vì card chỉ còn avatar.
 export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMenuProps) {
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
@@ -95,11 +98,12 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
               <DropdownMenuSeparator />
             </>
           )}
-          <DropdownMenuItem asChild>
-            <a href="/settings" className="flex w-full cursor-pointer items-center gap-2.5">
-              <SettingsIcon className="size-4 opacity-75" />
-              <span>Cài đặt</span>
-            </a>
+          <DropdownMenuItem
+            onSelect={() => setSettingsOpen(true)}
+            className="cursor-pointer gap-2.5"
+          >
+            <SettingsIcon className="size-4 opacity-75" />
+            <span>Cài đặt</span>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <a href="/security" className="flex w-full cursor-pointer items-center gap-2.5">
@@ -124,6 +128,7 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} user={user} />
       <LogoutConfirmDialog open={logoutOpen} onOpenChange={setLogoutOpen} />
     </>
   );

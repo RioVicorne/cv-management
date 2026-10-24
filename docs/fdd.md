@@ -109,7 +109,7 @@ CV-Match
     ├── 6.6 Design System — Studio Velocity indigo/emerald sáng (Tailwind v4 + shadcn/ui; Be Vietnam Pro + JetBrains Mono; supersedes Zinc ADR-043 & folio-stamp ADR-061 — ADR-066)
     ├── 6.7 Feature flag env-level qua wrangler vars — src/lib/flags.ts, wallet bật mặc định, 4 phase sau tắt (ADR-053)
     ├── 6.8 Trang Bảo mật riêng /security — tab SSR, dual-column (US-27, ADR-062/063)
-    ├── 6.9 Trang /settings + app-shell navbar/palette ⌘K (US-29, ADR-065; shell navbar — ADR-066)
+    ├── 6.9 Trang /settings + app-shell navbar/palette ⌘K (US-29, ADR-065; shell navbar — ADR-066; popup Cài đặt 2 cột từ menu user — ADR-071, trang giữ làm deep-link)
     └── 6.10 Redesign toàn diện Studio Velocity theo Stitch asset (US-30, ADR-066)
 └── 7. Quản trị
     ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs; đăng nhập quản trị riêng /admin/login, read-only; layout riêng AdminLayout không dùng chung Base, không hiển thị tài khoản user (US-18, ADR-045/046/047/057)

@@ -21,7 +21,7 @@ import {
   TiDocumentText,
   TiFlowSwitch,
   TiFolderOpen,
-  TiHomeOutline,
+  TiThLarge,
   TiPlug,
   TiZoomOutline,
 } from 'react-icons/ti';
@@ -50,7 +50,7 @@ const user = Astro.locals.user;
 const currentPath = Astro.url.pathname;
 // ADR-044: menu chính 3 mục — /jobs rời UI người dùng, việc làm là database ngầm.
 const MOBILE_NAV_ITEMS: NavItem[] = [
-  { href: '/', label: 'Trang chủ', icon: TiHomeOutline, color: '#10b981' },
+  { href: '/overview', label: 'Tổng quan', icon: TiThLarge, color: '#10b981' },
   { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b' },
   { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9' },
   { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
@@ -65,7 +65,7 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
 // trên cùng không label, mỗi nhóm có label + chevron gập/mở + divider hairline;
 // trạng thái gập lưu localStorage.
 const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
-  { id: 'home', items: [{ href: '/', label: 'Trang chủ', icon: TiHomeOutline, color: '#10b981' }] },
+  { id: 'home', items: [{ href: '/overview', label: 'Tổng quan', icon: TiThLarge, color: '#10b981' }] },
   {
     id: 'wallet',
     label: 'Ví & hồ sơ',
@@ -92,7 +92,7 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
 ];
 // Chip tên khu vực trên header mobile
 const pageLabel =
-  MOBILE_NAV_ITEMS.slice(1).find((i) => isActive(i.href))?.label ?? 'Trang chủ';
+  MOBILE_NAV_ITEMS.slice(1).find((i) => isActive(i.href))?.label ?? 'Tổng quan';
 ---
 
 <!doctype html>
@@ -201,7 +201,7 @@ const pageLabel =
         <div class="border-t border-sidebar-border bg-muted/40 p-2">
           {user ? (
             <div class="sidebar-user-card flex flex-col rounded-xl border border-sidebar-border bg-sidebar p-1.5">
-              <SidebarUserMenu client:load user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
+              <SidebarUserMenu client:load user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
             </div>
           ) : (
             <a href="/login" title="Tạo tài khoản" class="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">

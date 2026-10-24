@@ -6,7 +6,7 @@ import {
   TiDocumentText,
   TiFlowSwitch,
   TiFolderOpen,
-  TiHomeOutline,
+  TiThLarge,
   TiPlug,
 } from 'react-icons/ti';
 import { Button } from '@/components/ui/button';
@@ -46,7 +46,7 @@ type MobileNavItem = {
 };
 
 const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
-  { items: [{ href: '/', label: 'Trang chủ', icon: TiHomeOutline, color: '#10b981' }] },
+  { items: [{ href: '/overview', label: 'Tổng quan', icon: TiThLarge, color: '#10b981' }] },
   {
     label: 'Ví & hồ sơ',
     items: [
@@ -142,7 +142,7 @@ export default function MobileNav({ user }: MobileNavProps) {
           <div className="border-t border-border/70 p-2">
             {user ? (
               <div className="rounded-xl border border-border bg-card p-1.5">
-                <SidebarUserMenu mobile user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
+                <SidebarUserMenu mobile user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
               </div>
             ) : (
               <div className="flex flex-col gap-2 p-1">
