@@ -1,15 +1,16 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { startAuthentication } from '@simplewebauthn/browser';
 import {
   ArrowLeftIcon,
-  BriefcaseBusinessIcon,
   CheckIcon,
-  LockKeyholeIcon,
-  ShieldCheckIcon,
-  WalletCardsIcon,
+  EyeIcon,
+  EyeOffIcon,
+  KeyRoundIcon,
+  LockIcon,
+  MailIcon,
+  TriangleAlertIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset';
 
@@ -30,7 +31,33 @@ const ERROR_MESSAGES: Record<string, string> = {
   github_failed: 'GitHub không thể hoàn tất đăng nhập. Hãy kiểm tra email chính đã xác minh trong tài khoản GitHub.',
   google_unconfigured: 'Đăng nhập Google chưa được cấu hình cho môi trường này.',
   verification_expired: 'Liên kết xác minh đã hết hạn. Đăng ký lại để nhận liên kết mới.',
+  rate_limited: 'Bạn thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.',
 };
+
+// Ô nhập theo Stitch ADR-061: nền zinc nhạt, icon trái, focus đổi nền + ring đen mảnh.
+function Field({
+  id,
+  label,
+  children,
+  hint,
+}: {
+  id: string;
+  label: string;
+  children: React.ReactNode;
+  hint?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between">
+        <label htmlFor={id} className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+          {label} <span className="text-destructive" aria-hidden="true">*</span>
+        </label>
+        {hint}
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export default function AuthScreen({ redirectTo, initialMode, token, authError }: Props) {
   const validMode = (['login', 'register', 'forgot', 'reset'] as string[]).includes(initialMode)
@@ -39,9 +66,46 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const [mode, setMode] = useState<Mode>(validMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  // Optimistic mặc định TRUE để SSR render nút passkey (window chưa có lúc SSR);
+  // effect ẩn nút nếu trình duyệt thật sự không hỗ trợ WebAuthn.
+  const [passkeySupported, setPasskeySupported] = useState(true);
+  useEffect(() => {
+    if (!window.PublicKeyCredential) setPasskeySupported(false);
+  }, []);
   const [error, setError] = useState(ERROR_MESSAGES[authError] ?? (authError ? 'Không thể đăng nhập. Hãy thử lại.' : ''));
   const [notice, setNotice] = useState(authError === 'password_reset' ? 'Mật khẩu đã được cập nhật. Bạn có thể đăng nhập.' : '');
+
+  // Đăng nhập passkey (ADR-059): usernameless — authenticator tự đề xuất passkey đã lưu,
+  // không cần gõ email. Người dùng hủy cửa sổ authenticator thì im lặng quay lại form.
+  const loginWithPasskey = async () => {
+    if (passkeyBusy) return;
+    setPasskeyBusy(true);
+    setError('');
+    try {
+      const optionsRes = await fetch('/api/auth/passkey/auth/options', { method: 'POST' });
+      if (!optionsRes.ok) throw new Error(((await optionsRes.json().catch(() => ({}))) as { message?: string }).message ?? 'Không tạo được yêu cầu passkey.');
+      const options = (await optionsRes.json()) as Parameters<typeof startAuthentication>[0]['optionsJSON'];
+      const assertion = await startAuthentication({ optionsJSON: options });
+      const verifyRes = await fetch('/api/auth/passkey/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ response: assertion, redirect: redirectTo }),
+      });
+      const result = (await verifyRes.json().catch(() => ({}))) as { message?: string; redirect?: string };
+      if (!verifyRes.ok) throw new Error(result.message ?? 'Không đăng nhập được bằng passkey.');
+      window.location.assign(result.redirect ?? '/');
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === 'NotAllowedError') {
+        // hủy cửa sổ authenticator — không hiện lỗi
+      } else {
+        setError(caught instanceof Error ? caught.message : 'Không đăng nhập được bằng passkey.');
+      }
+      setPasskeyBusy(false);
+    }
+  };
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -86,193 +150,204 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   };
 
   const oauthQuery = `?redirect=${encodeURIComponent(redirectTo)}`;
+  const isSubMode = mode === 'forgot' || mode === 'reset';
   const formTitle = mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : 'Đặt mật khẩu mới';
+  const submitLabel = mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Đăng ký tài khoản' : mode === 'forgot' ? 'Gửi liên kết khôi phục' : 'Cập nhật mật khẩu';
+  const inputShell =
+    'flex items-center gap-2.5 rounded-lg bg-muted/50 px-3 py-2.5 transition-all focus-within:bg-card focus-within:ring-1 focus-within:ring-foreground';
+  const inputCore =
+    'w-full min-w-0 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/70';
 
   return (
-    <main className="flex min-h-svh w-full flex-col justify-start bg-background px-0 py-0 md:items-center md:justify-center md:px-6 md:py-10">
-      <section className="min-h-svh w-full bg-card md:min-h-0 md:max-w-md md:rounded-2xl md:border md:border-border md:shadow-md md:overflow-hidden lg:min-h-[700px] lg:max-w-[68rem] lg:grid lg:grid-cols-[1.08fr_.92fr]">
-        <aside className="relative hidden lg:flex flex-col overflow-hidden border-r border-sidebar-border bg-sidebar p-8 text-sidebar-foreground sm:p-9 xl:p-14">
-          <a href="/" className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring">
-            <span className="grid size-8 place-items-center rounded-lg bg-primary text-[11px] font-black tracking-tight text-primary-foreground">RF</span>
-            <span className="text-sm font-black tracking-tight">RESU<span className="font-light opacity-65">FORGE</span></span>
+    <main className="flex min-h-svh w-full flex-col bg-background md:justify-center md:p-6">
+      {/* Mobile: trang cuộn bình thường — header band nằm trên cùng, cách mép màn hình
+          (constraint #12: flush trên canvas, không card shell < md). Desktop: card căn giữa màn. */}
+      <section className="flex w-full flex-1 flex-col justify-start px-5 pb-10 pt-[max(env(safe-area-inset-top),2.5rem)] md:mx-auto md:max-w-md md:flex-none md:justify-start md:rounded-xl md:border md:border-border md:bg-card md:p-8 md:shadow-sm lg:p-10">
+        {/* Băng đầu thẻ: nhận diện + dấu bảo mật */}
+        <div className="mb-6 flex items-center justify-between rounded-lg bg-muted/50 p-2.5">
+          <a href="/" className="flex items-center gap-2.5">
+            <span className="grid size-7 place-items-center rounded bg-primary font-mono text-[13px] font-bold text-primary-foreground">RF</span>
+            <span className="flex flex-col leading-none">
+              <span className="block text-lg font-semibold tracking-tight">RESUFORGE</span>
+              <span className="mt-1 block font-mono text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground">v1.0</span>
+            </span>
           </a>
-
-          <div className="relative z-10 flex flex-1 flex-col justify-center py-12">
-            <div className="max-w-md">
-              <p className="mb-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.24em] text-sidebar-foreground/55">
-                <WalletCardsIcon className="size-3.5" aria-hidden="true" /> Ví hồ sơ nghề nghiệp
-              </p>
-              <h1 className="max-w-[11ch] text-[clamp(2.7rem,4.5vw,3.5rem)] font-semibold leading-[1.04] tracking-[-.055em]">
-              Một bộ hồ sơ. Nhiều cơ hội đúng hơn.
-              </h1>
-              <p className="mt-5 max-w-[38ch] text-sm leading-7 text-sidebar-foreground/70 sm:text-base">
-                Lưu từng phần nghề nghiệp trong Ví hồ sơ, rồi dùng chúng để tìm việc và tạo CV phù hợp.
-              </p>
-            </div>
-
-            <div className="mt-9 max-w-md rounded-lg border border-sidebar-border bg-sidebar-accent/50 p-4">
-              <div className="flex items-center justify-between gap-3 border-b border-sidebar-border pb-3">
-                <span className="font-mono text-[10px] uppercase tracking-[.16em] text-sidebar-foreground/55">Ví hồ sơ · giấy tờ nghề nghiệp</span>
-                <span className="font-mono text-[10px] tabular-nums text-sidebar-foreground/45">01—07</span>
-              </div>
-              <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border/70 py-3 text-xs">
-                <span className="font-mono text-sidebar-foreground/40">01</span><span className="text-sidebar-foreground/90">Hồ sơ cơ bản</span><CheckIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border/70 py-3 text-xs">
-                <span className="font-mono text-sidebar-foreground/40">02</span><span className="text-sidebar-foreground/90">Kinh nghiệm & dự án</span><span className="font-mono text-[10px] text-sidebar-foreground/45">CỦA BẠN</span>
-              </div>
-              <p className="pt-3 text-[11px] leading-5 text-sidebar-foreground/55">Thêm hoặc cập nhật từng mục bất cứ lúc nào.</p>
-            </div>
-
-            <ol aria-label="Luồng từ hồ sơ đến lộ trình" className="mt-8 grid max-w-md grid-cols-3 divide-x divide-sidebar-border border-y border-sidebar-border py-4">
-              <li className="flex flex-col gap-1.5 pr-3">
-                <span className="font-mono text-[10px] tracking-[.16em] text-sidebar-foreground/40">01</span>
-                <span className="text-sm font-medium text-sidebar-foreground/85">Lưu hồ sơ</span>
-              </li>
-              <li className="flex flex-col gap-1.5 px-4">
-                <span className="font-mono text-[10px] tracking-[.16em] text-sidebar-foreground/40">02</span>
-                <span className="text-sm font-medium text-sidebar-foreground/85">Đối chiếu</span>
-              </li>
-              <li className="flex flex-col gap-1.5 pl-4">
-                <span className="font-mono text-[10px] tracking-[.16em] text-sidebar-foreground/40">03</span>
-                <span className="text-sm font-medium text-sidebar-foreground/85">Tạo CV</span>
-              </li>
-            </ol>
-          </div>
-
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-sidebar-border pt-5">
-            <div className="flex items-center gap-2 text-xs text-sidebar-foreground/70">
-              <ShieldCheckIcon className="size-4" aria-hidden="true" />
-              <span>Phiên đăng nhập được bảo vệ</span>
-            </div>
-            <span className="font-mono text-[10px] tracking-wide text-sidebar-foreground/45">GOOGLE · GITHUB · EMAIL</span>
-          </div>
-        </aside>
-
-        <div className="flex min-h-svh flex-col justify-start pt-[max(env(safe-area-inset-top),1.5rem)] pb-8 md:min-h-[500px] md:justify-center md:p-9 lg:min-h-[700px] lg:px-14 lg:py-12 xl:px-16">
-          <div className="mx-auto w-full max-w-md px-5 md:max-w-sm md:px-0 lg:hidden">
-            <div className="mb-6 flex items-center justify-between">
-              <a
-                href="/"
-                className="inline-flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <span className="grid size-7 place-items-center rounded-lg bg-foreground text-[10px] font-black tracking-tight text-background">
-                  RF
-                </span>
-                <span className="text-sm font-black tracking-tight">
-                  RESU<span className="font-light text-muted-foreground">FORGE</span>
-                </span>
-              </a>
-              <a
-                href="/"
-                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-                <span>Trang chủ</span>
-              </a>
-            </div>
-          </div>
-
-          <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 md:max-w-sm md:px-0">
-            {mode !== 'login' && <button type="button" onClick={() => switchMode('login')} className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground">
-              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-              Quay lại đăng nhập
-            </button>}
-            <p className="font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">XÁC THỰC TÀI KHOẢN</p>
-            <h2 className="mt-2 text-[1.85rem] font-semibold tracking-[-.04em] sm:text-[2rem]">{formTitle}</h2>
-            <p className="mt-2 max-w-[38ch] text-sm leading-6 text-muted-foreground">
-              {mode === 'login' && 'Đăng nhập để mở Ví hồ sơ và tiếp tục theo dõi các cơ hội phù hợp.'}
-              {mode === 'register' && 'Tạo tài khoản để bắt đầu lưu hồ sơ nghề nghiệp của bạn.'}
-              {mode === 'forgot' && 'Nhập email đã đăng ký. Nếu tài khoản hợp lệ, chúng tôi sẽ gửi liên kết khôi phục.'}
-              {mode === 'reset' && 'Chọn mật khẩu mới có ít nhất 12 ký tự.'}
-            </p>
-
-            <form onSubmit={submit} className="mt-7 space-y-5">
-                  {mode !== 'reset' && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="auth-email">Email</Label>
-                      <Input
-                        id="auth-email"
-                        type="email"
-                        name="email"
-                        autoComplete="email"
-                        required
-                        maxLength={254}
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                        className="h-11 bg-background px-3.5"
-                        placeholder="ban@email.com"
-                      />
-                    </div>
-                  )}
-                  {mode !== 'forgot' && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="auth-password">{mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'}</Label>
-                      <Input
-                        id="auth-password"
-                        type="password"
-                        name="password"
-                        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                        required
-                        minLength={mode === 'login' ? 1 : 12}
-                        maxLength={128}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        className="h-11 bg-background px-3.5"
-                        placeholder={mode === 'login' ? 'Nhập mật khẩu' : 'Ít nhất 12 ký tự'}
-                      />
-                    </div>
-                  )}
-                  {mode === 'reset' && <input type="hidden" name="token" value={token} />}
-
-                  {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs leading-5 text-destructive">{error}</p>}
-                  {notice && <p role="status" className="flex gap-2 rounded-lg border border-border bg-muted/45 px-3 py-2.5 text-xs leading-5 text-foreground"><CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{notice}</p>}
-
-                  <Button type="submit" disabled={busy} className="h-11 w-full gap-2 text-sm font-semibold">
-                    <LockKeyholeIcon className="size-4" aria-hidden="true" />
-                    {busy ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Gửi liên kết khôi phục' : 'Cập nhật mật khẩu'}
-                  </Button>
-                </form>
-
-            {mode === 'login' && <>
-              <div className="mt-5 flex items-center gap-3 text-[11px] text-muted-foreground">
-                <span className="h-px flex-1 bg-border" />
-                <span>Hoặc tiếp tục với</span>
-                <span className="h-px flex-1 bg-border" />
-              </div>
-              <div role="group" aria-label="Đăng nhập với nhà cung cấp khác" className="mt-3 flex justify-center gap-3">
-                <a href={`/api/auth/login${oauthQuery}`} aria-label="Tiếp tục với Google" title="Tiếp tục với Google" className="grid size-12 place-items-center rounded-lg border border-border bg-background transition-[background-color,border-color,transform] hover:border-foreground/25 hover:bg-muted active:scale-[.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  <svg aria-hidden="true" viewBox="0 0 48 48" className="size-[19px]">
-                    <path fill="#4285F4" d="M48 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h13.48c-.6 2.96-2.3 5.47-4.84 7.17v5.95h7.85C45.08 37.92 48 31.7 48 24.55z" />
-                    <path fill="#34A853" d="M24 49c6.48 0 11.92-2.15 15.9-5.81l-7.85-5.95c-2.18 1.46-4.96 2.33-8.05 2.33-6.2 0-11.45-4.18-13.32-9.8H2.58v6.13C6.54 43.95 14.68 49 24 49z" />
-                    <path fill="#FBBC05" d="M10.68 29.77A14.76 14.76 0 0 1 9.9 24c0-2 .35-3.93.78-5.77V12.1H2.58A24.93 24.93 0 0 0 0 24c0 3.9.93 7.59 2.58 10.9l8.1-6.13z" />
-                    <path fill="#EA4335" d="M24 9.43c3.53 0 6.7 1.22 9.2 3.6l6.9-6.9C35.9 2.28 30.46 0 24 0 14.68 0 6.54 5.05 2.58 12.1l8.1 6.13c1.87-5.62 7.12-9.8 13.32-9.8z" />
-                  </svg>
-                </a>
-                <a href={`/api/auth/github/login${oauthQuery}`} aria-label="Tiếp tục với GitHub" title="Tiếp tục với GitHub" className="grid size-12 place-items-center rounded-lg border border-border bg-background transition-[background-color,border-color,transform] hover:border-foreground/25 hover:bg-muted active:scale-[.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[21px] fill-current">
-                    <path d="M12 .297a12 12 0 0 0-3.797 23.383c.6.11.82-.26.82-.577v-2.234c-3.338.726-4.043-1.416-4.043-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.084 1.84 1.237 1.84 1.237 1.07 1.835 2.807 1.305 3.492.998.108-.776.42-1.305.763-1.605-2.665-.304-5.467-1.334-5.467-5.93 0-1.31.468-2.38 1.235-3.22-.135-.303-.54-1.524.117-3.176 0 0 1.005-.322 3.3 1.23.957-.266 1.983-.398 3.003-.403 1.02.005 2.046.137 3.006.403 2.292-1.552 3.295-1.23 3.295-1.23.659 1.652.254 2.873.12 3.176.77.84 1.233 1.91 1.233 3.22 0 4.61-2.807 5.624-5.48 5.92.431.372.815 1.102.815 2.222v3.293c0 .319.216.69.825.573A12.001 12.001 0 0 0 12 .297" />
-                  </svg>
-                </a>
-              </div>
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
-                <button type="button" onClick={() => switchMode('forgot')} className="hover:text-foreground">Quên mật khẩu?</button>
-                <button type="button" onClick={() => switchMode('register')} className="font-semibold text-foreground hover:underline">Tạo tài khoản mới</button>
-              </div>
-            </>}
-
-            <div className="mt-8 hidden items-start gap-2 border-t border-border pt-4 text-[11px] leading-5 text-muted-foreground sm:flex">
-              <BriefcaseBusinessIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-              <span>Đăng nhập để lưu hồ sơ, theo dõi việc phù hợp và quản lý lộ trình kỹ năng.</span>
-            </div>
-          </div>
-          <Button href="/" variant="outline" className="mx-auto mt-8 hidden h-10 px-4 text-xs font-semibold lg:inline-flex">
-            <ArrowLeftIcon className="size-4" aria-hidden="true" />
-            Về trang chủ
-          </Button>
+          <span className="folio-stamp stamp-success">Secure auth</span>
         </div>
+
+        {isSubMode && (
+          <button type="button" onClick={() => switchMode('login')} className="mb-5 inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground">
+            <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+            Quay lại đăng nhập
+          </button>
+        )}
+
+        <div className="mb-6">
+          <h1 className="mb-1 text-[22px] font-semibold leading-7 tracking-[-0.02em]">{formTitle}</h1>
+          <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Hệ thống phân tích &amp; đối chiếu CV kỹ thuật số</p>
+        </div>
+
+        {/* Tabs Đăng nhập / Tạo tài khoản — chỉ ở 2 mode chính */}
+        {(mode === 'login' || mode === 'register') && (
+          <div className="mb-6 flex rounded-lg bg-muted p-0.5" role="tablist" aria-label="Chế độ xác thực">
+            {(['login', 'register'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => switchMode(m)}
+                className={`flex-1 rounded-md px-3 py-1.5 text-center text-[13px] transition-all ${
+                  mode === m
+                    ? 'bg-primary font-medium text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {m === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          {mode !== 'reset' && (
+            <Field id="auth-email" label="Email nghề nghiệp">
+              <div className={inputShell}>
+                <MailIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <input
+                  id="auth-email"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  required
+                  maxLength={254}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className={inputCore}
+                  placeholder="ban@email.com"
+                />
+              </div>
+            </Field>
+          )}
+
+          {mode !== 'forgot' && (
+            <Field
+              id="auth-password"
+              label={mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu xác thực'}
+
+              hint={
+                mode === 'login' ? (
+                  <button type="button" onClick={() => switchMode('forgot')} className="font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground">
+                    Quên mật khẩu?
+                  </button>
+                ) : undefined
+              }
+            >
+              <div className={inputShell}>
+                <LockIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <input
+                  id="auth-password"
+                  type={showPass ? 'text' : 'password'}
+                  name="password"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  required
+                  minLength={mode === 'login' ? 1 : 12}
+                  maxLength={128}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className={`${inputCore} tracking-widest`}
+                  placeholder={mode === 'login' ? '••••••••••••' : 'Ít nhất 12 ký tự'}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  className="shrink-0 p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {showPass ? <EyeOffIcon className="size-4" aria-hidden="true" /> : <EyeIcon className="size-4" aria-hidden="true" />}
+                </button>
+              </div>
+            </Field>
+          )}
+
+          {mode === 'reset' && <input type="hidden" name="token" value={token} />}
+
+          {mode === 'register' && (
+            <p className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-[13px] leading-5 text-muted-foreground">
+              <CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              Tài khoản mới yêu cầu xác minh email trước khi kích hoạt <strong className="whitespace-nowrap font-medium text-foreground">Ví hồ sơ</strong>.
+            </p>
+          )}
+
+          {error && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs leading-5 text-destructive">
+              <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="flex gap-2 rounded-lg border border-border bg-muted/45 px-3 py-2.5 text-xs leading-5 text-foreground">
+              <CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              {notice}
+            </p>
+          )}
+
+          <Button type="submit" disabled={busy} className="h-11 w-full gap-2 text-sm font-medium">
+            <span>{busy ? 'Đang xử lý…' : submitLabel}</span>
+          </Button>
+        </form>
+
+        {mode === 'login' && (
+          <>
+            <div className="relative my-6 flex items-center justify-center">
+              <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                <div className="h-px w-full bg-border" />
+              </div>
+              <span className="relative bg-card px-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground max-md:bg-background">
+                Hoặc đăng nhập với
+              </span>
+            </div>
+            <div role="group" aria-label="Đăng nhập với nhà cung cấp khác" className="grid grid-cols-3 gap-2">
+              <a
+                href={`/api/auth/login${oauthQuery}`}
+                className="flex items-center justify-center gap-2 rounded-lg bg-muted/50 px-2 py-2 text-[13px] font-medium text-foreground transition-all hover:bg-muted active:scale-[0.99]"
+              >
+                <svg aria-hidden="true" viewBox="0 0 48 48" className="size-4 shrink-0">
+                  <path fill="#4285F4" d="M48 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h13.48c-.6 2.96-2.3 5.47-4.84 7.17v5.95h7.85C45.08 37.92 48 31.7 48 24.55z" />
+                  <path fill="#34A853" d="M24 49c6.48 0 11.92-2.15 15.9-5.81l-7.85-5.95c-2.18 1.46-4.96 2.33-8.05 2.33-6.2 0-11.45-4.18-13.32-9.8H2.58v6.13C6.54 43.95 14.68 49 24 49z" />
+                  <path fill="#FBBC05" d="M10.68 29.77A14.76 14.76 0 0 1 9.9 24c0-2 .35-3.93.78-5.77V12.1H2.58A24.93 24.93 0 0 0 0 24c0 3.9.93 7.59 2.58 10.9l8.1-6.13z" />
+                  <path fill="#EA4335" d="M24 9.43c3.53 0 6.7 1.22 9.2 3.6l6.9-6.9C35.9 2.28 30.46 0 24 0 14.68 0 6.54 5.05 2.58 12.1l8.1 6.13c1.87-5.62 7.12-9.8 13.32-9.8z" />
+                </svg>
+                <span className="truncate">Google</span>
+              </a>
+              <a
+                href={`/api/auth/github/login${oauthQuery}`}
+                className="flex items-center justify-center gap-2 rounded-lg bg-muted/50 px-2 py-2 text-[13px] font-medium text-foreground transition-all hover:bg-muted active:scale-[0.99]"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0 fill-current">
+                  <path d="M12 .297a12 12 0 0 0-3.797 23.383c.6.11.82-.26.82-.577v-2.234c-3.338.726-4.043-1.416-4.043-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.084 1.84 1.237 1.84 1.237 1.07 1.835 2.807 1.305 3.492.998.108-.776.42-1.305.763-1.605-2.665-.304-5.467-1.334-5.467-5.93 0-1.31.468-2.38 1.235-3.22-.135-.303-.54-1.524.117-3.176 0 0 1.005-.322 3.3 1.23.957-.266 1.983-.398 3.003-.403 1.02.005 2.046.137 3.006.403 2.292-1.552 3.295-1.23 3.295-1.23.659 1.652.254 2.873.12 3.176.77.84 1.233 1.91 1.233 3.22 0 4.61-2.807 5.624-5.48 5.92.431.372.815 1.102.815 2.222v3.293c0 .319.216.69.825.573A12.001 12.001 0 0 0 12 .297" />
+                </svg>
+                <span className="truncate">GitHub</span>
+              </a>
+              {passkeySupported && (
+                <button
+                  type="button"
+                  onClick={loginWithPasskey}
+                  disabled={passkeyBusy}
+                  className="flex items-center justify-center gap-2 rounded-lg bg-muted/50 px-2 py-2 text-[13px] font-medium text-foreground transition-all hover:bg-muted active:scale-[0.99] disabled:opacity-60"
+                >
+                  <KeyRoundIcon className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{passkeyBusy ? 'Đang xác thực…' : 'Passkey'}</span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
+
+        <p className="mt-8 text-center font-mono text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+          © 2026 RESUFORGE · Bảo mật hồ sơ tại chỗ
+        </p>
       </section>
-      <p className="mt-4 hidden text-center font-mono text-[10px] tracking-wide text-muted-foreground/70 sm:block">RESUFORGE · AUTHENTICATION</p>
     </main>
   );
 }

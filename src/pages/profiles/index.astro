@@ -79,12 +79,12 @@ const STEPS = [
     <section class="folio-panel overflow-hidden p-6 sm:p-8">
       <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
         <div class="max-w-2xl">
-          <p class="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            <span class="size-1.5 rounded-full bg-foreground"></span>
-            Ví hồ sơ <span class="text-border">/</span> Tài liệu đã lưu
-          </p>
-          <h1 class="mt-3 text-3xl font-semibold tracking-[-.04em] text-foreground sm:text-4xl lg:text-5xl">CV đã lưu</h1>
-          <p class="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="folio-stamp stamp-neutral">Ví hồ sơ / Tài liệu đã lưu</span>
+            <span class="font-mono text-[11px] text-muted-foreground">Index: {pad2(profiles.length)}</span>
+          </div>
+          <h1 class="mt-3 text-[26px] font-semibold leading-8 tracking-[-0.025em] sm:text-[32px] sm:leading-10 lg:text-[32px]">CV đã lưu</h1>
+          <p class="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
             Đây là các bản CV được lưu riêng. Quản lý thông tin nền trong Ví hồ sơ; thay đổi ở đó sẽ đồng bộ vào CV chính.
           </p>
           {
@@ -179,13 +179,16 @@ const STEPS = [
         <section class="space-y-4">
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 class="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Hồ sơ đã lưu</h2>
+              <h2 class="flex items-center gap-2 font-mono text-[13px] font-bold uppercase tracking-wide text-foreground">
+                <span class="h-3.5 w-1.5 rounded-full bg-foreground" aria-hidden="true"></span>
+                Hồ sơ đã lưu
+              </h2>
               <p class="mt-1 text-sm text-muted-foreground">
                 Chọn một hồ sơ làm CV chính — hệ thống sẽ dùng nội dung đã đồng bộ từ Ví hồ sơ để đối chiếu và tạo CV riêng.
               </p>
             </div>
-            <span class="rounded-lg border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
-              {profiles.length} hồ sơ
+            <span class="folio-stamp stamp-neutral">
+              {String(profiles.length).padStart(2, '0')} mục
             </span>
           </div>
 
@@ -234,10 +237,10 @@ const STEPS = [
                               {p.fullName}
                             </h3>
                             {p.active && (
-                              <Badge className="border-transparent bg-background px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground">
-                                <CheckCircle2Icon className="size-3" />
+                              <span class="folio-stamp gap-1 bg-background px-2 py-0.5 text-foreground">
+                                <CheckCircle2Icon className="size-3" aria-hidden="true" />
                                 CV chính
-                              </Badge>
+                              </span>
                             )}
                           </div>
                           {p.headline && (

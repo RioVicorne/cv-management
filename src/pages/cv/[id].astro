@@ -6,21 +6,22 @@ import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { tailoredCvSchema, type TailoredCV } from '@/lib/schemas/tailored';
 import { Button } from '@/components/ui/button';
-import { ArrowLeftIcon, PrinterIcon } from 'lucide-react';
+import { ArrowLeftIcon, BadgeCheckIcon, PrinterIcon } from 'lucide-react';
 
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 const cvId = Astro.params.id!;
 
 const row = await env.DB.prepare(
-  `SELECT t.content_json, t.created_at, j.title AS job_title
+  `SELECT t.content_json, t.created_at, j.title AS job_title, m.score AS match_score
    FROM tailored_cvs t
    JOIN profiles p ON p.id = t.profile_id
    LEFT JOIN jobs j ON j.id = t.job_id
+   LEFT JOIN matches m ON m.profile_id = t.profile_id AND m.job_id = t.job_id
    WHERE t.id = ? AND p.user_id = ?`
 )
   .bind(cvId, user.id)
-  .first<{ content_json: string; created_at: string; job_title: string | null }>();
+  .first<{ content_json: string; created_at: string; job_title: string | null; match_score: number | null }>();
 
 // Không thấy hoặc không thuộc user → 404 (không lộ sự tồn tại của CV người khác)
 if (!row) return new Response('Không tìm thấy CV tailored', { status: 404 });
@@ -56,151 +57,215 @@ const contactParts = [cv.contact.email, cv.contact.phone, cv.contact.location, c
 const languageLine = cv.languages
   .map((l) => [l.name, l.level].filter((p): p is string => Boolean(p)).join(' — '))
   .join(' · ');
+
+// Đánh số section theo thứ tự xuất hiện (bỏ section trống) — kiểu "01 //" của Stitch
+const sectionOrder = [
+  cv.summary && 'summary',
+  cv.coreSkills.length > 0 && 'skills',
+  cv.experiences.length > 0 && 'exp',
+  cv.projects.length > 0 && 'proj',
+  (cv.education.length > 0 || cv.certifications.length > 0) && 'edu',
+  cv.languages.length > 0 && 'lang',
+].filter(Boolean) as string[];
+const secNum = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2, '0');
 ---
 
 <Base title={`${cv.contact.fullName} — CV tối ưu theo vị trí — RESUFORGE`}>
-  <!-- Thanh công cụ: chỉ hiển thị trên màn hình, ẩn khi in -->
-  <div class="no-print mb-6 flex flex-col justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-none sm:flex-row sm:items-center">
-    <div class="flex flex-wrap items-center gap-2.5">
-      <Button variant="outline" size="sm" href="/wallet" className="gap-1.5 text-xs">
-        <ArrowLeftIcon className="size-3.5" />
-        <span>Ví hồ sơ</span>
-      </Button>
-
-      {row.job_title && (
-        <div class="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
-          <span>Vị trí:</span>
-          <span class="font-semibold text-foreground">{row.job_title}</span>
+  <!-- Thanh công cụ sticky: ẩn khi in (ADR-061) -->
+  <div class="no-print sticky top-14 z-30 -mx-4 mb-2 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:rounded-lg lg:border lg:bg-card lg:px-4 lg:shadow-sm xl:-mx-8 xl:px-8">
+    <div class="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <Button variant="outline" size="sm" href="/wallet" className="h-8 gap-1.5 text-xs">
+          <ArrowLeftIcon className="size-3.5" />
+          <span>Ví hồ sơ</span>
+        </Button>
+        <div class="hidden h-4 w-px bg-border sm:block" aria-hidden="true"></div>
+        <div class="hidden items-center gap-2 sm:flex">
+          <span class="folio-stamp stamp-neutral">Hồ sơ tailor-made</span>
+          {row.job_title && (
+            <span class="flex items-center gap-1.5 text-xs">
+              <span class="text-muted-foreground">Mục tiêu:</span>
+              <span class="font-semibold">{row.job_title}</span>
+            </span>
+          )}
         </div>
-      )}
-    </div>
+      </div>
 
-    <div class="flex flex-wrap items-center gap-3">
-      <span class="font-mono text-[11px] text-muted-foreground">
-        Tạo: {row.created_at} · LLM: {provider ?? 'Chuẩn hóa'}
-      </span>
-      <Button id="print-btn" type="button" size="sm" className="gap-2 font-semibold shadow-none">
-        <PrinterIcon className="size-4" />
-        <span>Xuất PDF khổ A4</span>
-      </Button>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="hidden items-center gap-2.5 font-mono text-[11px] text-muted-foreground md:flex">
+          <span>REF: <span class="font-semibold text-foreground">#CV-{row.created_at.slice(0, 10).replaceAll('-', '')}</span></span>
+          <span aria-hidden="true" class="text-border">•</span>
+          <span>Tạo: {row.created_at.slice(0, 10)}</span>
+          <span aria-hidden="true" class="text-border">•</span>
+          <span>Engine: <span class="font-semibold text-foreground">{provider ?? 'Chuẩn hoá'}</span></span>
+        </span>
+        {row.match_score !== null && (
+          <span class="inline-flex items-center gap-1.5 rounded bg-primary px-2 py-0.5 font-mono text-[11px] font-bold tracking-tight text-primary-foreground">
+            <span>FIT SCORE</span>
+            <span class="rounded bg-primary-foreground/20 px-1 text-emerald-300">{row.match_score}/100</span>
+          </span>
+        )}
+        <span class="hidden items-center gap-1 rounded border border-emerald-200/60 bg-emerald-50 px-2 py-1 font-mono text-[11px] text-emerald-700 lg:inline-flex dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300">
+          <BadgeCheckIcon className="size-3" aria-hidden="true" />
+          100% dữ liệu từ Ví
+        </span>
+        <Button id="print-btn" type="button" size="sm" className="h-8 gap-2 text-xs font-semibold">
+          <PrinterIcon className="size-3.5" />
+          <span>Xuất PDF khổ A4</span>
+        </Button>
+      </div>
     </div>
   </div>
 
-  <!-- Trang A4: 210mm × 297mm, padding 18mm, nền trắng chữ đen -->
-  <div class="cv-page">
-    <div class="cv-head">
-      <h1 class="cv-name">{cv.contact.fullName}</h1>
-      {cv.headline && <p class="cv-headline">{cv.headline}</p>}
-      {contactParts.length > 0 && <p class="cv-contact">{contactParts.join(' • ')}</p>}
-    </div>
+  <!-- Chỉ dẫn khổ giấy (no-print) -->
+  <div class="no-print mx-auto flex w-full max-w-[210mm] items-center justify-between px-1 pb-2 pt-3 font-mono text-[11px] text-muted-foreground">
+    <span class="flex items-center gap-2">
+      <span class="size-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
+      <span>XEM TRƯỚC BẢN IN A4 (210 × 297 MM) · PADDING 18MM</span>
+    </span>
+    <span class="hidden items-center gap-3 sm:flex">
+      <span>FONT: NOTO SANS VIETNAMESE</span>
+      <span>TỐI ĐA 2 CỘT</span>
+    </span>
+  </div>
 
-    {cv.summary && (
-      <section class="cv-section">
-        <h2 class="cv-section-title">Tóm tắt</h2>
-        <p class="cv-desc">{cv.summary}</p>
-      </section>
-    )}
+  <!-- Canvas xám chứa tờ A4 -->
+  <div class="cv-canvas">
+    <!-- Trang A4: 210mm × 297mm, padding 18mm, nền trắng chữ đen -->
+    <article class="cv-page">
+      <div class="cv-flow">
+        <header class="cv-head">
+          <h1 class="cv-name">{cv.contact.fullName}</h1>
+          {cv.headline && <p class="cv-headline">{cv.headline}</p>}
+          {contactParts.length > 0 && <p class="cv-contact">{contactParts.join(' • ')}</p>}
+        </header>
 
-    {cv.coreSkills.length > 0 && (
-      <section class="cv-section">
-        <h2 class="cv-section-title">Kỹ năng chính</h2>
-        <div class="cv-skills">
-          {cv.coreSkills.map((skill) => <span class="cv-chip">{skill}</span>)}
-        </div>
-      </section>
-    )}
+        {cv.summary && (
+          <section class="cv-section">
+            <h2 class="cv-section-title"><span>{secNum('summary')} // Tóm tắt năng lực cốt lõi</span><span class="cv-section-note">Tailored theo vị trí ứng tuyển</span></h2>
+            <p class="cv-desc">{cv.summary}</p>
+          </section>
+        )}
 
-    {cv.experiences.length > 0 && (
-      <section class="cv-section">
-        <h2 class="cv-section-title">Kinh nghiệm</h2>
-        {cv.experiences.map((exp) => {
-          const meta = [exp.title, exp.period].filter((p): p is string => Boolean(p)).join(' — ');
-          return (
-            <div class="cv-item">
-              <p class="cv-item-line">
-                {exp.company && <span class="cv-strong">{exp.company}</span>}
-                {meta && (
-                  <span class="cv-item-sub">{exp.company ? ` — ${meta}` : meta}</span>
-                )}
-              </p>
-              {exp.highlights.length > 0 && (
-                <ul class="cv-bullets">
-                  {exp.highlights.map((h) => <li>{h}</li>)}
-                </ul>
-              )}
+        {cv.coreSkills.length > 0 && (
+          <section class="cv-section">
+            <h2 class="cv-section-title"><span>{secNum('skills')} // Kỹ năng chính</span></h2>
+            <div class="cv-skills">
+              {cv.coreSkills.map((skill) => <span class="cv-chip">{skill}</span>)}
             </div>
-          );
-        })}
-      </section>
-    )}
+          </section>
+        )}
 
-    {cv.education.length > 0 && (
-      <section class="cv-section">
-        <h2 class="cv-section-title">Học vấn</h2>
-        {cv.education.map((edu) => (
-          <div class="cv-item">
-            <p class="cv-item-line">
-              <span class="cv-strong">{edu.school}</span>
-              {edu.degree && <span class="cv-item-sub"> — {edu.degree}</span>}
-              {edu.period && <span class="cv-item-sub"> — {edu.period}</span>}
-            </p>
+        {cv.experiences.length > 0 && (
+          <section class="cv-section">
+            <h2 class="cv-section-title"><span>{secNum('exp')} // Kinh nghiệm làm việc</span></h2>
+            {cv.experiences.map((exp) => {
+              const meta = [exp.title, exp.period].filter((p): p is string => Boolean(p)).join(' — ');
+              return (
+                <div class="cv-item">
+                  <p class="cv-item-line">
+                    {exp.company && <span class="cv-strong">{exp.company}</span>}
+                    {meta && (
+                      <span class="cv-item-sub">{exp.company ? ` — ${meta}` : meta}</span>
+                    )}
+                  </p>
+                  {exp.highlights.length > 0 && (
+                    <ul class="cv-bullets">
+                      {exp.highlights.map((h) => <li>{h}</li>)}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {cv.projects.length > 0 && (
+          <section class="cv-section">
+            <h2 class="cv-section-title"><span>{secNum('proj')} // Dự án tiêu biểu</span></h2>
+            {cv.projects.map((proj) => (
+              <div class="cv-item">
+                <p class="cv-item-line">
+                  <span class="cv-strong">{proj.name}</span>
+                </p>
+                {proj.description && <p class="cv-desc">{proj.description}</p>}
+                {proj.tech.length > 0 && <p class="cv-tech">Công nghệ: {proj.tech.join(', ')}</p>}
+              </div>
+            ))}
+          </section>
+        )}
+
+        {(cv.education.length > 0 || cv.certifications.length > 0 || cv.languages.length > 0) && (
+          <div class="cv-cols">
+            {(cv.education.length > 0 || cv.certifications.length > 0) && (
+              <section class="cv-section cv-cols-item">
+                <h2 class="cv-section-title"><span>{secNum('edu')} // Học vấn &amp; Chứng chỉ</span></h2>
+                {cv.education.map((edu) => (
+                  <div class="cv-item">
+                    <p class="cv-item-line">
+                      <span class="cv-strong">{edu.school}</span>
+                      {edu.degree && <span class="cv-item-sub"> — {edu.degree}</span>}
+                      {edu.period && <span class="cv-item-sub"> — {edu.period}</span>}
+                    </p>
+                  </div>
+                ))}
+                {cv.certifications.map((cert) => (
+                  <div class="cv-item">
+                    <p class="cv-item-line">
+                      <span class="cv-strong">{cert.name}</span>
+                      {cert.issuer && <span class="cv-item-sub"> — {cert.issuer}</span>}
+                      {cert.year && <span class="cv-item-sub"> — {cert.year}</span>}
+                    </p>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {cv.languages.length > 0 && (
+              <section class="cv-section cv-cols-item">
+                <h2 class="cv-section-title"><span>{secNum('lang')} // Ngoại ngữ</span></h2>
+                {cv.languages.map((l) => (
+                  <div class="cv-item">
+                    <p class="cv-item-line">
+                      <span class="cv-strong">{l.name}</span>
+                      {l.level && <span class="cv-item-sub"> — {l.level}</span>}
+                    </p>
+                  </div>
+                ))}
+              </section>
+            )}
           </div>
-        ))}
-      </section>
-    )}
+        )}
+      </div>
 
-    {cv.projects.length > 0 && (
-      <section class="cv-section">
-        <h2 class="cv-section-title">Dự án</h2>
-        {cv.projects.map((proj) => (
-          <div class="cv-item">
-            <p class="cv-item-line">
-              <span class="cv-strong">{proj.name}</span>
-            </p>
-            {proj.description && <p class="cv-desc">{proj.description}</p>}
-            {proj.tech.length > 0 && <p class="cv-tech">Công nghệ: {proj.tech.join(', ')}</p>}
-          </div>
-        ))}
-      </section>
-    )}
-
-    {cv.certifications.length > 0 && (
-      <section class="cv-section">
-        <h2 class="cv-section-title">Chứng chỉ</h2>
-        {cv.certifications.map((cert) => (
-          <div class="cv-item">
-            <p class="cv-item-line">
-              <span class="cv-strong">{cert.name}</span>
-              {cert.issuer && <span class="cv-item-sub"> — {cert.issuer}</span>}
-              {cert.year && <span class="cv-item-sub"> — {cert.year}</span>}
-            </p>
-          </div>
-        ))}
-      </section>
-    )}
-
-    {cv.languages.length > 0 && (
-      <section class="cv-section">
-        <h2 class="cv-section-title">Ngôn ngữ</h2>
-        <p class="cv-desc">{languageLine}</p>
-      </section>
-    )}
-
-    {cv.gapNote && (
-      <section class="cv-gapnote">
-        <p class="cv-gapnote-title">Ghi chú phát triển</p>
-        <p class="m-0">{cv.gapNote}</p>
-      </section>
-    )}
+      {cv.gapNote && (
+        <footer class="cv-gapnote">
+          <p class="cv-gapnote-title">Ghi chú phát triển theo vị trí (targeted upskilling plan)</p>
+          <p class="m-0">{cv.gapNote}</p>
+          <p class="cv-gapnote-foot">RESUFORGE SYSTEM GENERATED · CHỈ DỰA TRÊN DỮ LIỆU THẬT TRONG VÍ HỒ SƠ</p>
+        </footer>
+      )}
+    </article>
   </div>
 
   <style is:inline>
     /* ===== Trang A4 chuẩn in (US-10/US-11): nền trắng, chữ đen, font hỗ trợ tiếng Việt ===== */
+    .cv-canvas {
+      background: color-mix(in oklab, var(--color-muted) 70%, transparent);
+      padding: 1rem 0.5rem 4rem;
+      margin: 0 -1rem;
+    }
+    @media (min-width: 640px) {
+      .cv-canvas { padding: 1.5rem 1rem 5rem; margin: 0 -1.5rem; }
+    }
     .cv-page {
       box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
       width: 210mm;
       /* Mobile hẹp hơn khổ A4 → co lại theo viewport, không vỡ layout (in vẫn giữ A4) */
-      max-width: calc(100vw - 2rem);
+      max-width: 100%;
       min-height: 297mm;
       margin: 0 auto;
       padding: 18mm;
@@ -210,7 +275,8 @@ const languageLine = cv.languages
         'Noto Sans', 'Noto Sans Vietnamese', sans-serif;
       font-size: 10.5pt;
       line-height: 1.5;
-      box-shadow: 0 2px 16px rgb(0 0 0 / 0.12);
+      border: 1px solid rgb(0 0 0 / 0.1);
+      box-shadow: 0 12px 32px rgb(0 0 0 / 0.08);
       overflow-wrap: break-word;
     }
     .cv-head {
@@ -221,9 +287,10 @@ const languageLine = cv.languages
     }
     .cv-name {
       margin: 0;
-      font-size: 22pt;
+      font-size: 21pt;
       font-weight: 700;
       letter-spacing: 0.3px;
+      text-transform: uppercase;
       color: #111;
     }
     .cv-headline {
@@ -232,7 +299,7 @@ const languageLine = cv.languages
       color: #222;
     }
     .cv-contact {
-      margin: 2mm 0 0;
+      margin: 2.5mm 0 0;
       font-size: 9.5pt;
       color: #444;
     }
@@ -240,17 +307,29 @@ const languageLine = cv.languages
       margin-top: 6mm;
     }
     .cv-section-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4mm;
       margin: 0 0 2.5mm;
-      font-size: 11pt;
+      font-family: 'Space Mono', ui-monospace, monospace;
+      font-size: 8.5pt;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 1.2px;
+      letter-spacing: 0.12em;
       color: #111;
-      border-bottom: 0.6pt solid #999;
+      border-bottom: 0.7pt solid #999;
       padding-bottom: 1.2mm;
       /* heading không bị treo cuối trang tách khỏi nội dung */
       break-after: avoid;
       page-break-after: avoid;
+    }
+    .cv-section-note {
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 7pt;
+      color: #777;
     }
     .cv-item {
       /* tránh cắt trang giữa một mục kinh nghiệm/học vấn */
@@ -284,7 +363,7 @@ const languageLine = cv.languages
       display: inline-block;
       padding: 0.8mm 3mm;
       border: 0.6pt solid #b9b9b9;
-      border-radius: 10mm;
+      border-radius: 1.2mm;
       background: #f2f2f2;
       color: #111;
       font-size: 9.5pt;
@@ -299,13 +378,26 @@ const languageLine = cv.languages
       font-size: 9pt;
       color: #555;
     }
-    /* Ghi chú phát triển (gapNote): phần nhỏ, chữ xám, ở cuối CV */
+    /* 2 cột dưới chân: học vấn/chứng chỉ + ngoại ngữ — chỉ tách cột khi đủ rộng
+       (640px ≈ 169mm: đúng cho cả màn hình thường và trang in A4 210mm) */
+    .cv-cols {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0 6mm;
+    }
+    @media (min-width: 640px) {
+      .cv-cols { grid-template-columns: 1fr 1fr; }
+    }
+    .cv-cols-item { min-width: 0; }
+
+    /* Ghi chú phát triển (gapNote): hộp cuối trang, chữ xám nhạt */
     .cv-gapnote {
-      margin-top: 7mm;
+      margin-top: auto;
       padding: 3mm 3.5mm;
-      border-left: 1.2mm solid #c9c9c9;
-      background: #f4f4f4;
-      color: #666;
+      border: 0.7pt solid #d4d4d4;
+      border-radius: 1.5mm;
+      background: #fafafa;
+      color: #525252;
       font-size: 9pt;
       break-inside: avoid;
       page-break-inside: avoid;
@@ -314,8 +406,23 @@ const languageLine = cv.languages
     }
     .cv-gapnote-title {
       margin: 0 0 1mm;
-      font-weight: 600;
-      color: #555;
+      font-family: 'Space Mono', ui-monospace, monospace;
+      font-weight: 700;
+      font-size: 7.5pt;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #3f3f46;
+    }
+    .cv-gapnote-foot {
+      margin: 1.5mm 0 0;
+      padding-top: 1.5mm;
+      border-top: 0.5pt solid #e4e4e7;
+      font-family: 'Space Mono', ui-monospace, monospace;
+      font-size: 6.5pt;
+      letter-spacing: 0.06em;
+      color: #a1a1aa;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
 
     /* ===== In: ẩn khung app, ép khổ A4, không vỡ layout ===== */
@@ -337,11 +444,17 @@ const languageLine = cv.languages
         margin: 0 !important;
         padding: 0 !important;
       }
+      .cv-canvas {
+        background: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
       .cv-page {
         width: auto;
         max-width: none;
         min-height: auto;
         margin: 0;
+        border: none;
         box-shadow: none;
       }
     }

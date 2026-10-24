@@ -118,9 +118,9 @@ export default function DocumentBoard({ initialDocuments }: Props) {
     <div className="space-y-4">
       {/* Tải lên — flush trên mobile theo constraint #12, panel chỉ ở md trở lên */}
       <section className="border-b border-border pb-4 md:rounded-lg md:border md:bg-card md:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="block flex-1">
-            <span className="folio-kicker mb-1 block">Loại giấy tờ</span>
+        <div className="flex flex-col gap-3">
+          <label className="block sm:max-w-72">
+            <span className="folio-kicker mb-1 block">Phân loại hồ sơ đầu vào</span>
             <select className="select-native" value={uploadType} onChange={(e) => setUploadType(e.target.value as DocumentType)}>
               {DOCUMENT_TYPE_META.map((m) => (
                 <option key={m.type} value={m.type}>
@@ -139,10 +139,24 @@ export default function DocumentBoard({ initialDocuments }: Props) {
               if (file) void upload(file);
             }}
           />
-          <Button type="button" disabled={uploading} onClick={() => fileInput.current?.click()} className="gap-2">
-            <PaperclipIcon className="size-4" aria-hidden="true" />
-            {uploading ? 'Đang tải lên…' : 'Chọn file (PDF, DOCX, PNG, JPG — tối đa 10MB)'}
-          </Button>
+          {/* Vùng tiếp nhận: bấm để chọn file (Stitch ADR-061) */}
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => fileInput.current?.click()}
+            className="group flex cursor-pointer flex-col items-center justify-center rounded-lg bg-muted/50 p-6 text-center transition-colors hover:bg-muted sm:p-8 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            <span className="mb-3 grid size-12 place-items-center rounded-lg bg-card text-foreground shadow-sm transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <PaperclipIcon className="size-6" aria-hidden="true" />
+            </span>
+            <span className="text-[15px] font-semibold leading-6">
+              {uploading ? 'Đang tải lên…' : 'Bấm để chọn file từ thiết bị'}
+            </span>
+            <span className="mt-1 max-w-md text-[13px] leading-5 text-muted-foreground">
+              Định dạng hỗ trợ: <strong className="font-medium text-foreground">PDF, DOCX, PNG, JPG</strong> — tối đa{' '}
+              <span className="font-mono text-[11px]">10MB/tập tin</span>.
+            </span>
+          </button>
         </div>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">{DOCUMENT_NO_SENSITIVE_NOTE}</p>
         {notice && (
@@ -157,18 +171,18 @@ export default function DocumentBoard({ initialDocuments }: Props) {
         <button
           type="button"
           onClick={() => setFilter('all')}
-          className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filter === 'all' ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`}
+          className={`rounded px-3 py-1.5 text-[13px] font-medium transition-colors ${filter === 'all' ? 'bg-primary text-primary-foreground' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'}`}
         >
-          Tất cả · {documents.length}
+          Tất cả <span className="ml-1 font-mono text-[10px] font-bold">{documents.length}</span>
         </button>
         {DOCUMENT_TYPE_META.filter((m) => (typeCounts.get(m.type) ?? 0) > 0).map((m) => (
           <button
             key={m.type}
             type="button"
             onClick={() => setFilter(m.type)}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filter === m.type ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`}
+            className={`rounded px-3 py-1.5 text-[13px] font-medium transition-colors ${filter === m.type ? 'bg-primary text-primary-foreground' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'}`}
           >
-            {m.label} · {typeCounts.get(m.type)}
+            {m.label} <span className="ml-1 font-mono text-[10px] font-bold">{typeCounts.get(m.type)}</span>
           </button>
         ))}
       </div>

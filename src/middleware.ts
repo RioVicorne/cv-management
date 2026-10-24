@@ -39,8 +39,10 @@ function withSecurityHeaders(response: Response): Response {
 // của /profiles và giờ redirect sang /wallet (ADR-041) — giữ ở lại cho link cũ
 // còn hoạt động. ADR-044: /jobs (cả danh sách lẫn chi tiết) vào vùng riêng tư —
 // việc làm là database ngầm, không còn trang public; danh sách redirect về /dashboard.
+// /security (ADR-062): cài đặt bảo mật tách khỏi /wallet — cần đăng nhập nhưng
+// KHÔNG ép onboarding (user mới có quyền thêm passkey/đổi mật khẩu trước khi lấp ví).
 // /admin có nhánh riêng bên dưới (ADR-045/046) — KHÔNG nằm trong PRIVATE_PREFIXES.
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/profile', '/profiles', '/wallet'];
+const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/profile', '/profiles', '/wallet', '/security'];
 // Route ép onboarding (ADR-041/044, wallet-first): đã đăng nhập mà chưa onboarded thì
 // đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
 // /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra

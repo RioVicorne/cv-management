@@ -71,9 +71,24 @@ export default function WalletImportCv() {
         tabIndex={-1}
         onChange={onFile}
       />
-      <Button type="button" variant="outline" size="sm" onClick={pick} disabled={busy} className="h-8 gap-1.5 text-xs">
-        {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" /> : <FileUpIcon className="size-3.5" />}
-        {busy ? 'Đang tách CV… (10–30 giây)' : 'Nhập từ file CV'}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={pick}
+        disabled={busy}
+        className="h-auto w-fit gap-2.5 rounded-lg px-4 py-2.5 text-left shadow-sm"
+      >
+        {busy ? (
+          <Loader2Icon className="size-[18px] shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <FileUpIcon className="size-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
+        )}
+        <span className="flex flex-col leading-tight">
+          <span className="text-sm font-semibold">Nhập từ file CV</span>
+          <span className="font-mono text-[11px] font-normal text-muted-foreground">
+            {busy ? 'Đang tách CV… 10–30 giây' : 'AI phân tích & trích xuất'}
+          </span>
+        </span>
       </Button>
     </>
   );

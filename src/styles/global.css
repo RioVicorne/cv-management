@@ -4,13 +4,18 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+/* Space Mono (ADR-061, Stitch design system): toàn bộ nhãn mono/stamp/telemetry */
+@import "@fontsource/space-mono/latin-400.css";
+@import "@fontsource/space-mono/latin-700.css";
+@import "@fontsource/space-mono/vietnamese-400.css";
+@import "@fontsource/space-mono/vietnamese-700.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+  --font-mono: 'Space Mono', 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -181,19 +186,39 @@
     @apply border border-border bg-secondary/70 font-mono text-foreground;
   }
   .folio-kicker {
-    @apply font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground;
+    @apply font-mono text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground;
   }
   .folio-panel {
     @apply rounded-2xl border border-border bg-card shadow-sm;
   }
   .folio-paper {
-    @apply rounded-xl border border-border bg-card shadow-xs transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-sm;
+    @apply rounded-lg border border-border bg-card shadow-sm transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md;
   }
   .folio-progress {
     @apply h-2 overflow-hidden rounded-full bg-secondary;
   }
   .folio-progress > span {
     @apply block h-full rounded-full bg-primary transition-[width] duration-300;
+  }
+  /* Stamp — dấu kiểm hóa Space Mono (ADR-061, Stitch design system).
+     Dùng cho trạng thái ngắn dạng [STATUS: …], chip đếm, nhãn phiên bản. */
+  .folio-stamp {
+    @apply inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase leading-3 tracking-[.08em];
+  }
+  .stamp-outline {
+    @apply border border-border text-muted-foreground;
+  }
+  .stamp-neutral {
+    @apply bg-secondary text-secondary-foreground;
+  }
+  .stamp-solid {
+    @apply bg-primary text-primary-foreground;
+  }
+  .stamp-success {
+    @apply bg-emerald-200/85 text-emerald-950 dark:bg-emerald-300/15 dark:text-emerald-200;
+  }
+  .stamp-warning {
+    @apply bg-amber-200/85 text-amber-950 dark:bg-amber-300/15 dark:text-amber-200;
   }
 }
 

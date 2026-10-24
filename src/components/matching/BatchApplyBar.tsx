@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2Icon, XIcon } from 'lucide-react';
+import { Loader2Icon, XIcon, ZapIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -109,34 +109,36 @@ export default function BatchApplyBar() {
 
   return (
     <>
-      <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-40 lg:bottom-6 lg:left-[268px]">
-        <div className="mx-auto flex max-w-3xl flex-col gap-3 rounded-lg bg-primary p-3 text-primary-foreground shadow-lg sm:flex-row sm:items-center sm:gap-4 sm:p-4">
+      <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-40 lg:bottom-6 lg:left-[268px] lg:right-6">
+        <div className="mx-auto flex max-w-2xl flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-xl sm:flex-row sm:items-center sm:gap-4">
           {running ? (
             <>
-              <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-              <p className="flex-1 text-sm font-medium">
-                Đang tạo CV ({progress.done}/{progress.total})… mỗi CV mất khoảng 30 giây.
+              <Loader2Icon className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+              <p className="flex-1 text-sm font-medium text-foreground">
+                Đang tạo CV (<span className="font-mono font-bold tabular-nums">{progress.done}/{progress.total}</span>)… mỗi CV mất khoảng 30 giây.
               </p>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-primary-foreground/20 sm:max-w-48" role="progressbar" aria-valuenow={progress.done} aria-valuemin={0} aria-valuemax={progress.total}>
-                <div className="h-full rounded-full bg-primary-foreground transition-[width]" style={{ width: `${progress.total > 0 ? (progress.done / progress.total) * 100 : 0}%` }} />
+              <div className="h-2 w-full overflow-hidden rounded-full bg-muted sm:max-w-48" role="progressbar" aria-valuenow={progress.done} aria-valuemin={0} aria-valuemax={progress.total}>
+                <div className="h-full rounded-full bg-foreground transition-[width]" style={{ width: `${progress.total > 0 ? (progress.done / progress.total) * 100 : 0}%` }} />
               </div>
             </>
           ) : (
             <>
-              <p className="flex-1 text-sm font-medium">
-                Đã chọn <span className="font-mono font-bold tabular-nums">{selected.length}</span> vị trí
-                {selected.length > MAX_BATCH_TAILOR && <span className="ml-2 text-primary-foreground/70">(tối đa {MAX_BATCH_TAILOR} CV/lượt)</span>}
+              <p className="flex flex-1 items-center gap-2.5 text-sm font-semibold text-foreground">
+                <span className="size-2.5 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
+                <span className="font-mono font-bold tabular-nums">{selected.length}</span> việc làm đã chọn
+                {selected.length > MAX_BATCH_TAILOR && <span className="font-normal text-muted-foreground">(tối đa {MAX_BATCH_TAILOR} CV/lượt)</span>}
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" variant="ghost" onClick={selectAllReady} className="h-9 gap-1.5 text-primary-foreground/85 hover:bg-primary-foreground/10 hover:text-primary-foreground">
+                <Button type="button" size="sm" variant="ghost" onClick={selectAllReady} className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground">
                   Chọn tất cả đủ điều kiện
                 </Button>
-                <Button type="button" size="sm" variant="ghost" onClick={clearSelection} className="h-9 gap-1.5 text-primary-foreground/85 hover:bg-primary-foreground/10 hover:text-primary-foreground">
+                <Button type="button" size="sm" variant="ghost" onClick={clearSelection} className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground">
                   <XIcon className="size-3.5" />
                   Bỏ chọn
                 </Button>
-                <Button type="button" size="sm" onClick={run} className="h-9 gap-1.5 bg-background font-semibold text-foreground hover:bg-background/90">
-                  Tạo bộ CV &amp; lấy link nộp
+                <Button type="button" size="sm" onClick={run} className="h-8 gap-1.5 px-3 text-xs font-semibold">
+                  <ZapIcon className="size-3.5" />
+                  Tạo CV hàng loạt ({selected.length})
                 </Button>
               </div>
             </>

@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { CheckIcon, SparklesIcon, XIcon } from 'lucide-react';
 
-// Màn xác nhận kỹ năng do AI trích xuất (ADR-056): skill source 'extracted' chờ
-// user duyệt trước khi được coi là dữ liệu xác nhận (user_confirmed) cho phân
-// tích. "Bỏ" = DELETE mục ví thường; sau hành động nào cũng reload để SSR lại.
+// Màn xác nhận kỹ năng do AI trích xuất (ADR-056, restyle Stitch ADR-061):
+// skill source 'extracted' chờ user duyệt trước khi được coi là dữ liệu xác nhận
+// (user_confirmed) cho phân tích. "Bỏ" = DELETE mục ví thường; sau hành động
+// nào cũng reload để SSR lại.
 
 interface SkillItem {
   id: string;
@@ -35,38 +37,60 @@ export default function ConfirmSkills({ items }: { items: SkillItem[] }) {
   }
 
   return (
-    <section className="mb-4 rounded-lg border border-border bg-card p-4 sm:p-5" aria-label="Kỹ năng chờ xác nhận">
-      <h2 className="text-sm font-semibold text-foreground">Kỹ năng AI trích xuất — chờ bạn xác nhận</h2>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">
-        Những kỹ năng dưới đây do AI đọc từ CV/tài liệu của bạn. Xác nhận đúng mới được dùng làm dữ liệu tin cậy khi
-        đối chiếu; sai thì bỏ đi — bạn vẫn có thể thêm tay ở danh sách bên dưới.
-      </p>
+    <section className="mb-6 flex flex-col gap-4 rounded-xl bg-muted/50 p-5 sm:p-6" aria-label="Kỹ năng chờ xác nhận">
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-foreground">
+            <SparklesIcon className="size-4" aria-hidden="true" />
+          </span>
+          <div>
+            <span className="block text-[15px] font-semibold leading-5">Kỹ năng AI đề xuất từ CV tải lên</span>
+            <span className="text-[13px] leading-5 text-muted-foreground">
+              Trích xuất tự động từ CV của bạn — xác nhận đúng mới được dùng khi đối chiếu.
+            </span>
+          </div>
+        </div>
+        <span className="folio-stamp stamp-neutral self-start px-2 py-1 sm:self-auto">
+          Chờ duyệt ({String(items.length).padStart(2, '0')})
+        </span>
+      </div>
+
       {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-      <ul className="mt-3 flex flex-wrap gap-2">
+
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {items.map((skill) => (
-          <li key={skill.id} className="flex items-center gap-1.5 rounded-full border border-border bg-muted/40 py-1 pl-3 pr-1">
-            <span className="text-sm">{skill.name}</span>
-            <button
-              type="button"
-              disabled={busyId === skill.id}
-              onClick={() => void act(skill.id, 'confirm')}
-              className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
-            >
-              Xác nhận
-            </button>
-            <button
-              type="button"
-              disabled={busyId === skill.id}
-              onClick={() => void act(skill.id, 'discard')}
-              aria-label={`Bỏ kỹ năng ${skill.name}`}
-              className="rounded-full px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50"
-            >
-              Bỏ
-            </button>
+          <li
+            key={skill.id}
+            className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-card p-4 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[15px] font-semibold leading-6">{skill.name}</span>
+              <span className="folio-stamp stamp-outline">AI</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={busyId === skill.id}
+                onClick={() => void act(skill.id, 'confirm')}
+                className="flex items-center justify-center gap-1 rounded bg-primary px-2 py-1.5 font-mono text-[11px] font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+              >
+                <CheckIcon className="size-3.5" aria-hidden="true" />
+                + Thêm vào ví
+              </button>
+              <button
+                type="button"
+                disabled={busyId === skill.id}
+                onClick={() => void act(skill.id, 'discard')}
+                className="flex items-center justify-center gap-1 rounded bg-muted px-2 py-1.5 font-mono text-[11px] text-foreground transition-colors hover:bg-muted/70 disabled:opacity-50"
+              >
+                <XIcon className="size-3.5" aria-hidden="true" />
+                Bỏ qua
+              </button>
+            </div>
           </li>
         ))}
       </ul>

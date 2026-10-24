@@ -205,68 +205,58 @@ export default function Roadmap({ matchId }: { matchId: string }) {
             </div>
 
             {/* Steps List */}
-            <ol className="flex flex-col gap-2">
+            <ol className="flex flex-col gap-2.5">
               {roadmap.steps.map((step) => {
                 const isCompleted = done.has(step.order);
                 return (
                   <li
                     key={step.order}
                     className={cn(
-                      'flex items-start gap-3 rounded-lg border p-3 transition-colors',
-                      isCompleted
-                        ? 'border-border bg-muted/30 text-muted-foreground'
-                        : 'border-border bg-card hover:border-foreground/40'
+                      'flex items-start gap-2.5 rounded-lg border border-border p-2.5 transition-colors',
+                      isCompleted ? 'bg-muted/30' : 'bg-card hover:border-foreground/30'
                     )}
                   >
                     <Checkbox
                       checked={isCompleted}
                       onCheckedChange={(checked) => toggle(step.order, checked === true)}
                       aria-label={`Hoàn thành bước ${step.order}`}
-                      className="mt-1"
+                      className="mt-0.5"
                     />
 
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold tabular-nums text-muted-foreground">
-                          {step.order}.
-                        </span>
-                        <h4
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <span
                           className={cn(
-                            'text-sm font-semibold transition-colors',
+                            'text-[13px] font-semibold transition-colors',
                             isCompleted ? 'text-muted-foreground line-through' : 'text-foreground'
                           )}
                         >
-                          {step.title || step.skill}
-                        </h4>
+                          Bước {step.order}: {step.title || step.skill}
+                        </span>
+                        {isCompleted ? (
+                          <span className="folio-stamp stamp-success px-1.5 py-0.5">Hoàn thành</span>
+                        ) : (
+                          <span className={cn('folio-stamp px-1.5 py-0.5', step.priority === 'bat_buoc' ? 'badge-danger' : 'badge-warning')}>
+                            {PRIORITY_LABELS[step.priority] ?? step.priority}
+                          </span>
+                        )}
+                      </div>
 
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'text-[10px]',
-                            step.priority === 'bat_buoc' ? 'badge-danger' : 'badge-warning'
-                          )}
-                        >
-                          {PRIORITY_LABELS[step.priority] ?? step.priority}
-                        </Badge>
-
-                        <Badge variant="secondary" className="text-[10px]">
-                          {RESOURCE_LABELS[step.resourceType] ?? step.resourceType}
-                        </Badge>
-
-                        <Badge variant="outline" className="text-[10px]">
-                          ~{step.estimatedHours}h
-                        </Badge>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
+                        <span>Thời lượng: ~{step.estimatedHours} giờ</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{RESOURCE_LABELS[step.resourceType] ?? step.resourceType}</span>
                       </div>
 
                       {step.why && (
-                        <p className="text-xs leading-relaxed text-muted-foreground">
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                           {step.why}
                         </p>
                       )}
 
                       {step.resourceHint && (
-                        <p className="flex items-start gap-1 text-[11px] text-muted-foreground">
-                          <BookOpenIcon className="mt-0.5 size-3 shrink-0 text-primary" />
+                        <p className="mt-1 flex items-start gap-1 text-[11px] text-muted-foreground">
+                          <BookOpenIcon className="mt-0.5 size-3 shrink-0 text-foreground" />
                           <span>
                             <strong className="text-foreground">Tài nguyên gợi ý: </strong>
                             {step.resourceHint}
@@ -278,6 +268,14 @@ export default function Roadmap({ matchId }: { matchId: string }) {
                 );
               })}
             </ol>
+
+            <div className="flex items-start gap-2 border-t border-border pt-3 font-mono text-[11px] text-muted-foreground">
+              <ClockIcon className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <span>
+                Tiến độ được lưu cục bộ trên thiết bị này — tổng thời lượng ước tính{' '}
+                <strong className="font-bold text-foreground">~{roadmap.totalHours} giờ</strong>.
+              </span>
+            </div>
           </div>
         )
       )}
