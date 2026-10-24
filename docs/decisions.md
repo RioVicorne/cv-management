@@ -1193,3 +1193,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** tab Tuần/Tháng đầy đủ (user xác nhận UI tuần giữ nguyên, chỉ cần thêm khối "full lịch"); month grid to đè lưới tuần; mini-month có chip sự kiện trong ô (ảnh là mini tối giản chỉ số).
 
 - **Hệ quả:** US-32 AC thêm câu mini-month; `ScheduleCalendar.tsx` root đổi sang grid 2 cột lg, thêm state miniMonthOffset + miniMonth memo + effect bám weekDays + jumpToWeek(); WEEKDAYS_FULL dùng làm title tooltip ô mini.
+
+## ADR-084 — 2026-10-25 — accepted — Trang Lịch: bỏ week time-grid, MONTH calendar làm main section — supersedes ADR-082/083
+
+- **Bối cảnh:** chuỗi iterate UI trang Lịch của chủ project: ADR-082 (week time-grid) → ADR-083 (thêm mini-month cột trái) → chốt "UI đó ok" nhưng ngay sau đó yêu cầu **bỏ week view hẳn** và **mini-month làm main section** ("rồi tôi sẽ nói tiếp" — đang transition giữa chừng,Further chỉ dẫn sẽ tới).
+
+- **Quyết định:**
+  1. Xóa toàn bộ week time-grid (TimeColumn 24 slot + now-indicator + dải ngày mobile + auto-scroll) và bố cục 2 cột. Supersedes ADR-082 (week view) + phần widget cột trái của ADR-083.
+  2. **Month calendar (phong cách mini-calendar iOS theo ảnh, phóng lớn) = main section** duy nhất: card trắng full-width giãn full chiều cao (`auto-rows-fr`), header "Tháng N, YYYY" + cụm [Hôm nay] ‹ ›, hàng T2–CN, ô = số ngày (không kẻ ô, ô tháng kề trống — đúng ảnh), **hôm nay nền tròn đặc aura-primary**, **ngày đang chọn nền aura-primary-fixed/45** (bấm ô để chọn — state mới selectedDay), **chấm tím nhỏ** = ngày có sự kiện (áp pill lọc).
+  3. Toolbar: tiêu đề trang + nút "Thêm sự kiện" (dialog mở với selectedDay 09:00); pill lọc loại giữ; dialog thêm sự kiện giữ nguyên (ADR-081 → nay mở cho ngày đang chọn).
+  4. Toggle-done sự kiện tạm không có UI (không còn time-grid) — hàm đã bỏ, sẽ quay lại khi có view chi tiết ngày theo chỉ dẫn kế tiếp của user.
+
+- **Phương án đã loại:** giữ week view ẩn/tab (user nói bỏ); month grid đầy gridline/chip sự kiện trong ô (ảnh user là minimal chỉ số).
+
+- **Hệ quả:** US-32 AC viết lại tạm theo month-main (đang tiếp diễn — đợi chỉ dẫn tiếp); `ScheduleCalendar.tsx` giản xuống còn state monthOffset/selectedDay/kindFilter + dialog; now-interval, weekStartOf, WEEKDAYS_FULL, TimeColumn, jumpToWeek bỏ.
