@@ -1046,3 +1046,11 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** "/" phân nhánh theo auth (landing cho khách + dashboard cho user — navigation mơ hồ, SEO kém); Tổng quan đặt ở "/dashboard" (trang đó đã là Đối chiếu matching chi tiết ADR-044); landing dùng Base layout (sidebar bất tiện cho khách).
 
 **Hệ quả:** "/" không còn dùng Base → mọi thay đổi chrome sau này phải rà thêm landing; breadcrumb Base "Trang chủ" giờ là landing public; stat "Lượt đối chiếu" đang hiển thị số match của LIMIT 5 (báo cáo ≤5, đúng ngữ cảnh "gần nhất" — nếu cần tổng số thật phải đếm riêng); route "/overview" thêm vào PRIVATE_PREFIXES.
+
+## ADR-073 — 2026-10-24 — accepted — Phục hồi nền lưới hairline cho body (đảo ngược phần "bỏ lưới" của ADR-066)
+
+**Bối cảnh:** ADR-065 thêm nền body lưới hairline 32px; ADR-066 (Studio Velocity) bỏ theo DESIGN.md asset (canvas phẳng #f8f9ff). Chủ project sau đó chủ động yêu cầu đưa lưới trở lại.
+
+**Quyết định:** giữ `background-image` lưới 1px × `--border` pha 60% (`color-mix`), ô 32px, đặt trên `body` trong `@layer base` của `global.css` — mọi trang (kể cả landing standalone) đều nhận; tự đậm/nhạt theo light/dark vì dùng token `--border`. Không đổi gì khác của ADR-066 (token màu, font giữ nguyên).
+
+**Supersedes:** một phần ADR-066 (mục "bỏ lưới hairline" trong canvas nền). **Hệ quả:** lưới hiện xuyên mọi canvas trống; các panel đặc (card/sidebar) vẫn che như thường.

@@ -136,7 +136,12 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Canvas phẳng #f8f9ff theo DESIGN.md (ADR-066 bỏ lưới hairline ADR-065) */
+    /* Nền lưới hairline — ADR-073 phục hồi theo yêu cầu chủ project (ADR-066
+       từng bỏ); kẻ bằng --border pha 60% nên tự theo light/dark, ô 32px. */
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--border) 60%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--border) 60%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
   }
   html {
     @apply font-sans;
