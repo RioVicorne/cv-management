@@ -127,7 +127,7 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="grid h-[min(680px,88vh)] w-[min(1160px,94vw)] max-w-none grid-rows-[auto_1fr] gap-0 overflow-hidden rounded-xl p-0 md:grid-cols-[240px_1fr] md:grid-rows-1"
+        className="grid h-[min(680px,88vh)] w-[min(1292px,94vw)] max-w-none sm:max-w-none grid-rows-[auto_1fr] gap-0 overflow-hidden rounded-xl p-0 md:grid-cols-[240px_1fr] md:grid-rows-1"
       >
         <DialogTitle className="sr-only">Cài đặt</DialogTitle>
         <DialogDescription className="sr-only">
