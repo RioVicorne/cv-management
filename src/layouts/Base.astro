@@ -4,6 +4,7 @@
 // sidebar 252px toàn chiều cao + topbar h-14 + tab bar đáy mobile.
 // Console quản trị từ ADR-057 dùng AdminLayout riêng.
 import '../styles/global.css';
+import { getEnv } from '@/lib/env';
 import { Toaster } from '@/components/ui/sonner';
 import MobileNav from '@/components/layout/MobileNav';
 import SidebarUserMenu from '@/components/layout/SidebarUserMenu';
@@ -18,7 +19,9 @@ import {
 import type { IconType } from 'react-icons';
 import {
   TiArrowShuffle,
+  TiCalendar,
   TiDocumentText,
+  TiFlowSwitch,
   TiFolderOpen,
   TiThLarge,
   TiPlug,
@@ -47,21 +50,52 @@ const {
 
 const user = Astro.locals.user;
 const currentPath = Astro.url.pathname;
+
+// Badge hành trình ứng tuyển (ADR-080): đếm SSR ngay trong layout để sidebar +
+// mobile nav hiện số liệu thông báo (chờ quyết định / đang theo dõi / sự kiện
+// 7 ngày tới) mà không cần island. Try/catch — layout không bao giờ 500 vì
+// badge (ví dụ DB chưa migrate).
+let appBadges: { pending: number; tracking: number; upcoming: number } | null = null;
+if (user) {
+  try {
+    const env = getEnv(Astro.locals);
+    const now = new Date();
+    const todayKey = now.toISOString().slice(0, 10);
+    const next7Key = new Date(now.getTime() + 7 * 86400000).toISOString().slice(0, 10);
+    const row = await env.DB
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM matches m JOIN users u ON u.active_profile_id = m.profile_id
+            WHERE u.id = ? AND NOT EXISTS (SELECT 1 FROM job_applications a WHERE a.user_id = ? AND a.job_id = m.job_id)) AS pending,
+           (SELECT COUNT(*) FROM job_applications WHERE user_id = ? AND dismissed_at IS NULL) AS tracking,
+           (SELECT COUNT(*) FROM application_events WHERE user_id = ? AND done = 0 AND starts_at >= ? AND starts_at <= ?) AS upcoming`
+      )
+      .bind(user.id, user.id, user.id, user.id, todayKey, next7Key)
+      .first<{ pending: number; tracking: number; upcoming: number }>();
+    if (row) appBadges = { pending: row.pending, tracking: row.tracking, upcoming: row.upcoming };
+  } catch {
+    /* badge không khả dụng — nav vẫn render bình thường */
+  }
+}
+const pendingBadge = appBadges && appBadges.pending > 0 ? String(appBadges.pending) : undefined;
+const trackingBadge = appBadges && appBadges.tracking > 0 ? String(appBadges.tracking) : undefined;
+const upcomingBadge = appBadges && appBadges.upcoming > 0 ? String(appBadges.upcoming) : undefined;
+
 // ADR-044: menu chính 3 mục — /jobs rời UI người dùng, việc làm là database ngầm.
+// Tab bar đáy mobile giữ 1 mục đại diện nhóm Ứng tuyển (kéo dài quá nếu bung 3).
 const MOBILE_NAV_ITEMS: NavItem[] = [
   { href: '/overview', label: 'Tổng quan', icon: TiThLarge, color: '#10b981' },
   { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b' },
-  { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9' },
+  { href: '/dashboard', label: 'Ứng tuyển', icon: TiArrowShuffle, color: '#0ea5e9', badge: pendingBadge, badgeClass: 'stamp-warning' },
   { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
 ];
-const isActive = (href: string): boolean =>
-  href === '/' ? currentPath === href : currentPath.startsWith(href);
-const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet', '/security', '/mcp']);
+const PRIVATE_HREFS = new Set(['/dashboard', '/dashboard/board', '/dashboard/calendar', '/profiles', '/wallet', '/security', '/mcp']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
 // ADR-064: /mcp = trang token kết nối AI agent. Sidebar chia nhóm theo label:
 // mục lẻ trên cùng không label, mỗi nhóm có label + chevron gập/mở + divider
 // hairline; trạng thái gập lưu localStorage.
+// ADR-080: nhóm Ứng tuyển tách 3 trang con + badge số liệu thông báo.
 const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
   { id: 'home', items: [{ href: '/overview', label: 'Tổng quan', icon: TiThLarge, color: '#10b981' }] },
   {
@@ -74,9 +108,11 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
   },
   {
     id: 'match',
-    label: 'Đối chiếu',
+    label: 'Ứng tuyển',
     items: [
-      { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9', badge: 'MATCH', badgeClass: 'stamp-success' },
+      { href: '/dashboard', label: 'Quyết định', icon: TiArrowShuffle, color: '#0ea5e9', badge: pendingBadge, badgeClass: 'stamp-warning' },
+      { href: '/dashboard/board', label: 'Tiến độ', icon: TiFlowSwitch, color: '#6366f1', badge: trackingBadge, badgeClass: 'stamp-outline' },
+      { href: '/dashboard/calendar', label: 'Lịch', icon: TiCalendar, color: '#14b8a6', badge: upcomingBadge, badgeClass: 'stamp-warning' },
     ],
   },
   {
@@ -87,9 +123,20 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
     ],
   },
 ];
-// Chip tên khu vực trên header mobile
+
+// Active khi chính xác khớp HOẶC là tiền tố đường dẫn — nhưng nếu có mục nav
+// khác dài hơn cũng khớp thì mục dài hơn thắng (ADR-080: /dashboard và
+// /dashboard/board là anh em, không được cùng sáng).
+const allNavHrefs = [...new Set([...MOBILE_NAV_ITEMS, ...NAV_SECTIONS.flatMap((s) => s.items)].map((i) => i.href))];
+const hrefMatches = (h: string): boolean => currentPath === h || currentPath.startsWith(`${h}/`);
+const isActive = (href: string): boolean => {
+  if (href === '/') return currentPath === href;
+  return hrefMatches(href) && !allNavHrefs.some((other) => other !== href && other.length > href.length && hrefMatches(other));
+};
+// Chip tên khu vực trên header mobile — match lỏng theo nhóm (tab bar đáy chỉ
+// có mục đại diện /dashboard, trang con /dashboard/board vẫn ghi "Ứng tuyển").
 const pageLabel =
-  MOBILE_NAV_ITEMS.slice(1).find((i) => isActive(i.href))?.label ?? 'Tổng quan';
+  MOBILE_NAV_ITEMS.slice(1).find((i) => hrefMatches(i.href))?.label ?? 'Tổng quan';
 ---
 
 <!doctype html>
@@ -285,7 +332,7 @@ const pageLabel =
       <div class="flex min-h-svh flex-col">
         <header class="app-mobile-header sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-md pt-[env(safe-area-inset-top)] lg:hidden">
           <div class="flex items-center gap-2.5">
-            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} />
+            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} badges={appBadges ?? undefined} />
             <a href="/" class="flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1">
               <span class="font-mono text-[13px] font-bold tracking-tight text-primary">RESUFORGE</span>
               <span class="text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground">V1.0.0</span>
@@ -333,7 +380,12 @@ const pageLabel =
           const Icon = item.icon;
           const active = isActive(item.href);
           return (
-            <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} class:list={['flex h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground']}>
+            <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} class:list={['relative flex h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground']}>
+              {item.badge && (
+                <span class:list={['absolute right-1.5 top-0.5 rounded-full px-1.5 py-px font-mono text-[10px] font-bold leading-none', item.badgeClass === 'stamp-warning' ? 'bg-amber-500 text-white' : 'bg-primary text-primary-foreground']}>
+                  {item.badge}
+                </span>
+              )}
               <Icon className="size-5" aria-hidden="true" />
               <span class:list={['font-mono text-[11px]', active && 'font-bold']}>{item.label}</span>
             </a>

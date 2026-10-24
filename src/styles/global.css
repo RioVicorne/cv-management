@@ -251,8 +251,10 @@
   main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
 }
 
-/* ===== Motion layer (ADR-074): reveal stagger cho [data-reveal] + fade khi đổi view pane.
-   js-reveal được thêm bởi script is:inline trước paint; không JS → nội dung hiện bình thường. ===== */
+/* ===== Motion layer (ADR-074): reveal stagger cho [data-reveal].
+   js-reveal được thêm bởi script is:inline trước paint; không JS → nội dung hiện bình thường.
+   (ADR-080: view-pane fade + .m-sec accordion + view-tab-label đã dọn — dashboard
+   tách 3 trang con, không còn tab switcher trên trang.) ===== */
 .js-reveal [data-reveal] {
   opacity: 0;
   translate: 0 12px;
@@ -265,83 +267,12 @@
     translate 0.5s cubic-bezier(0.16, 1, 0.3, 1);
   transition-delay: calc(var(--reveal-i, 0) * 55ms);
 }
-[data-view-pane] {
-  animation: pane-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-}
 /* In/PDF và Ctrl+F luôn thấy nội dung, bất kể reveal đã chạy hay chưa */
 @media print {
   .js-reveal [data-reveal],
   .js-reveal [data-reveal].is-in {
     opacity: 1 !important;
     translate: none !important;
-  }
-}
-@keyframes pane-in {
-  from {
-    opacity: 0;
-    translate: 0 8px;
-  }
-}
-/* ===== Mobile section accordion (ADR-077): mobile chỉ mở section đang xem,
-   các section còn lại thu gọn thành bar icon; desktop (≥lg) luôn mở full.
-   Chiều cao animate bằng grid-template-rows (không animate height). ===== */
-.m-sec-btn {
-  display: none;
-}
-@media (max-width: 1023.98px) {
-  .m-sec-btn {
-    display: flex;
-  }
-  .m-sec-body {
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .m-sec-body > .m-sec-inner {
-    min-height: 0;
-    overflow: hidden;
-  }
-  .m-sec.m-open .m-sec-body {
-    grid-template-rows: 1fr;
-  }
-  .m-sec-btn .m-chev {
-    transition: rotate 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .m-sec.m-open .m-sec-btn .m-chev {
-    rotate: 180deg;
-  }
-}
-/* ===== View switcher mobile (ADR-079): tab đang active hiện full label,
-   tab không active thu gọn còn icon. Hook vào aria-pressed do JS toggle sẵn.
-   ≥sm mọi tab hiện label như cũ. ===== */
-.view-tab-label {
-  display: inline;
-}
-@media (max-width: 639.98px) {
-  [data-view-btn] {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-  }
-  [data-view-btn] .view-tab-label {
-    display: none;
-  }
-  [data-view-btn][aria-pressed='true'] .view-tab-label {
-    display: block;
-    max-width: 12rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-@media (max-width: 379.98px) {
-  [data-view-btn][aria-pressed='true'] .view-tab-label {
-    max-width: 9rem;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .m-sec-body,
-  .m-sec-btn .m-chev {
-    transition: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

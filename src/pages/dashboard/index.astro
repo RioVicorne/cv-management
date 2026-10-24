@@ -7,42 +7,32 @@ import { walletReadiness } from '@/lib/wallet-readiness';
 import { getWalletBundle } from '@/lib/wallet';
 import { walletFilledCount } from '@/lib/wallet-ui';
 import { formatBudget } from '@/lib/labels';
+import { listApplications } from '@/lib/applications';
 import { Button } from '@/components/ui/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import BatchApplyBar from '@/components/matching/BatchApplyBar';
 import SelectCheckbox from '@/components/matching/SelectCheckbox';
-import { CountingNumber } from '@/components/animate-ui/counting-number';
-import { cn } from '@/lib/utils';
 import {
-  ArchiveIcon,
   ArrowRightIcon,
-  ArrowUpDownIcon,
   CheckCircle2Icon,
-  CircleIcon,
-  GlobeIcon,
-  KanbanIcon,
-  ListFilterIcon,
-  ListTodoIcon,
-  CalendarDaysIcon,
   ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ClockIcon,
-  MapPinIcon,
-  PuzzleIcon,
+  CircleIcon,
+  KanbanIcon,
+  ListTodoIcon,
   RotateCcwIcon,
   SearchIcon,
   SparklesIcon,
   TargetIcon,
-  TrendingUpIcon,
   UserRoundIcon,
-  XIcon,
 } from 'lucide-react';
+
+// Trang Quyết định (ADR-080): todo list các kết quả đối chiếu chưa quyết —
+// "Sẽ ứng tuyển" (lên bảng Tiến độ) / "Bỏ qua". Một trang trong bộ 3 Ứng tuyển:
+// /dashboard (Quyết định) · /dashboard/board (Tiến độ) · /dashboard/calendar (Lịch).
 
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 
-// Profile active của user (FDD 1.4) — dùng cho matching và làm khóa danh sách match
+// Profile active của user (FDD 1.4) — khóa danh sách match
 const activeRow = await env.DB
   .prepare(
     `SELECT p.id, p.file_name, p.structured_json, p.updated_at
@@ -74,8 +64,7 @@ interface MatchRow {
   remote: number;
 }
 
-// Lấy TOÀN BỘ match của profile active (US-07); lọc/tìm/sắp bằng JS phía dưới
-// vì stats + charts cần dữ liệu chưa lọc. Số match 1 user đã được cap lúc chạy matching.
+// Toàn bộ match của profile active (US-07) — nguồn cho khối Quyết định
 const { results: matchRows } = activeProfileId
   ? await env.DB
       .prepare(
@@ -90,14 +79,11 @@ const { results: matchRows } = activeProfileId
       .all<MatchRow>()
   : { results: [] as MatchRow[] };
 
-// ADR-044: không hiển thị nguồn cào trên UI — chỉ giữ dữ liệu phục vụ điều hướng.
 const allMatches = matchRows.map((row) => ({
   jobId: row.jobId,
   score: row.score,
   matched: parseStringArray(row.matched_skills_json),
   missing: parseStringArray(row.missing_skills_json),
-  reasons: row.reasons,
-  provider: row.llm_provider,
   createdAt: row.created_at,
   title: row.title,
   company: row.company,
@@ -106,257 +92,86 @@ const allMatches = matchRows.map((row) => ({
   location: row.location || (row.remote ? 'Remote' : ''),
 }));
 
-// ---- Wallet Readiness Gate (ADR-044) — predicate thuần từ lib, test riêng ----
+// ---- Wallet Readiness Gate (ADR-044) ----
 const readiness = walletReadiness(activeProfile);
 const readinessChecks = readiness.checks;
 const isWalletReady = readiness.ready;
 
-// % hoàn thiện ví cho stamp "VÍ ĐẠT CHUẨN (n%)" trên ribbon
 const walletBundle = await getWalletBundle(env.DB, user.id);
 const walletFilled = walletFilledCount(walletBundle);
 const walletPct = Math.round((walletFilled.filled / walletFilled.total) * 100);
 
-// ---- Auto-run đúng thời điểm (ADR-044): chỉ khi ví ready và hồ sơ mới hơn kết
-// quả match gần nhất (hoặc chưa có match). An toàn chi phí nhờ TTL + cap phía API;
-// client chỉ bấm hộ nút "Chạy đối chiếu" đúng 1 lần mỗi session.
+// ---- Dữ liệu hành trình ứng tuyển (ADR-080, migration 0010) ----
+// Trang Quyết định chỉ cần danh sách application để biết việc nào đã quyết
+// (cột board do API quyết định tự seed, trang này không đụng).
+const applications = await listApplications(env.DB, user.id, activeProfileId);
+
+const decidedJobIds = new Set(applications.map((a) => a.jobId));
+const boardApps = applications.filter((a) => a.dismissedAt === null);
+const dismissedApps = applications.filter((a) => a.dismissedAt !== null);
+
+// Ngưỡng "đủ điều kiện nộp" (ADR-044)
+const APPLY_THRESHOLD = 70;
+const readyCount = allMatches.filter((m) => m.score >= APPLY_THRESHOLD).length;
+
+// ---- Auto-run đúng thời điểm (ADR-044) ----
 const latestMatchAt = allMatches.reduce((max, m) => (m.createdAt > max ? m.createdAt : max), '');
 const shouldAutoRun = isWalletReady && (allMatches.length === 0 || profileUpdatedAt > latestMatchAt);
 
-// ---- Params (server-side, không island): q, band=all|ready|gap, sort=score|recent ----
-const params = Astro.url.searchParams;
-const q = (params.get('q') ?? '').trim();
-const bandParam = params.get('band') === 'ready' || params.get('band') === 'gap' ? params.get('band')! : 'all';
-const sortParam = params.get('sort') === 'recent' ? 'recent' : 'score';
-const hasFilters = Boolean(q || bandParam !== 'all' || sortParam !== 'score');
-
-function dashboardUrl(overrides: Record<string, string | null>): string {
-  const sp = new URLSearchParams();
-  if (q) sp.set('q', q);
-  if (bandParam !== 'all') sp.set('band', bandParam);
-  if (sortParam !== 'score') sp.set('sort', sortParam);
-  for (const [key, value] of Object.entries(overrides)) {
-    if (value === null || value === '') sp.delete(key);
-    else sp.set(key, value);
-  }
-  const s = sp.toString();
-  return s ? `/dashboard?${s}` : '/dashboard';
+// Pill điểm theo dải (idiom folio ADR-061): ≥ 70 nền đen, 60–69 zinc, < 60 viền dashed
+function scorePillClass(score: number): string {
+  if (score >= APPLY_THRESHOLD) return 'bg-foreground text-background';
+  if (score >= 60) return 'bg-muted text-muted-foreground';
+  return 'border border-dashed border-border text-muted-foreground';
 }
 
-// ---- Stats trên toàn bộ match (ADR-044: ngưỡng "đủ apply" = 70) ----
-const APPLY_THRESHOLD = 70;
-const readyCount = allMatches.filter((m) => m.score >= APPLY_THRESHOLD).length;
-const readyPct = allMatches.length > 0 ? Math.round((readyCount / allMatches.length) * 100) : 0;
-const topMatch = allMatches.reduce<typeof allMatches[number] | null>((best, m) => (!best || m.score > best.score ? m : best), null);
-const topFit =
-  topMatch && topMatch.matched.length + topMatch.missing.length > 0
-    ? Math.round((topMatch.matched.length / (topMatch.matched.length + topMatch.missing.length)) * 100)
-    : null;
-const uniqueMissing = new Set(allMatches.flatMap((m) => m.missing));
-const missingJobCount = new Set(allMatches.filter((m) => m.missing.length > 0).map((m) => m.jobId)).size;
-const topMissing = [...uniqueMissing].slice(0, 3);
-
-// ---- Chuỗi dữ liệu cho charts (gom theo ngày từ created_at UTC "YYYY-MM-DD HH:MM:SS") ----
-const byDate = new Map<string, { sum: number; n: number; fitSum: number }>();
-for (const m of allMatches) {
-  const day = m.createdAt.slice(0, 10);
-  const agg = byDate.get(day) ?? { sum: 0, n: 0, fitSum: 0 };
-  agg.sum += m.score;
-  agg.n += 1;
-  const total = m.matched.length + m.missing.length;
-  agg.fitSum += total > 0 ? (m.matched.length / total) * 100 : 100;
-  byDate.set(day, agg);
-}
-const chartDays = [...byDate.keys()].sort().slice(-14);
-const avgSeries = chartDays.map((d) => Math.round(byDate.get(d)!.sum / byDate.get(d)!.n));
-const fitSeries = chartDays.map((d) => Math.round(byDate.get(d)!.fitSum / byDate.get(d)!.n));
-
-const donutBands = [
-  { key: 'high', label: '≥ 80 · Rất phù hợp', count: allMatches.filter((m) => m.score >= 80).length, swatch: 'bg-foreground', stroke: 'stroke-foreground' },
-  { key: 'mid', label: '70–79 · Đủ apply', count: allMatches.filter((m) => m.score >= APPLY_THRESHOLD && m.score < 80).length, swatch: 'bg-muted-foreground/70', stroke: 'stroke-muted-foreground/70' },
-  { key: 'low', label: '< 70 · Cần bổ sung', count: allMatches.filter((m) => m.score < APPLY_THRESHOLD).length, swatch: 'bg-border', stroke: 'stroke-border' },
-];
-// r = 15.915 → chu vi ≈ 100 đơn vị, dùng trực tiếp làm dasharray/offset
-let donutCum = 0;
-const donutSegments = donutBands.map((b) => {
-  const pct = allMatches.length > 0 ? (b.count / allMatches.length) * 100 : 0;
-  const seg = { ...b, pct: Math.round(pct * 10) / 10, offset: ((((25 - donutCum) % 100) + 100) % 100).toFixed(2) };
-  donutCum += pct;
-  return seg;
-});
-
-// ---- Danh sách hiển thị sau lọc ----
-let visible = allMatches;
-if (bandParam === 'ready') visible = visible.filter((m) => m.score >= APPLY_THRESHOLD);
-if (bandParam === 'gap') visible = visible.filter((m) => m.score < APPLY_THRESHOLD);
-if (q) {
-  const needle = q.toLowerCase();
-  visible = visible.filter((m) => m.title.toLowerCase().includes(needle) || (m.company ?? '').toLowerCase().includes(needle));
-}
-if (sortParam === 'recent') visible = [...visible].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-// "YYYY-MM-DD HH:MM:SS" → "dd/MM · HH:mm"
 function fmtMatchDate(s: string): string {
   const [date, time = ''] = s.split(' ');
   return `${date.slice(8, 10)}/${date.slice(5, 7)}${time ? ` · ${time.slice(0, 5)}` : ''}`;
 }
-function fmtDay(d: string): string {
-  return `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-}
 
-// Pill điểm theo dải (ADR-061): ≥ 70 nền đen, 60–69 zinc, < 60 viền dashed
-function scorePillClass(score: number): string {
-  if (score >= APPLY_THRESHOLD) return 'score-high';
-  if (score >= 60) return 'score-mid';
-  return 'score-low';
-}
-
-// ---- SVG area chart (server-rendered, không island) ----
-const CHART_W = 560;
-const CHART_H = 150;
-const CHART_PAD_Y = 10;
-
-function chartGeometry(values: number[], max: number): { line: string; area: string; endX: number; endY: number } {
-  // rỗng → path rỗng (SVG không vẽ gì — user đã onboard nhưng chưa có match nào);
-  // 1 điểm → nhân bản thành đoạn ngang, tránh path degenerate
-  if (values.length === 0) return { line: '', area: '', endX: 0, endY: 0 };
-  const vals = values.length === 1 ? [values[0], values[0]] : values;
-  const stepX = vals.length > 1 ? CHART_W / (vals.length - 1) : CHART_W;
-  const pts = vals.map((v, i) => ({
-    x: i * stepX,
-    y: CHART_PAD_Y + (1 - Math.max(0, Math.min(v, max)) / max) * (CHART_H - CHART_PAD_Y * 2),
-  }));
-  let line = `M 0,${pts[0].y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y + (p3.y - p1.y) / 6;
-    line += ` C ${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
-  }
-  const base = (CHART_H - CHART_PAD_Y).toFixed(1);
-  const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)},${base} L 0,${base} Z`;
-  const last = pts[pts.length - 1];
-  return { line, area, endX: last.x, endY: last.y };
-}
-
-const areaCharts = [
-  {
-    id: 'avg',
-    title: 'Xu hướng điểm đối chiếu',
-    desc: 'Điểm trung bình theo ngày đối chiếu',
-    span: 'lg:col-span-7',
-    series: avgSeries,
-    meanLabel: avgSeries.length > 0 ? `MEAN ${Math.round(avgSeries.reduce((s, v) => s + v, 0) / avgSeries.length)}` : 'MEAN —',
-    valueLabel: avgSeries.length > 0 ? `${avgSeries[avgSeries.length - 1]}/100` : '—',
-    stroke: 'stroke-foreground',
-    stampClass: 'stamp-neutral',
-  },
-  {
-    id: 'fit',
-    title: 'Khớp kỹ năng trung bình',
-    desc: '% yêu cầu kỹ năng mà bạn đã có',
-    span: 'lg:col-span-5',
-    series: fitSeries,
-    meanLabel: fitSeries.length > 0 ? `${fitSeries[fitSeries.length - 1]}% CURR` : '— CURR',
-    valueLabel: fitSeries.length > 0 ? `${fitSeries[fitSeries.length - 1]}%` : '—',
-    stroke: 'stroke-emerald-600 dark:stroke-emerald-400',
-    stampClass: 'stamp-success',
-  },
-].map((c) => ({ ...c, geometry: chartGeometry(c.series, 100) }));
-
-const bandTabs = [
-  { key: 'all', label: 'Tất cả', count: allMatches.length, chipClass: 'text-current opacity-80' },
-  { key: 'ready', label: 'Đủ apply ngay', count: readyCount, chipClass: '' },
-  { key: 'gap', label: 'Cần bổ sung', count: allMatches.length - readyCount, chipClass: '' },
-] as const;
-
-// ---- Precompute view-model cho layout ADR-074 (template .astro thuần — constraint #13) ----
-interface MatchView {
+// ---- Khối Quyết định: matches chưa quyết, precompute view thuần template (#13) ----
+interface PendingView {
   jobId: string;
-  score: number;
-  matched: string[];
-  missing: string[];
-  createdAt: string;
   title: string;
-  company: string | null;
+  meta: string;
+  score: number;
+  scoreClass: string;
+  ready: boolean;
+  fitText: string | null;
+  missingTop: string[];
+  searchText: string;
   url: string;
-  budget: string;
-  location: string;
-  total: number;
-  fitPct: number;
-  fitAria: string;
-  ticks: boolean[];
-  matchedChips: string[];
-  matchedMore: number;
-  missingChips: string[];
-  missingMore: number;
-  revealStyle: string;
-  rankLabel: string;
-  jobHref: string;
-  roadmapHref: string;
-  isRemote: boolean;
 }
 
-function toMatchView(m: (typeof allMatches)[number], index: number, withRank: boolean): MatchView {
-  const total = m.matched.length + m.missing.length;
-  const fitPct = total > 0 ? Math.round((m.matched.length / total) * 100) : 100;
-  const filledTicks = Math.round(fitPct / 10);
-  return {
-    ...m,
-    total,
-    fitPct,
-    fitAria: `Khớp ${fitPct}% kỹ năng`,
-    ticks: Array.from({ length: 10 }, (_, i) => i < filledTicks),
-    matchedChips: m.matched.slice(0, 4),
-    matchedMore: Math.max(0, m.matched.length - 4),
-    missingChips: m.missing.slice(0, 2),
-    missingMore: Math.max(0, m.missing.length - 2),
-    revealStyle: `--reveal-i:${Math.min(index, 7)}`,
-    rankLabel: withRank ? `#${String(index + 1).padStart(2, '0')}` : '',
-    jobHref: `/jobs/${m.jobId}`,
-    roadmapHref: `/jobs/${m.jobId}#lo-trinh`,
-    isRemote: m.location.toLowerCase().includes('remote'),
-  };
-}
+const pendingViews: PendingView[] = allMatches
+  .filter((m) => !decidedJobIds.has(m.jobId))
+  .map((m) => {
+    const totalSkills = m.matched.length + m.missing.length;
+    const fit = totalSkills > 0 ? Math.round((m.matched.length / totalSkills) * 100) : null;
+    const meta = [m.company, m.budget, m.location].filter(Boolean).join(' · ');
+    return {
+      jobId: m.jobId,
+      title: m.title,
+      meta,
+      score: m.score,
+      scoreClass: scorePillClass(m.score),
+      ready: m.score >= APPLY_THRESHOLD,
+      fitText: fit === null ? null : `Khớp ${fit}% kỹ năng`,
+      missingTop: m.missing.slice(0, 2),
+      searchText: `${m.title} ${m.company ?? ''}`.toLowerCase(),
+      url: m.url,
+    };
+  });
 
-// Đủ apply = featured cards giàu cấu trúc; Cần bổ sung = ledger rows dày đặc (ADR-074)
-const readyCards = visible.filter((m) => m.score >= APPLY_THRESHOLD).map((m, i) => toMatchView(m, i, false));
-const gapRows = visible.filter((m) => m.score < APPLY_THRESHOLD).map((m, i) => toMatchView(m, i, true));
-
-// Rail pipeline bên trái (xl+): 2 stage chính — khối "Đã chốt & Lưu trữ" tách panel riêng
-const gapPct = allMatches.length > 0 ? 100 - readyPct : 0;
-const railStages = [
-  {
-    label: 'Đủ apply ngay',
-    note: `Điểm ≥ ${APPLY_THRESHOLD} — đủ điều kiện nộp`,
-    count: readyCount,
-    pct: readyPct,
-    dot: 'bg-primary',
-    bar: 'bg-primary',
-    widthStyle: `width: ${readyPct}%`,
-  },
-  {
-    label: 'Cần bổ sung',
-    note: 'Chưa đạt ngưỡng — bù kỹ năng theo lộ trình',
-    count: allMatches.length - readyCount,
-    pct: gapPct,
-    dot: 'bg-amber-500',
-    bar: 'bg-amber-500',
-    widthStyle: `width: ${gapPct}%`,
-  },
-];
-
-// Giá trị an toàn cho zone stats khi topMatch null (zone chỉ render khi có match)
-const topScore = topMatch?.score ?? 0;
-const topScorePill = topMatch ? scorePillClass(topMatch.score) : 'score-low';
-const topTitle = topMatch?.title ?? 'Chưa có kết quả';
+const dismissedViews = dismissedApps.map((a) => ({
+  jobId: a.jobId,
+  title: a.jobTitle,
+  company: a.jobCompany,
+}));
 ---
 
-<Base title="Đối chiếu việc làm — RESUFORGE">
+<Base title="Quyết định ứng tuyển — RESUFORGE">
   <script is:inline>
     // Bật reveal stagger trước paint (ADR-074); CSS tôn trọng prefers-reduced-motion.
     document.documentElement.classList.add('js-reveal');
@@ -366,18 +181,37 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
       !activeProfile ? (
         <section class="folio-panel border-dashed p-5 sm:p-7">
           <div class="flex items-start gap-3">
-            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><UserRoundIcon className="size-4.5" /></span>
+            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+              <UserRoundIcon className="size-4.5" />
+            </span>
             <div>
               <h2 class="text-base font-semibold text-foreground">Điều kiện để bắt đầu đối chiếu</h2>
-              <p class="mt-1 text-sm text-muted-foreground">Ví hồ sơ của bạn chưa có dữ liệu nền. Hoàn thiện các mục dưới đây — hệ thống sẽ tự mở khóa danh sách vị trí phù hợp.</p>
+              <p class="mt-1 text-sm text-muted-foreground">
+                Ví hồ sơ của bạn chưa có dữ liệu nền. Hoàn thiện các mục dưới đây — hệ thống sẽ tự mở khóa
+                danh sách vị trí phù hợp.
+              </p>
             </div>
           </div>
           <ul class="mt-5 grid gap-2 sm:grid-cols-3">
             {readinessChecks.map((c) => (
-              <li class:list={['flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm', c.done ? 'border-border bg-muted/30 text-foreground' : 'border-dashed border-border text-muted-foreground']}>
-                {c.done ? <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" /> : <CircleIcon className="size-4 shrink-0 text-muted-foreground/60" />}
+              <li
+                class:list={[
+                  'flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm',
+                  c.done ? 'border-border bg-muted/30 text-foreground' : 'border-dashed border-border text-muted-foreground',
+                ]}
+              >
+                {c.done ? (
+                  <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <CircleIcon className="size-4 shrink-0 text-muted-foreground/60" />
+                )}
                 <span class="min-w-0 flex-1">{c.label}</span>
-                <a href={c.href} class="shrink-0 font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Bổ sung</a>
+                <a
+                  href={c.href}
+                  class="shrink-0 font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+                >
+                  Bổ sung
+                </a>
               </li>
             ))}
           </ul>
@@ -391,17 +225,34 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
           {!isWalletReady && (
             <section class="rounded-xl border border-dashed border-amber-600/40 bg-amber-50/60 p-4 sm:p-5 dark:border-amber-400/30 dark:bg-amber-400/5">
               <div class="flex flex-wrap items-start gap-3">
-                <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200"><TargetIcon className="size-4" /></span>
+                <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">
+                  <TargetIcon className="size-4" />
+                </span>
                 <div class="min-w-0 flex-1">
                   <h2 class="text-sm font-semibold text-foreground">Ví hồ sơ chưa đủ điều kiện đối chiếu</h2>
-                  <p class="mt-0.5 text-xs text-muted-foreground">Bổ sung thêm các mục dưới để kết quả đối chiếu chính xác hơn — cập nhật xong bấm “Chạy đối chiếu”.</p>
+                  <p class="mt-0.5 text-xs text-muted-foreground">
+                    Bổ sung thêm các mục dưới để kết quả đối chiếu chính xác hơn — cập nhật xong bấm "Chạy đối
+                    chiếu".
+                  </p>
                 </div>
               </div>
               <ul class="mt-3 flex flex-wrap gap-2">
                 {readinessChecks.map((c) => (
                   <li>
-                    <a href={c.href} class:list={['inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors', c.done ? 'border-border bg-muted/30 text-muted-foreground line-through decoration-border' : 'border-border bg-card text-foreground hover:border-foreground/30']}>
-                      {c.done ? <CheckCircle2Icon className="size-3.5 text-emerald-600 dark:text-emerald-400" /> : <CircleIcon className="size-3.5 text-muted-foreground/60" />}
+                    <a
+                      href={c.href}
+                      class:list={[
+                        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors',
+                        c.done
+                          ? 'border-border bg-muted/30 text-muted-foreground line-through decoration-border'
+                          : 'border-border bg-card text-foreground hover:border-foreground/30',
+                      ]}
+                    >
+                      {c.done ? (
+                        <CheckCircle2Icon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <CircleIcon className="size-3.5 text-muted-foreground/60" />
+                      )}
                       {c.label}
                     </a>
                   </li>
@@ -422,54 +273,57 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                 {activeProfile.headline && (
                   <span class="hidden max-w-64 truncate text-[13px] text-muted-foreground lg:inline">{activeProfile.headline}</span>
                 )}
-                <span class="hidden rounded-md bg-card px-1.5 py-0.5 text-[11px] tabular-nums text-foreground sm:inline-block">{activeProfile.skills.length} kỹ năng trong ví</span>
+                <span class="hidden rounded-md bg-card px-1.5 py-0.5 text-[11px] tabular-nums text-foreground sm:inline-block">
+                  {activeProfile.skills.length} kỹ năng trong ví
+                </span>
               </div>
               <div class="flex shrink-0 items-center gap-3">
                 <span class="folio-stamp stamp-success gap-1.5 px-2.5 py-1">
-                  <span class="size-1.5 animate-pulse rounded-full bg-emerald-700 dark:bg-emerald-300" aria-hidden="true"></span>
+                  <span class="size-1.5 animate-pulse rounded-full bg-emerald-700 dark:bg-emerald-300" aria-hidden="true" />
                   Ví đạt chuẩn ({walletPct}%)
                 </span>
-                <a href="/wallet" class="text-[11px] font-semibold text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary">
+                <a
+                  href="/wallet"
+                  class="text-[11px] font-semibold text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
+                >
                   Cập nhật ví
                 </a>
               </div>
             </div>
           )}
 
-          <!-- Telemetry & Control Bar (đúng mẫu màn 2) -->
+          <!-- Header: Hành trình ứng tuyển -->
           <section class="folio-panel flex flex-col gap-4 p-5 xl:flex-row xl:items-center xl:justify-between">
             <div class="flex min-w-0 items-center gap-3.5">
               <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-                <KanbanIcon className="size-5" aria-hidden="true" />
+                <ListTodoIcon className="size-5" aria-hidden="true" />
               </div>
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Phần 2: Decision Engine &amp; Execution Hub</span>
-                  <span class="size-1 rounded-full bg-border" aria-hidden="true"></span>
+                  <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Ứng tuyển</span>
+                  <span class="size-1 rounded-full bg-border" aria-hidden="true" />
                   <span class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                    <span class="size-1.5 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true"></span>
-                    Đối chiếu theo dữ liệu thật của ví
+                    <span class="size-1.5 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
+                    Theo dữ liệu thật của ví
                   </span>
                 </div>
-                <h1 class="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">Không gian Quyết định: Kanban, Lịch &amp; Action Todos</h1>
+                <h1 class="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">Quyết định ứng tuyển</h1>
               </div>
             </div>
             <div class="flex shrink-0 flex-col gap-2.5">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 text-[13px] font-semibold text-primary">
-                  <TrendingUpIcon className="size-4" aria-hidden="true" />
-                  {allMatches.length} việc làm phù hợp
+                  <ListTodoIcon className="size-4" aria-hidden="true" />
+                  {pendingViews.length} chờ quyết định
+                </span>
+                <span class="inline-flex items-center gap-1.5 rounded-lg bg-card px-3 py-1.5 text-[13px] font-semibold text-foreground">
+                  <KanbanIcon className="size-4" aria-hidden="true" />
+                  {boardApps.length} đang theo dõi
                 </span>
                 <span class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-100/80 px-3 py-1.5 text-[13px] font-semibold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300">
                   <CheckCircle2Icon className="size-4" aria-hidden="true" />
-                  {readyCount} vị trí đủ apply
+                  {readyCount} đủ điều kiện nộp
                 </span>
-                {allMatches.length - readyCount > 0 && (
-                  <span class="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-1.5 text-[13px] font-semibold text-red-700 dark:bg-red-400/10 dark:text-red-300">
-                    <TargetIcon className="size-4" aria-hidden="true" />
-                    {allMatches.length - readyCount} vị trí cần bổ sung
-                  </span>
-                )}
               </div>
               <div class="flex flex-wrap items-center justify-end gap-2">
                 {latestMatchAt && (
@@ -482,853 +336,183 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
                   <span>Chạy đối chiếu mới</span>
                 </Button>
               </div>
-              <p id="match-status" class="hidden w-full max-w-xs break-words text-right text-xs leading-relaxed text-muted-foreground" role="status"></p>
+              <p id="match-status" class="hidden w-full max-w-xs break-words text-right text-xs leading-relaxed text-muted-foreground" role="status" />
             </div>
           </section>
 
-          <!-- View Switcher (đúng mẫu màn 2): Kanban / Lịch / Todos — Lịch & Todos là UI shell nối sau (ADR-067) -->
-          <div class="flex flex-col gap-3 rounded-xl bg-secondary/50 p-2 md:flex-row md:items-center md:justify-between">
-            <div class="flex items-center rounded-lg border border-border/60 bg-card p-1 shadow-xs" role="tablist" aria-label="Chọn góc nhìn">
-              <button type="button" data-view-btn="kanban" aria-pressed="true" class="flex min-w-0 items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-[13px] font-semibold text-primary-foreground transition-colors">
-                <KanbanIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span class="view-tab-label">Kanban &amp; Scenarios (Tất cả)</span>
-              </button>
-              <button type="button" data-view-btn="calendar" aria-pressed="false" class="flex min-w-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                <CalendarDaysIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span class="view-tab-label">Lịch biểu &amp; Slots</span>
-              </button>
-              <button type="button" data-view-btn="todos" aria-pressed="false" class="flex min-w-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                <ListTodoIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span class="view-tab-label">Todos Quyết định Hôm nay</span>
-              </button>
-            </div>
-            <div class="flex items-center gap-3 px-2 text-[11px] text-muted-foreground">
-              <span class="flex items-center gap-1.5">
-                <CheckCircle2Icon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                Chống bịa AI: kỹ năng kiểm chứng với ví
-              </span>
-              <span class="hidden items-center gap-1.5 sm:flex">
-                <span class="size-1.5 rounded-full bg-primary" aria-hidden="true"></span>
-                Ngưỡng đủ apply: điểm ≥ {APPLY_THRESHOLD}
-              </span>
-            </div>
-          </div>
-
-          <!-- ============ VIEW 1: KANBAN (dữ liệu thật) ============ -->
-          <div data-view-pane="kanban" class="flex flex-col gap-5">
-            {allMatches.length > 0 && (
-              <form method="get" class="flex flex-col gap-2.5 rounded-none bg-secondary/50 p-2.5 md:rounded-xl md:border md:border-border md:bg-card md:shadow-xs lg:flex-row lg:items-center lg:justify-between">
-                <div class="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-                  <input type="hidden" name="band" value={bandParam} />
-                  <div class="relative min-w-0 flex-1 sm:max-w-64">
-                    <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input type="search" name="q" value={q} placeholder="Tìm việc làm, công ty…" aria-label="Tìm trong danh sách" class="h-10 w-full rounded-lg border border-input bg-card pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" />
-                  </div>
-                  <select name="sort" class="select-native h-10 rounded-lg text-[13px] sm:w-44" aria-label="Sắp xếp">
-                    <option value="score" selected={sortParam === 'score'}>Sắp xếp: Điểm cao nhất</option>
-                    <option value="recent" selected={sortParam === 'recent'}>Sắp xếp: Mới đối chiếu</option>
-                  </select>
-                  <Button type="submit" variant="outline" size="default" className="h-10 gap-1.5 px-3 text-[13px]">
-                    <ListFilterIcon className="size-3.5" />
-                    <span>Lọc</span>
-                  </Button>
-                  {hasFilters && (
-                    <Button variant="ghost" size="default" href="/dashboard" className="h-10 gap-1.5 px-2.5 text-[13px] text-muted-foreground hover:text-foreground" title="Xóa mọi bộ lọc">
-                      <XIcon className="size-3.5" />
-                      <span class="sr-only sm:not-sr-only">Xóa lọc</span>
-                    </Button>
-                  )}
-                </div>
-                <nav class="inline-flex shrink-0 items-center gap-1 self-start rounded-lg bg-muted p-1 lg:self-auto" aria-label="Nhóm theo mức phù hợp">
-                  {bandTabs.map((t) => (
-                    <a
-                      href={dashboardUrl({ band: t.key === 'all' ? null : t.key })}
-                      aria-current={bandParam === t.key ? 'page' : undefined}
-                      class:list={[
-                        'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-all',
-                        bandParam === t.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-                      ]}
-                    >
-                      {t.label}
-                      <span class:list={['folio-stamp px-1 py-px', bandParam === t.key ? 'bg-primary-foreground/20 text-primary-foreground' : t.key === 'ready' ? 'stamp-success' : 'stamp-neutral']}>{t.count}</span>
-                    </a>
-                  ))}
-                </nav>
-              </form>
-            )}
-
-            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div class="flex items-center gap-2">
-                <span class="size-2 rounded-full bg-primary" aria-hidden="true"></span>
-                <h2 class="text-lg font-semibold tracking-[-0.01em] text-foreground">Kanban Tiến độ Cơ hội &amp; Mô phỏng Scenarios</h2>
+          <!-- ============ DANH SÁCH CHỜ QUYẾT ĐỊNH (todo list) ============ -->
+          <div class="flex flex-col gap-4" data-reveal>
+            <div class="flex flex-col gap-2.5 rounded-none p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-3 md:shadow-xs lg:flex-row lg:items-center lg:justify-between">
+              <div class="relative min-w-0 flex-1 lg:max-w-80">
+                <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="search"
+                  id="todo-search"
+                  placeholder="Tìm việc làm, công ty…"
+                  aria-label="Tìm trong danh sách chờ quyết định"
+                  class="h-10 w-full rounded-lg border border-input bg-card pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                />
               </div>
-              <span class="text-[11px] text-muted-foreground">{visible.length} kết quả — xếp theo {sortParam === 'recent' ? 'thời gian đối chiếu' : 'điểm phù hợp'}</span>
-            </div>
-
-            {
-              visible.length === 0 ? (
-                allMatches.length === 0 ? (
-                  <div class="folio-panel border-dashed p-6 sm:p-10">
-                    <Empty className="border-0">
-                      <EmptyHeader>
-                        <EmptyMedia variant="icon"><TargetIcon className="size-6 text-muted-foreground" /></EmptyMedia>
-                        <EmptyTitle>Chưa có kết quả đối chiếu</EmptyTitle>
-                        <EmptyDescription>Bấm “Chạy đối chiếu” để hệ thống so khớp Hồ sơ hiện hành với các vị trí đang có và chấm điểm phù hợp.</EmptyDescription>
-                      </EmptyHeader>
-                      <EmptyContent>
-                        <Button type="button" size="sm" className="run-match-btn gap-2">
-                          <SparklesIcon className="size-4" />
-                          <span>Chạy đối chiếu ngay</span>
-                        </Button>
-                      </EmptyContent>
-                    </Empty>
-                  </div>
-                ) : (
-                  <div class="folio-panel border-dashed p-6 sm:p-10">
-                    <Empty className="border-0">
-                      <EmptyHeader>
-                        <EmptyMedia variant="icon"><SearchIcon className="size-6 text-muted-foreground" /></EmptyMedia>
-                        <EmptyTitle>Không có vị trí nào khớp bộ lọc</EmptyTitle>
-                        <EmptyDescription>Thử đổi từ khóa tìm kiếm hoặc nhóm mức phù hợp.</EmptyDescription>
-                      </EmptyHeader>
-                      <EmptyContent>
-                        <Button variant="outline" size="sm" href="/dashboard" className="gap-1.5">
-                          <RotateCcwIcon className="size-3.5" />
-                          <span>Xóa bộ lọc</span>
-                        </Button>
-                      </EmptyContent>
-                    </Empty>
-                  </div>
-                )
-              ) : (
-                <div class="flex flex-col gap-5 xl:grid xl:grid-cols-[264px_minmax(0,1fr)] xl:items-start">
-                  <!-- Rail tổng quan pipeline (ADR-074): sticky trên xl, mobile là accordion thu gọn (ADR-077) -->
-                  <aside class="m-sec flex flex-col gap-3 xl:sticky xl:top-[76px] xl:self-start" aria-label="Tổng quan pipeline đối chiếu">
-                    <button
-                      type="button"
-                      class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
-                      data-msec-btn
-                      id="msec-pipeline-btn"
-                      aria-expanded="false"
-                      aria-controls="msec-pipeline-body"
-                    >
-                      <span class="flex min-w-0 items-center gap-2.5">
-                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-                          <KanbanIcon className="size-4" aria-hidden="true" />
-                        </span>
-                        <span class="flex min-w-0 flex-col items-start text-left">
-                          <span class="truncate text-[14px] font-bold text-foreground">Pipeline đối chiếu</span>
-                          <span class="truncate text-[11px] text-muted-foreground">{readyCount}/{allMatches.length} vị trí đủ apply</span>
-                        </span>
-                      </span>
-                      <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    </button>
-                    <div class="m-sec-body" id="msec-pipeline-body" role="region" aria-labelledby="msec-pipeline-btn">
-                      <div class="m-sec-inner flex flex-col gap-3">
-                    <div class="folio-panel flex flex-col gap-3.5 p-4" data-reveal>
-                      <div class="flex items-center justify-between gap-2 border-b border-border pb-2.5">
-                        <h2 class="flex items-center gap-2 text-[13px] font-bold text-foreground">
-                          <KanbanIcon className="size-4 text-primary" aria-hidden="true" />
-                          Pipeline đối chiếu
-                        </h2>
-                        {latestMatchAt && <span class="folio-stamp stamp-neutral shrink-0">{fmtMatchDate(latestMatchAt)}</span>}
-                      </div>
-                      <ul class="flex flex-col gap-3">
-                        {railStages.map((s) => (
-                          <li class="flex flex-col gap-1.5">
-                            <div class="flex items-center justify-between gap-2">
-                              <span class="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-foreground">
-                                <span class:list={['size-2 shrink-0 rounded-full', s.dot]} aria-hidden="true"></span>
-                                <span class="truncate">{s.label}</span>
-                              </span>
-                              <span class="shrink-0 font-mono text-[16px] font-bold tabular-nums text-foreground">
-                                <CountingNumber client:visible number={s.count} />
-                              </span>
-                            </div>
-                            <div class="flex items-center gap-2">
-                              <div class="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                                <div class:list={['h-full rounded-full', s.bar]} style={s.widthStyle} aria-hidden="true"></div>
-                              </div>
-                              <span class="w-9 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{s.pct}%</span>
-                            </div>
-                            <p class="text-[11px] leading-4 text-muted-foreground">{s.note}</p>
-                          </li>
-                        ))}
-                      </ul>
-                      <p class="flex items-start gap-1.5 border-t border-border pt-2.5 text-[11px] leading-4 text-muted-foreground">
-                        <ArrowUpDownIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                        Ngưỡng “đủ apply” là điểm ≥ {APPLY_THRESHOLD} — bấm “Tạo CV” để tạo CV riêng cho từng vị trí.
-                      </p>
-                    </div>
-
-                    <div class="folio-panel flex flex-col gap-2 p-4" data-reveal>
-                      <div class="flex items-center justify-between gap-2">
-                        <h3 class="flex items-center gap-2 text-[13px] font-bold text-foreground">
-                          <ArchiveIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                          Đã chốt &amp; Lưu trữ
-                        </h3>
-                        <span class="folio-stamp stamp-neutral">0</span>
-                      </div>
-                      <p class="text-[11px] leading-4 text-muted-foreground">Cơ hội đã tạo CV riêng sẽ được lưu trữ ở đây — bấm “Tạo CV” ở khung Cơ hội sẵn sàng để bắt đầu.</p>
-                    </div>
-                      </div>
-                    </div>
-                  </aside>
-
-                  <div class="flex min-w-0 flex-col gap-6">
-                    <!-- A. FEATURED: Đủ apply ngay — card giàu cấu trúc (ADR-074); mobile mở sẵn (ADR-077) -->
-                    <section class="m-sec m-open flex flex-col gap-3" aria-label="Cơ hội sẵn sàng">
-                      <button
-                        type="button"
-                        class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-primary/25 bg-card px-3.5 py-3 shadow-xs"
-                        data-msec-btn
-                        id="msec-ready-btn"
-                        aria-expanded="true"
-                        aria-controls="msec-ready-body"
-                      >
-                        <span class="flex min-w-0 items-center gap-2.5">
-                          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
-                            <CheckCircle2Icon className="size-4" aria-hidden="true" />
-                          </span>
-                          <span class="flex min-w-0 flex-col items-start text-left">
-                            <span class="truncate text-[14px] font-bold text-foreground">Cơ hội sẵn sàng</span>
-                            <span class="truncate text-[11px] text-muted-foreground">{readyCards.length} vị trí ≥ {APPLY_THRESHOLD} điểm</span>
-                          </span>
-                        </span>
-                        <span class="flex shrink-0 items-center gap-2">
-                          <span class="font-mono text-[13px] font-bold tabular-nums text-primary">{readyCards.length}</span>
-                          <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        </span>
-                      </button>
-                      <div class="m-sec-body" id="msec-ready-body" role="region" aria-labelledby="msec-ready-btn">
-                        <div class="m-sec-inner flex flex-col gap-3">
-                          <div class="hidden flex-wrap items-center justify-between gap-2 px-1 lg:flex">
-                            <div class="flex items-center gap-2.5">
-                              <span class="folio-stamp stamp-success gap-1.5 px-2 py-1">
-                                <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
-                                Đủ apply ngay
-                              </span>
-                              <h2 id="ready-heading" class="text-lg font-bold tracking-[-0.01em] text-foreground">Cơ hội sẵn sàng</h2>
-                              <span class="font-mono text-[13px] font-bold tabular-nums text-primary">{readyCards.length}</span>
-                            </div>
-                            <span class="text-[11px] text-muted-foreground">Điểm ≥ {APPLY_THRESHOLD} — tạo CV riêng cho từng vị trí</span>
-                          </div>
-                          {readyCards.length === 0 ? (
-                        <div class="rounded-xl border border-dashed border-primary/25 bg-secondary/30 px-4 py-3 text-[13px] text-muted-foreground">
-                          Chưa có vị trí nào đạt ngưỡng ≥ {APPLY_THRESHOLD} điểm. Xem lộ trình bù kỹ năng ở bảng bên dưới.
-                        </div>
-                      ) : (
-                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                          {readyCards.map((m) => (
-                            <article
-                              class="group flex flex-col gap-3 rounded-xl border border-primary/25 bg-card p-4 shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-primary/40 hover:shadow-md"
-                              data-batch-row
-                              data-ready="1"
-                              data-job-id={m.jobId}
-                              data-title={m.title}
-                              data-apply-url={m.url ?? ''}
-                              data-reveal
-                              style={m.revealStyle}
-                            >
-                              <div class="flex items-start justify-between gap-3">
-                                <span class:list={['inline-flex items-baseline gap-1 rounded-lg px-3 py-2 font-mono text-[24px] font-bold leading-none tabular-nums', scorePillClass(m.score)]}>
-                                  <CountingNumber client:visible number={m.score} />
-                                  <span class="text-[11px] font-normal opacity-70">/100</span>
-                                </span>
-                                <span class="pt-1 text-[11px] tabular-nums text-muted-foreground">{fmtMatchDate(m.createdAt)}</span>
-                              </div>
-                              <div class="flex flex-col gap-1">
-                                <a href={m.jobHref} class="text-[15px] font-bold leading-6 text-foreground transition-colors hover:underline">{m.title}</a>
-                                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
-                                  {m.company && <span class="font-medium text-foreground">{m.company}</span>}
-                                  {m.location && (
-                                    <span class="inline-flex items-center gap-0.5">
-                                      {m.isRemote ? <GlobeIcon className="size-3.5" aria-hidden="true" /> : <MapPinIcon className="size-3.5" aria-hidden="true" />}
-                                      {m.location}
-                                    </span>
-                                  )}
-                                  {m.budget && <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{m.budget}</span>}
-                                </div>
-                              </div>
-                              <div class="flex flex-col gap-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                  <span class="text-[11px] font-semibold tabular-nums text-foreground">{m.matched.length}/{m.total} kỹ năng yêu cầu</span>
-                                  <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Match {m.fitPct}%</span>
-                                </div>
-                                <div class="grid h-1.5 w-full grid-cols-10 gap-0.5" role="img" aria-label={m.fitAria}>
-                                  {m.ticks.map((on) => (
-                                    <span class:list={['h-full', on ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-muted']}></span>
-                                  ))}
-                                </div>
-                                <div class="flex flex-wrap items-center gap-1">
-                                  {m.matchedChips.map((s) => (
-                                    <span class="rounded bg-muted px-1 py-0.5 text-[11px] font-semibold text-foreground">{s}</span>
-                                  ))}
-                                  {m.matchedMore > 0 && (
-                                    <span class="rounded bg-muted px-1 py-0.5 text-[11px] font-semibold text-muted-foreground">+{m.matchedMore} kỹ năng</span>
-                                  )}
-                                </div>
-                              </div>
-                              <div class="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2.5">
-                                <SelectCheckbox client:visible jobId={m.jobId} title={m.title} applyUrl={m.url ?? null} ready={true} />
-                                <div class="flex items-center gap-1.5">
-                                  <Button type="button" size="default" className="tailor-btn h-8 gap-1.5 px-2.5 text-[12px] font-semibold" data-job-id={m.jobId}>
-                                    <SparklesIcon className="size-3.5" />
-                                    <span>Tạo CV</span>
-                                  </Button>
-                                  <a href={m.jobHref} class="inline-flex h-8 items-center rounded-lg bg-muted px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted/70">Chi tiết</a>
-                                </div>
-                              </div>
-                            </article>
-                          ))}
-                        </div>
-                      )}
-                        </div>
-                      </div>
-                    </section>
-
-                    <!-- B. LEDGER: Cần bổ sung — dòng dày đặc đánh số (ADR-074) -->
-                    <section class="m-sec flex flex-col gap-3" aria-label="Cần bổ sung">
-                      <button
-                        type="button"
-                        class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
-                        data-msec-btn
-                        id="msec-gap-btn"
-                        aria-expanded="false"
-                        aria-controls="msec-gap-body"
-                      >
-                        <span class="flex min-w-0 items-center gap-2.5">
-                          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
-                            <TargetIcon className="size-4" aria-hidden="true" />
-                          </span>
-                          <span class="flex min-w-0 flex-col items-start text-left">
-                            <span class="truncate text-[14px] font-bold text-foreground">Cần bổ sung</span>
-                            <span class="truncate text-[11px] text-muted-foreground">{gapRows.length} vị trí theo điểm phù hợp</span>
-                          </span>
-                        </span>
-                        <span class="flex shrink-0 items-center gap-2">
-                          <span class="font-mono text-[13px] font-bold tabular-nums text-amber-700 dark:text-amber-400">{gapRows.length}</span>
-                          <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        </span>
-                      </button>
-                      <div class="m-sec-body" id="msec-gap-body" role="region" aria-labelledby="msec-gap-btn">
-                        <div class="m-sec-inner flex flex-col gap-3">
-                          <div class="hidden flex-wrap items-center justify-between gap-2 px-1 lg:flex">
-                            <div class="flex items-center gap-2.5">
-                              <span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>
-                              <h2 id="gap-heading" class="text-[13px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Cần bổ sung</h2>
-                              <span class="font-mono text-[13px] font-bold tabular-nums text-amber-700 dark:text-amber-400">{gapRows.length}</span>
-                            </div>
-                            <span class="text-[11px] text-muted-foreground">xếp theo {sortParam === 'recent' ? 'thời gian đối chiếu' : 'điểm phù hợp'}</span>
-                          </div>
-                          {gapRows.length === 0 ? (
-                        <div class="rounded-xl border border-dashed border-amber-600/25 bg-secondary/30 px-4 py-3 text-[13px] text-muted-foreground">
-                          Không có vị trí nào ở mức này.
-                        </div>
-                      ) : (
-                        <ol class="flex flex-col divide-y divide-border rounded-xl border border-border bg-card px-4 shadow-xs">
-                          {gapRows.map((m) => (
-                            <li
-                              class="grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 py-3 transition-colors hover:bg-muted/30 sm:grid-cols-[2rem_minmax(0,1fr)_minmax(18rem,auto)] sm:items-center"
-                              data-batch-row
-                              data-ready="0"
-                              data-job-id={m.jobId}
-                              data-title={m.title}
-                              data-apply-url={m.url ?? ''}
-                              data-reveal
-                              style={m.revealStyle}
-                            >
-                              <span class="pt-0.5 font-mono text-[12px] font-semibold tabular-nums text-muted-foreground sm:pt-0">{m.rankLabel}</span>
-                              <div class="flex min-w-0 flex-col gap-1">
-                                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                  <a href={m.jobHref} class="text-[14px] font-bold leading-5 text-foreground transition-colors hover:underline">{m.title}</a>
-                                  {m.company && <span class="text-[12px] font-medium text-foreground/80">{m.company}</span>}
-                                </div>
-                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-                                  {m.location && (
-                                    <span class="inline-flex items-center gap-0.5">
-                                      {m.isRemote ? <GlobeIcon className="size-3.5" aria-hidden="true" /> : <MapPinIcon className="size-3.5" aria-hidden="true" />}
-                                      {m.location}
-                                    </span>
-                                  )}
-                                  {m.budget && <span class="font-semibold text-emerald-700 dark:text-emerald-400">{m.budget}</span>}
-                                  <span class="tabular-nums">{m.matched.length}/{m.total} kỹ năng</span>
-                                  {m.missingChips.map((s) => (
-                                    <span class="rounded bg-amber-100 px-1 py-0.5 font-semibold text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">Thiếu: {s}</span>
-                                  ))}
-                                  {m.missingMore > 0 && (
-                                    <span class="rounded bg-amber-100 px-1 py-0.5 font-semibold text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">+{m.missingMore}</span>
-                                  )}
-                                </div>
-                              </div>
-                              <div class="col-start-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 sm:col-start-3 sm:flex-nowrap sm:justify-end">
-                                <div class="grid h-1 w-24 shrink-0 grid-cols-10 gap-0.5" role="img" aria-label={m.fitAria}>
-                                  {m.ticks.map((on) => (
-                                    <span class:list={['h-full', on ? 'bg-amber-500' : 'bg-muted']}></span>
-                                  ))}
-                                </div>
-                                <span class:list={['inline-flex items-baseline rounded px-2 py-0.5 font-mono text-[13px] font-bold tabular-nums', scorePillClass(m.score)]}>
-                                  <CountingNumber client:visible number={m.score} />
-                                </span>
-                                <div class="flex items-center gap-2">
-                                  <SelectCheckbox client:visible jobId={m.jobId} title={m.title} applyUrl={m.url ?? null} ready={false} />
-                                  <a href={m.roadmapHref} class="text-[12px] font-semibold text-primary underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-primary">Xem lộ trình</a>
-                                </div>
-                              </div>
-                            </li>
-                          ))}
-                        </ol>
-                          )}
-                        </div>
-                      </div>
-                    </section>
-                  </div>
-                </div>
-              )
-            }
-
-            {visible.length > 0 && (
-              <p class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-                <ArrowUpDownIcon className="size-3.5" />
-                Ngưỡng “đủ apply” là điểm ≥ {APPLY_THRESHOLD} — bấm “Tạo CV” để tạo CV riêng cho từng vị trí.
+              <p class="shrink-0 px-1 text-xs tabular-nums text-muted-foreground lg:px-0" id="todo-count">
+                {pendingViews.length} việc chờ bạn quyết định
               </p>
-            )}
+            </div>
 
-            {allMatches.length > 0 && (
-              <>
-                <!-- 4 stat card dạng chỉ số vận hành -->
-                <!-- Zone chỉ số (ADR-074): panel readiness (donut + %) + 3 ô stat hairline; mobile accordion (ADR-077) -->
-                <section class="m-sec flex flex-col gap-3" aria-label="Phân tích & chỉ số">
-                  <button
-                    type="button"
-                    class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
-                    data-msec-btn
-                    id="msec-stats-btn"
-                    aria-expanded="false"
-                    aria-controls="msec-stats-body"
+            {allMatches.length === 0 ? (
+              <section class="folio-panel border-dashed p-6 text-center sm:p-10">
+                <span class="mx-auto grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground">
+                  <ListTodoIcon className="size-5" />
+                </span>
+                <h2 class="mt-3 text-base font-semibold text-foreground">Chưa có kết quả đối chiếu</h2>
+                <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                  Bấm "Chạy đối chiếu" để hệ thống so khớp hồ sơ hiện hành với các vị trí đang có và chấm điểm
+                  phù hợp.
+                </p>
+                <Button type="button" className="run-match-btn mt-4 gap-2">
+                  <SparklesIcon className="size-4" />
+                  Chạy đối chiếu ngay
+                </Button>
+              </section>
+            ) : pendingViews.length === 0 ? (
+              <section class="folio-panel border-dashed p-6 text-center sm:p-10">
+                <span class="mx-auto grid size-11 place-items-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
+                  <CheckCircle2Icon className="size-5" />
+                </span>
+                <h2 class="mt-3 text-base font-semibold text-foreground">Bạn đã quyết định hết</h2>
+                <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                  Mọi kết quả đối chiếu đã được xử lý. Việc làm mới sẽ xuất hiện ở đây sau lần đối chiếu tiếp
+                  theo.
+                </p>
+                <Button type="button" variant="outline" className="run-match-btn mt-4 gap-2">
+                  <SparklesIcon className="size-4" />
+                  Chạy đối chiếu mới
+                </Button>
+              </section>
+            ) : (
+              <ol class="flex flex-col rounded-none border-0 px-1 md:rounded-xl md:border md:border-border md:bg-card md:px-4 md:shadow-xs">
+                {pendingViews.map((item) => (
+                  <li
+                    data-todo-item
+                    data-search={item.searchText}
+                    {...(item.ready
+                      ? { 'data-batch-row': '', 'data-ready': '1', 'data-job-id': item.jobId, 'data-title': item.title, 'data-apply-url': item.url }
+                      : {})}
+                    class="flex flex-col gap-3 border-b border-border py-4 last:border-b-0 sm:flex-row sm:items-center"
                   >
-                    <span class="flex min-w-0 items-center gap-2.5">
-                      <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-                        <PuzzleIcon className="size-4" aria-hidden="true" />
+                    <div class="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                      <span
+                        class:list={[
+                          'grid size-10 shrink-0 place-items-center rounded-lg font-mono text-[13px] font-bold tabular-nums',
+                          item.scoreClass,
+                        ]}
+                        title={`Điểm phù hợp ${item.score}/100`}
+                      >
+                        {item.score}
                       </span>
-                      <span class="flex min-w-0 flex-col items-start text-left">
-                        <span class="truncate text-[14px] font-bold text-foreground">Phân tích &amp; chỉ số</span>
-                        <span class="truncate text-[11px] text-muted-foreground">Đủ apply {readyPct}% · {uniqueMissing.size} kỹ năng cần bù</span>
-                      </span>
-                    </span>
-                    <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  </button>
-                  <div class="m-sec-body" id="msec-stats-body" role="region" aria-labelledby="msec-stats-btn">
-                    <div class="m-sec-inner grid grid-cols-1 gap-4 lg:grid-cols-12">
-                  <div class="flex flex-col gap-3 rounded-lg bg-card p-5 shadow-sm lg:col-span-5" data-reveal>
-                    <div class="flex items-start justify-between gap-2">
-                      <div>
-                        <h2 class="text-[15px] font-semibold leading-5 text-foreground">Phân bố mức điểm</h2>
-                        <span class="mt-0.5 block text-[11px] text-muted-foreground">Phân khúc {allMatches.length} vị trí</span>
-                      </div>
-                      <span class="folio-stamp stamp-outline shrink-0">3 tiers</span>
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-4 py-1">
-                      <div class="relative grid size-28 shrink-0 place-items-center">
-                        <svg class="size-28 -rotate-90" viewBox="0 0 42 42" role="img" aria-label="Phân bố mức phù hợp">
-                          <circle cx="21" cy="21" r="15.915" fill="none" class="stroke-muted" stroke-width="5" />
-                          {donutSegments.filter((s) => s.count > 0).map((s) => (
-                            <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5" class={s.stroke} stroke-dasharray={`${s.pct} ${100 - s.pct}`} stroke-dashoffset={s.offset} />
-                          ))}
-                        </svg>
-                        <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                          <span class="font-mono text-xl font-bold leading-none tabular-nums text-foreground">
-                            <CountingNumber client:visible number={readyPct} />%
-                          </span>
-                          <span class="mt-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">đủ apply</span>
-                        </div>
-                      </div>
-                      <ul class="flex min-w-0 flex-1 flex-col gap-2">
-                        {donutBands.map((b) => (
-                          <li class="flex items-center justify-between gap-2 text-[13px]">
-                            <span class="flex min-w-0 items-center gap-1.5">
-                              <span class={cn('size-2 shrink-0 rounded-full', b.swatch)} aria-hidden="true" />
-                              <span class="truncate text-foreground">{b.label}</span>
+                      <div class="min-w-0 flex-1">
+                        <a
+                          href={`/jobs/${item.jobId}`}
+                          class="text-[14px] font-semibold leading-snug text-foreground transition-colors hover:text-primary"
+                        >
+                          {item.title}
+                        </a>
+                        {item.meta && <p class="mt-0.5 truncate text-xs text-muted-foreground">{item.meta}</p>}
+                        <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {item.fitText && <span class="text-[11px] font-medium text-muted-foreground">{item.fitText}</span>}
+                          {item.missingTop.map((skill) => (
+                            <span class="rounded-md border border-dashed border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                              Thiếu: {skill}
                             </span>
-                            <span class="shrink-0 text-[11px] font-semibold tabular-nums text-foreground">{String(b.count).padStart(2, '0')}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div class="border-t border-border pt-2.5 text-[11px] text-muted-foreground">
-                      {readyCount}/{allMatches.length} vị trí đạt ngưỡng ≥ {APPLY_THRESHOLD}.
-                    </div>
-                  </div>
-
-                  <div class="grid grid-cols-1 divide-y divide-border rounded-lg border border-border bg-card shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:col-span-7">
-                    <div class="flex flex-col justify-between gap-2 p-4 sm:p-5" data-reveal>
-                      <div class="flex items-center justify-between text-muted-foreground">
-                        <span class="text-[11px] font-semibold uppercase tracking-[0.08em]">Điểm cao nhất</span>
-                        <TargetIcon className="size-4" aria-hidden="true" />
-                      </div>
-                      <div>
-                        <span class="font-mono text-[28px] font-bold leading-none tabular-nums text-foreground">
-                          <CountingNumber client:visible number={topScore} />
-                        </span>
-                        {topFit !== null && <p class="pt-1.5 text-[11px] text-muted-foreground">Khớp {topFit}% kỹ năng</p>}
-                      </div>
-                      <p class="truncate text-[11px] text-muted-foreground">{topTitle}</p>
-                    </div>
-                    <div class="flex flex-col justify-between gap-2 p-4 sm:p-5" data-reveal style="--reveal-i:1">
-                      <div class="flex items-center justify-between text-muted-foreground">
-                        <span class="text-[11px] font-semibold uppercase tracking-[0.08em]">Kỹ năng cần bù</span>
-                        <PuzzleIcon className="size-4" aria-hidden="true" />
-                      </div>
-                      <div>
-                        <span class="font-mono text-[28px] font-bold leading-none tabular-nums text-amber-700 dark:text-amber-400">
-                          <CountingNumber client:visible number={uniqueMissing.size} />
-                        </span>
-                        <p class="pt-1.5 text-[11px] text-amber-700 dark:text-amber-400">xuất hiện ở {missingJobCount} vị trí</p>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-1">
-                        {topMissing.map((s) => (
-                          <span class="rounded bg-amber-100 px-1 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">{s}</span>
-                        ))}
-                        <span class="folio-stamp stamp-warning shrink-0">Gap scan</span>
-                      </div>
-                    </div>
-                    <div class="flex flex-col justify-between gap-2 p-4 sm:p-5" data-reveal style="--reveal-i:2">
-                      <div class="flex items-center justify-between text-muted-foreground">
-                        <span class="text-[11px] font-semibold uppercase tracking-[0.08em]">Việc làm phù hợp</span>
-                        <TrendingUpIcon className="size-4" aria-hidden="true" />
-                      </div>
-                      <div>
-                        <span class="font-mono text-[28px] font-bold leading-none tabular-nums text-foreground">
-                          <CountingNumber client:visible number={allMatches.length} />
-                        </span>
-                        <p class="pt-1.5 text-[11px] text-muted-foreground">{readyCount} vị trí đủ apply</p>
-                      </div>
-                      <p class="text-[11px] text-muted-foreground">Tỷ lệ {readyPct}% · ngưỡng ≥ {APPLY_THRESHOLD}</p>
-                    </div>
-                    </div>
-                  </div>
-                </section>
-
-                <!-- Hàng telemetry: 2 area chart (ADR-074); mobile accordion (ADR-077) -->
-                <section class="m-sec flex flex-col gap-3" aria-label="Xu hướng đối chiếu">
-                  <button
-                    type="button"
-                    class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
-                    data-msec-btn
-                    id="msec-charts-btn"
-                    aria-expanded="false"
-                    aria-controls="msec-charts-body"
-                  >
-                    <span class="flex min-w-0 items-center gap-2.5">
-                      <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-                        <TrendingUpIcon className="size-4" aria-hidden="true" />
-                      </span>
-                      <span class="flex min-w-0 flex-col items-start text-left">
-                        <span class="truncate text-[14px] font-bold text-foreground">Xu hướng đối chiếu</span>
-                        <span class="truncate text-[11px] text-muted-foreground">Điểm &amp; khớp kỹ năng theo ngày</span>
-                      </span>
-                    </span>
-                    <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  </button>
-                  <div class="m-sec-body" id="msec-charts-body" role="region" aria-labelledby="msec-charts-btn">
-                    <div class="m-sec-inner grid grid-cols-1 gap-4 lg:grid-cols-12">
-                  {areaCharts.map((c) => (
-                    <div class:list={['flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm', c.span]}>
-                      <div class="mb-3 flex items-start justify-between gap-2 pb-2">
-                        <div>
-                          <h2 class="block text-[15px] font-semibold leading-5 text-foreground">{c.title}</h2>
-                          <span class="mt-0.5 block text-[11px] text-muted-foreground">{c.desc}</span>
-                        </div>
-                        <span class:list={['folio-stamp shrink-0', c.stampClass]}>{c.meanLabel}</span>
-                      </div>
-                      <div class="flex h-36 w-full flex-col justify-end">
-                        <svg class="h-28 w-full overflow-visible" viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" role="img" aria-label={c.title}>
-                          <defs>
-                            <linearGradient id={`grad-${c.id}`} x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0" stop-color="var(--color-foreground)" stop-opacity="0.14" />
-                              <stop offset="1" stop-color="var(--color-foreground)" stop-opacity="0" />
-                            </linearGradient>
-                          </defs>
-                          {[0, 50, 100].map((v) => (
-                            <line x1="0" x2={CHART_W} y1={CHART_PAD_Y + (1 - v / 100) * (CHART_H - CHART_PAD_Y * 2)} y2={CHART_PAD_Y + (1 - v / 100) * (CHART_H - CHART_PAD_Y * 2)} class="stroke-border" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" />
                           ))}
-                          <path d={c.geometry.area} fill={`url(#grad-${c.id})`} />
-                          <path d={c.geometry.line} fill="none" class={c.stroke} stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
-                          {c.series.length > 0 && (
-                            <>
-                              <circle cx={c.geometry.endX} cy={c.geometry.endY} r="3.5" class="fill-foreground" vector-effect="non-scaling-stroke" />
-                              <circle cx={c.geometry.endX} cy={c.geometry.endY} r="7" fill="none" opacity="0.3" class="stroke-foreground" stroke-width="1" vector-effect="non-scaling-stroke" />
-                            </>
+                          {!item.ready && (
+                            <a
+                              href={`/jobs/${item.jobId}#lo-trinh`}
+                              class="text-[11px] font-medium text-foreground underline decoration-border underline-offset-2 transition-colors hover:text-primary"
+                            >
+                              Xem lộ trình
+                            </a>
                           )}
-                        </svg>
-                        <div class="flex items-center justify-between pt-2 text-[11px] text-muted-foreground">
-                          <span>{chartDays.length > 0 ? fmtDay(chartDays[0]) : '—'}</span>
-                          <span class="font-bold text-foreground">{c.valueLabel}</span>
-                          <span>{chartDays.length > 1 ? fmtDay(chartDays[chartDays.length - 1]) : ''}</span>
                         </div>
                       </div>
                     </div>
-                  ))}
-
+                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                      {item.ready && (
+                        <SelectCheckbox client:visible jobId={item.jobId} title={item.title} applyUrl={item.url} ready />
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="decide-btn h-8.5 gap-1.5 px-3.5 font-semibold"
+                        data-job-id={item.jobId}
+                        data-action="shortlist"
+                      >
+                        Sẽ ứng tuyển
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="decide-btn h-8.5 px-3 text-muted-foreground hover:text-foreground"
+                        data-job-id={item.jobId}
+                        data-action="dismiss"
+                      >
+                        Bỏ qua
+                      </Button>
+                      {item.ready && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="tailor-btn h-8.5 px-3"
+                          data-job-id={item.jobId}
+                        >
+                          Tạo CV
+                        </Button>
+                      )}
                     </div>
-                  </div>
-                </section>
-              </>
+                  </li>
+                ))}
+              </ol>
             )}
 
-            {isWalletReady && allMatches.length > 0 && <BatchApplyBar client:load />}
+            <p id="todo-search-empty" hidden class="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+              Không có việc nào khớp từ khóa tìm kiếm.
+            </p>
+
+            {dismissedViews.length > 0 && (
+              <details class="group rounded-none border-0 px-1 md:rounded-xl md:border md:border-border md:bg-card md:px-4 md:shadow-xs">
+                <summary class="flex cursor-pointer list-none items-center gap-2 py-3.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+                  <ChevronDownIcon className="size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+                  Đã bỏ qua ({dismissedViews.length})
+                </summary>
+                <ul class="flex flex-col">
+                  {dismissedViews.map((d) => (
+                    <li class="flex items-center justify-between gap-3 border-t border-border py-3">
+                      <div class="min-w-0">
+                        <a href={`/jobs/${d.jobId}`} class="truncate text-[13px] font-medium text-foreground transition-colors hover:text-primary">
+                          {d.title}
+                        </a>
+                        <p class="mt-0.5 truncate text-xs text-muted-foreground">{d.company}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="decide-btn h-8 shrink-0 gap-1.5 px-3"
+                        data-job-id={d.jobId}
+                        data-action="shortlist"
+                      >
+                        <RotateCcwIcon className="size-3.5" />
+                        Hoàn tác
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
 
-          <!-- ============ VIEW 2: LỊCH (UI shell client-side, ADR-067) ============ -->
-          <div data-view-pane="calendar" hidden class="flex flex-col gap-5">
-            <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <!-- Lịch tháng + tuần hiện tại (shell client-side ADR-067 — id giữ nguyên cho script render) -->
-              <section class="folio-panel flex flex-col gap-4 p-5 lg:col-span-5" data-reveal aria-label="Lịch tháng">
-                <div class="flex items-center justify-between gap-2 border-b border-border pb-3">
-                  <div class="flex min-w-0 items-center gap-2.5">
-                    <div class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-                      <CalendarDaysIcon className="size-4" aria-hidden="true" />
-                    </div>
-                    <div class="min-w-0">
-                      <h3 id="mini-calendar-title" class="truncate text-[15px] font-bold text-foreground">—</h3>
-                      <span class="block text-[11px] text-muted-foreground">Giờ Đông Dương (GMT+7)</span>
-                    </div>
-                  </div>
-                  <div class="flex shrink-0 items-center gap-1">
-                    <button type="button" id="cal-prev" aria-label="Tháng trước" class="grid size-7 place-items-center rounded-md bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                      <ChevronLeftIcon className="size-4" aria-hidden="true" />
-                    </button>
-                    <span id="cal-week" class="folio-stamp stamp-neutral">Tuần —</span>
-                    <button type="button" id="cal-next" aria-label="Tháng sau" class="grid size-7 place-items-center rounded-md bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                      <ChevronRightIcon className="size-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-                <div id="cal-week-strip" class="grid grid-cols-7 gap-1" aria-label="Tuần hiện tại"></div>
-                <div class="flex flex-col gap-1">
-                  <div class="grid grid-cols-7 py-1 text-center text-[11px] font-medium text-muted-foreground">
-                    <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
-                  </div>
-                  <div id="mini-calendar-grid" class="grid grid-cols-7 gap-y-1 text-center text-[13px]"></div>
-                </div>
-                <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
-                  <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-red-500" aria-hidden="true"></span> Deadline deal lương</span>
-                  <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-primary" aria-hidden="true"></span> Phỏng vấn Vòng 2</span>
-                  <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-emerald-500" aria-hidden="true"></span> Live Sync</span>
-                </div>
-              </section>
-
-              <!-- Slots & sự kiện: timeline trong ngày giãn full-height (ADR-074); mobile accordion (ADR-079) -->
-              <section class="m-sec flex min-w-0 flex-col gap-5 lg:col-span-7" aria-label="Slots và sự kiện">
-                <button
-                  type="button"
-                  class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
-                  data-msec-btn
-                  id="msec-slots-btn"
-                  aria-expanded="false"
-                  aria-controls="msec-slots-body"
-                >
-                  <span class="flex min-w-0 items-center gap-2.5">
-                    <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-                      <ClockIcon className="size-4" aria-hidden="true" />
-                    </span>
-                    <span class="flex min-w-0 flex-col items-start text-left">
-                      <span class="truncate text-[14px] font-bold text-foreground">Slots &amp; sự kiện hôm nay</span>
-                      <span class="truncate text-[11px] text-muted-foreground">2 slot · bản xem trước</span>
-                    </span>
-                  </span>
-                  <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </button>
-                <div class="m-sec-body" id="msec-slots-body" role="region" aria-labelledby="msec-slots-btn">
-                  <div class="m-sec-inner flex min-w-0 flex-col gap-5">
-                    <div class="folio-panel flex flex-1 flex-col gap-4 p-5" data-reveal>
-                  <div class="flex items-center justify-between gap-2 border-b border-border pb-3">
-                    <h3 class="text-[15px] font-bold text-foreground">Slots &amp; sự kiện hôm nay</h3>
-                    <span class="folio-stamp stamp-neutral shrink-0">Bản xem trước</span>
-                  </div>
-
-                  <ol class="flex flex-1 flex-col">
-                    <li class="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] gap-x-2.5">
-                      <span class="pt-3.5 text-right font-mono text-[13px] font-bold tabular-nums text-primary">14:30</span>
-                      <span class="flex flex-col items-center">
-                        <span class="mt-4 size-2.5 shrink-0 rounded-full bg-primary ring-4 ring-card" aria-hidden="true"></span>
-                        <span class="w-px flex-1 bg-border" aria-hidden="true"></span>
-                      </span>
-                      <div class="flex flex-col gap-1.5 rounded-xl border border-primary/20 bg-secondary/40 p-3.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                          <span class="text-[14px] font-bold leading-5 text-foreground">Phỏng vấn Vòng 2 — System Architecture</span>
-                          <span class="folio-stamp stamp-solid shrink-0">Phỏng vấn</span>
-                        </div>
-                        <p class="text-[12px] leading-4 text-muted-foreground">Bằng chứng 3 dự án tải cao đã sẵn trong ví hồ sơ để dẫn chứng.</p>
-                      </div>
-                    </li>
-                    <li class="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] gap-x-2.5 pb-3.5">
-                      <span class="pt-3.5 text-right font-mono text-[13px] font-bold tabular-nums text-red-700 dark:text-red-400">17:00</span>
-                      <span class="flex flex-col items-center">
-                        <span class="mt-4 size-2.5 shrink-0 rounded-full bg-red-500 ring-4 ring-card" aria-hidden="true"></span>
-                        <span class="mb-3.5 w-px flex-1 bg-border" aria-hidden="true"></span>
-                      </span>
-                      <div class="flex flex-col gap-1.5 rounded-xl border border-red-500/20 bg-red-50/60 p-3.5 dark:bg-red-400/10">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                          <span class="text-[14px] font-bold leading-5 text-foreground">Hạn phản hồi thư Offer</span>
-                          <span class="folio-stamp bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300 shrink-0">Hạn chót</span>
-                        </div>
-                        <p class="text-[12px] leading-4 text-muted-foreground">Kịch bản A: nâng mức lương lên $4,700 (+12%) dựa trên chứng chỉ trong ví.</p>
-                      </div>
-                    </li>
-                    <li class="grid flex-1 grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] gap-x-2.5">
-                      <span class="pt-3 text-right font-mono text-[13px] font-semibold tabular-nums text-muted-foreground">—</span>
-                      <span class="flex flex-col items-center">
-                        <span class="mt-4 size-2.5 shrink-0 rounded-full border-2 border-dashed border-muted-foreground/40 bg-card" aria-hidden="true"></span>
-                      </span>
-                      <div class="flex h-full items-center rounded-xl border border-dashed border-border p-3.5 text-[12px] leading-4 text-muted-foreground">
-                        Chưa có slot khác trong ngày — kết nối Google Calendar để tự đổ lịch vào timeline.
-                      </div>
-                    </li>
-                  </ol>
-
-                  <div class="flex flex-col gap-2.5 border-t border-border pt-3.5">
-                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <span class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5">
-                        <span class="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground">
-                          <CalendarDaysIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                          Google Calendar
-                        </span>
-                        <span class="folio-stamp stamp-outline shrink-0">Sắp kết nối</span>
-                      </span>
-                      <span class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5">
-                        <span class="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground">
-                          <TargetIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                          Deadline deal lương
-                        </span>
-                        <span class="folio-stamp stamp-outline shrink-0">Sắp kết nối</span>
-                      </span>
-                    </div>
-                    <p class="text-[11px] leading-4 text-muted-foreground">Lịch hai chiều (Google Calendar / deadline deal) sẽ tự xuất hiện ở đây khi được kết nối.</p>
-                  </div>
-                </div>
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            <!-- Hàng chuẩn bị trước slot: mock đồng nhất với view Todos (ADR-067); mobile accordion (ADR-079) -->
-            <section class="m-sec flex flex-col gap-3" aria-label="Việc cần làm trước slot">
-              <button
-                type="button"
-                class="m-sec-btn w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-xs"
-                data-msec-btn
-                id="msec-prep-btn"
-                aria-expanded="false"
-                aria-controls="msec-prep-body"
-              >
-                <span class="flex min-w-0 items-center gap-2.5">
-                  <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-                    <ListTodoIcon className="size-4" aria-hidden="true" />
-                  </span>
-                  <span class="flex min-w-0 flex-col items-start text-left">
-                    <span class="truncate text-[14px] font-bold text-foreground">Việc cần làm trước slot</span>
-                    <span class="truncate text-[11px] text-muted-foreground">3 việc theo slot hôm nay</span>
-                  </span>
-                </span>
-                <ChevronDownIcon className="m-chev size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </button>
-              <div class="m-sec-body" id="msec-prep-body" role="region" aria-labelledby="msec-prep-btn">
-                <div class="m-sec-inner">
-              <div class="folio-panel flex flex-col gap-3.5 p-5" data-reveal>
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                <h3 class="flex items-center gap-2 text-[15px] font-bold text-foreground">
-                  <ListTodoIcon className="size-4 text-primary" aria-hidden="true" />
-                  Việc cần làm trước slot
-                </h3>
-                <span class="folio-stamp stamp-neutral shrink-0">Bản xem trước</span>
-              </div>
-              <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <div class="flex flex-col gap-2 rounded-xl border border-primary/20 bg-secondary/40 p-4">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="folio-stamp stamp-solid">Trước 14:30</span>
-                    <span class="folio-stamp stamp-neutral">Vòng 2 Techcombank Digital</span>
-                  </div>
-                  <p class="text-[14px] font-semibold leading-5 text-foreground">Ôn tập kiến trúc Core Banking Microservices</p>
-                  <p class="text-[12px] leading-4 text-muted-foreground">Đã có sẵn bằng chứng 3 dự án tải cao trong ví hồ sơ.</p>
-                </div>
-                <div class="flex flex-col gap-2 rounded-xl border border-red-500/20 bg-red-50/50 p-4 dark:bg-red-400/10">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="folio-stamp bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300">Trước 17:00</span>
-                    <span class="folio-stamp stamp-outline">Hạn chót hôm nay</span>
-                  </div>
-                  <p class="text-[14px] font-semibold leading-5 text-foreground">Phản hồi thư Offer ($4,200/tháng)</p>
-                  <p class="text-[12px] leading-4 text-muted-foreground">Kịch bản A: nâng mức lương lên <strong class="text-foreground">$4,700 (+12%)</strong> dựa trên chứng chỉ trong ví.</p>
-                </div>
-                <div class="flex flex-col gap-2 rounded-xl border border-border bg-secondary/40 p-4">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="folio-stamp stamp-neutral">Trước 19:30</span>
-                    <span class="folio-stamp stamp-outline">VNG Corp</span>
-                  </div>
-                  <p class="text-[14px] font-semibold leading-5 text-foreground">Nộp hồ sơ bổ sung vị trí Lead Architect</p>
-                  <p class="text-[12px] leading-4 text-muted-foreground">CV chuẩn ATS sẽ xuất trực tiếp từ Ví hồ sơ cá nhân.</p>
-                </div>
-              </div>
-              </div>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <!-- ============ VIEW 3: TODOS (UI shell client-side, ADR-067) ============ -->
-          <div data-view-pane="todos" hidden class="flex flex-col gap-4">
-            <div class="folio-panel flex flex-col gap-3 p-5">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <ListTodoIcon className="size-5 text-primary" aria-hidden="true" />
-                  <h3 class="text-lg font-semibold tracking-[-0.01em] text-foreground">Todos Quyết định Hôm nay</h3>
-                </div>
-                <span class="folio-stamp stamp-success" id="todo-counter">0 / 3 Đã xử lý</span>
-              </div>
-              <p class="text-[11px] text-muted-foreground">Bản xem trước theo giao diện mẫu — việc cần làm thật (từ kết quả đối chiếu) sẽ được nối vào đây.</p>
-
-              <label class="todo-item flex cursor-pointer select-none items-start gap-3 rounded-xl border border-primary/20 bg-secondary/40 p-4 transition-colors hover:bg-muted/60">
-                <input type="checkbox" class="todo-check mt-1 size-4 rounded border-input accent-primary" />
-                <span class="flex min-w-0 flex-col gap-1">
-                  <span class="flex flex-wrap items-center gap-2">
-                    <span class="text-[13px] font-bold text-primary">14:30</span>
-                    <span class="folio-stamp stamp-neutral">Vòng 2 Techcombank Digital</span>
-                  </span>
-                  <span class="todo-title text-[15px] font-semibold text-foreground">Ôn tập kiến trúc Core Banking Microservices</span>
-                  <span class="text-[13px] text-muted-foreground">Đã có sẵn bằng chứng 3 dự án tải cao trong ví hồ sơ.</span>
-                </span>
-              </label>
-
-              <label class="todo-item flex cursor-pointer select-none items-start gap-3 rounded-xl border border-red-500/25 bg-red-50/50 p-4 transition-colors hover:bg-red-50 dark:bg-red-400/10 dark:hover:bg-red-400/15">
-                <input type="checkbox" class="todo-check mt-1 size-4 rounded border-input accent-red-600" />
-                <span class="flex min-w-0 flex-col gap-1">
-                  <span class="flex flex-wrap items-center gap-2">
-                    <span class="text-[13px] font-bold text-red-700 dark:text-red-400">17:00</span>
-                    <span class="folio-stamp bg-red-100 font-bold text-red-800 dark:bg-red-400/15 dark:text-red-300">HẠN CHÓT HÔM NAY</span>
-                  </span>
-                  <span class="todo-title text-[15px] font-semibold text-foreground">Phản hồi thư Offer ($4,200/tháng)</span>
-                  <span class="text-[13px] text-muted-foreground">AI Copilot đề xuất kịch bản A: nâng mức lương lên <strong class="text-foreground">$4,700 (+12%)</strong> dựa trên chứng chỉ trong ví.</span>
-                </span>
-              </label>
-
-              <label class="todo-item flex cursor-pointer select-none items-start gap-3 rounded-xl border border-border bg-secondary/40 p-4 transition-colors hover:bg-muted/60">
-                <input type="checkbox" class="todo-check mt-1 size-4 rounded border-input accent-emerald-600" />
-                <span class="flex min-w-0 flex-col gap-1">
-                  <span class="flex flex-wrap items-center gap-2">
-                    <span class="text-[13px] font-bold text-muted-foreground">19:30</span>
-                    <span class="folio-stamp stamp-neutral">VNG Corp</span>
-                  </span>
-                  <span class="todo-title text-[15px] font-semibold text-foreground">Nộp hồ sơ bổ sung vị trí Lead Architect</span>
-                  <span class="text-[13px] text-muted-foreground">CV chuẩn ATS sẽ xuất trực tiếp từ Ví hồ sơ cá nhân.</span>
-                </span>
-              </label>
-
-              <div class="flex items-center justify-between rounded-lg bg-muted/60 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-                <span class="flex items-center gap-1.5"><CheckCircle2Icon className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> Ví hồ sơ đã đồng bộ</span>
-                <span class="font-mono">Audit: #RF-{user.id.slice(0, 4).toUpperCase()}</span>
-              </div>
-            </div>
-          </div>
+          {isWalletReady && readyCount > 0 && <BatchApplyBar client:load />}
         </>
       )
     }
@@ -1337,7 +521,7 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
   <script>
     import { toast } from 'sonner';
 
-    // US-10: tạo CV tối ưu từ dashboard → POST /api/tailor (profile active) → /cv/{id}
+    // Tạo CV riêng (US-10): POST /api/tailor → /cv/{id}
     document.querySelectorAll<HTMLButtonElement>('.tailor-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const jobId = btn.dataset.jobId;
@@ -1365,7 +549,7 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
       });
     });
 
-    // US-06: chạy matching → POST /api/match → disable + spinner → reload khi xong
+    // Chạy matching (US-06): POST /api/match → disable + spinner → reload.
     // Nút nằm ở header + empty-state nên gắn theo class, không theo id duy nhất.
     const buttons = document.querySelectorAll<HTMLButtonElement>('.run-match-btn');
     const status = document.getElementById('match-status');
@@ -1404,9 +588,7 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
             return;
           }
           if ((data.updated ?? 0) === 0 && (data.failed ?? 0) > 0) {
-            toast.warning(
-              `Chưa chấm được điểm nào (${data.failed} việc làm bị bỏ qua do lỗi AI). Vui lòng thử lại sau.`
-            );
+            toast.warning(`Chưa chấm được điểm nào (${data.failed} việc làm bị bỏ qua do lỗi AI). Vui lòng thử lại sau.`);
             buttons.forEach((b) => {
               b.disabled = false;
               b.innerHTML = originalHtml;
@@ -1427,129 +609,73 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
       });
     });
 
-    // Sau khi lưu ví lần đầu (?welcome=1 từ WalletSectionEditor) → tự chạy matching đầu tiên.
-    // Gỡ param TRƯỚC khi click vì handler matching xong sẽ location.reload() —
-    // giữ lại param sẽ auto-chạy lặp vô hạn.
+    // Sau khi lưu ví lần đầu (?welcome=1) → tự chạy matching đầu tiên.
     const welcomeParams = new URLSearchParams(window.location.search);
     if (welcomeParams.get('welcome') === '1') {
       welcomeParams.delete('welcome');
       const rest = welcomeParams.toString();
       window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));
-      const first = buttons[0];
-      first?.click();
+      buttons[0]?.click();
     }
 
-    // ADR-044 auto-run đúng thời điểm: server chỉ đánh dấu data-auto-run khi ví
-    // ready VÀ hồ sơ mới hơn kết quả match gần nhất. Guard sessionStorage chống
-    // lặp vô hạn nếu match lỗi (hồ sơ vẫn "mới hơn" sau reload).
+    // ADR-044 auto-run đúng thời điểm — guard sessionStorage chống lặp vô hạn.
     if (document.querySelector('[data-auto-run]') && !sessionStorage.getItem('cvm_auto_match')) {
       sessionStorage.setItem('cvm_auto_match', '1');
-      const first = buttons[0];
-      first?.click();
+      buttons[0]?.click();
     }
+
+    // Quyết định ở khối Quyết định (ADR-080): Sẽ ứng tuyển / Bỏ qua / Hoàn tác
+    // → POST /api/applications → reload để SSR render lại cả 3 khối.
+    document.querySelectorAll<HTMLButtonElement>('.decide-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const jobId = btn.dataset.jobId;
+        const action = btn.dataset.action;
+        if (!jobId || (action !== 'shortlist' && action !== 'dismiss')) return;
+        btn.disabled = true;
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = `<span class="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent inline-block"></span>`;
+        try {
+          const res = await fetch('/api/applications', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jobId, action }),
+          });
+          const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+          if (!res.ok || !body.ok) {
+            throw new Error(body.message ?? body.error ?? 'Không lưu được quyết định.');
+          }
+          location.reload();
+        } catch (err) {
+          toast.error((err as Error).message);
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+        }
+      });
+    });
   </script>
 
   <script>
-    // ===== View switcher (màn 2): Kanban / Lịch / Todos — client-side =====
-    const viewBtns = document.querySelectorAll<HTMLButtonElement>('[data-view-btn]');
-    const panes = document.querySelectorAll<HTMLElement>('[data-view-pane]');
-    viewBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.dataset.viewBtn;
-        viewBtns.forEach((b) => {
-          const on = b.dataset.viewBtn === key;
-          b.setAttribute('aria-pressed', String(on));
-          b.classList.toggle('bg-primary', on);
-          b.classList.toggle('text-primary-foreground', on);
-          b.classList.toggle('font-semibold', on);
-          b.classList.toggle('text-muted-foreground', !on);
-        });
-        panes.forEach((p) => {
-          p.hidden = p.dataset.viewPane !== key;
-        });
+    // ===== Tìm kiếm danh sách chờ quyết định: lọc client-side theo data-search =====
+    const todoSearch = document.getElementById('todo-search') as HTMLInputElement | null;
+    const todoItems = document.querySelectorAll<HTMLElement>('[data-todo-item]');
+    const todoSearchEmpty = document.getElementById('todo-search-empty');
+    const todoCount = document.getElementById('todo-count');
+    const todoTotal = todoItems.length;
+    todoSearch?.addEventListener('input', () => {
+      const q = todoSearch.value.trim().toLowerCase();
+      let visible = 0;
+      todoItems.forEach((item) => {
+        const show = !q || (item.dataset.search ?? '').includes(q);
+        item.hidden = !show;
+        if (show) visible++;
       });
+      if (todoSearchEmpty) todoSearchEmpty.hidden = visible > 0 || todoTotal === 0;
+      if (todoCount) {
+        todoCount.textContent = q ? `${visible}/${todoTotal} việc chờ bạn quyết định` : `${todoTotal} việc chờ bạn quyết định`;
+      }
     });
 
-    // ===== Mini calendar (view Lịch): render tháng hiện tại, T2-CN, highlight hôm nay =====
-    const calGrid = document.getElementById('mini-calendar-grid');
-    const calTitle = document.getElementById('mini-calendar-title');
-    const calWeek = document.getElementById('cal-week');
-    const calPrev = document.getElementById('cal-prev');
-    const calNext = document.getElementById('cal-next');
-    const MONTHS_VI = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
-    const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-    // Week strip "tuần hiện tại" (ADR-076): 7 ô T2-CN, hôm nay nền primary
-    const calWeekStrip = document.getElementById('cal-week-strip');
-    if (calWeekStrip) {
-      const today = new Date();
-      const dow = (today.getDay() + 6) % 7; // T2 = 0
-      const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dow);
-      let stripHtml = '';
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-        const isToday = d.toDateString() === today.toDateString();
-        stripHtml += isToday
-          ? `<div class="flex flex-col items-center rounded-lg bg-primary py-1.5 text-primary-foreground"><span class="text-[10px] font-semibold uppercase tracking-[0.06em] opacity-80">${WEEKDAYS_VI[i]}</span><span class="text-[15px] font-bold tabular-nums">${d.getDate()}</span></div>`
-          : `<div class="flex flex-col items-center rounded-lg border border-border bg-card py-1.5"><span class="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">${WEEKDAYS_VI[i]}</span><span class="text-[15px] font-semibold tabular-nums text-foreground">${d.getDate()}</span></div>`;
-      }
-      calWeekStrip.innerHTML = stripHtml;
-    }
-    if (calGrid && calTitle) {
-      const today = new Date();
-      let view = new Date(today.getFullYear(), today.getMonth(), 1);
-      const render = () => {
-        const y = view.getFullYear();
-        const m = view.getMonth();
-        calTitle.textContent = `${MONTHS_VI[m]}, ${y}`;
-        calWeek!.textContent = `Tuần ${Math.ceil(((today.getTime() - new Date(y, 0, 1).getTime()) / 86400000 + 1) / 7)}`;
-        calGrid.innerHTML = '';
-        const first = new Date(y, m, 1);
-        const startOffset = (first.getDay() + 6) % 7; // T2 = 0
-        const daysInMonth = new Date(y, m + 1, 0).getDate();
-        for (let i = 0; i < startOffset; i++) {
-          calGrid.insertAdjacentHTML('beforeend', '<div class="py-1"></div>');
-        }
-        for (let d = 1; d <= daysInMonth; d++) {
-          const isToday = d === today.getDate() && m === today.getMonth() && y === today.getFullYear();
-          const isPast = new Date(y, m, d) < new Date(today.getFullYear(), today.getMonth(), today.getDate());
-          calGrid.insertAdjacentHTML(
-            'beforeend',
-            isToday
-              ? `<div class="flex flex-col items-center rounded-lg bg-primary py-1 font-bold text-primary-foreground"><span>${d}</span><span class="mt-0.5 size-1 rounded-full bg-emerald-400"></span></div>`
-              : `<div class="relative flex flex-col items-center py-1 ${isPast ? 'text-muted-foreground/50' : 'text-foreground'}"><span>${d}</span></div>`
-          );
-        }
-      };
-      calPrev?.addEventListener('click', () => {
-        view = new Date(view.getFullYear(), view.getMonth() - 1, 1);
-        render();
-      });
-      calNext?.addEventListener('click', () => {
-        view = new Date(view.getFullYear(), view.getMonth() + 1, 1);
-        render();
-      });
-      render();
-    }
-
-    // ===== Todos (view Todos): tick → gạch ngang + đếm tiến độ =====
-    const todoChecks = document.querySelectorAll<HTMLInputElement>('.todo-check');
-    const todoCounter = document.getElementById('todo-counter');
-    const syncTodos = () => {
-      let done = 0;
-      todoChecks.forEach((c) => {
-        const label = c.closest('.todo-item');
-        const title = label?.querySelector('.todo-title');
-        const time = label?.querySelector('.todo-title')?.previousElementSibling;
-        title?.classList.toggle('line-through', c.checked);
-        title?.classList.toggle('opacity-70', c.checked);
-        if (c.checked) done++;
-      });
-      if (todoCounter) todoCounter.textContent = `${done} / ${todoChecks.length} Đã xử lý`;
-    };
-    todoChecks.forEach((c) => c.addEventListener('change', syncTodos));
-    syncTodos();
-
-    // ===== Reveal stagger (ADR-074): IntersectionObserver một lần, không scroll listener =====
+    // ===== Reveal stagger (ADR-074): IntersectionObserver một lần =====
     const revealEls = document.querySelectorAll<HTMLElement>('[data-reveal]');
     if ('IntersectionObserver' in window) {
       const io = new IntersectionObserver(
@@ -1567,23 +693,5 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
     } else {
       revealEls.forEach((el) => el.classList.add('is-in'));
     }
-
-    // ===== Mobile section accordion (ADR-077): chỉ section đang xem mở full —
-    // chạm bar icon để mở, mở section khác thì thu section cũ lại.
-    // Desktop vô hiệu vì .m-sec-btn ẩn từ lg (CSS), handler chỉ chạy khi bấm được.
-    document.querySelectorAll<HTMLButtonElement>('[data-msec-btn]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sec = btn.closest('.m-sec');
-        if (!sec) return;
-        const willOpen = !sec.classList.contains('m-open');
-        document.querySelectorAll('.m-sec.m-open').forEach((other) => {
-          if (other === sec) return;
-          other.classList.remove('m-open');
-          other.querySelector('[data-msec-btn]')?.setAttribute('aria-expanded', 'false');
-        });
-        sec.classList.toggle('m-open', willOpen);
-        btn.setAttribute('aria-expanded', String(willOpen));
-      });
-    });
   </script>
 </Base>

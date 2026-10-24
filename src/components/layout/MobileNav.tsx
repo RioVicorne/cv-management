@@ -3,7 +3,9 @@ import { MenuIcon, LogInIcon } from 'lucide-react';
 import type { IconType } from 'react-icons';
 import {
   TiArrowShuffle,
+  TiCalendar,
   TiDocumentText,
+  TiFlowSwitch,
   TiFolderOpen,
   TiThLarge,
   TiPlug,
@@ -30,8 +32,10 @@ export interface NavUser {
 // Menu mobile user-space (ADR-057: console admin có AdminLayout riêng). Drawer
 // trượt từ TRÁI (2026-10-24, theo yêu cầu chủ project) — cùng cấu trúc sidebar
 // desktop: Trang chủ lẻ trên cùng + nhóm có label, icon Typicons màu riêng.
+// ADR-080: nhóm Ứng tuyển 3 trang con; badge số liệu truyền từ Base (SSR).
 interface MobileNavProps {
   user: NavUser | null;
+  badges?: { pending?: number; tracking?: number; upcoming?: number };
 }
 
 type MobileNavItem = {
@@ -54,9 +58,11 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
     ],
   },
   {
-    label: 'Đối chiếu',
+    label: 'Ứng tuyển',
     items: [
-      { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9', badge: 'MATCH', badgeClass: 'stamp-success' },
+      { href: '/dashboard', label: 'Quyết định', icon: TiArrowShuffle, color: '#0ea5e9' },
+      { href: '/dashboard/board', label: 'Tiến độ', icon: TiFlowSwitch, color: '#6366f1' },
+      { href: '/dashboard/calendar', label: 'Lịch', icon: TiCalendar, color: '#14b8a6' },
     ],
   },
   {
@@ -65,14 +71,22 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
   },
 ];
 
-export default function MobileNav({ user }: MobileNavProps) {
+export default function MobileNav({ user, badges }: MobileNavProps) {
   // Path lấy sau mount để tránh hydration mismatch (island được SSR trước)
   const [path, setPath] = useState('');
   useEffect(() => {
     setPath(window.location.pathname);
   }, []);
+  // Active: mục dài nhất thắng — /dashboard và /dashboard/board không cùng sáng.
+  const allHrefs = NAV_SECTIONS.flatMap((s) => s.items.map((i) => i.href));
+  const hrefMatches = (h: string) => path === h || path.startsWith(`${h}/`);
   const isActive = (href: string) =>
-    href === '/' ? path === '/' : path.startsWith(href);
+    hrefMatches(href) && !allHrefs.some((other) => other !== href && other.length > href.length && hrefMatches(other));
+  // Badge động theo href (ADR-080) — ưu tiên badge tĩnh của mục (như "07" của ví).
+  const dynBadges: Record<string, { badge: string; badgeClass: string }> = {};
+  if (badges?.pending && badges.pending > 0) dynBadges['/dashboard'] = { badge: String(badges.pending), badgeClass: 'stamp-warning' };
+  if (badges?.tracking && badges.tracking > 0) dynBadges['/dashboard/board'] = { badge: String(badges.tracking), badgeClass: 'stamp-outline' };
+  if (badges?.upcoming && badges.upcoming > 0) dynBadges['/dashboard/calendar'] = { badge: String(badges.upcoming), badgeClass: 'stamp-warning' };
 
   return (
     <>
@@ -106,6 +120,9 @@ export default function MobileNav({ user }: MobileNavProps) {
                 )}
                 {section.items.map(({ href, label, icon: Icon, color, badge, badgeClass }) => {
                   const active = isActive(href);
+                  const dyn = dynBadges[href];
+                  const shownBadge = dyn?.badge ?? badge;
+                  const shownBadgeClass = dyn?.badgeClass ?? badgeClass;
                   const link = (
                     <a
                       href={href}
@@ -122,8 +139,8 @@ export default function MobileNav({ user }: MobileNavProps) {
                         aria-hidden="true"
                       />
                       <span>{label}</span>
-                      {badge && (
-                        <span className={`folio-stamp ml-auto ${badgeClass ?? 'stamp-outline'}`}>{badge}</span>
+                      {shownBadge && (
+                        <span className={`folio-stamp ml-auto ${shownBadgeClass ?? 'stamp-outline'}`}>{shownBadge}</span>
                       )}
                     </a>
                   );

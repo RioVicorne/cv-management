@@ -93,7 +93,7 @@ CV-Match
 │   ├── 3.3 UI kết quả match (readiness gate + tabs band 70 — ADR-044; layout rail + featured + ledger + motion — ADR-074)
 │   ├── 3.4 Batch tailor: chọn nhiều vị trí → bộ CV + link nộp, cap 8 (ADR-054; /api/tailor rate limit llm-tailor 10/15p/user)
 │   ├── 3.5 MCP server worker cv-match-mcp: JSON-RPC Streamable HTTP stateless + PAT mcp_tokens (hash SHA-256, scope tách bậc, mặc định chỉ đọc) + tools list_jobs/get_job/list_matches/get_profile/run_match — chạy đúng chuỗi 3.1→3.2, rate limit riêng mcp-run-match 5/15p/user; UI quản lý token /mcp (US-28, ADR-064)
-│   └── 3.6 Hành trình ứng tuyển: board_columns (cột kanban tự định nghĩa, seed 6 cột chuẩn) + job_applications (theo dõi/bỏ qua từng vị trí, UNIQUE user+job) + application_events (hạn nộp/phỏng vấn/follow-up/lưu ý) + API applications/board-columns/events theo envelope ADR-037 (US-32, ADR-080)
+│   └── 3.6 Hành trình ứng tuyển — 3 trang /dashboard (Quyết định todo) + /dashboard/board (kanban custom cột, seed 6 cột chuẩn) + /dashboard/calendar (sự kiện hạn nộp/phỏng vấn/follow-up/lưu ý): board_columns + job_applications (UNIQUE user+job) + application_events + API applications/board-columns/events theo envelope ADR-037 + badge số liệu nav SSR trong Base (US-32, ADR-080)
 ├── 4. Gap Analysis & Roadmap
 │   ├── 4.1 Phân tích kỹ năng thiếu theo job
 │   ├── 4.2 LLM sinh lộ trình học (bước, tài nguyên, thời gian ước tính)
@@ -142,7 +142,7 @@ CV-Match
 | 3.3 | US-07, US-20 | F3 — Matching (band 70 + readiness gate ADR-044; layout ADR-074) |
 | 3.4 | US-22 | F3 — Matching (batch tailor, ADR-044) |
 | 3.5 | US-28 | F3 — Matching (MCP server, ADR-064) |
-| 3.6 | US-32 | F3 — Matching (hành trình ứng tuyển: quyết định/kanban/lịch, ADR-080) |
+| 3.6 | US-32 | F3 — Matching (hành trình ứng tuyển: 3 trang Quyết định/Tiến độ/Lịch + badge nav, ADR-080) |
 | 4.1, 4.2 | US-08 | F4 — Gap & Roadmap |
 | 4.3 | US-09 | F4 — Gap & Roadmap |
 | 5.1, 5.2 | US-10 | F5 — Tailored CV & Export |
@@ -157,5 +157,5 @@ CV-Match
 | 6.7 | US-26 | F6 — Nền tảng UI: restyle Stitch design system (ADR-061) |
 | 6.8 | US-27 | F6 — Nền tảng UI: trang Bảo mật riêng /security (ADR-062) |
 | 6.9 | US-29 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065; shell navbar supersede ADR-066) |
-| 6.10 | US-30 | F6 — Nền tảng UI: redesign toàn diện Studio Velocity — sidebar toàn chiều cao ADR-065 khôi phục (ADR-066/067/069), Be Vietnam Pro, indigo/emerald; dashboard layout rail+featured+ledger (ADR-074/075); /pipeline ĐÃ BỎ (ADR-080) |
+| 6.10 | US-30 | F6 — Nền tảng UI: redesign toàn diện Studio Velocity — sidebar toàn chiều cao ADR-065 khôi phục (ADR-066/067/069), Be Vietnam Pro, indigo/emerald; dashboard tách 3 trang Ứng tuyển + badge nav (ADR-080 supersedes layout ADR-074/075, view-switcher ADR-079); /pipeline ĐÃ BỎ (ADR-080) |
 | 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072) |
