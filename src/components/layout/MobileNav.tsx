@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MenuIcon, LockIcon, LogOutIcon, LogInIcon, SettingsIcon } from 'lucide-react';
+import { MenuIcon, LockIcon, LogOutIcon, LogInIcon } from 'lucide-react';
 import type { IconType } from 'react-icons';
 import {
   TiArrowShuffle,
@@ -50,16 +50,18 @@ type MobileNavItem = {
 const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
   { items: [{ href: '/', label: 'Trang chủ', icon: TiHomeOutline, color: '#10b981' }] },
   {
-    label: 'Career Studio',
+    label: 'Ví & hồ sơ',
     items: [
-      { href: '/wallet', label: 'Ví', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
-      { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9' },
-      { href: '/pipeline', label: 'Phân tích', icon: TiFlowSwitch, color: '#f43f5e' },
+      { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
+      { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
     ],
   },
   {
-    label: 'Hồ sơ',
-    items: [{ href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' }],
+    label: 'Đối chiếu',
+    items: [
+      { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9', badge: 'MATCH', badgeClass: 'stamp-success' },
+      { href: '/pipeline', label: 'Phân tích', icon: TiFlowSwitch, color: '#f43f5e' },
+    ],
   },
   {
     label: 'Tích hợp',
@@ -101,9 +103,9 @@ export default function MobileNav({ user }: MobileNavProps) {
                 RF
               </div>
               <span className="font-semibold tracking-[-.02em] text-foreground">RESUFORGE</span>
-              <span className="folio-stamp stamp-outline ml-auto">v1.0</span>
+              <span className="folio-stamp stamp-outline ml-auto">V1.0.0</span>
             </SheetTitle>
-            <SheetDescription className="text-xs text-muted-foreground">
+            <SheetDescription className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               Ví hồ sơ nghề nghiệp
             </SheetDescription>
           </SheetHeader>
@@ -172,7 +174,7 @@ export default function MobileNav({ user }: MobileNavProps) {
                     <span className="font-mono text-[11px] text-muted-foreground">{userRef}</span>
                   )}
                 </div>
-                <div className="grid grid-cols-3 gap-1 border-t border-border pt-1">
+                <div className="grid grid-cols-2 gap-1 border-t border-border pt-1">
                   <SheetClose asChild>
                     <a
                       href="/security"
@@ -182,19 +184,10 @@ export default function MobileNav({ user }: MobileNavProps) {
                       <span>Bảo mật</span>
                     </a>
                   </SheetClose>
-                  <SheetClose asChild>
-                    <a
-                      href="/settings"
-                      className="flex items-center justify-center gap-1.5 rounded p-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                      <SettingsIcon className="size-3.5" />
-                      <span>Cài đặt</span>
-                    </a>
-                  </SheetClose>
                   <button
                     type="button"
                     onClick={() => setLogoutOpen(true)}
-                    className="flex items-center justify-end gap-1.5 rounded p-1 text-right text-[11px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    className="flex items-center gap-1.5 rounded p-1 text-left text-[11px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                   >
                     <LogOutIcon className="size-3.5" />
                     <span>Đăng xuất</span>
@@ -209,7 +202,7 @@ export default function MobileNav({ user }: MobileNavProps) {
                     Đăng nhập
                   </Button>
                 </SheetClose>
-                <p className="pt-1 text-center text-[11px] text-muted-foreground/70">
+                <p className="pt-1 text-center text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">
                   RESUFORGE · Ví hồ sơ nghề nghiệp
                 </p>
               </div>

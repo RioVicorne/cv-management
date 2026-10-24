@@ -994,3 +994,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** giữ nav ngang chỉ bỏ số (chủ project yêu cầu rõ "xuống dạng sidebar"); sidebar thu gọn/rail 64px lại (vừa bị thay thế hôm trước — giữ cố định đơn giản).
 
 **Hệ quả:** ADR-066 phần "nav ngang giữa navbar" được thay thế bởi ADR-068; palette/footer/avatar menu không đổi; print CSS đã ẩn `.app-sidebar` sẵn trong global.css.
+
+## ADR-069 — 2026-10-24 — accepted — Khôi phục layout sidebar toàn chiều cao ADR-065 theo ảnh mẫu chủ project (supersedes ADR-066/068 phần shell)
+
+**Bối cảnh:** Chủ project gửi ảnh layout sidebar cũ (brand RF + V1.0.0 + nút thu gọn, ô "Tìm nhanh mục điều hướng…" phím `/`, nhóm gập có label + badge 07/MATCH, thẻ user đáy + hàng Đăng xuất) và yêu cầu "design lại theo cái layout này" — sau 2 vòng chỉnh navbar (ADR-066/068).
+
+**Quyết định:**
+1. **Khôi phục shell ADR-065 từ git** (commit 1e7c16d) làm Base.astro: sidebar 252px toàn chiều cao (nhóm gập/mở lưu localStorage, tìm nhanh `/` lọc nav, rail 64px + Ctrl+B, thẻ user đáy → /settings + hàng Đăng xuất), topbar h-14 mảnh (breadcrumb + ThemeToggle, không avatar), mobile header + drawer + tab bar đáy — tất cả tự ăn token Studio Velocity (ADR-066) vì dùng class ngữ nghĩa.
+2. **Bổ sung /pipeline** vào nhóm "Đối chiếu" (mục "Phân tích", icon TiFlowSwitch) ở sidebar + drawer; chip phiên bản đổi thành **V1.0.0**; PRIVATE_HREFS có /pipeline.
+3. **Bỏ navbar trên + palette ⌘K** (ADR-066/068) — tìm nhanh nằm trong sidebar theo layout mẫu; khôi phục `SidebarLogoutButton.tsx` + droplist "Thanh bên mặc định" của /settings (localStorage `sidebar`, áp pre-paint ở head script như cũ).
+4. Nhãn nav theo layout mẫu: Trang chủ / Ví & hồ sơ (Ví hồ sơ · 07, CV đã lưu) / Đối chiếu (Đối chiếu · MATCH, Phân tích) / Tích hợp (Kết nối AI).
+
+**Phương án đã loại:** giữ navbar + sidebar dưới (ADR-068) — bị thay bởi ảnh mẫu; dựng lại layout mới từ đầu thay vì khôi phục git (rủi ro cao hơn).
+
+**Hệ quả:** US-30 AC cập nhật lại; ADR-068 được supersede phần shell (nhãn không đánh số vẫn đúng); UserNav.tsx lại thành surface dự phòng; các trang chính (3 màn asset) không đổi — chỉ khung ngoài.
