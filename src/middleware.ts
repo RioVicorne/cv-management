@@ -42,7 +42,8 @@ function withSecurityHeaders(response: Response): Response {
 // /security (ADR-062): cài đặt bảo mật tách khỏi /wallet — cần đăng nhập nhưng
 // KHÔNG ép onboarding (user mới có quyền thêm passkey/đổi mật khẩu trước khi lấp ví).
 // /admin có nhánh riêng bên dưới (ADR-045/046) — KHÔNG nằm trong PRIVATE_PREFIXES.
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/profile', '/profiles', '/wallet', '/security'];
+// /mcp (ADR-064) = trang quản lý token MCP — riêng tư, không ép onboarding.
+const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/mcp', '/profile', '/profiles', '/wallet', '/security'];
 // Route ép onboarding (ADR-041/044, wallet-first): đã đăng nhập mà chưa onboarded thì
 // đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
 // /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra

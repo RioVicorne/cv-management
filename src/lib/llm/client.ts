@@ -3,7 +3,7 @@
 // Luôn log provider nào phục vụ request để debug chất lượng giữa các free tier.
 
 import type { z } from 'zod';
-import { resolveProviders, type LlmProvider, type LlmTier } from './providers';
+import { resolveProviders, type LlmEnv, type LlmProvider, type LlmTier } from './providers';
 
 const REQUEST_TIMEOUT_MS = 60_000;
 
@@ -94,7 +94,7 @@ async function callProvider<T>(
 
 /** Gọi LLM và ép kết quả qua zod schema. Rotate provider cho tới khi có kết quả hợp lệ. */
 export async function chatJson<T>(
-  env: CloudflareEnv,
+  env: LlmEnv,
   options: ChatJsonOptions<T>
 ): Promise<{ data: T; provider: string }> {
   const providers = resolveProviders(options.tier, env);

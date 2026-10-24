@@ -14,6 +14,7 @@ import {
   HouseIcon,
   LayoutDashboardIcon,
   LockIcon,
+  PlugZapIcon,
   WalletCardsIcon,
 } from 'lucide-react';
 
@@ -46,13 +47,15 @@ const MOBILE_NAV_ITEMS: NavItem[] = [
 ];
 const isActive = (href: string): boolean =>
   href === '/' ? currentPath === href : currentPath.startsWith(href);
-const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet', '/security']);
+const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet', '/security', '/mcp']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
+// ADR-064: /mcp = trang token kết nối AI agent (sidebar desktop; mobile nav giữ 3 mục chính)
 const USER_NAV_ITEMS: NavItem[] = [
   { href: '/wallet', label: 'Ví hồ sơ', icon: WalletCardsIcon, badge: '07', badgeClass: 'stamp-outline' },
   { href: '/dashboard', label: 'Đối chiếu', icon: LayoutDashboardIcon, badge: 'MATCH', badgeClass: 'stamp-success' },
   { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
+  { href: '/mcp', label: 'Kết nối AI', icon: PlugZapIcon },
 ];
 const NAV_SECTIONS = [
   { label: 'Điều hướng', items: [{ href: '/', label: 'Trang chủ', icon: HouseIcon }] as NavItem[] },

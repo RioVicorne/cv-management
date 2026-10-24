@@ -288,3 +288,14 @@ AC:
 - [ ] Header: stamps TÀI KHOẢN // BẢO MẬT & XÁC THỰC // #SEC-xxxx + [ĐÃ XÁC THỰC EMAIL] + chip đếm; hộp "Tiêu chuẩn bảo mật" chỉ ghi fact thật (FIDO2/PBKDF2-SHA256/SHA-256 session).
 - [ ] /wallet không còn section Bảo mật; mọi link cũ (`/wallet#bao-mat`) chuyển sang `/security` (sidebar Base + NavUser).
 - [ ] Không có 2FA TOTP / khóa ký số RSA / đổi tên passkey / đăng xuất tất cả thiết bị (chưa tồn tại — không bịa).
+## US-28 — Kết nối AI: cho agent ngoài đọc dữ liệu và chạy đối chiếu qua MCP (FDD 3.5, ADR-064)
+**Là** người tìm việc dùng trợ lý AI (Claude, Cursor, ZCode…), **tôi muốn** cấp cho agent một token để nó đọc việc làm, hồ sơ, kết quả đối chiếu và chạy đối chiếu mới thay tôi, **để** tôi hỏi việc trên chat của agent mình mà dữ liệu vẫn nằm trong RESUFORGE và tôi thu hồi quyền được bất cứ lúc nào.
+
+AC:
+- [ ] Trang `/mcp` (flag `MCP_ENABLED`, sidebar "Kết nối AI") hiển thị endpoint + hướng dẫn cấu hình Claude Code / MCP HTTP client.
+- [ ] Tạo token: đặt tên (1–60 ký tự), tick thêm "cho phép chạy đối chiếu mới" (scope `match:run`) hoặc giữ chỉ đọc; token raw `cvmpt_…` hiển thị đúng 1 lần kèm nút copy; DB chỉ lưu SHA-256 hash.
+- [ ] Giới hạn: tối đa 10 token active/user; tạo tối đa 10 lần/15 phút (429 `rate_limited`); thu hồi 2 bước ngay trong dòng (soft revoke — token chết ở request kế tiếp); danh sách hiện scopes, ngày tạo, dùng gần nhất, trạng thái đã thu hồi.
+- [ ] Worker `cv-match-mcp` (Streamable HTTP stateless): initialize/ping/tools/list/tools/call; thiếu/sai token → 401; flag tắt → 404; tool lỗi nghiệp vụ trả `isError` kèm mã (`insufficient_scope`, `no_profile`, `rate_limited`, `not_found`…).
+- [ ] `run_match` chạy đúng chuỗi app (prefilter 25 → LLM bulk → chống bịa ADR-005 → TTL ADR-054 → upsert), rate limit riêng 5 lần/15 phút/user; token chỉ đọc gọi run_match → `insufficient_scope`.
+- [ ] `get_profile` chỉ trả dữ liệu nghề nghiệp rút gọn (headline, skills, ≤5 kinh nghiệm, học vấn, ngôn ngữ) — không fullName/email/phone.
+- [ ] Không bao giờ trả file gốc (worker không binding R2); mọi truy vấn matches/profile ràng buộc user của token.
