@@ -1082,3 +1082,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 3. **Reveal trong pane ẩn hoạt động tự nhiên**: `[data-reveal]` được IO observe từ load; pane `hidden` không intersect → khi bấm tab mở pane, IO fires và stagger chạy (đã smoke: 2/2 is-in sau khi mở tab). Dot/line timeline cùng tâm cột (đo DOM x=870/870).
 
 **Supersedes:** một phần ADR-067 (trình bày view Lịch; tính chất shell mock + logic client-side giữ nguyên). **Hệ quả:** view Todos giữ nguyên cấu trúc (đã ổn, không trong phạm vi yêu cầu); copy mock calendar giờ đồng bộ nội dung với mock Todos ($4,700/+12%, bằng chứng ví).
+
+## ADR-076 — 2026-10-24 — accepted — View Lịch phủ kín body: giãn panel full-height + week strip + hàng "Việc cần làm trước slot"
+
+**Bối cảnh:** sau ADR-075 chủ project phản hồi view Lịch "còn trống chỗ nhiều quá" — 2 panel kết thúc sớm (~600px) để trống dưới calendar và dưới timeline so với body max-w-1480.
+
+**Quyết định:**
+
+1. **2 panel trên giãn bằng nhau**: bỏ `self-start` của panel lịch; legend calendar dùng `mt-auto` ghim đáy panel; panel timeline `flex-1` + ol `flex-1` + slot trống cuối `flex-1` giãn lấp chiều cao (đo DOM: 2 panel 409/409px).
+2. **Week strip "tuần hiện tại"** (id `cal-week-strip`, client render cùng script mini calendar): 7 ô T2-CN, hôm nay nền primary — lấp phần đầu panel lịch, cho bối cảnh tuần của các slot.
+3. **Hàng full-width "Việc cần làm trước slot"** dưới 2 panel: 3 card (Trước 14:30 Ôn tập Core Banking / Trước 17:00 Phản hồi Offer / Trước 19:30 Nộp hồ sơ VNG) — dùng NGUYÊN copy mock của view Todos (ADR-067), không bịa nội dung mới; stamp thời gian "Trước HH:MM" thay checkbox để không đụng counter `.todo-check` của view Todos.
+
+**Hệ quả:** đáy nội dung view Lịch giờ vượt viewport (1012px > 900px đo DOM) — hết vùng trống chết; các id/logic JS cũ (`mini-calendar-*`, `cal-prev/next`, `cal-week`) giữ nguyên.

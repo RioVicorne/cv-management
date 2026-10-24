@@ -958,108 +958,148 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
           </div>
 
           <!-- ============ VIEW 2: LỊCH (UI shell client-side, ADR-067) ============ -->
-          <div data-view-pane="calendar" hidden class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <!-- Lịch tháng (shell client-side ADR-067 — id giữ nguyên cho script render) -->
-            <section class="folio-panel flex flex-col gap-4 p-5 lg:col-span-5 self-start" data-reveal aria-label="Lịch tháng">
-              <div class="flex items-center justify-between gap-2 border-b border-border pb-3">
-                <div class="flex min-w-0 items-center gap-2.5">
-                  <div class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-                    <CalendarDaysIcon className="size-4" aria-hidden="true" />
-                  </div>
-                  <div class="min-w-0">
-                    <h3 id="mini-calendar-title" class="truncate text-[15px] font-bold text-foreground">—</h3>
-                    <span class="block text-[11px] text-muted-foreground">Giờ Đông Dương (GMT+7)</span>
-                  </div>
-                </div>
-                <div class="flex shrink-0 items-center gap-1">
-                  <button type="button" id="cal-prev" aria-label="Tháng trước" class="grid size-7 place-items-center rounded-md bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                    <ChevronLeftIcon className="size-4" aria-hidden="true" />
-                  </button>
-                  <span id="cal-week" class="folio-stamp stamp-neutral">Tuần —</span>
-                  <button type="button" id="cal-next" aria-label="Tháng sau" class="grid size-7 place-items-center rounded-md bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                    <ChevronRightIcon className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-              <div class="flex flex-col gap-1">
-                <div class="grid grid-cols-7 py-1 text-center text-[11px] font-medium text-muted-foreground">
-                  <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
-                </div>
-                <div id="mini-calendar-grid" class="grid grid-cols-7 gap-y-1 text-center text-[13px]"></div>
-              </div>
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
-                <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-red-500" aria-hidden="true"></span> Deadline deal lương</span>
-                <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-primary" aria-hidden="true"></span> Phỏng vấn Vòng 2</span>
-                <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-emerald-500" aria-hidden="true"></span> Live Sync</span>
-              </div>
-            </section>
-
-            <!-- Slots & sự kiện: timeline trong ngày (đồng bộ rhythm ADR-074) -->
-            <section class="flex min-w-0 flex-col gap-4 lg:col-span-7" data-reveal aria-label="Slots và sự kiện">
-              <div class="folio-panel flex flex-col gap-4 p-5">
+          <div data-view-pane="calendar" hidden class="flex flex-col gap-5">
+            <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <!-- Lịch tháng + tuần hiện tại (shell client-side ADR-067 — id giữ nguyên cho script render) -->
+              <section class="folio-panel flex flex-col gap-4 p-5 lg:col-span-5" data-reveal aria-label="Lịch tháng">
                 <div class="flex items-center justify-between gap-2 border-b border-border pb-3">
-                  <h3 class="text-[15px] font-bold text-foreground">Slots &amp; sự kiện hôm nay</h3>
-                  <span class="folio-stamp stamp-neutral shrink-0">Bản xem trước</span>
-                </div>
-
-                <ol class="flex flex-col">
-                  <li class="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] gap-x-2.5">
-                    <span class="pt-3.5 text-right font-mono text-[13px] font-bold tabular-nums text-primary">14:30</span>
-                    <span class="flex flex-col items-center">
-                      <span class="mt-4 size-2.5 shrink-0 rounded-full bg-primary ring-4 ring-card" aria-hidden="true"></span>
-                      <span class="w-px flex-1 bg-border" aria-hidden="true"></span>
-                    </span>
-                    <div class="flex flex-col gap-1.5 rounded-xl border border-primary/20 bg-secondary/40 p-3.5">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-[14px] font-bold leading-5 text-foreground">Phỏng vấn Vòng 2 — System Architecture</span>
-                        <span class="folio-stamp stamp-solid shrink-0">Phỏng vấn</span>
-                      </div>
-                      <p class="text-[12px] leading-4 text-muted-foreground">Bằng chứng 3 dự án tải cao đã sẵn trong ví hồ sơ để dẫn chứng.</p>
+                  <div class="flex min-w-0 items-center gap-2.5">
+                    <div class="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+                      <CalendarDaysIcon className="size-4" aria-hidden="true" />
                     </div>
-                  </li>
-                  <li class="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] gap-x-2.5 pb-3.5">
-                    <span class="pt-3.5 text-right font-mono text-[13px] font-bold tabular-nums text-red-700 dark:text-red-400">17:00</span>
-                    <span class="flex flex-col items-center">
-                      <span class="mt-4 size-2.5 shrink-0 rounded-full bg-red-500 ring-4 ring-card" aria-hidden="true"></span>
-                      <span class="mb-3.5 w-px flex-1 bg-border" aria-hidden="true"></span>
-                    </span>
-                    <div class="flex flex-col gap-1.5 rounded-xl border border-red-500/20 bg-red-50/60 p-3.5 dark:bg-red-400/10">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-[14px] font-bold leading-5 text-foreground">Hạn phản hồi thư Offer</span>
-                        <span class="folio-stamp bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300 shrink-0">Hạn chót</span>
-                      </div>
-                      <p class="text-[12px] leading-4 text-muted-foreground">Kịch bản A: nâng mức lương lên $4,700 (+12%) dựa trên chứng chỉ trong ví.</p>
+                    <div class="min-w-0">
+                      <h3 id="mini-calendar-title" class="truncate text-[15px] font-bold text-foreground">—</h3>
+                      <span class="block text-[11px] text-muted-foreground">Giờ Đông Dương (GMT+7)</span>
                     </div>
-                  </li>
-                  <li class="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] gap-x-2.5">
-                    <span class="pt-3 text-right font-mono text-[13px] font-semibold tabular-nums text-muted-foreground">—</span>
-                    <span class="flex flex-col items-center">
-                      <span class="mt-4 size-2.5 shrink-0 rounded-full border-2 border-dashed border-muted-foreground/40 bg-card" aria-hidden="true"></span>
-                    </span>
-                    <div class="rounded-xl border border-dashed border-border p-3.5 text-[12px] leading-4 text-muted-foreground">
-                      Chưa có slot khác trong ngày — kết nối Google Calendar để tự đổ lịch vào timeline.
-                    </div>
-                  </li>
-                </ol>
-
-                <div class="flex flex-col gap-2.5 border-t border-border pt-3.5">
-                  <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <span class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5">
-                      <span class="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground">
-                        <CalendarDaysIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        Google Calendar
-                      </span>
-                      <span class="folio-stamp stamp-outline shrink-0">Sắp kết nối</span>
-                    </span>
-                    <span class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5">
-                      <span class="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground">
-                        <TargetIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        Deadline deal lương
-                      </span>
-                      <span class="folio-stamp stamp-outline shrink-0">Sắp kết nối</span>
-                    </span>
                   </div>
-                  <p class="text-[11px] leading-4 text-muted-foreground">Lịch hai chiều (Google Calendar / deadline deal) sẽ tự xuất hiện ở đây khi được kết nối.</p>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <button type="button" id="cal-prev" aria-label="Tháng trước" class="grid size-7 place-items-center rounded-md bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                      <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                    </button>
+                    <span id="cal-week" class="folio-stamp stamp-neutral">Tuần —</span>
+                    <button type="button" id="cal-next" aria-label="Tháng sau" class="grid size-7 place-items-center rounded-md bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                      <ChevronRightIcon className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                <div id="cal-week-strip" class="grid grid-cols-7 gap-1" aria-label="Tuần hiện tại"></div>
+                <div class="flex flex-col gap-1">
+                  <div class="grid grid-cols-7 py-1 text-center text-[11px] font-medium text-muted-foreground">
+                    <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+                  </div>
+                  <div id="mini-calendar-grid" class="grid grid-cols-7 gap-y-1 text-center text-[13px]"></div>
+                </div>
+                <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
+                  <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-red-500" aria-hidden="true"></span> Deadline deal lương</span>
+                  <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-primary" aria-hidden="true"></span> Phỏng vấn Vòng 2</span>
+                  <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-emerald-500" aria-hidden="true"></span> Live Sync</span>
+                </div>
+              </section>
+
+              <!-- Slots & sự kiện: timeline trong ngày giãn full-height (đồng bộ rhythm ADR-074) -->
+              <section class="flex min-w-0 flex-col gap-5 lg:col-span-7" data-reveal aria-label="Slots và sự kiện">
+                <div class="folio-panel flex flex-1 flex-col gap-4 p-5">
+                  <div class="flex items-center justify-between gap-2 border-b border-border pb-3">
+                    <h3 class="text-[15px] font-bold text-foreground">Slots &amp; sự kiện hôm nay</h3>
+                    <span class="folio-stamp stamp-neutral shrink-0">Bản xem trước</span>
+                  </div>
+
+                  <ol class="flex flex-1 flex-col">
+                    <li class="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] gap-x-2.5">
+                      <span class="pt-3.5 text-right font-mono text-[13px] font-bold tabular-nums text-primary">14:30</span>
+                      <span class="flex flex-col items-center">
+                        <span class="mt-4 size-2.5 shrink-0 rounded-full bg-primary ring-4 ring-card" aria-hidden="true"></span>
+                        <span class="w-px flex-1 bg-border" aria-hidden="true"></span>
+                      </span>
+                      <div class="flex flex-col gap-1.5 rounded-xl border border-primary/20 bg-secondary/40 p-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-[14px] font-bold leading-5 text-foreground">Phỏng vấn Vòng 2 — System Architecture</span>
+                          <span class="folio-stamp stamp-solid shrink-0">Phỏng vấn</span>
+                        </div>
+                        <p class="text-[12px] leading-4 text-muted-foreground">Bằng chứng 3 dự án tải cao đã sẵn trong ví hồ sơ để dẫn chứng.</p>
+                      </div>
+                    </li>
+                    <li class="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] gap-x-2.5 pb-3.5">
+                      <span class="pt-3.5 text-right font-mono text-[13px] font-bold tabular-nums text-red-700 dark:text-red-400">17:00</span>
+                      <span class="flex flex-col items-center">
+                        <span class="mt-4 size-2.5 shrink-0 rounded-full bg-red-500 ring-4 ring-card" aria-hidden="true"></span>
+                        <span class="mb-3.5 w-px flex-1 bg-border" aria-hidden="true"></span>
+                      </span>
+                      <div class="flex flex-col gap-1.5 rounded-xl border border-red-500/20 bg-red-50/60 p-3.5 dark:bg-red-400/10">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-[14px] font-bold leading-5 text-foreground">Hạn phản hồi thư Offer</span>
+                          <span class="folio-stamp bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300 shrink-0">Hạn chót</span>
+                        </div>
+                        <p class="text-[12px] leading-4 text-muted-foreground">Kịch bản A: nâng mức lương lên $4,700 (+12%) dựa trên chứng chỉ trong ví.</p>
+                      </div>
+                    </li>
+                    <li class="grid flex-1 grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] gap-x-2.5">
+                      <span class="pt-3 text-right font-mono text-[13px] font-semibold tabular-nums text-muted-foreground">—</span>
+                      <span class="flex flex-col items-center">
+                        <span class="mt-4 size-2.5 shrink-0 rounded-full border-2 border-dashed border-muted-foreground/40 bg-card" aria-hidden="true"></span>
+                      </span>
+                      <div class="flex h-full items-center rounded-xl border border-dashed border-border p-3.5 text-[12px] leading-4 text-muted-foreground">
+                        Chưa có slot khác trong ngày — kết nối Google Calendar để tự đổ lịch vào timeline.
+                      </div>
+                    </li>
+                  </ol>
+
+                  <div class="flex flex-col gap-2.5 border-t border-border pt-3.5">
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <span class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5">
+                        <span class="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground">
+                          <CalendarDaysIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                          Google Calendar
+                        </span>
+                        <span class="folio-stamp stamp-outline shrink-0">Sắp kết nối</span>
+                      </span>
+                      <span class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5">
+                        <span class="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground">
+                          <TargetIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                          Deadline deal lương
+                        </span>
+                        <span class="folio-stamp stamp-outline shrink-0">Sắp kết nối</span>
+                      </span>
+                    </div>
+                    <p class="text-[11px] leading-4 text-muted-foreground">Lịch hai chiều (Google Calendar / deadline deal) sẽ tự xuất hiện ở đây khi được kết nối.</p>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Hàng chuẩn bị trước slot: mock đồng nhất với view Todos (ADR-067) -->
+            <section class="folio-panel flex flex-col gap-3.5 p-5" data-reveal aria-label="Việc cần làm trước slot">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                <h3 class="flex items-center gap-2 text-[15px] font-bold text-foreground">
+                  <ListTodoIcon className="size-4 text-primary" aria-hidden="true" />
+                  Việc cần làm trước slot
+                </h3>
+                <span class="folio-stamp stamp-neutral shrink-0">Bản xem trước</span>
+              </div>
+              <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div class="flex flex-col gap-2 rounded-xl border border-primary/20 bg-secondary/40 p-4">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="folio-stamp stamp-solid">Trước 14:30</span>
+                    <span class="folio-stamp stamp-neutral">Vòng 2 Techcombank Digital</span>
+                  </div>
+                  <p class="text-[14px] font-semibold leading-5 text-foreground">Ôn tập kiến trúc Core Banking Microservices</p>
+                  <p class="text-[12px] leading-4 text-muted-foreground">Đã có sẵn bằng chứng 3 dự án tải cao trong ví hồ sơ.</p>
+                </div>
+                <div class="flex flex-col gap-2 rounded-xl border border-red-500/20 bg-red-50/50 p-4 dark:bg-red-400/10">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="folio-stamp bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300">Trước 17:00</span>
+                    <span class="folio-stamp stamp-outline">Hạn chót hôm nay</span>
+                  </div>
+                  <p class="text-[14px] font-semibold leading-5 text-foreground">Phản hồi thư Offer ($4,200/tháng)</p>
+                  <p class="text-[12px] leading-4 text-muted-foreground">Kịch bản A: nâng mức lương lên <strong class="text-foreground">$4,700 (+12%)</strong> dựa trên chứng chỉ trong ví.</p>
+                </div>
+                <div class="flex flex-col gap-2 rounded-xl border border-border bg-secondary/40 p-4">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="folio-stamp stamp-neutral">Trước 19:30</span>
+                    <span class="folio-stamp stamp-outline">VNG Corp</span>
+                  </div>
+                  <p class="text-[14px] font-semibold leading-5 text-foreground">Nộp hồ sơ bổ sung vị trí Lead Architect</p>
+                  <p class="text-[12px] leading-4 text-muted-foreground">CV chuẩn ATS sẽ xuất trực tiếp từ Ví hồ sơ cá nhân.</p>
                 </div>
               </div>
             </section>
@@ -1267,6 +1307,23 @@ const topTitle = topMatch?.title ?? 'Chưa có kết quả';
     const calPrev = document.getElementById('cal-prev');
     const calNext = document.getElementById('cal-next');
     const MONTHS_VI = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
+    const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    // Week strip "tuần hiện tại" (ADR-076): 7 ô T2-CN, hôm nay nền primary
+    const calWeekStrip = document.getElementById('cal-week-strip');
+    if (calWeekStrip) {
+      const today = new Date();
+      const dow = (today.getDay() + 6) % 7; // T2 = 0
+      const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dow);
+      let stripHtml = '';
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+        const isToday = d.toDateString() === today.toDateString();
+        stripHtml += isToday
+          ? `<div class="flex flex-col items-center rounded-lg bg-primary py-1.5 text-primary-foreground"><span class="text-[10px] font-semibold uppercase tracking-[0.06em] opacity-80">${WEEKDAYS_VI[i]}</span><span class="text-[15px] font-bold tabular-nums">${d.getDate()}</span></div>`
+          : `<div class="flex flex-col items-center rounded-lg border border-border bg-card py-1.5"><span class="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">${WEEKDAYS_VI[i]}</span><span class="text-[15px] font-semibold tabular-nums text-foreground">${d.getDate()}</span></div>`;
+      }
+      calWeekStrip.innerHTML = stripHtml;
+    }
     if (calGrid && calTitle) {
       const today = new Date();
       let view = new Date(today.getFullYear(), today.getMonth(), 1);
