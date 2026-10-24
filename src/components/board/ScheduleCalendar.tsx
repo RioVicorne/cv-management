@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  CalendarCheckIcon,
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
+  InfoIcon,
   Loader2Icon,
   PlusIcon,
   Trash2Icon,
@@ -23,10 +25,11 @@ import { cn } from '@/lib/utils';
 
 // Khối Lịch (ADR-080): lịch tháng hành trình ứng tuyển. Sự kiện (hạn nộp /
 // phỏng vấn / nhắc theo dõi / lưu ý) gắn vị trí trên bảng hoặc tự do; thêm qua
-// dialog nổi (asset "Thêm công việc"), đánh dấu xong / xóa trực tiếp trên
-// timeline ngày, optimistic + hoàn nguyên khi lỗi. Bố cục theo asset "Aura
-// Calendar": toolbar tháng + legend loại sự kiện, grid full-bleed hairline
-// (ô 3 tầng, ô hôm nay nổi ring). Mọi số liệu thống kê tính từ data thật.
+// dialog nổi, đánh dấu xong / xóa trực tiếp trên timeline ngày, optimistic +
+// hoàn nguyên khi lỗi. Bố cục + bảng màu theo asset "Aura Calendar" (Material
+// 3, tokens aura-* trong global.css): toolbar tháng + badge tuần/quý, legend
+// chấm ring, grid full-bleed hairline (số to giữa ô, ô hôm nay nổi ring),
+// bottom strip thống kê + hint row. Mọi số liệu tính từ data thật.
 
 export interface CalendarEventData {
   id: string;
@@ -54,27 +57,31 @@ interface ScheduleCalendarProps {
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const WEEKDAYS_FULL = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
 
-/** Màu theo loại sự kiện — chấm trên ô ngày + chip panel + nền đặc nút chọn loại. */
-const KIND_STYLE: Record<string, { dot: string; chip: string; solid: string }> = {
+/** Màu theo loại sự kiện theo palette asset — chấm (+ring), chip, nền nút chọn. */
+const KIND_STYLE: Record<string, { dot: string; ring: string; chip: string; solid: string }> = {
   deadline: {
-    dot: 'bg-red-500 dark:bg-red-400',
-    chip: 'bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300',
-    solid: 'bg-red-600 text-white shadow-sm dark:bg-red-500',
+    dot: 'bg-aura-error',
+    ring: 'ring-2 ring-aura-error-container/60',
+    chip: 'bg-aura-error-container/70 text-aura-on-error-container',
+    solid: 'bg-aura-error text-aura-on-error shadow-sm',
   },
   interview: {
-    dot: 'bg-primary',
-    chip: 'bg-primary/10 text-primary',
-    solid: 'bg-primary text-primary-foreground shadow-sm',
+    dot: 'bg-aura-primary',
+    ring: 'ring-2 ring-aura-primary-fixed/70',
+    chip: 'bg-aura-primary-fixed/80 text-aura-primary',
+    solid: 'bg-aura-primary text-aura-on-primary shadow-sm',
   },
   followup: {
-    dot: 'bg-amber-500 dark:bg-amber-400',
-    chip: 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
-    solid: 'bg-amber-500 text-white shadow-sm dark:bg-amber-400 dark:text-amber-950',
+    dot: 'bg-aura-secondary',
+    ring: 'ring-2 ring-aura-secondary-container/70',
+    chip: 'bg-aura-secondary-container/50 text-aura-on-secondary-container',
+    solid: 'bg-aura-secondary text-aura-on-secondary shadow-sm',
   },
   reminder: {
-    dot: 'bg-slate-400 dark:bg-slate-500',
-    chip: 'bg-muted text-muted-foreground',
-    solid: 'bg-slate-500 text-white shadow-sm dark:bg-slate-400 dark:text-slate-900',
+    dot: 'bg-aura-outline',
+    ring: 'ring-2 ring-aura-surface-highest',
+    chip: 'bg-aura-surface-high/70 text-aura-on-surface-variant',
+    solid: 'bg-aura-outline text-white shadow-sm',
   },
 };
 
@@ -295,35 +302,34 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     );
   }, [selectedDay]);
 
+  const todayShort = `${todayKey.slice(8, 10)}/${todayKey.slice(5, 7)}`;
+
   return (
     <div className={cn('grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]', className)}>
       {/* Lịch tháng */}
       <section
-        className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+        className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-aura-outline-variant/40 bg-aura-surface-lowest shadow-[0_1px_8px_rgba(11,28,48,0.04)]"
         aria-label="Lịch tháng"
       >
         {/* Toolbar tháng + legend loại sự kiện */}
-        <div className="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/30 px-4 py-3">
+        <div className="flex shrink-0 flex-col gap-3 border-b border-aura-outline-variant/30 bg-aura-surface-low px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-              <div className="flex items-baseline gap-1.5">
-                <h2 className="text-xl font-bold tracking-tight text-foreground">Tháng {viewMonth + 1}</h2>
-                <span className="text-sm font-light text-muted-foreground">{viewYear}</span>
+              <div className="flex items-baseline gap-2">
+                <h2 className="text-2xl font-bold tracking-tight text-aura-on-surface">Tháng {viewMonth + 1}</h2>
+                <span className="text-base font-light text-aura-on-surface-variant">{viewYear}</span>
               </div>
               {isCurrentMonth && (
-                <span className="hidden items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground sm:inline-flex">
-                  <span
-                    className="size-1.5 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400"
-                    aria-hidden="true"
-                  />
+                <span className="hidden items-center gap-1.5 rounded-full bg-aura-surface-high/60 px-2.5 py-1 text-[11px] font-semibold text-aura-on-surface-variant sm:inline-flex">
+                  <span className="size-2 animate-pulse rounded-full bg-aura-secondary" aria-hidden="true" />
                   Tuần {isoWeek(today)} • Quý {Math.floor(viewMonth / 3) + 1}
                 </span>
               )}
-              <div className="flex items-center rounded-lg border border-border bg-card p-0.5">
+              <div className="flex items-center rounded-xl border border-aura-outline-variant/40 bg-aura-surface-lowest p-0.5 shadow-sm">
                 <button
                   type="button"
                   onClick={() => shiftMonth(-1)}
-                  className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="grid size-7 place-items-center rounded-lg text-aura-on-surface-variant transition-colors hover:bg-aura-surface-container hover:text-aura-on-surface"
                   aria-label="Tháng trước"
                 >
                   <ChevronLeftIcon className="size-4" />
@@ -331,55 +337,66 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 <button
                   type="button"
                   onClick={goToday}
-                  className="rounded-md px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                  className="rounded-lg px-2.5 py-1 text-xs font-medium text-aura-on-surface transition-colors hover:bg-aura-surface-container"
                 >
                   Hôm nay
                 </button>
                 <button
                   type="button"
                   onClick={() => shiftMonth(1)}
-                  className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="grid size-7 place-items-center rounded-lg text-aura-on-surface-variant transition-colors hover:bg-aura-surface-container hover:text-aura-on-surface"
                   aria-label="Tháng sau"
                 >
                   <ChevronRightIcon className="size-4" />
                 </button>
               </div>
             </div>
-            <Button size="sm" className="h-8 gap-1.5" onClick={openForm}>
+            <Button
+              size="sm"
+              className="rounded-xl bg-aura-primary text-aura-on-primary shadow-[0_2px_8px_rgba(67,56,202,0.16)] hover:bg-aura-primary-container"
+              onClick={openForm}
+            >
               <CalendarPlusIcon className="size-3.5" aria-hidden="true" />
               Thêm sự kiện
             </Button>
           </div>
+          {/* Legend — chấm ring theo loại + thống kê tháng (data thật) */}
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-aura-outline">
                 Loại sự kiện:
               </span>
               {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
-                <span key={kind} className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
-                  <span className={cn('size-2 rounded-full', kindStyle(kind).dot)} aria-hidden="true" />
+                <span
+                  key={kind}
+                  className="flex items-center gap-1.5 text-[11px] font-medium text-aura-on-surface"
+                >
+                  <span className={cn('size-2 rounded-full', kindStyle(kind).dot, kindStyle(kind).ring)} aria-hidden="true" />
                   {EVENT_KIND_LABELS[kind]}
                 </span>
               ))}
             </div>
-            <span className="text-[11px] font-medium text-muted-foreground" aria-live="polite">
-              {monthStats.days} ngày có lịch • {monthStats.done}/{monthStats.total} đã hoàn tất
+            <span className="flex items-center gap-1 text-[11px] font-medium text-aura-on-surface-variant" aria-live="polite">
+              <CalendarCheckIcon className="size-3.5 text-aura-secondary" aria-hidden="true" />
+              {monthStats.done}/{monthStats.total} đã hoàn tất
             </span>
           </div>
         </div>
 
         {/* Hàng tiêu đề thứ */}
-        <div className="grid shrink-0 grid-cols-7 border-b border-border bg-muted/40">
+        <div className="grid shrink-0 grid-cols-7 border-b border-aura-outline-variant/30 bg-aura-surface-low/60">
           {WEEKDAYS_FULL.map((wd, i) => (
             <div
               key={wd}
               className={cn(
                 'py-2 text-center text-[11px] font-semibold uppercase tracking-wider',
                 isCurrentMonth && i === todayCol
-                  ? 'text-primary'
-                  : i >= 5
-                    ? 'text-muted-foreground/70'
-                    : 'text-muted-foreground'
+                  ? 'font-bold text-aura-primary'
+                  : i === 6
+                    ? 'font-medium text-aura-tertiary'
+                    : i === 5
+                      ? 'text-aura-outline'
+                      : 'text-aura-on-surface-variant'
               )}
             >
               <span className="hidden sm:inline">{wd}</span>
@@ -392,7 +409,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             chia đều cho mọi hàng tuần, bất kể tháng có 4–6 hàng; gap-px tạo
             hairline liền mạch toàn lưới. Ô ngày = số to giữa + chấm loại sự
             kiện bên dưới. */}
-        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-px bg-border/60">
+        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-px bg-aura-outline-variant/25">
           {gridCells.map((cell, i) => {
             const cellEvents = eventsByDay.get(cell.key) ?? [];
             const isToday = cell.key === todayKey;
@@ -410,17 +427,17 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 className={cn(
                   'group flex min-h-14 flex-col items-center justify-center gap-1.5 p-1 transition-colors sm:min-h-20 sm:gap-2 sm:p-2',
                   cell.adjacent
-                    ? 'bg-muted/10 opacity-50 hover:opacity-100'
+                    ? 'bg-aura-surface/40 opacity-40 hover:opacity-100'
                     : isWeekend
-                      ? 'bg-muted/20'
-                      : 'bg-card',
-                  !cell.adjacent && 'hover:bg-muted/50',
-                  isSelected && !isToday && 'bg-muted/70 ring-1 ring-inset ring-primary/40',
-                  isToday && 'bg-primary/5 ring-2 ring-inset ring-primary'
+                      ? 'bg-aura-surface/70'
+                      : 'bg-aura-surface-lowest',
+                  !cell.adjacent && 'hover:bg-aura-surface-low',
+                  isSelected && !isToday && 'bg-aura-surface-high/50 ring-1 ring-inset ring-aura-primary/40',
+                  isToday && 'bg-aura-primary-fixed/40 ring-2 ring-inset ring-aura-primary'
                 )}
               >
                 {isToday ? (
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-lg font-bold tabular-nums text-primary-foreground sm:size-9 sm:text-xl">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-aura-primary text-lg font-bold tabular-nums text-aura-on-primary sm:size-9 sm:text-xl">
                     {cell.day}
                   </span>
                 ) : (
@@ -428,10 +445,10 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                     className={cn(
                       'text-lg font-semibold tabular-nums transition-colors sm:text-2xl',
                       cell.adjacent
-                        ? 'text-muted-foreground/60'
+                        ? 'text-aura-outline/70'
                         : cell.key < todayKey
-                          ? 'text-muted-foreground/70'
-                          : 'text-foreground group-hover:text-primary'
+                          ? 'text-aura-outline'
+                          : 'text-aura-on-surface group-hover:text-aura-primary'
                     )}
                   >
                     {cell.day}
@@ -440,7 +457,10 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 {cellEvents.length > 0 && (
                   <span className="flex items-center gap-1" aria-hidden="true">
                     {cellEvents.slice(0, 3).map((event) => (
-                      <span key={event.id} className={cn('size-1.5 rounded-full sm:size-2', kindStyle(event.kind).dot)} />
+                      <span
+                        key={event.id}
+                        className={cn('size-1.5 rounded-full sm:size-2', kindStyle(event.kind).dot)}
+                      />
                     ))}
                   </span>
                 )}
@@ -448,22 +468,54 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             );
           })}
         </div>
+
+        {/* Bottom strip — legend trạng thái + chỉ số tháng (data thật) */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-aura-outline-variant/30 bg-aura-surface-low/50 px-4 py-2 text-[11px] font-medium text-aura-on-surface-variant">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="flex items-center gap-1.5 text-aura-on-surface">
+              <span className="size-2 rounded-full bg-aura-error ring-2 ring-aura-error-container/60" aria-hidden="true" />
+              Chưa hoàn tất
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-aura-secondary ring-2 ring-aura-secondary-container/70" aria-hidden="true" />
+              Đã hoàn tất
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span
+                className="size-2.5 rounded-full bg-aura-primary ring-2 ring-aura-primary-fixed/70"
+                aria-hidden="true"
+              />
+              Hôm nay ({todayShort})
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1">
+              <CalendarCheckIcon className="size-3.5 text-aura-primary" aria-hidden="true" />
+              {monthStats.days} ngày có lịch
+            </span>
+            <span className="size-1 rounded-full bg-aura-outline-variant" aria-hidden="true" />
+            <span className="flex items-center gap-1">
+              <CheckIcon className="size-3.5 text-aura-secondary" aria-hidden="true" />
+              {monthStats.done}/{monthStats.total} mục hoàn thành
+            </span>
+          </div>
+        </div>
       </section>
 
       {/* Tiến trình ngày — timeline dọc theo giờ */}
       <section
-        className="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+        className="flex min-h-0 min-w-0 flex-col gap-3 rounded-2xl border border-aura-outline-variant/40 bg-aura-surface-lowest p-4 shadow-[0_1px_8px_rgba(11,28,48,0.04)]"
         aria-label="Sự kiện trong ngày"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="min-w-0 text-[13px] font-semibold capitalize text-foreground">{selectedDayLabel}</h2>
-          <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+          <h2 className="min-w-0 text-[13px] font-semibold capitalize text-aura-on-surface">{selectedDayLabel}</h2>
+          <span className="shrink-0 rounded-md bg-aura-surface-container px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-aura-on-surface-variant">
             {dayEvents.length}
           </span>
         </div>
 
         {dayEvents.length === 0 && !dialogOpen && (
-          <div className="rounded-lg border border-dashed border-border/70 p-4 text-center text-xs text-muted-foreground">
+          <div className="rounded-lg border border-dashed border-aura-outline-variant/50 bg-aura-surface-low/40 p-4 text-center text-xs text-aura-on-surface-variant">
             Không có sự kiện nào trong ngày.
           </div>
         )}
@@ -471,7 +523,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
         <ol className="flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
           {dayEvents.map((event, idx) => (
             <li key={event.id} className="flex items-stretch gap-2.5">
-              <span className="w-10 shrink-0 pt-3 text-right font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
+              <span className="w-10 shrink-0 pt-3 text-right font-mono text-[11px] font-semibold tabular-nums text-aura-on-surface-variant">
                 {event.startsAt.slice(11, 16)}
               </span>
               {/* Node trên trục = nút đánh dấu xong; gạch dọc nối các node */}
@@ -484,19 +536,19 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                   className={cn(
                     'z-10 mt-2 grid size-5 shrink-0 place-items-center rounded-full transition-colors',
                     event.done
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400'
-                      : cn(kindStyle(event.kind).dot, 'text-transparent ring-2 ring-card hover:text-white/90')
+                      ? 'bg-aura-secondary text-aura-on-secondary hover:opacity-90'
+                      : cn(kindStyle(event.kind).dot, kindStyle(event.kind).ring, 'text-transparent hover:text-white/90')
                   )}
                 >
                   <CheckIcon className="size-3" />
                 </button>
                 {idx < dayEvents.length - 1 && (
-                  <span className="w-px flex-1 bg-border" aria-hidden="true" />
+                  <span className="w-px flex-1 bg-aura-outline-variant/40" aria-hidden="true" />
                 )}
               </span>
               <div
                 className={cn(
-                  'mb-3 min-w-0 flex-1 rounded-lg border border-border bg-secondary/40 p-2.5',
+                  'mb-3 min-w-0 flex-1 rounded-xl border border-aura-outline-variant/30 bg-aura-surface-low p-2.5 transition-colors hover:bg-aura-surface-container/70',
                   event.done && 'opacity-60'
                 )}
               >
@@ -512,27 +564,27 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                     </span>
                     <p
                       className={cn(
-                        'mt-1 text-[13px] font-medium leading-snug text-foreground',
-                        event.done && 'line-through decoration-border'
+                        'mt-1 text-[13px] font-medium leading-snug text-aura-on-surface',
+                        event.done && 'line-through decoration-aura-outline-variant'
                       )}
                     >
                       {event.title}
                     </p>
                     {event.jobTitle && (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <p className="mt-0.5 truncate text-xs text-aura-on-surface-variant">
                         Vị trí: {event.jobTitle}
                         {event.jobCompany ? ` — ${event.jobCompany}` : ''}
                       </p>
                     )}
                     {event.notes && (
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{event.notes}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-aura-on-surface-variant">{event.notes}</p>
                     )}
                   </div>
                   <button
                     type="button"
                     onClick={() => void removeEvent(event)}
                     aria-label={`Xóa sự kiện ${event.title}`}
-                    className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-400/10 dark:hover:text-red-300"
+                    className="grid size-7 shrink-0 place-items-center rounded-md text-aura-on-surface-variant transition-colors hover:bg-aura-error-container/60 hover:text-aura-on-error-container"
                   >
                     <Trash2Icon className="size-3.5" />
                   </button>
@@ -542,27 +594,40 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           ))}
         </ol>
 
-        <Button variant="outline" className="h-9 gap-1.5" onClick={openForm}>
+        <Button
+          variant="outline"
+          className="h-9 gap-1.5 rounded-xl border-aura-outline-variant/40 bg-aura-surface-lowest text-aura-on-surface hover:bg-aura-surface-container hover:text-aura-on-surface"
+          onClick={openForm}
+        >
           <PlusIcon className="size-3.5" />
           Thêm sự kiện vào ngày này
         </Button>
       </section>
 
+      {/* Hint row dưới khối lịch — theo asset */}
+      <div className="flex items-center gap-1.5 px-1 text-[11px] text-aura-outline lg:col-start-1">
+        <InfoIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        Nhấn vào từng ô để xem và thêm sự kiện trong ngày
+      </div>
+
       {/* Dialog thêm sự kiện — asset "Thêm công việc": modal nổi max-w-xl, thanh
           gradient đỉnh, segmented 4 loại theo màu, hàng ngày/giờ trong khung,
           ghi chú tùy chọn; footer meta gắn vị trí động + Hủy/Thêm. */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl">
-          <div className="h-1.5 w-full bg-gradient-to-r from-red-500 via-primary to-emerald-500" aria-hidden="true" />
+        <DialogContent className="gap-0 overflow-hidden border-aura-outline-variant/40 bg-aura-surface-lowest p-0 sm:max-w-xl">
+          <div
+            className="h-1.5 w-full bg-gradient-to-r from-aura-error via-aura-primary to-aura-secondary"
+            aria-hidden="true"
+          />
           <div className="flex items-center gap-3 px-5 pt-4 sm:px-6 sm:pt-5">
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-aura-primary-fixed text-aura-primary shadow-sm">
               <CalendarPlusIcon className="size-5" aria-hidden="true" />
             </div>
             <div className="flex min-w-0 flex-col gap-0.5">
-              <DialogTitle className="text-left text-base font-bold tracking-tight text-foreground">
+              <DialogTitle className="text-left text-base font-bold tracking-tight text-aura-on-surface">
                 Thêm sự kiện lịch
               </DialogTitle>
-              <DialogDescription className="text-left text-xs">
+              <DialogDescription className="text-left text-xs text-aura-on-surface-variant">
                 Sự kiện hiện trên lưới tháng và timeline của ngày đã chọn.
               </DialogDescription>
             </div>
@@ -572,12 +637,12 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="cal-event-title"
-                className="flex items-center justify-between text-[13px] font-semibold text-foreground"
+                className="flex items-center justify-between text-[13px] font-semibold text-aura-on-surface"
               >
                 <span>
-                  Tiêu đề sự kiện <span className="text-red-600 dark:text-red-400">*</span>
+                  Tiêu đề sự kiện <span className="text-aura-error">*</span>
                 </span>
-                <span className="text-[11px] font-normal text-muted-foreground">Tối đa 120 ký tự</span>
+                <span className="text-[11px] font-normal text-aura-on-surface-variant">Tối đa 120 ký tự</span>
               </label>
               <input
                 id="cal-event-title"
@@ -586,18 +651,18 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 maxLength={120}
                 autoFocus
                 placeholder="Ví dụ: Phỏng vấn kỹ thuật vòng 1"
-                className="h-11 w-full min-w-0 rounded-xl border border-input bg-muted/50 px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-11 w-full min-w-0 rounded-xl border-0 bg-aura-surface-low px-3.5 text-sm text-aura-on-surface outline-none transition-colors placeholder:text-aura-on-surface-variant hover:bg-aura-surface-container focus-visible:bg-aura-surface-lowest focus-visible:ring-2 focus-visible:ring-aura-primary"
               />
             </div>
 
             {/* Hàng ngày + giờ trong khung nền */}
-            <div className="grid grid-cols-1 gap-3 rounded-xl bg-muted/40 p-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 rounded-xl bg-aura-surface-low p-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1">
-                <label htmlFor="cal-event-date" className="text-[11px] font-medium text-muted-foreground">
+                <label htmlFor="cal-event-date" className="text-[11px] font-medium text-aura-on-surface-variant">
                   Ngày
                 </label>
-                <div className="flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 shadow-xs">
-                  <CalendarIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                <div className="flex h-10 items-center gap-2 rounded-xl bg-aura-surface-lowest px-3 shadow-xs">
+                  <CalendarIcon className="size-4 shrink-0 text-aura-primary" aria-hidden="true" />
                   <input
                     id="cal-event-date"
                     type="date"
@@ -606,16 +671,16 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                       e.target.value &&
                       setDraft((d) => ({ ...d, startsAt: `${e.target.value}T${d.startsAt.slice(11, 16)}` }))
                     }
-                    className="w-full min-w-0 bg-transparent text-sm text-foreground outline-none"
+                    className="w-full min-w-0 bg-transparent text-sm text-aura-on-surface outline-none"
                   />
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <label htmlFor="cal-event-time" className="text-[11px] font-medium text-muted-foreground">
+                <label htmlFor="cal-event-time" className="text-[11px] font-medium text-aura-on-surface-variant">
                   Giờ
                 </label>
-                <div className="flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 shadow-xs">
-                  <ClockIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                <div className="flex h-10 items-center gap-2 rounded-xl bg-aura-surface-lowest px-3 shadow-xs">
+                  <ClockIcon className="size-4 shrink-0 text-aura-primary" aria-hidden="true" />
                   <input
                     id="cal-event-time"
                     type="time"
@@ -624,7 +689,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                       e.target.value &&
                       setDraft((d) => ({ ...d, startsAt: `${d.startsAt.slice(0, 10)}T${e.target.value}` }))
                     }
-                    className="w-full min-w-0 bg-transparent text-sm text-foreground outline-none"
+                    className="w-full min-w-0 bg-transparent text-sm text-aura-on-surface outline-none"
                   />
                 </div>
               </div>
@@ -632,7 +697,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
 
             {/* Segmented chọn loại sự kiện */}
             <div className="flex flex-col gap-1.5" role="group" aria-labelledby="cal-event-kind-label">
-              <span id="cal-event-kind-label" className="text-[13px] font-semibold text-foreground">
+              <span id="cal-event-kind-label" className="text-[13px] font-semibold text-aura-on-surface">
                 Loại sự kiện
               </span>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -647,7 +712,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                     />
                     <div
                       className={cn(
-                        'flex h-9 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground transition-colors',
+                        'flex h-9 items-center justify-center rounded-lg bg-aura-surface-container/60 text-xs font-semibold text-aura-on-surface-variant transition-colors',
                         draft.kind === kind && kindStyle(kind).solid
                       )}
                     >
@@ -660,7 +725,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
 
             {applications.length > 0 && (
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="cal-event-app" className="text-[13px] font-semibold text-foreground">
+                <label htmlFor="cal-event-app" className="text-[13px] font-semibold text-aura-on-surface">
                   Gắn vị trí đang theo dõi
                 </label>
                 <select
@@ -682,10 +747,10 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="cal-event-notes"
-                className="flex items-center justify-between text-[13px] font-semibold text-foreground"
+                className="flex items-center justify-between text-[13px] font-semibold text-aura-on-surface"
               >
                 Ghi chú
-                <span className="text-[11px] font-normal text-muted-foreground">Tùy chọn, tối đa 500 ký tự</span>
+                <span className="text-[11px] font-normal text-aura-on-surface-variant">Tùy chọn, tối đa 500 ký tự</span>
               </label>
               <textarea
                 id="cal-event-notes"
@@ -694,23 +759,27 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 value={draft.notes}
                 onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
                 placeholder="Link họp, người gặp, việc cần chuẩn bị…"
-                className="w-full resize-none rounded-xl border border-input bg-muted/50 px-3.5 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="w-full resize-none rounded-xl border-0 bg-aura-surface-low px-3.5 py-2.5 text-sm text-aura-on-surface outline-none transition-colors placeholder:text-aura-on-surface-variant hover:bg-aura-surface-container focus-visible:bg-aura-surface-lowest focus-visible:ring-2 focus-visible:ring-aura-primary"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-5 py-3 sm:px-6">
-            <p className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-aura-outline-variant/30 bg-aura-surface-low/60 px-5 py-3 sm:px-6">
+            <p className="min-w-0 flex-1 truncate text-[11px] text-aura-on-surface-variant">
               {draft.applicationId
                 ? `Gắn với vị trí: ${applications.find((a) => a.id === draft.applicationId)?.label ?? ''}`
                 : 'Sự kiện tự do, không gắn vị trí nào.'}
             </p>
             <div className="flex shrink-0 items-center gap-2">
-              <Button variant="ghost" className="h-9" onClick={() => setDialogOpen(false)}>
+              <Button
+                variant="ghost"
+                className="h-9 text-aura-on-surface-variant hover:bg-aura-surface-container hover:text-aura-on-surface"
+                onClick={() => setDialogOpen(false)}
+              >
                 Hủy
               </Button>
               <Button
-                className="h-9 gap-1.5"
+                className="h-9 gap-1.5 rounded-xl bg-aura-primary text-aura-on-primary shadow-[0_4px_16px_rgba(42,20,180,0.24)] hover:bg-aura-primary-container"
                 onClick={() => void addEvent()}
                 disabled={saving || !draft.title.trim() || !draft.startsAt}
               >

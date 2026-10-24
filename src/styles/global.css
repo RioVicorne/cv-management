@@ -55,6 +55,31 @@
   --radius-2xl: calc(var(--radius) * 1.5);
   --radius-3xl: calc(var(--radius) * 1.75);
   --radius-4xl: calc(var(--radius) * 2);
+  /* Aura Calendar (asset M3 của trang /dashboard/calendar): chỉ dùng trong
+     khối lịch — light đúng hex asset, dark tự suy cùng hue indigo/navy. */
+  --color-aura-surface-lowest: var(--aura-surface-lowest);
+  --color-aura-surface-low: var(--aura-surface-low);
+  --color-aura-surface-container: var(--aura-surface-container);
+  --color-aura-surface-high: var(--aura-surface-high);
+  --color-aura-surface-highest: var(--aura-surface-highest);
+  --color-aura-surface: var(--aura-surface);
+  --color-aura-on-surface: var(--aura-on-surface);
+  --color-aura-on-surface-variant: var(--aura-on-surface-variant);
+  --color-aura-outline: var(--aura-outline);
+  --color-aura-outline-variant: var(--aura-outline-variant);
+  --color-aura-primary: var(--aura-primary);
+  --color-aura-on-primary: var(--aura-on-primary);
+  --color-aura-primary-container: var(--aura-primary-container);
+  --color-aura-primary-fixed: var(--aura-primary-fixed);
+  --color-aura-secondary: var(--aura-secondary);
+  --color-aura-on-secondary: var(--aura-on-secondary);
+  --color-aura-secondary-container: var(--aura-secondary-container);
+  --color-aura-on-secondary-container: var(--aura-on-secondary-container);
+  --color-aura-tertiary: var(--aura-tertiary);
+  --color-aura-error: var(--aura-error);
+  --color-aura-on-error: var(--aura-on-error);
+  --color-aura-error-container: var(--aura-error-container);
+  --color-aura-on-error-container: var(--aura-on-error-container);
 }
 
 /* Studio Velocity light (ADR-066): canvas #f8f9ff, card trắng viền hairline,
@@ -92,6 +117,30 @@
   --sidebar-accent-foreground: #0b1c30;
   --sidebar-border: #dedceb;
   --sidebar-ring: #4f46e5;
+  /* Aura Calendar light — hex lấy thẳng từ asset (Material 3). */
+  --aura-surface-lowest: #ffffff;
+  --aura-surface-low: #eff4ff;
+  --aura-surface-container: #e5eeff;
+  --aura-surface-high: #dce9ff;
+  --aura-surface-highest: #d3e4fe;
+  --aura-surface: #f8f9ff;
+  --aura-on-surface: #0b1c30;
+  --aura-on-surface-variant: #464554;
+  --aura-outline: #777586;
+  --aura-outline-variant: #c7c4d7;
+  --aura-primary: #2a14b4;
+  --aura-on-primary: #ffffff;
+  --aura-primary-container: #4338ca;
+  --aura-primary-fixed: #e3dfff;
+  --aura-secondary: #006c4a;
+  --aura-on-secondary: #ffffff;
+  --aura-secondary-container: #82f5c1;
+  --aura-on-secondary-container: #00714e;
+  --aura-tertiary: #7b0022;
+  --aura-error: #ba1a1a;
+  --aura-on-error: #ffffff;
+  --aura-error-container: #ffdad6;
+  --aura-on-error-container: #93000a;
 }
 
 /* Dark tự suy từ cặp inverse-primary của DESIGN.md (#c3c0ff / #0f0069),
@@ -128,6 +177,31 @@
   --sidebar-accent-foreground: #eaf1ff;
   --sidebar-border: #2a3352;
   --sidebar-ring: #a5a1ff;
+  /* Aura Calendar dark — tự suy cùng hue (indigo/navy), ánh theo cặp
+     fixed/dim của asset. */
+  --aura-surface-lowest: #0b0e1c;
+  --aura-surface-low: #1c2135;
+  --aura-surface-container: #232946;
+  --aura-surface-high: #2b3152;
+  --aura-surface-highest: #363c5f;
+  --aura-surface: #131629;
+  --aura-on-surface: #e2e2f2;
+  --aura-on-surface-variant: #c6c5d4;
+  --aura-outline: #9090a0;
+  --aura-outline-variant: #464554;
+  --aura-primary: #c3c0ff;
+  --aura-on-primary: #1a1170;
+  --aura-primary-container: #3729c0;
+  --aura-primary-fixed: #4643b5;
+  --aura-secondary: #68dba9;
+  --aura-on-secondary: #003828;
+  --aura-secondary-container: #00513a;
+  --aura-on-secondary-container: #85f8c4;
+  --aura-tertiary: #ffb2b7;
+  --aura-error: #ffb4ab;
+  --aura-on-error: #690005;
+  --aura-error-container: #93000a;
+  --aura-on-error-container: #ffdad6;
 }
 
 @layer base {

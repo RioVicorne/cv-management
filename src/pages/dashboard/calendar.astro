@@ -3,7 +3,6 @@ import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { listApplications, listEvents } from '@/lib/applications';
 import ScheduleCalendar from '@/components/board/ScheduleCalendar';
-import { CalendarDaysIcon } from 'lucide-react';
 
 // Trang Lịch (ADR-080): lịch tháng hành trình ứng tuyển — sự kiện hạn nộp /
 // phỏng vấn / nhắc theo dõi / lưu ý, gắn vị trí trên bảng hoặc tự do.
@@ -17,12 +16,6 @@ const applications = await listApplications(env.DB, user.id, null);
 const boardApps = applications.filter((a) => a.dismissedAt === null);
 const events = await listEvents(env.DB, user.id);
 
-// Số sự kiện chưa xong trong 7 ngày tới — chip header (đại khái theo UTC date,
-// đủ dùng cho chip thông báo).
-const todayKey = new Date().toISOString().slice(0, 10);
-const next7Key = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-const upcomingEvents = events.filter((e) => !e.done && e.startsAt.slice(0, 10) >= todayKey && e.startsAt.slice(0, 10) <= next7Key).length;
-
 const calendarEventsProp = events;
 const calendarAppsProp = boardApps.map((a) => ({ id: a.id, label: `${a.jobTitle} — ${a.jobCompany}` }));
 ---
@@ -31,40 +24,8 @@ const calendarAppsProp = boardApps.map((a) => ({ id: a.id, label: `${a.jobTitle}
   <script is:inline>
     document.documentElement.classList.add('js-reveal');
   </script>
-  <div class="flex min-h-0 flex-1 flex-col gap-5">
-    <section class="folio-panel flex flex-col gap-4 p-5 xl:flex-row xl:items-center xl:justify-between" data-reveal>
-      <div class="flex min-w-0 items-center gap-3.5">
-        <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-          <CalendarDaysIcon className="size-5" aria-hidden="true" />
-        </div>
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Ứng tuyển</span>
-            <span class="size-1 rounded-full bg-border" aria-hidden="true" />
-            <span class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-              <span class="size-1.5 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
-              Hạn nộp, phỏng vấn, nhắc việc
-            </span>
-          </div>
-          <h1 class="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">Lịch ứng tuyển</h1>
-        </div>
-      </div>
-      <div class="flex shrink-0 flex-col gap-2.5">
-        <span class:list={[
-          'inline-flex items-center gap-1.5 self-end rounded-lg px-3 py-1.5 text-[13px] font-semibold',
-          upcomingEvents > 0
-            ? 'bg-amber-100/80 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300'
-            : 'bg-card text-foreground',
-        ]}>
-          <CalendarDaysIcon className="size-4" aria-hidden="true" />
-          {upcomingEvents} sự kiện 7 ngày tới
-        </span>
-        <p class="text-right text-[11px] text-muted-foreground">Bấm vào một ngày để xem và thêm sự kiện</p>
-      </div>
-    </section>
-
-    <div class="flex min-h-0 flex-1 flex-col" data-reveal>
-      <ScheduleCalendar client:load events={calendarEventsProp} applications={calendarAppsProp} />
-    </div>
+  <div class="flex min-h-0 flex-1 flex-col" data-reveal>
+    <h1 class="sr-only">Lịch ứng tuyển</h1>
+    <ScheduleCalendar client:load events={calendarEventsProp} applications={calendarAppsProp} />
   </div>
 </Base>
