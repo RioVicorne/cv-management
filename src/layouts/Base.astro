@@ -366,7 +366,7 @@ const pageLabel =
             <div class="flex items-center justify-center gap-4 text-xs text-muted-foreground sm:justify-end">
               <a href="/" class="hover:text-foreground">Trang chủ</a>
               <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground">Ví hồ sơ</a>
-              <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground">Đối chiếu</a>
+              <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground">Ứng tuyển</a>
               <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} class="hover:text-foreground">CV đã lưu</a>
             </div>
           </div>
@@ -396,6 +396,29 @@ const pageLabel =
 
     <Toaster client:load position="top-right" richColors closeButton />
     {!user && <AuthPromptDialog client:load />}
+
+    <!-- Reveal stagger (ADR-074): IntersectionObserver một lần, không scroll listener.
+         Đặt ở layout để MỌI trang dùng [data-reveal] đều có observer — từng có trang
+         quên script này nên nội dung nằm opacity:0 vĩnh viễn (CSS .js-reveal chờ .is-in). -->
+    <script>
+      const revealEls = document.querySelectorAll<HTMLElement>('[data-reveal]');
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-in');
+                io.unobserve(entry.target);
+              }
+            }
+          },
+          { rootMargin: '0px 0px -6% 0px' }
+        );
+        revealEls.forEach((el) => io.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add('is-in'));
+      }
+    </script>
 
     <style is:global>
       /* Hover nav sidebar: nền hiện dần mềm (::before fade + trượt nhẹ) và icon
