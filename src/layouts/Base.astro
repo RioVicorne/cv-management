@@ -6,11 +6,11 @@ import { Toaster } from '@/components/ui/sonner';
 import MobileNav from '@/components/layout/MobileNav';
 import SidebarLogoutButton from '@/components/layout/SidebarLogoutButton';
 import ThemeToggle from '@/components/layout/ThemeToggle';
-import UserNav from '@/components/layout/UserNav';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
 import { displayName } from '@/lib/utils';
 import {
-  LockIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PlusIcon,
@@ -22,6 +22,7 @@ import {
   TiFolderOpen,
   TiHomeOutline,
   TiPlug,
+  TiZoomOutline,
 } from 'react-icons/ti';
 
 type NavItem = {
@@ -58,16 +59,33 @@ const isActive = (href: string): boolean =>
 const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet', '/security', '/mcp']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
-// ADR-064: /mcp = trang token kết nối AI agent (sidebar desktop; mobile nav giữ 3 mục chính)
-const USER_NAV_ITEMS: NavItem[] = [
-  { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
-  { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9', badge: 'MATCH', badgeClass: 'stamp-success' },
-  { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
-  { href: '/mcp', label: 'Kết nối AI', icon: TiPlug, color: '#f43f5e' },
-];
-const NAV_SECTIONS = [
-  { label: 'Điều hướng', items: [{ href: '/', label: 'Trang chủ', icon: TiHomeOutline, color: '#10b981' }] as NavItem[] },
-  { label: 'Không gian của tôi', items: USER_NAV_ITEMS },
+// ADR-064: /mcp = trang token kết nối AI agent (sidebar desktop; mobile nav giữ 3 mục chính).
+// Sidebar chia nhóm theo label (mẫu OmniRoute 2026-10-24): mục lẻ trên cùng không label,
+// mỗi nhóm có label + chevron gập/mở + divider hairline; trạng thái gập lưu localStorage.
+const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
+  { id: 'home', items: [{ href: '/', label: 'Trang chủ', icon: TiHomeOutline, color: '#10b981' }] },
+  {
+    id: 'wallet',
+    label: 'Ví & hồ sơ',
+    items: [
+      { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
+      { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
+    ],
+  },
+  {
+    id: 'match',
+    label: 'Đối chiếu',
+    items: [
+      { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9', badge: 'MATCH', badgeClass: 'stamp-success' },
+    ],
+  },
+  {
+    id: 'integrations',
+    label: 'Tích hợp',
+    items: [
+      { href: '/mcp', label: 'Kết nối AI', icon: TiPlug, color: '#f43f5e' },
+    ],
+  },
 ];
 // Chip tên khu vực trên header mobile
 const pageLabel =
@@ -126,19 +144,46 @@ const initials = name
             id="sidebar-toggle"
             type="button"
             aria-expanded="true"
-            title="Thu gọn thanh bên"
-            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-sidebar-border text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            title="Thu gọn thanh bên (Ctrl+B)"
+            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           >
             <PanelLeftCloseIcon className="icon-collapse size-[18px]" aria-hidden="true" />
             <PanelLeftOpenIcon className="icon-expand size-[18px]" aria-hidden="true" />
           </button>
         </div>
 
-        <div class="flex flex-1 flex-col gap-5 overflow-y-auto p-2">
+        <!-- Tìm nhanh trong sidebar: lọc mục nav theo label (client-side, không API) -->
+        <div class="sidebar-hide px-2 pt-2">
+          <div class="relative">
+            <TiZoomOutline className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-sidebar-foreground/45" aria-hidden="true" />
+            <input
+              id="sidebar-search"
+              type="search"
+              placeholder="Tìm nhanh mục điều hướng…"
+              autocomplete="off"
+              spellcheck="false"
+              class="h-9 w-full rounded-lg border border-sidebar-border bg-sidebar-accent/30 pl-8 pr-9 text-[13px] text-sidebar-foreground transition-colors placeholder:text-sidebar-foreground/45 focus:border-sidebar-ring focus:outline-none focus:ring-2 focus:ring-sidebar-ring/30 [&::-webkit-search-cancel-button]:hidden"
+            />
+            <kbd class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-sidebar-border bg-sidebar px-1.5 py-0.5 font-mono text-[10px] text-sidebar-foreground/50">/</kbd>
+          </div>
+          <p id="sidebar-search-empty" class="hidden px-2.5 pb-1 pt-2 font-mono text-[11px] text-sidebar-foreground/50">Không tìm thấy mục nào.</p>
+        </div>
+
+        <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-2">
           {NAV_SECTIONS.map((section) => (
-            <div class="flex flex-col gap-1">
-              <p class="sidebar-hide px-2.5 py-1 font-mono text-[11px] uppercase tracking-[.04em] text-sidebar-foreground/50">{section.label}</p>
-              <nav class="flex flex-col gap-1" aria-label={section.label}>
+            <div class:list={['nav-section flex flex-col gap-1', section.label && 'border-t border-sidebar-border/60 pt-3']} data-nav-section={section.id}>
+              {section.label && (
+                <button
+                  type="button"
+                  data-section-toggle
+                  aria-expanded="true"
+                  class="sidebar-hide flex w-full cursor-pointer items-center justify-between rounded px-2.5 py-0.5 text-[12px] font-semibold tracking-tight text-sidebar-foreground/55 transition-colors hover:text-sidebar-foreground"
+                >
+                  <span>{section.label}</span>
+                  <ChevronDownIcon className="section-chevron size-3.5" aria-hidden="true" />
+                </button>
+              )}
+              <nav class="nav-section-items flex flex-col gap-1" aria-label={section.label ?? 'Điều hướng chính'}>
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const active = isActive(item.href);
@@ -159,27 +204,23 @@ const initials = name
 
         <div class="border-t border-sidebar-border bg-muted/40 p-2">
           {user ? (
-            <div class="sidebar-user-card flex flex-col gap-1 rounded-lg border border-sidebar-border bg-sidebar p-2">
-              <div class="flex items-center gap-2">
-                <span class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-mono text-[13px] font-bold text-primary-foreground" title={name}>
+            <div class="sidebar-user-card flex flex-col rounded-xl border border-sidebar-border bg-sidebar p-1.5">
+              <a
+                href="/settings"
+                title="Cài đặt tài khoản"
+                class="group flex min-h-11 items-center gap-2.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring"
+              >
+                <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-mono text-[13px] font-bold text-primary-foreground ring-1 ring-sidebar-border" title={name}>
                   {user.avatarUrl ? <img src={user.avatarUrl} alt={name} referrerpolicy="no-referrer" class="size-full object-cover" /> : (initials || 'U')}
                 </span>
-                <span class="sidebar-hide flex min-w-0 flex-col leading-tight">
+                <span class="sidebar-hide flex min-w-0 flex-1 flex-col leading-tight">
                   <span class="truncate text-[13px] font-semibold text-sidebar-foreground">{name}</span>
                   <span class="truncate font-mono text-[11px] text-sidebar-foreground/55">{user.email}</span>
                 </span>
-              </div>
-              <div class="sidebar-hide flex items-center justify-between pt-1">
-                <span class="folio-stamp stamp-success">Đã xác thực</span>
-                <span class="font-mono text-[11px] text-sidebar-foreground/55">#{user.id.slice(0, 4).toUpperCase()}</span>
-              </div>
-              <div class="sidebar-hide grid grid-cols-2 gap-1 border-t border-sidebar-border pt-1">
-                <a href="/security" class="flex items-center gap-1.5 rounded p-1 font-mono text-[11px] text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
-                  <LockIcon className="size-3.5" aria-hidden="true" />
-                  <span>Bảo mật</span>
-                </a>
-                <SidebarLogoutButton client:load />
-              </div>
+                <ChevronRightIcon className="sidebar-hide size-4 shrink-0 text-sidebar-foreground/35 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </a>
+              <div class="sidebar-hide mx-1.5 my-1 h-px bg-sidebar-border" aria-hidden="true"></div>
+              <SidebarLogoutButton client:load />
             </div>
           ) : (
             <a href="/login" title="Tạo tài khoản" class="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
@@ -190,15 +231,91 @@ const initials = name
         </div>
       </aside>
 
+      <!-- Gập/mở nhóm nav sidebar — script inline ngay sau markup, chạy trước paint
+           (không nháy) để áp trạng thái đã lưu và gắn click handler cho từng label. -->
+      <script is:inline>
+        (function () {
+          var KEY = 'sidebar-sections';
+          var collapsed = [];
+          try { collapsed = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (_) {}
+          document.querySelectorAll('.nav-section[data-nav-section]').forEach(function (sec) {
+            var id = sec.getAttribute('data-nav-section');
+            var btn = sec.querySelector('[data-section-toggle]');
+            if (!id || !btn) return;
+            var apply = function (isCollapsed) {
+              sec.classList.toggle('collapsed', isCollapsed);
+              btn.setAttribute('aria-expanded', String(!isCollapsed));
+            };
+            apply(collapsed.indexOf(id) !== -1);
+            btn.addEventListener('click', function () {
+              var nowCollapsed = !sec.classList.contains('collapsed');
+              apply(nowCollapsed);
+              try {
+                var stored = JSON.parse(localStorage.getItem(KEY) || '[]');
+                var idx = stored.indexOf(id);
+                if (nowCollapsed && idx === -1) stored.push(id);
+                if (!nowCollapsed && idx !== -1) stored.splice(idx, 1);
+                localStorage.setItem(KEY, JSON.stringify(stored));
+              } catch (_) {}
+            });
+          });
+        })();
+      </script>
+
+      <!-- Tìm nhanh sidebar: lọc nav items theo label (kể cả label nhóm); "/" focus, Esc xóa -->
+      <script is:inline>
+        (function () {
+          var input = document.getElementById('sidebar-search');
+          var empty = document.getElementById('sidebar-search-empty');
+          if (!input) return;
+          var sidebar = document.querySelector('.app-sidebar');
+          var run = function () {
+            var q = input.value.trim().toLowerCase();
+            if (sidebar) sidebar.classList.toggle('searching', !!q);
+            var any = false;
+            document.querySelectorAll('.nav-section[data-nav-section]').forEach(function (sec) {
+              var labelEl = sec.querySelector('[data-section-toggle] span');
+              var sectionLabel = (labelEl ? labelEl.textContent : '').toLowerCase();
+              var visible = 0;
+              sec.querySelectorAll('.nav-section-items a').forEach(function (a) {
+                var label = (a.getAttribute('title') || a.textContent || '').toLowerCase();
+                var show = !q || label.indexOf(q) !== -1 || sectionLabel.indexOf(q) !== -1;
+                a.style.display = show ? '' : 'none';
+                if (show) visible++;
+              });
+              sec.style.display = visible ? '' : 'none';
+              if (visible) any = true;
+            });
+            if (empty) empty.classList.toggle('hidden', !(q && !any));
+          };
+          input.addEventListener('input', run);
+          input.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { input.value = ''; run(); input.blur(); }
+          });
+          document.addEventListener('keydown', function (e) {
+            if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+            var t = e.target;
+            var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+            if (typing || !input.offsetParent) return;
+            e.preventDefault();
+            input.focus();
+            input.select();
+          });
+        })();
+      </script>
+
       <div class="flex min-h-svh flex-col">
         <header class="app-mobile-header sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-md pt-[env(safe-area-inset-top)] lg:hidden">
-          <a href="/" class="flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1">
-            <span class="font-mono text-[13px] font-bold tracking-tight text-primary">RESUFORGE</span>
-            <span class="font-mono text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground">v1.0</span>
-          </a>
+          <div class="flex items-center gap-2.5">
+            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} />
+            <a href="/" class="flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1">
+              <span class="font-mono text-[13px] font-bold tracking-tight text-primary">RESUFORGE</span>
+              <span class="font-mono text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground">v1.0</span>
+            </a>
+          </div>
           <div class="flex items-center gap-2">
             <span class="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[.04em] text-muted-foreground sm:inline-block">{pageLabel}</span>
-            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} />
+            <ThemeToggle client:load />
           </div>
         </header>
 
@@ -211,10 +328,6 @@ const initials = name
           </div>
           <div class="flex items-center gap-3">
             <ThemeToggle client:load />
-            <div class="h-4 w-px bg-border" aria-hidden="true"></div>
-            {user ? <UserNav client:load user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} /> : (
-              <a href="/login" class="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90">Đăng nhập</a>
-            )}
           </div>
         </div>
 
@@ -286,6 +399,14 @@ const initials = name
         transform: scale(1.12);
       }
 
+      /* Nhóm nav có label gập/mở được (data-section-toggle): gập = ẩn items, xoay chevron */
+      .nav-section.collapsed .nav-section-items { display: none; }
+      .nav-section .section-chevron { transition: transform 0.18s ease; }
+      .nav-section.collapsed .section-chevron { transform: rotate(-90deg); }
+      /* Đang tìm kiếm: ép hiện items mọi nhóm (bỏ qua trạng thái gập), ẩn chevron */
+      .app-sidebar.searching .nav-section .nav-section-items { display: flex; }
+      .app-sidebar.searching .section-chevron { display: none; }
+
       /* Sidebar thu gọn thành rail 64px (ADR-061 chrome): html[data-sidebar=collapsed]
          do nút #sidebar-toggle (đặt ở hàng đầu sidebar) đặt; chỉ có tác dụng từ lg trở lên. */
       .app-sidebar .icon-expand { display: none; }
@@ -296,6 +417,9 @@ const initials = name
         html[data-sidebar='collapsed'] .app-sidebar { width: 4rem; }
         html[data-sidebar='collapsed'] .app-sidebar .sidebar-hide { display: none; }
         html[data-sidebar='collapsed'] .app-sidebar nav a { justify-content: center; padding-inline: 0; }
+        /* Rail 64px: bỏ divider/đệm nhóm, luôn hiện icon mọi nhóm (bỏ qua trạng thái gập) */
+        html[data-sidebar='collapsed'] .app-sidebar .nav-section { border-top: 0; padding-top: 0; }
+        html[data-sidebar='collapsed'] .app-sidebar .nav-section .nav-section-items { display: flex; }
         /* Hàng đầu rail 64px: chuyển cột — logo RF căn giữa, nút mở rộng nằm ngay dưới logo */
         html[data-sidebar='collapsed'] .app-sidebar .sidebar-header {
           flex-direction: column;
@@ -313,7 +437,8 @@ const initials = name
         html[data-sidebar='collapsed'] #sidebar-toggle .icon-collapse { display: none; }
         html[data-sidebar='collapsed'] #sidebar-toggle .icon-expand { display: inline-block; }
         html[data-sidebar='collapsed'] .app-sidebar .sidebar-user-card { padding: 0.375rem; }
-        html[data-sidebar='collapsed'] .app-sidebar .sidebar-user-card > div:first-child { justify-content: center; }
+        html[data-sidebar='collapsed'] .app-sidebar .sidebar-user-card > a { justify-content: center; padding-inline: 0; }
+        html[data-sidebar='collapsed'] .app-sidebar .sidebar-user-card button { justify-content: center; padding-inline: 0; }
       }
     </style>
 
@@ -321,21 +446,31 @@ const initials = name
       // Thu gọn/mở rộng sidebar (desktop ≥lg): toggle attr trên <html>, lưu localStorage,
       // trạng thái được khôi phục ở head script trước paint để không nháy.
       const sidebarToggle = document.getElementById('sidebar-toggle');
-      sidebarToggle?.addEventListener('click', () => {
+      const setSidebarCollapsed = (willCollapse: boolean) => {
         const root = document.documentElement;
-        const willCollapse = root.getAttribute('data-sidebar') !== 'collapsed';
         if (willCollapse) root.setAttribute('data-sidebar', 'collapsed');
         else root.removeAttribute('data-sidebar');
+        if (!sidebarToggle) return;
         sidebarToggle.setAttribute('aria-expanded', willCollapse ? 'false' : 'true');
-        sidebarToggle.title = willCollapse ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên';
+        sidebarToggle.title = willCollapse ? 'Mở rộng thanh bên (Ctrl+B)' : 'Thu gọn thanh bên (Ctrl+B)';
         try {
           localStorage.setItem('sidebar', willCollapse ? 'collapsed' : 'expanded');
         } catch {}
+      };
+      sidebarToggle?.addEventListener('click', () => {
+        setSidebarCollapsed(document.documentElement.getAttribute('data-sidebar') !== 'collapsed');
+      });
+      // Shortcut ẩn/hiện sidebar: Ctrl/Cmd+B (chỉ desktop — rail chỉ tồn tại từ lg)
+      document.addEventListener('keydown', (e) => {
+        if ((e.key !== 'b' && e.key !== 'B') || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+        if (window.innerWidth < 1024) return;
+        e.preventDefault();
+        setSidebarCollapsed(document.documentElement.getAttribute('data-sidebar') !== 'collapsed');
       });
       // Khớp aria/title với trạng thái khôi phục từ localStorage
       if (document.documentElement.getAttribute('data-sidebar') === 'collapsed' && sidebarToggle) {
         sidebarToggle.setAttribute('aria-expanded', 'false');
-        sidebarToggle.title = 'Mở rộng thanh bên';
+        sidebarToggle.title = 'Mở rộng thanh bên (Ctrl+B)';
       }
     </script>
   </body>

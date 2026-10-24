@@ -133,6 +133,12 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Nền lưới hairline (yêu cầu chủ project 2026-10-24): kẻ theo --border
+       nên tự nhạt/đậm theo light/dark, ô 32px, không che màu nền. */
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
   }
   html {
     @apply font-sans;

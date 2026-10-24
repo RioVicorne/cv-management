@@ -11,10 +11,10 @@ export default function SidebarLogoutButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex cursor-pointer items-center gap-1.5 rounded p-1 text-left font-mono text-[11px] text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+        className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-left text-[13px] text-sidebar-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive"
       >
-        <LogOutIcon className="size-3.5" />
-        <span>Đăng xuất</span>
+        <LogOutIcon className="size-4 shrink-0" />
+        <span className="sidebar-hide">Đăng xuất</span>
       </button>
       <LogoutConfirmDialog open={open} onOpenChange={setOpen} />
     </>

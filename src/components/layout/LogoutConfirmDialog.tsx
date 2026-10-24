@@ -44,7 +44,7 @@ export default function LogoutConfirmDialog({ open, onOpenChange, action = '/api
               event.preventDefault();
               handleConfirm();
             }}
-            className="w-full gap-2 bg-destructive text-white shadow-sm hover:bg-destructive/90"
+            className="w-full gap-2 border border-destructive/25 bg-destructive/10 text-destructive shadow-none hover:bg-destructive/20"
           >
             <LogOutIcon className="size-4" />
             Đăng xuất
