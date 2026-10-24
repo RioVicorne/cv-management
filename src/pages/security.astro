@@ -1,8 +1,7 @@
 ---
-// Cài đặt Bảo mật & Khóa xác thực (ADR-062 tách trang, ADR-063 restyle theo
-// template Stitch dual-column): tab Passkey / Mật khẩu / Phiên đăng nhập —
-// tất cả bind dữ liệu thật. Bỏ tab 2FA TOTP + khóa ký số của template vì
-// backend chưa tồn tại (no-go bịa tính năng).
+// Bảo mật & Khóa xác thực (ADR-062 tách trang, ADR-063 template Stitch,
+// tinh gọn bản 2026-10-24: bớt văn xuôi, thay bằng visual — dải icon phương
+// thức, 3 ô stat, checklist tick). Tab = SSR qua ?tab= (passkey/password/sessions).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { listPasskeys } from '@/lib/auth/passkey';
@@ -11,12 +10,16 @@ import { sha256Hex } from '@/lib/auth/codec';
 import ChangePasswordForm from '@/components/profile/ChangePasswordForm';
 import PasskeyManager from '@/components/wallet/PasskeyManager';
 import {
+  CircleIcon,
   FingerprintIcon,
-  GlobeIcon,
   KeyIcon,
+  KeyRoundIcon,
   LaptopIcon,
+  MailIcon,
   MonitorSmartphoneIcon,
+  ScanFaceIcon,
   ShieldCheckIcon,
+  UsbIcon,
 } from 'lucide-react';
 
 const user = Astro.locals.user!;
@@ -60,9 +63,7 @@ const tabParam = Astro.url.searchParams.get('tab');
 const tab: SecTab = tabParam === 'password' || tabParam === 'sessions' ? tabParam : 'passkey';
 const secUrl = (t: SecTab) => (t === 'passkey' ? '/security' : `/security?tab=${t}`);
 
-const passwordSub = hasPassword
-  ? 'PBKDF2-SHA256 · tối thiểu 12 ký tự'
-  : `Đăng nhập ${oauthProviders.join('/').toUpperCase() || 'OAuth'} — không dùng mật khẩu`;
+const methodCount = oauthProviders.length + (hasPassword ? 1 : 0) + (passkeys.length > 0 ? 1 : 0);
 
 const TAB_ITEMS: Array<{
   key: SecTab;
@@ -75,16 +76,16 @@ const TAB_ITEMS: Array<{
   {
     key: 'passkey',
     icon: FingerprintIcon,
-    title: 'Khóa bảo mật Passkey',
+    title: 'Passkey',
     sub: 'FIDO2 / WebAuthn',
-    badge: `${passkeys.length} khóa`,
+    badge: `${passkeys.length}`,
     badgeClass: passkeys.length > 0 ? 'stamp-success' : 'stamp-neutral',
   },
   {
     key: 'password',
     icon: KeyIcon,
-    title: 'Mật khẩu tài khoản',
-    sub: passwordSub,
+    title: 'Mật khẩu',
+    sub: hasPassword ? 'PBKDF2-SHA256' : 'OAuth quản lý',
     badge: hasPassword ? 'PBKDF2' : 'OAuth',
     badgeClass: hasPassword ? 'stamp-neutral' : 'stamp-outline',
   },
@@ -92,61 +93,105 @@ const TAB_ITEMS: Array<{
     key: 'sessions',
     icon: MonitorSmartphoneIcon,
     title: 'Phiên đăng nhập',
-    sub: `${sessionRows.results.length} phiên còn hiệu lực · hết hạn sau 30 ngày`,
-    badge: `${sessionRows.results.length} phiên`,
+    sub: 'Hết hạn sau 30 ngày',
+    badge: `${sessionRows.results.length}`,
     badgeClass: 'stamp-neutral',
   },
 ];
 ---
 
 <Base title="Bảo mật — RESUFORGE">
-  <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-6 pb-10">
-    <!-- Header ledger: breadcrumb stamps + trạng thái -->
-    <header class="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-sm sm:p-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="folio-stamp stamp-neutral font-bold tracking-[.08em]">Tài khoản</span>
-          <span class="font-mono text-[11px] font-bold text-muted-foreground/60">//</span>
-          <span class="folio-stamp stamp-neutral font-bold tracking-[.08em]">Bảo mật &amp; xác thực</span>
-          <span class="font-mono text-[11px] font-bold text-muted-foreground/60">//</span>
-          <span class="font-mono text-[11px] font-semibold tracking-wide text-foreground">#SEC-{user.id.slice(0, 4).toUpperCase()}</span>
-        </div>
+  <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-4 pb-10">
+    <!-- Header: stamps + tiêu đề ngắn + dải icon phương thức + 3 ô stat -->
+    <header class="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-sm sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="folio-stamp stamp-success gap-1 font-bold">
-            <ShieldCheckIcon className="size-3" aria-hidden="true" />
-            [Đã xác thực email]
-          </span>
-          <span class="rounded bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-            {sessionRows.results.length} phiên · {passkeys.length} passkey
-          </span>
+          <span class="folio-stamp stamp-neutral font-bold tracking-[.08em]">Bảo mật &amp; xác thực</span>
+          <span class="font-mono text-[11px] font-semibold text-muted-foreground">#SEC-{user.id.slice(0, 4).toUpperCase()}</span>
+        </div>
+        <span class="folio-stamp stamp-success gap-1 font-bold">
+          <ShieldCheckIcon className="size-3" aria-hidden="true" />
+          [Đã xác thực]
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-[22px] font-semibold leading-7 tracking-[-0.02em] lg:text-[26px]">Bảo mật</h1>
+        <!-- Dải icon phương thức đăng nhập đang bật (visual thay cho đoạn mô tả) -->
+        <div class="flex items-center gap-1.5">
+          {oauthProviders.map((provider) => (
+            <span class="grid size-8 place-items-center rounded-lg border border-border bg-muted/50" title={`Đăng nhập ${provider === 'github' ? 'GitHub' : 'Google'}`}>
+              {provider === 'github' ? (
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 fill-current">
+                  <path d="M12 .297a12 12 0 0 0-3.797 23.383c.6.11.82-.26.82-.577v-2.234c-3.338.726-4.043-1.416-4.043-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.084 1.84 1.237 1.84 1.237 1.07 1.835 2.807 1.305 3.492.998.108-.776.42-1.305.763-1.605-2.665-.304-5.467-1.334-5.467-5.93 0-1.31.468-2.38 1.235-3.22-.135-.303-.54-1.524.117-3.176 0 0 1.005-.322 3.3 1.23.957-.266 1.983-.398 3.003-.403 1.02.005 2.046.137 3.006.403 2.292-1.552 3.295-1.23 3.295-1.23.659 1.652.254 2.873.12 3.176.77.84 1.233 1.91 1.233 3.22 0 4.61-2.807 5.624-5.48 5.92.431.372.815 1.102.815 2.222v3.293c0 .319.216.69.825.573A12.001 12.001 0 0 0 12 .297" />
+                </svg>
+              ) : (
+                <svg aria-hidden="true" viewBox="0 0 48 48" className="size-4">
+                  <path fill="#4285F4" d="M48 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h13.48c-.6 2.96-2.3 5.47-4.84 7.17v5.95h7.85C45.08 37.92 48 31.7 48 24.55z" />
+                  <path fill="#34A853" d="M24 49c6.48 0 11.92-2.15 15.9-5.81l-7.85-5.95c-2.18 1.46-4.96 2.33-8.05 2.33-6.2 0-11.45-4.18-13.32-9.8H2.58v6.13C6.54 43.95 14.68 49 24 49z" />
+                  <path fill="#FBBC05" d="M10.68 29.77A14.76 14.76 0 0 1 9.9 24c0-2 .35-3.93.78-5.77V12.1H2.58A24.93 24.93 0 0 0 0 24c0 3.9.93 7.59 2.58 10.9l8.1-6.13z" />
+                  <path fill="#EA4335" d="M24 9.43c3.53 0 6.7 1.22 9.2 3.6l6.9-6.9C35.9 2.28 30.46 0 24 0 14.68 0 6.54 5.05 2.58 12.1l8.1 6.13c1.87-5.62 7.12-9.8 13.32-9.8z" />
+                </svg>
+              )}
+            </span>
+          ))}
+          {hasPassword && (
+            <span class="grid size-8 place-items-center rounded-lg border border-border bg-muted/50 text-foreground" title="Email &amp; mật khẩu">
+              <MailIcon className="size-4" aria-hidden="true" />
+            </span>
+          )}
+          {passkeys.length > 0 ? (
+            <span class="grid size-8 place-items-center rounded-lg border border-emerald-600/30 bg-emerald-100/60 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300" title="Passkey">
+              <KeyRoundIcon className="size-4" aria-hidden="true" />
+            </span>
+          ) : (
+            <a href="/security" class="grid size-8 place-items-center rounded-lg border border-dashed border-amber-500/50 bg-amber-100/40 text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-300" title="Thêm passkey">
+              <KeyRoundIcon className="size-4" aria-hidden="true" />
+            </a>
+          )}
         </div>
       </div>
-      <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div class="flex max-w-3xl flex-col gap-1">
-          <h1 class="text-[22px] font-semibold leading-7 tracking-[-0.02em] lg:text-[26px]">Cài đặt Bảo mật &amp; Khóa xác thực</h1>
-          <p class="text-sm leading-6 text-muted-foreground">
-            Quản lý passkey (FIDO2/WebAuthn), mật khẩu tài khoản và các phiên đăng nhập — tách riêng khỏi Ví hồ sơ, thay đổi ở đây không ảnh hưởng dữ liệu nghề nghiệp.
-          </p>
-        </div>
-        <div class="flex shrink-0 flex-col items-end gap-0.5 rounded-lg bg-muted/50 px-3 py-1.5">
-          <span class="folio-kicker">Trạng thái đăng nhập</span>
-          <span class="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-            {hasPassword ? 'EMAIL' : 'OAUTH'}
-            {oauthProviders.length > 0 ? ` + ${oauthProviders.join('+').toUpperCase()}` : ''}
-            {passkeys.length > 0 ? ` + PASSKEY` : ''}
-          </span>
-        </div>
+
+      <!-- 3 ô stat: số lớn mono + icon + hairline màu -->
+      <div class="grid grid-cols-3 gap-3">
+        <a href="/security" class="relative flex flex-col gap-1 overflow-hidden rounded-lg border border-border bg-card p-3 transition-colors hover:bg-muted/40">
+          <div class="flex items-center justify-between text-muted-foreground">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-wide">Passkey</span>
+            <FingerprintIcon className="size-4" aria-hidden="true" />
+          </div>
+          <span class:list={['font-mono text-[28px] font-bold leading-none tabular-nums', passkeys.length > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground']}>{passkeys.length}</span>
+          <span class="font-mono text-[10px] text-muted-foreground">{passkeys.length > 0 ? 'khóa đang dùng' : 'chưa có — thêm ngay'}</span>
+          <span class:list={['absolute inset-x-0 bottom-0 h-0.5', passkeys.length > 0 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500']} aria-hidden="true"></span>
+        </a>
+        <a href="/security?tab=sessions" class="relative flex flex-col gap-1 overflow-hidden rounded-lg border border-border bg-card p-3 transition-colors hover:bg-muted/40">
+          <div class="flex items-center justify-between text-muted-foreground">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-wide">Phiên hoạt động</span>
+            <MonitorSmartphoneIcon className="size-4" aria-hidden="true" />
+          </div>
+          <span class="font-mono text-[28px] font-bold leading-none tabular-nums text-foreground">{sessionRows.results.length}</span>
+          <span class="font-mono text-[10px] text-muted-foreground">hết hạn sau 30 ngày</span>
+          <span class="absolute inset-x-0 bottom-0 h-0.5 bg-foreground" aria-hidden="true"></span>
+        </a>
+        <a href="/security?tab=password" class="relative flex flex-col gap-1 overflow-hidden rounded-lg border border-border bg-card p-3 transition-colors hover:bg-muted/40">
+          <div class="flex items-center justify-between text-muted-foreground">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-wide">Phương thức ĐN</span>
+            <KeyIcon className="size-4" aria-hidden="true" />
+          </div>
+          <span class="font-mono text-[28px] font-bold leading-none tabular-nums text-foreground">{methodCount}</span>
+          <span class="font-mono text-[10px] text-muted-foreground">{hasPassword ? 'email' : 'oauth'}{oauthProviders.length > 0 ? ` + ${oauthProviders.length} liên kết` : ''}</span>
+          <span class="absolute inset-x-0 bottom-0 h-0.5 bg-border" aria-hidden="true"></span>
+        </a>
       </div>
     </header>
 
-    <!-- Workspace 2 cột: danh mục xác thực (4) + panel chi tiết (8) -->
+    <!-- Workspace 2 cột: danh mục (4) + panel chi tiết (8) -->
     <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-      <!-- Cột trái: danh mục + tiêu chuẩn bảo mật -->
+      <!-- Cột trái: danh mục + checklist tiêu chuẩn -->
       <div class="flex flex-col gap-4 lg:col-span-4">
         <nav class="flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm" aria-label="Danh mục xác thực">
           <div class="flex items-center justify-between border-b border-border bg-muted/50 p-2.5">
             <span class="folio-kicker font-bold">Danh mục xác thực</span>
-            <span class="font-mono text-[11px] text-muted-foreground">{String(TAB_ITEMS.length).padStart(2, '0')} mục</span>
+            <span class="font-mono text-[11px] text-muted-foreground">03</span>
           </div>
           <div class="flex flex-col gap-1 p-1.5">
             {TAB_ITEMS.map((item) => {
@@ -177,26 +222,27 @@ const TAB_ITEMS: Array<{
           </div>
         </nav>
 
-        <div class="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-sm">
+        <!-- Checklist tiêu chuẩn đang áp dụng — tick visual thay đoạn văn -->
+        <div class="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-3 shadow-sm">
           <div class="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[.08em] text-foreground">
             <ShieldCheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            Tiêu chuẩn bảo mật đang áp dụng
+            Đang áp dụng
           </div>
-          <p class="text-[13px] leading-5 text-muted-foreground">
-            Passkey chứng thực ngay trong chip bảo mật của thiết bị — máy chủ chỉ nhận chữ ký công khai, chống lừa đảo (phishing). Mật khẩu băm PBKDF2-SHA256; phiên đăng nhập chỉ lưu dạng SHA-256.
-          </p>
-          <div class="flex items-center justify-between rounded bg-muted/50 px-2 py-1.5 font-mono text-[11px] text-muted-foreground">
-            <span>PASSKEY / WEBAUTHN:</span>
-            <span class="font-bold text-emerald-700 dark:text-emerald-400">FIDO2</span>
-          </div>
-          <div class="flex items-center justify-between rounded bg-muted/50 px-2 py-1.5 font-mono text-[11px] text-muted-foreground">
-            <span>SESSION STORAGE:</span>
-            <span class="font-bold text-foreground">SHA-256</span>
-          </div>
+          {[
+            { label: 'Passkey FIDO2 / WebAuthn', ok: passkeys.length > 0 },
+            { label: 'Mật khẩu PBKDF2-SHA256', ok: hasPassword },
+            { label: 'Phiên lưu băm SHA-256', ok: true },
+            { label: 'Email đã xác minh', ok: true },
+          ].map((row) => (
+            <div class:list={['flex items-center justify-between gap-2 rounded px-2 py-1.5 font-mono text-[11px]', row.ok ? 'bg-emerald-50/60 dark:bg-emerald-400/5' : 'bg-amber-50/60 dark:bg-amber-400/5']}>
+              <span class:list={[row.ok ? 'text-foreground' : 'text-amber-900 dark:text-amber-200']}>{row.label}</span>
+              <span class:list={['folio-stamp px-1.5', row.ok ? 'stamp-success' : 'stamp-warning']}>{row.ok ? '[✓]' : '[ ]'}</span>
+            </div>
+          ))}
         </div>
       </div>
 
-      <!-- Cột phải: panel chi tiết của tab đang chọn (SSR theo ?tab=) -->
+      <!-- Cột phải: panel chi tiết -->
       <div class="flex flex-col gap-4 lg:col-span-8">
         {tab === 'passkey' && (
           <section class="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-sm sm:p-6" aria-labelledby="passkey-heading">
@@ -206,15 +252,37 @@ const TAB_ITEMS: Array<{
                   <FingerprintIcon className="size-5" aria-hidden="true" />
                 </span>
                 <span class="flex flex-col">
-                  <h2 id="passkey-heading" class="text-lg font-semibold leading-6">Khóa bảo mật Passkey (FIDO2 / WebAuthn)</h2>
-                  <span class="font-mono text-[11px] text-muted-foreground">Đăng nhập không mật khẩu bằng sinh trắc học</span>
+                  <h2 id="passkey-heading" class="text-lg font-semibold leading-6">Passkey</h2>
+                  <span class="font-mono text-[11px] text-muted-foreground">FIDO2 / WebAuthn · chống phishing</span>
                 </span>
               </div>
               <span class="folio-stamp stamp-success font-bold">[Khuyên dùng]</span>
             </div>
-            <p class="text-[13px] leading-6 text-muted-foreground">
-              Đăng nhập an toàn không cần mật khẩu với Touch ID, Face ID, Windows Hello hoặc khóa vật lý (YubiKey). Khóa riêng tư nằm trong chip bảo mật của thiết bị, không bao giờ gửi lên máy chủ — mỗi passkey gắn với tên miền này nên không thể bị trang giả mạo đánh cắp.
-            </p>
+
+            <!-- Chips sinh trắc học được hỗ trợ — visual thay đoạn giới thiệu -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-[12px] font-medium text-foreground">
+                <FingerprintIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                Touch ID
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-[12px] font-medium text-foreground">
+                <ScanFaceIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                Face ID
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-[12px] font-medium text-foreground">
+                <LaptopIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                Windows Hello
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-[12px] font-medium text-foreground">
+                <UsbIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                YubiKey
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-[12px] font-medium text-foreground">
+                <KeyRoundIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                Mã PIN / Ảnh khóa
+              </span>
+            </div>
+
             <PasskeyManager client:visible passkeys={passkeys} />
           </section>
         )}
@@ -227,26 +295,25 @@ const TAB_ITEMS: Array<{
                   <KeyIcon className="size-5" aria-hidden="true" />
                 </span>
                 <span class="flex flex-col">
-                  <h2 id="password-heading" class="text-lg font-semibold leading-6">Mật khẩu tài khoản</h2>
-                  <span class="font-mono text-[11px] text-muted-foreground">{passwordSub}</span>
+                  <h2 id="password-heading" class="text-lg font-semibold leading-6">Mật khẩu</h2>
+                  <span class="font-mono text-[11px] text-muted-foreground">{hasPassword ? 'PBKDF2-SHA256' : 'OAuth quản lý'}</span>
                 </span>
               </div>
-              <span class="folio-stamp stamp-neutral font-bold">PBKDF2-SHA256</span>
+              {hasPassword && <span class="folio-stamp stamp-neutral font-bold">PBKDF2</span>}
             </div>
             {hasPassword ? (
-              <>
-                <p class="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-[13px] leading-5 text-muted-foreground">
-                  <ShieldCheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  Khuyến nghị mật khẩu tối thiểu 12 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt. Sau khi đổi, mọi thiết bị đăng nhập khác sẽ bị đăng xuất.
-                </p>
-                <ChangePasswordForm client:visible />
-              </>
+              <ChangePasswordForm client:visible />
             ) : (
-              <div class="flex flex-col gap-3">
-                <p class="max-w-prose text-[13px] leading-relaxed text-muted-foreground">
-                  Tài khoản này đăng nhập bằng {oauthProviders.map((p) => (p === 'github' ? 'GitHub' : 'Google')).join(' + ') || 'nhà cung cấp OAuth'} nên không dùng mật khẩu. Email <span class="font-mono text-xs">{user.email}</span> do nhà cung cấp quản lý. Hãy bật xác minh hai bước trên nhà cung cấp đăng nhập của bạn.
-                </p>
-                <a href="/login?mode=forgot" class="w-fit font-mono text-[11px] text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground">
+              <div class="flex flex-col items-start gap-3 py-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="grid size-10 place-items-center rounded-lg border border-dashed border-border text-muted-foreground" title="Không dùng mật khẩu">
+                    <CircleIcon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span class="text-[13px] leading-5 text-muted-foreground">
+                    Đăng nhập bằng {oauthProviders.map((p) => (p === 'github' ? 'GitHub' : 'Google')).join(' + ') || 'OAuth'} — mật khẩu do nhà cung cấp quản lý.
+                  </span>
+                </div>
+                <a href="/login?mode=forgot" class="font-mono text-[11px] text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground">
                   Cần khôi phục quyền truy cập?
                 </a>
               </div>
@@ -263,7 +330,7 @@ const TAB_ITEMS: Array<{
                 </span>
                 <span class="flex flex-col">
                   <h2 id="sessions-heading" class="text-lg font-semibold leading-6">Phiên đăng nhập</h2>
-                  <span class="font-mono text-[11px] text-muted-foreground">Tự hết hạn sau 30 ngày kể từ lúc đăng nhập</span>
+                  <span class="font-mono text-[11px] text-muted-foreground">Tự hết hạn sau 30 ngày</span>
                 </span>
               </div>
               <span class="folio-stamp stamp-neutral font-bold">{String(sessionRows.results.length).padStart(2, '0')} phiên</span>
@@ -273,23 +340,23 @@ const TAB_ITEMS: Array<{
               {sessionRows.results.map((s) => {
                 const isCurrent = s.id === currentSessionId;
                 return (
-                  <li class:list={['flex flex-wrap items-start justify-between gap-2 rounded-lg border p-3', isCurrent ? 'border-emerald-600/30 bg-emerald-50/40 dark:border-emerald-400/20 dark:bg-emerald-400/5' : 'border-border bg-muted/40']}>
-                    <div class="flex min-w-0 items-start gap-2.5">
-                      <span class:list={['mt-0.5 shrink-0', isCurrent ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground']}>
-                        {isCurrent ? <LaptopIcon className="size-4.5" aria-hidden="true" /> : <GlobeIcon className="size-4.5" aria-hidden="true" />}
+                  <li class:list={['flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3', isCurrent ? 'border-emerald-600/30 bg-emerald-50/40 dark:border-emerald-400/20 dark:bg-emerald-400/5' : 'border-border bg-muted/40']}>
+                    <div class="flex min-w-0 items-center gap-3">
+                      <span class:list={['grid size-9 shrink-0 place-items-center rounded-lg', isCurrent ? 'bg-card text-emerald-700 shadow-sm dark:text-emerald-400' : 'bg-card text-muted-foreground shadow-sm']}>
+                        {isCurrent ? <LaptopIcon className="size-4.5" aria-hidden="true" /> : <MonitorSmartphoneIcon className="size-4.5" aria-hidden="true" />}
                       </span>
                       <span class="flex min-w-0 flex-col">
-                        <span class="flex flex-wrap items-center gap-1.5">
-                          <span class="text-[13px] font-semibold">Phiên #{s.id.slice(0, 8)}</span>
+                        <span class="flex flex-wrap items-center gap-2">
+                          <span class="font-mono text-[13px] font-semibold">#{s.id.slice(0, 8)}</span>
                           {isCurrent && <span class="folio-stamp stamp-success px-1.5 py-px">Hiện tại</span>}
                         </span>
-                        <span class="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                          Tạo: {fmtDay(s.created_at)}{fmtTime(s.created_at) ? ` · ${fmtTime(s.created_at)} UTC` : ''}
-                        </span>
-                        <span class:list={['font-mono text-[11px]', isCurrent ? 'font-bold text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground/70']}>
-                          Hết hạn: {fmtDay(s.expires_at)}
+                        <span class="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                          Tạo {fmtDay(s.created_at)}{fmtTime(s.created_at) ? ` ${fmtTime(s.created_at)} UTC` : ''} · Hết hạn {fmtDay(s.expires_at)}
                         </span>
                       </span>
+                    </div>
+                    <div class="flex h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-muted" title="Thời gian còn lại của phiên" aria-hidden="true">
+                      <span class="h-full rounded-full bg-foreground/70"></span>
                     </div>
                   </li>
                 );
@@ -299,18 +366,20 @@ const TAB_ITEMS: Array<{
               )}
             </ul>
 
-            <div class="flex flex-col gap-1.5 border-t border-border pt-3">
-              <p class="text-[13px] leading-5 text-muted-foreground">
-                {hasPassword
-                  ? 'Muốn thu hồi mọi phiên trên thiết bị khác: đổi mật khẩu ở tab "Mật khẩu tài khoản" — toàn bộ phiên khác sẽ bị đăng xuất ngay.'
-                  : 'Các phiên tự hết hạn theo thời hạn 30 ngày; tài khoản OAuth vui lòng đăng xuất trên nhà cung cấp nếu nghi ngờ bị truy cập.'}
+            {hasPassword ? (
+              <a href="/security?tab=password" class="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 p-3 transition-colors hover:bg-muted/60">
+                <span class="flex items-center gap-2.5">
+                  <KeyIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <span class="text-[13px] font-medium">Thu hồi mọi phiên khác</span>
+                </span>
+                <span class="folio-stamp stamp-neutral">Đổi mật khẩu →</span>
+              </a>
+            ) : (
+              <p class="flex items-center gap-2 px-1 font-mono text-[11px] text-muted-foreground">
+                <CircleIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                Tài khoản OAuth — đăng xuất trên nhà cung cấp nếu nghi ngờ bị truy cập.
               </p>
-              {hasPassword && (
-                <a href="/security?tab=password" class="w-fit font-mono text-[11px] font-semibold text-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-muted-foreground">
-                  Đến tab đổi mật khẩu →
-                </a>
-              )}
-            </div>
+            )}
           </section>
         )}
       </div>

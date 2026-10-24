@@ -101,7 +101,7 @@ export default function PasskeyManager({ passkeys }: PasskeyManagerProps) {
     <div className="flex flex-col gap-3">
       {passkeys.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-4 text-[13px] leading-5 text-muted-foreground">
-          Chưa có passkey nào. Thêm một cái để đăng nhập nhanh bằng vân tay, khuôn mặt, mã PIN hoặc ảnh khóa — không cần mật khẩu.
+          Chưa có passkey — thêm để đăng nhập bằng vân tay / khuôn mặt / ảnh khóa.
         </p>
       ) : (
         <ul className="flex flex-col gap-2.5">
@@ -180,8 +180,9 @@ export default function PasskeyManager({ passkeys }: PasskeyManagerProps) {
         </span>
       </div>
 
-      <p className="text-[11px] leading-4 text-muted-foreground">
-        Passkey chỉ gắn với tên miền này (localhost khi chạy dev, tên miền thật trên staging/production) — passkey tạo ở một môi trường không dùng được ở môi trường khác.
+      <p className="flex items-center gap-1.5 px-1 font-mono text-[11px] text-muted-foreground">
+        <LaptopIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        Passkey gắn từng tên miền — không dùng chéo môi trường.
       </p>
 
       <AlertDialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>
