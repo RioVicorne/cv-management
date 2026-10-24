@@ -24,23 +24,23 @@ const user = Astro.locals.user;
 const currentPath = Astro.url.pathname;
 const isActive = (href: string): boolean =>
   href === '/' ? currentPath === href : currentPath.startsWith(href);
-const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet', '/security', '/settings', '/mcp']);
+const PRIVATE_HREFS = new Set(['/dashboard', '/profiles', '/wallet', '/security', '/settings', '/mcp', '/pipeline']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
-// Nav chính trên navbar (desktop lg+; ADR-044 menu 3 mục + CV đã lưu).
-// Mục phụ (Cài đặt/Bảo mật/Kết nối AI) nằm ở avatar menu + palette + drawer.
+// Nav chính đúng mockup Stitch (ADR-067): 3 phần của Career Studio.
+// Trang chủ = brand logo; mục phụ qua avatar menu + drawer + palette.
 const NAV_MAIN: { href: string; label: string }[] = [
-  { href: '/', label: 'Trang chủ' },
-  { href: '/wallet', label: 'Ví hồ sơ' },
-  { href: '/dashboard', label: 'Đối chiếu' },
-  { href: '/profiles', label: 'CV đã lưu' },
+  { href: '/wallet', label: '1. Dữ liệu chuẩn xác' },
+  { href: '/dashboard', label: '2. Quyết định & Scenarios' },
+  { href: '/pipeline', label: '3. Analysis Pipeline' },
 ];
 
 // Palette ⌘K: toàn bộ đích điều hướng (chính + phụ), lọc client-side.
 const PALETTE_ITEMS: { href: string; label: string; hint: string }[] = [
   { href: '/', label: 'Trang chủ', hint: 'Giới thiệu RESUFORGE' },
-  { href: '/wallet', label: 'Ví hồ sơ', hint: 'Giấy tờ nghề nghiệp 01–07 + tài liệu' },
-  { href: '/dashboard', label: 'Đối chiếu', hint: 'Khớp ví hồ sơ với việc làm' },
+  { href: '/wallet', label: '1. Dữ liệu chuẩn xác', hint: 'Ví giấy tờ nghề nghiệp 01–07' },
+  { href: '/dashboard', label: '2. Quyết định & Scenarios', hint: 'Kanban, lịch và todos cơ hội' },
+  { href: '/pipeline', label: '3. Analysis Pipeline', hint: 'Canvas quy trình phân tích' },
   { href: '/profiles', label: 'CV đã lưu', hint: 'Danh sách hồ sơ đã nạp' },
   { href: '/settings', label: 'Cài đặt', hint: 'Tài khoản & giao diện' },
   { href: '/security', label: 'Bảo mật', hint: 'Passkey, mật khẩu, phiên đăng nhập' },
@@ -180,12 +180,12 @@ const PALETTE_ITEMS: { href: string; label: string; hint: string }[] = [
 
       <footer class="app-footer mt-auto border-t border-border/70 bg-card/60 px-4 py-6 md:px-6">
         <div class="mx-auto flex max-w-[1600px] flex-col gap-3 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
-          <p class="text-xs text-muted-foreground"><span class="font-bold tracking-tight text-foreground">RESUFORGE</span><span class="mx-2 text-border">·</span>Hồ sơ nghề nghiệp, sẵn sàng cho cơ hội tiếp theo.</p>
+          <p class="text-xs text-muted-foreground"><span class="font-bold tracking-tight text-foreground">RESUFORGE</span><span class="mx-2 text-border">·</span>Dữ liệu trung thực &amp; Ra quyết định có bằng chứng.</p>
           <div class="flex items-center justify-center gap-4 text-xs text-muted-foreground sm:justify-end">
             <a href="/" class="hover:text-foreground">Trang chủ</a>
-            <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground">Ví hồ sơ</a>
-            <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground">Đối chiếu</a>
-            <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} class="hover:text-foreground">CV đã lưu</a>
+            <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground">Dữ liệu chuẩn xác</a>
+            <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground">Quyết định &amp; Scenarios</a>
+            <a href="/pipeline" data-requires-auth={requiresAuth('/pipeline') ? '' : null} class="hover:text-foreground">Analysis Pipeline</a>
           </div>
         </div>
       </footer>

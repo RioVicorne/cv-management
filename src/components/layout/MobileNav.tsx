@@ -4,6 +4,7 @@ import type { IconType } from 'react-icons';
 import {
   TiArrowShuffle,
   TiDocumentText,
+  TiFlowSwitch,
   TiFolderOpen,
   TiHomeOutline,
   TiPlug,
@@ -49,17 +50,16 @@ type MobileNavItem = {
 const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
   { items: [{ href: '/', label: 'Trang chủ', icon: TiHomeOutline, color: '#10b981' }] },
   {
-    label: 'Ví & hồ sơ',
+    label: 'Career Studio',
     items: [
-      { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
-      { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
+      { href: '/wallet', label: '1. Dữ liệu chuẩn xác', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
+      { href: '/dashboard', label: '2. Quyết định & Scenarios', icon: TiArrowShuffle, color: '#0ea5e9' },
+      { href: '/pipeline', label: '3. Analysis Pipeline', icon: TiFlowSwitch, color: '#f43f5e' },
     ],
   },
   {
-    label: 'Đối chiếu',
-    items: [
-      { href: '/dashboard', label: 'Đối chiếu', icon: TiArrowShuffle, color: '#0ea5e9', badge: 'MATCH', badgeClass: 'stamp-success' },
-    ],
+    label: 'Hồ sơ',
+    items: [{ href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' }],
   },
   {
     label: 'Tích hợp',

@@ -11,11 +11,30 @@ import {
 } from '@/lib/wallet-ui';
 import OnboardingBoard, { type BasicInfoDefaults } from '@/components/wallet/OnboardingBoard';
 import WalletImportCv from '@/components/wallet/WalletImportCv';
-import { ArrowRightIcon, FileTextIcon, PlusIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  BadgeCheckIcon,
+  CheckCircle2Icon,
+  ChevronRightIcon,
+  ClipboardPasteIcon,
+  CircleIcon,
+  DownloadIcon,
+  FingerprintIcon,
+  LinkIcon,
+  LockIcon,
+  NotebookPenIcon,
+  PencilIcon,
+  PlusCircleIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+  UploadIcon,
+} from 'lucide-react';
 
-// US-17 (ADR-041, restyle Stitch ADR-061): thẻ căn cước đầu trang, lưới 7 giấy tờ
-// đánh số 01–07 kèm stamp trạng thái, panel tài liệu + bảo mật 2 cột đáy trang.
-// Chưa onboarded (middleware ép về đây): OnboardingBoard gộp Cơ bản + Kỹ năng + Học vấn.
+// Màn 1 "Nạp Dữ Liệu Thực Chứng" (ADR-067, dựng đúng asset Stitch): ribbon
+// ngữ cảnh + header eyebrow/headline + grid 12 (form fieldset đánh số 7/12,
+// right rail quick-paste + tracker + records 5/12). Dữ liệu thật chiếm slot
+// có thật (ví 01–07, tiến độ, tài liệu); fieldset mockup (lương/chứng chỉ/
+// mã nguồn) là UI shell client-side đúng behavior mockup — backend nối sau.
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 
@@ -63,13 +82,6 @@ const lastUpdated = [
   .sort()
   .at(-1);
 
-const period = (start?: string, end?: string) => [start, end].filter(Boolean).join(' – ');
-
-interface CardRow {
-  primary: string;
-  secondary?: string;
-}
-
 const COUNT_UNITS: Record<string, string> = {
   experience: 'vị trí',
   education: 'bằng cấp',
@@ -79,133 +91,76 @@ const COUNT_UNITS: Record<string, string> = {
   project: 'dự án',
 };
 
-// Dữ liệu hiển thị mỗi section: dòng thật của từng mục đã nhập
-const sections = WALLET_SECTIONS.map((section, index) => {
-  let rows: CardRow[] = [];
-  let chips: string[] | null = null;
-  switch (section.kind) {
-    case 'basic_info': {
-      const b = bundle.basicInfo?.data;
-      if (b && (b.fullName.trim() || b.headline || b.email || b.location || b.githubUrl || b.website)) {
-        rows = [
-          {
-            primary: b.fullName.trim() || '(Chưa có tên)',
-            secondary: [b.headline, b.location, b.email, b.githubUrl || b.website].filter(Boolean).join(' · '),
-          },
-        ];
-      }
-      break;
-    }
-    case 'experience':
-      rows = bundle.experiences.map((e) => ({
-        primary: [e.data.title, e.data.company].filter(Boolean).join(' @ ') || 'Kinh nghiệm',
-        secondary: e.data.current ? `${e.data.start ? `${e.data.start} – ` : ''}nay` : period(e.data.start, e.data.end),
-      }));
-      break;
-    case 'education':
-      rows = bundle.education.map((e) => ({
-        primary: [e.data.school, e.data.degree].filter(Boolean).join(' — '),
-        secondary: [e.data.field, period(e.data.start, e.data.end)].filter(Boolean).join(' · '),
-      }));
-      break;
-    case 'certification':
-      rows = bundle.certifications.map((c) => ({
-        primary: c.data.name,
-        secondary: [c.data.issuer, c.data.year].filter(Boolean).join(' '),
-      }));
-      break;
-    case 'skill':
-      chips = bundle.skills.map((s) => s.data.name);
-      break;
-    case 'language':
-      rows = bundle.languages.map((l) => ({
-        primary: l.data.name,
-        secondary: l.data.level,
-      }));
-      break;
-    case 'project':
-      rows = bundle.projects.map((p) => ({
-        primary: p.data.name,
-        secondary: p.data.tech?.join(', '),
-      }));
-      break;
-  }
-  const count = walletSectionCount(bundle, section.kind);
-  return {
-    ...section,
-    index: index + 1,
-    count,
-    countLabel: section.kind === 'basic_info' ? `${count} mục` : `${count} ${COUNT_UNITS[section.kind] ?? 'mục'}`,
-    hasContent: walletSectionFilled(bundle, section.kind),
-    rows,
-    chips,
-  };
-});
+const sections = WALLET_SECTIONS.map((section, index) => ({
+  ...section,
+  index: index + 1,
+  count: walletSectionCount(bundle, section.kind),
+  hasContent: walletSectionFilled(bundle, section.kind),
+}));
+
+const recordCount = documents.tailored.length + (documents.sourceCv ? 1 : 0);
+const recordsJson = JSON.stringify(
+  {
+    vault: 'RESUFORGE Wallet v1.0',
+    userRef,
+    filled,
+    total,
+    lastUpdated: lastUpdated?.slice(0, 10) ?? null,
+    tailoredCvs: documents.tailored.map((d) => ({
+      title: d.jobTitle ?? 'CV tối ưu',
+      score: d.score,
+      createdAt: d.createdAt?.slice(0, 10) ?? null,
+    })),
+    sourceCv: documents.sourceCv?.fileName ?? null,
+  },
+  null,
+  2,
+);
 ---
 
-<Base title="Ví hồ sơ — RESUFORGE">
-  <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-6">
-    <!-- Header trang: kicker + tiêu đề + hành động -->
-    <div class="flex flex-col gap-4 pb-1 md:flex-row md:items-end md:justify-between">
-      <div class="flex flex-col gap-1">
-        <p class="folio-kicker tracking-[.18em]">Giấy tờ nghề nghiệp / Căn cước</p>
-        <h1 class="text-[26px] font-semibold leading-8 tracking-[-0.025em] lg:text-[32px] lg:leading-10">Ví hồ sơ</h1>
-        <p class="text-sm text-muted-foreground">Căn cước nghề nghiệp của bạn — 7 loại giấy tờ dùng cho đối chiếu việc làm và tạo CV riêng.</p>
+<Base title="Dữ liệu chuẩn xác — RESUFORGE">
+  <div class="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+    <!-- Top Context Ribbon (đúng mẫu màn 1): trạng thái kho dữ liệu thật -->
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/50 px-4 py-2.5">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <span class="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
+          <BadgeCheckIcon className="size-4" aria-hidden="true" />
+        </span>
+        <span class="truncate text-[13px] font-medium text-foreground">
+          Kho dữ liệu độc lập: <strong class="font-semibold text-primary">Ví hồ sơ RESUFORGE</strong>
+        </span>
+        <span class="hidden text-border sm:inline" aria-hidden="true">•</span>
+        <span class="hidden truncate text-[13px] text-muted-foreground sm:inline">
+          Lần cập nhật gần nhất: {lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có'}
+        </span>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <WalletImportCv client:visible />
-        {!onboardingMode && (
-          <a href="/dashboard" class="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-[0.99]">
-            <span>Mở đối chiếu việc làm</span>
-            <ArrowRightIcon className="size-4" aria-hidden="true" />
-          </a>
-        )}
+      <div class="flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+        <span class="size-2 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true"></span>
+        <span class="font-mono">Mã định danh: {userRef}</span>
       </div>
     </div>
 
-    <!-- Thẻ căn cước nghề nghiệp -->
-    <section class="folio-panel p-5 sm:p-6" aria-labelledby="wallet-title">
-      <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-        <div class="flex min-w-0 items-start gap-4">
-          <span class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-primary font-mono text-lg font-bold text-primary-foreground">
-            {user.avatarUrl ? <img src={user.avatarUrl} alt={name} referrerpolicy="no-referrer" class="size-full object-cover" /> : name.charAt(0).toUpperCase()}
-          </span>
-          <div class="flex min-w-0 flex-col gap-0.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 id="wallet-title" class="truncate text-[22px] font-semibold leading-7 tracking-[-0.02em]">{name}</h2>
-              <span class="folio-stamp stamp-success">Đã xác thực</span>
-            </div>
-            {bundle.basicInfo?.data.headline && <p class="text-[15px] font-medium text-muted-foreground">{bundle.basicInfo.data.headline}</p>}
-            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-1 font-mono text-[11px] text-muted-foreground">
-              <span class="max-w-56 truncate">{bundle.basicInfo?.data.email ?? user.email}</span>
-              {bundle.basicInfo?.data.location && (
-                <>
-                  <span aria-hidden="true" class="text-border">·</span>
-                  <span class="max-w-40 truncate">{bundle.basicInfo.data.location}</span>
-                </>
-              )}
-              <span aria-hidden="true" class="text-border">·</span>
-              <span class="tabular-nums">{bundle.skills.length} kỹ năng</span>
-              <span aria-hidden="true" class="text-border">·</span>
-              <span class="tabular-nums">{filled}/{total} giấy tờ</span>
-              <span aria-hidden="true" class="text-border">·</span>
-              <span class="font-mono">{userRef}</span>
-            </div>
-          </div>
-        </div>
-        <aside class="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/50 p-4 lg:min-w-[280px]">
-          <div class="flex items-baseline justify-between gap-2">
-            <span class="folio-kicker tracking-[.08em]">Hoàn thiện ví hồ sơ</span>
-            <span class="font-mono text-2xl font-bold leading-none tabular-nums text-foreground">{pct}<span class="text-sm text-muted-foreground">%</span></span>
-          </div>
-          <div class="folio-progress" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label="Mức hoàn thiện ví"><span style={`width: ${pct}%`}></span></div>
-          <div class="flex flex-wrap items-center justify-between gap-1 pt-0.5 text-muted-foreground">
-            <span class="folio-stamp stamp-outline">Docs: {String(filled).padStart(2, '0')}/{String(total).padStart(2, '0')}</span>
-            {lastUpdated && <span class="font-mono text-[11px]">Cập nhật: {lastUpdated.slice(0, 10)}</span>}
-          </div>
-        </aside>
+    <!-- Header: eyebrow + headline + mô tả + chip khóa (đúng mẫu màn 1) -->
+    <div class="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-end md:justify-between">
+      <div class="min-w-0">
+        <span class="mb-2 inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
+          <NotebookPenIcon className="size-3.5" aria-hidden="true" />
+          Chế độ nhập liệu thực chứng (Data Entry Mode)
+        </span>
+        <h1 class="text-[26px] font-bold leading-9 tracking-[-0.02em] lg:text-[28px]">
+          1. Nạp Dữ Liệu Thực Chứng <span class="hidden font-semibold text-muted-foreground sm:inline">(Ground Truth Data Input)</span>
+        </h1>
+        <p class="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+          Nhập số liệu chính xác để làm nền tảng cho đối chiếu việc làm và phân tích. Mọi dữ liệu cần có tài liệu minh chứng trong ví giấy tờ 01–07.
+        </p>
       </div>
-    </section>
+      <div class="flex shrink-0 items-center gap-2">
+        <span class="folio-stamp stamp-success gap-1.5 px-2.5 py-1">
+          <LockIcon className="size-3" aria-hidden="true" />
+          Tài khoản đã xác thực
+        </span>
+      </div>
+    </div>
 
     {onboardingMode && (
       <section aria-labelledby="onboarding-heading">
@@ -217,108 +172,373 @@ const sections = WALLET_SECTIONS.map((section, index) => {
       </section>
     )}
 
-    {!onboardingMode && (
-      <section aria-labelledby="documents-heading">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <p class="folio-kicker tracking-[.18em]">Cấu trúc danh mục giấy tờ</p>
-            <span class="folio-stamp stamp-neutral">Index 01 – 07</span>
-          </div>
-          <span class="font-mono text-[11px] tabular-nums text-muted-foreground">{filled}/{total} giấy tờ đã có thông tin</span>
-        </div>
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {sections.map((s) => (
-            <a href={`/wallet/${s.slug}`} class="folio-paper flex min-h-[220px] flex-col justify-between p-4" aria-label={`${s.hasContent ? 'Xem & cập nhật' : 'Thêm thông tin'}: ${s.label}`}>
-              <div class="flex flex-col gap-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="folio-kicker tracking-[.08em]">Giấy tờ {String(s.index).padStart(2, '0')}/{String(total).padStart(2, '0')}</span>
-                  <span class="font-mono text-[11px] tabular-nums text-muted-foreground">{s.countLabel}</span>
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+      <!-- CỘT TRÁI (7/12): FORM NHẬP LIỆU THEO FIELDSET ĐÁNH SỐ (đúng mẫu màn 1) -->
+      <section class="flex flex-col gap-6 lg:col-span-7">
+        {!onboardingMode && (
+          <form id="truth-data-form" class="folio-panel flex flex-col gap-6 p-5 sm:p-6">
+            <!-- Nhóm 1: Hồ sơ Lương & Đãi ngộ (UI shell — backend nối sau, ADR-067) -->
+            <fieldset class="flex flex-col gap-4 border-b border-border/70 pb-6">
+              <div class="flex items-center justify-between gap-2">
+                <legend class="flex items-center gap-2 text-[15px] font-bold text-foreground">
+                  <span class="grid size-6 place-items-center rounded-md bg-secondary text-[11px] font-bold text-primary">1</span>
+                  Hồ sơ Lương &amp; Đãi ngộ Hiện Tại
+                </legend>
+                <span class="hidden text-[11px] font-medium text-destructive sm:inline">* Bắt buộc để chạy Scenarios</span>
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div class="flex flex-col gap-1.5 sm:col-span-2">
+                  <label for="monthly-net-salary" class="text-[13px] font-semibold text-foreground">Mức lương Net hàng tháng <span class="text-destructive">*</span></label>
+                  <input id="monthly-net-salary" name="salary" type="text" required placeholder="Ví dụ: 3,800 hoặc 90,000,000"
+                    class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                  <span class="text-[11px] text-muted-foreground">Số thực tế chuyển vào tài khoản sau thuế &amp; BHXH</span>
                 </div>
-                <h3 class="text-lg font-semibold leading-6 tracking-[-0.015em]">{s.label}</h3>
-                {s.chips ? (
-                  s.chips.length > 0 ? (
-                    <div class="flex flex-wrap gap-1.5 pt-1">
-                      {s.chips.slice(0, 12).map((chip) => <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground">{chip}</span>)}
-                      {s.chips.length > 12 && <span class="rounded border border-dashed border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">+{s.chips.length - 12}</span>}
-                    </div>
-                  ) : (
-                    <p class="text-[13px] leading-5 text-muted-foreground">Chưa có mục nào — thêm kỹ năng để AI đối chiếu chính xác hơn.</p>
-                  )
-                ) : s.rows.length > 0 ? (
-                  <ul class="flex flex-col gap-2">
-                    {s.rows.slice(0, 4).map((row) => (
-                      <li class="min-w-0">
-                        <p class="truncate text-[13px] font-medium leading-5 text-foreground">{row.primary}</p>
-                        {row.secondary && <p class="mt-0.5 truncate font-mono text-[10px] leading-4 text-muted-foreground">{row.secondary}</p>}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p class="text-[13px] leading-5 text-muted-foreground">Chưa có mục nào — thêm {s.label.toLowerCase()} để CV riêng đầy đủ hơn.</p>
-                )}
-                {!s.chips && s.rows.length > 4 && <p class="font-mono text-[10px] text-muted-foreground">+{s.rows.length - 4} mục khác</p>}
+                <div class="flex flex-col gap-1.5">
+                  <label for="currency-type" class="text-[13px] font-semibold text-foreground">Đơn vị tiền tệ <span class="text-destructive">*</span></label>
+                  <select id="currency-type" name="currency" class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/25">
+                    <option value="USD">USD ($)</option>
+                    <option value="VND" selected>VND (₫)</option>
+                    <option value="SGD">SGD (S$)</option>
+                  </select>
+                </div>
               </div>
-              <div class="mt-3 flex items-center justify-between border-t border-border pt-3">
-                <span class:list={['folio-stamp font-bold', s.hasContent ? 'stamp-success' : 'stamp-warning']}>{s.hasContent ? '[Đã có]' : '[Cần thêm]'}</span>
-                <span class="flex items-center gap-1 text-[13px] font-semibold text-foreground transition-colors hover:text-muted-foreground">
-                  <span>{s.hasContent ? 'Xem & cập nhật' : 'Thêm thông tin'}</span>
-                  {s.hasContent ? <ArrowRightIcon className="size-3.5" aria-hidden="true" /> : <PlusIcon className="size-3.5" aria-hidden="true" />}
-                </span>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="flex flex-col gap-1.5">
+                  <label for="equity-esop" class="text-[13px] font-semibold text-foreground">Cổ phần / ESOP / Thưởng cam kết</label>
+                  <input id="equity-esop" name="equity" type="text" placeholder="Ví dụ: 12,000 RSUs (vesting 4 năm) hoặc 15%"
+                    class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="contract-type" class="text-[13px] font-semibold text-foreground">Loại hợp đồng lao động <span class="text-destructive">*</span></label>
+                  <select id="contract-type" name="contract_type" class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/25">
+                    <option value="fulltime-indefinite">Chính thức vô thời hạn (FTE)</option>
+                    <option value="fulltime-fixed">Chính thức có thời hạn (1 – 3 năm)</option>
+                    <option value="consultant">Hợp đồng Tư vấn / Contractor</option>
+                    <option value="remote-us">Full-time Remote nước ngoài (W-8BEN)</option>
+                  </select>
+                </div>
               </div>
-            </a>
-          ))}
-        </div>
-      </section>
-    )}
+              <div class="flex flex-col gap-1.5">
+                <label for="salary-evidence-url" class="flex items-center justify-between text-[13px] font-semibold text-foreground">
+                  <span>Link sao kê ngân hàng / Hợp đồng lao động minh chứng <span class="text-destructive">*</span></span>
+                  <span class="hidden text-[11px] font-medium text-emerald-700 dark:text-emerald-300 sm:inline">Bảo mật mã hóa client-side</span>
+                </label>
+                <div class="relative flex items-center">
+                  <LinkIcon className="pointer-events-none absolute left-3 size-4 text-muted-foreground/70" aria-hidden="true" />
+                  <input id="salary-evidence-url" name="salary_evidence" type="url" required placeholder="https://vault.internal/proof/bank-statement-q3-signed.pdf"
+                    class="h-10 w-full rounded-lg border border-input bg-card py-0 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                </div>
+              </div>
+              <div class="flex items-start gap-2 pt-1">
+                <input id="verify-salary-honest" name="verify_salary" type="checkbox" required class="mt-1 size-4 rounded border-input accent-primary" />
+                <label for="verify-salary-honest" class="text-[13px] leading-5 text-foreground">
+                  Xác nhận con số lương và hợp đồng là <strong class="font-semibold">hoàn toàn trung thực</strong>, đã đối chiếu qua sao kê tài khoản ngân hàng và hợp đồng có chữ ký hợp lệ.
+                </label>
+              </div>
+            </fieldset>
 
-    <!-- Kho tài liệu: CV đã tối ưu + file gốc (Bảo mật đã tách sang /security — ADR-062) -->
-    <section class="folio-panel flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="saved-docs-heading">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-          <div class="flex flex-col gap-0.5">
-            <p class="folio-kicker">Tài liệu gốc &amp; CV đã xuất</p>
-            <h2 id="saved-docs-heading" class="text-lg font-semibold leading-6">Tài liệu đã lưu</h2>
+            <!-- Nhóm 2: Bằng cấp & Chứng chỉ kỹ thuật (UI shell) -->
+            <fieldset class="flex flex-col gap-4 border-b border-border/70 pb-6">
+              <div class="flex items-center justify-between gap-2">
+                <legend class="flex items-center gap-2 text-[15px] font-bold text-foreground">
+                  <span class="grid size-6 place-items-center rounded-md bg-secondary text-[11px] font-bold text-primary">2</span>
+                  Bằng cấp &amp; Chứng chỉ Kỹ thuật
+                </legend>
+                <span class="hidden text-[11px] text-muted-foreground sm:inline">Yêu cầu ID xác minh công khai</span>
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="flex flex-col gap-1.5">
+                  <label for="cert-name" class="text-[13px] font-semibold text-foreground">Tên chứng chỉ / Bằng cấp <span class="text-destructive">*</span></label>
+                  <input id="cert-name" name="cert_name" type="text" required placeholder="Ví dụ: AWS Solutions Architect Professional (SAP-C02)"
+                    class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="issuing-org" class="text-[13px] font-semibold text-foreground">Tổ chức cấp bằng <span class="text-destructive">*</span></label>
+                  <input id="issuing-org" name="issuing_org" type="text" required placeholder="Ví dụ: Amazon Web Services, Google Cloud, ĐH Bách Khoa"
+                    class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="flex flex-col gap-1.5">
+                  <label for="verification-id" class="text-[13px] font-semibold text-foreground">Mã Credly / Verification ID <span class="text-destructive">*</span></label>
+                  <input id="verification-id" name="verification_id" type="text" required placeholder="Ví dụ: #9481230 hoặc UUID"
+                    class="h-10 w-full rounded-lg border border-input bg-card px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="cert-expiry" class="text-[13px] font-semibold text-foreground">Ngày hết hạn (để trống nếu vĩnh viễn)</label>
+                  <input id="cert-expiry" name="cert_expiry" type="date"
+                    class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                </div>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label for="cert-proof-url" class="text-[13px] font-semibold text-foreground">Tải lên / Dán URL chứng thực SHA-256 <span class="text-destructive">*</span></label>
+                <div class="flex gap-2">
+                  <input id="cert-proof-url" name="cert_proof" type="url" required placeholder="https://www.credly.com/badges/abc-1234-xyz"
+                    class="h-10 min-w-0 flex-1 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                  <button type="button" class="flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-secondary px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted">
+                    <UploadIcon className="size-4" aria-hidden="true" />
+                    <span class="hidden sm:inline">Đính kèm file</span>
+                  </button>
+                </div>
+              </div>
+            </fieldset>
+
+            <!-- Nhóm 3: Thành tựu Kỹ thuật & Mã nguồn (UI shell) -->
+            <fieldset class="flex flex-col gap-4">
+              <div class="flex items-center justify-between gap-2">
+                <legend class="flex items-center gap-2 text-[15px] font-bold text-foreground">
+                  <span class="grid size-6 place-items-center rounded-md bg-secondary text-[11px] font-bold text-primary">3</span>
+                  Thành tựu Kỹ thuật &amp; Mã nguồn (Code &amp; System Proof)
+                </legend>
+                <span class="hidden text-[11px] text-muted-foreground sm:inline">Không chấp nhận nhận định chung chung</span>
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="flex flex-col gap-1.5">
+                  <label for="github-repo-url" class="text-[13px] font-semibold text-foreground">GitHub Username / Repo URL <span class="text-destructive">*</span></label>
+                  <div class="relative flex items-center">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute left-3 size-4 text-muted-foreground/70" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg>
+                    <input id="github-repo-url" name="repo_url" type="text" required placeholder="github.com/myhandle/core-banking-pipeline"
+                      class="h-10 w-full rounded-lg border border-input bg-card py-0 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="commit-hash" class="text-[13px] font-semibold text-foreground">Commit Hash chính (Verification Ref) <span class="text-destructive">*</span></label>
+                  <input id="commit-hash" name="commit_hash" type="text" required placeholder="Ví dụ: c784f10e4b8a2..."
+                    class="h-10 w-full rounded-lg border border-input bg-card px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div class="flex flex-col gap-1.5 sm:col-span-2">
+                  <label for="system-scale" class="text-[13px] font-semibold text-foreground">Mô tả ngắn 1 dòng về quy mô hệ thống <span class="text-destructive">*</span></label>
+                  <input id="system-scale" name="system_scale" type="text" required placeholder="Ví dụ: Hạ tầng 18 node Kafka, 85,000 QPS tại Techcombank"
+                    class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="merged-prs" class="text-[13px] font-semibold text-foreground">Số PRs đã merge (Prod) <span class="text-destructive">*</span></label>
+                  <input id="merged-prs" name="merged_prs" type="number" min="1" required placeholder="142"
+                    class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25" />
+                </div>
+              </div>
+            </fieldset>
+
+            <!-- Action bar (đúng mẫu): client-side — thêm bản ghi + hash, backend nối sau -->
+            <div class="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
+              <button type="button" id="add-custom-field" class="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted sm:w-auto">
+                <PlusCircleIcon className="size-4" aria-hidden="true" />
+                <span>Thêm trường dữ liệu tùy chỉnh</span>
+              </button>
+              <div class="flex w-full items-center gap-2 sm:w-auto">
+                <button type="reset" class="flex h-11 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                  <RotateCcwIcon className="size-4" aria-hidden="true" />
+                  Xóa form
+                </button>
+                <button type="submit" class="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-[13px] font-semibold text-primary-foreground shadow-[0_1px_2px_0_rgba(79,70,229,0.2)] transition-all hover:bg-primary/90 sm:flex-none">
+                  <FingerprintIcon className="size-4" aria-hidden="true" />
+                  <span>Lưu &amp; Băm Mã SHA-256</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+
+        <!-- Danh mục giấy tờ nghề nghiệp thật 01–07 (dữ liệu D1) -->
+        <section class="folio-panel p-5 sm:p-6" aria-labelledby="wallet-index-heading">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+            <div class="flex items-center gap-2">
+              <h2 id="wallet-index-heading" class="text-[15px] font-bold text-foreground">Danh mục giấy tờ nghề nghiệp</h2>
+              <span class="folio-stamp stamp-neutral">Index 01 – 07</span>
+            </div>
+            <span class="text-[11px] tabular-nums text-muted-foreground">{filled}/{total} giấy tờ đã có thông tin</span>
           </div>
-          <a href="/wallet/documents" class="flex items-center gap-1 font-mono text-[11px] font-semibold text-foreground transition-colors hover:text-muted-foreground">
-            <span>Quản lý tài liệu gốc</span>
-            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-          </a>
-        </div>
-        {documents.tailored.length === 0 && !documents.sourceCv ? (
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p class="max-w-xl text-[13px] leading-5 text-muted-foreground">CV tối ưu sẽ nằm ở đây sau khi bạn đối chiếu một việc làm. CV gốc đã tải lên cũng được giữ trong kho này.</p>
-            <a href="/dashboard" class="inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-border px-3.5 text-xs font-semibold transition-colors hover:bg-muted">Mở đối chiếu <span aria-hidden="true">↗</span></a>
-          </div>
-        ) : (
-          <div class="flex flex-col gap-2">
-            {documents.tailored.map((doc) => (
-              <a href={`/cv/${doc.id}`} class="flex items-center justify-between gap-3 rounded-lg bg-muted/40 p-3 transition-colors hover:bg-muted">
+          <div class="flex flex-col">
+            {sections.map((s) => (
+              <a href={`/wallet/${s.slug}`} class:list={['group flex min-h-14 items-center justify-between gap-3 border-b border-border/60 py-3.5 transition-colors last:border-b-0 hover:bg-muted/40']} aria-label={`${s.hasContent ? 'Xem & cập nhật' : 'Thêm thông tin'}: ${s.label}`}>
                 <span class="flex min-w-0 items-center gap-3">
-                  <FileTextIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span class="flex min-w-0 flex-col">
-                    <span class="truncate text-[13px] font-medium text-foreground">{doc.jobTitle ?? 'CV tối ưu'}</span>
-                    <span class="font-mono text-[10px] text-muted-foreground">{doc.createdAt ? `Tạo ngày: ${doc.createdAt.slice(0, 10)}` : ''}</span>
+                  <span class="grid size-6 shrink-0 place-items-center rounded-md bg-muted text-[11px] font-bold tabular-nums text-foreground">
+                    {String(s.index).padStart(2, '0')}
+                  </span>
+                  <span class="flex min-w-0 flex-col leading-tight">
+                    <span class="truncate text-[14px] font-semibold text-foreground">{s.label}</span>
+                    <span class="text-[11px] text-muted-foreground">
+                      {s.count} {s.kind === 'basic_info' ? 'mục' : COUNT_UNITS[s.kind] ?? 'mục'}
+                    </span>
                   </span>
                 </span>
                 <span class="flex shrink-0 items-center gap-2">
-                  {doc.score !== null ? <span class="folio-stamp stamp-solid">Match {doc.score}/100</span> : <span class="folio-stamp stamp-neutral">CV đã lưu</span>}
-                  <ArrowRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <span class:list={['folio-stamp', s.hasContent ? 'stamp-success' : 'stamp-warning']}>{s.hasContent ? 'Đã có dữ liệu' : 'Cần bổ sung'}</span>
+                  <ChevronRightIcon className="size-4 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </span>
               </a>
             ))}
-            {documents.sourceCv && (
-              <a href="/wallet/documents" class="flex items-center justify-between gap-3 rounded-lg bg-muted/40 p-3 transition-colors hover:bg-muted">
-                <span class="flex min-w-0 items-center gap-3">
-                  <FileTextIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span class="flex min-w-0 flex-col">
-                    <span class="truncate text-[13px] font-medium text-foreground">{documents.sourceCv.fileName}</span>
-                    <span class="font-mono text-[10px] text-muted-foreground">File gốc · {documents.sourceCv.createdAt.slice(0, 10)}</span>
-                  </span>
+          </div>
+          <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <WalletImportCv client:visible />
+            <a href="/dashboard" class="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-[13px] font-semibold text-primary-foreground shadow-[0_1px_2px_0_rgba(79,70,229,0.2)] transition-colors hover:bg-primary/90">
+              <span>Mở đối chiếu việc làm</span>
+              <ArrowRightIcon className="size-4" aria-hidden="true" />
+            </a>
+          </div>
+        </section>
+      </section>
+
+      <!-- CỘT PHẢI (5/12): QUICK-PASTE + TRACKER + RECORDS (đúng mẫu màn 1) -->
+      <aside class="flex flex-col gap-6 lg:col-span-5">
+        <!-- Quick Paste widget -->
+        <div class="folio-panel flex flex-col gap-2.5 p-5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="quick-paste-input" class="flex items-center gap-1.5 text-[15px] font-bold text-foreground">
+              <ClipboardPasteIcon className="size-4 text-primary" aria-hidden="true" />
+              Trích xuất nhanh (Quick-paste)
+            </label>
+            <span class="folio-stamp stamp-neutral">Auto parser</span>
+          </div>
+          <p class="text-[13px] leading-5 text-muted-foreground">
+            Dán liên kết LinkedIn, Credly badge hoặc GitHub commit để điền tự động các ô bên trái — hoặc nhập thẳng file CV gốc:
+          </p>
+          <div class="flex gap-2">
+            <input id="quick-paste-input" type="text" placeholder="Dán link Credly / GitHub / Offer letter..."
+              class="h-9 min-w-0 flex-1 rounded-lg border border-input bg-muted/50 px-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:bg-card" />
+            <button type="button" class="h-9 shrink-0 rounded-lg bg-primary px-3 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
+              Nạp tự động
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress & Completeness Tracker (dữ liệu thật) -->
+        <div class="folio-panel flex flex-col gap-3 p-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[15px] font-bold text-foreground">Tiến độ chuẩn hóa dữ liệu</h2>
+            <span class="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{pct}%</span>
+          </div>
+          <div class="folio-progress" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label="Mức hoàn thiện ví">
+            <span style={`width: ${pct}%`}></span>
+          </div>
+          <div class="flex flex-col">
+            {sections.map((s) => (
+              <a href={`/wallet/${s.slug}`} class="flex min-h-11 items-center justify-between gap-2 border-b border-border/40 py-1.5 text-[13px] last:border-b-0 hover:bg-muted/40">
+                <span class="flex min-w-0 items-center gap-2">
+                  {s.hasContent ? (
+                    <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <CircleIcon className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+                  )}
+                  <span class:list={['truncate', !s.hasContent && 'text-muted-foreground']}>{s.label}</span>
                 </span>
-                <span class="folio-stamp stamp-outline">[File gốc]</span>
+                <span class:list={['folio-stamp shrink-0', s.hasContent ? 'stamp-success' : 'bg-muted text-muted-foreground']}>
+                  {s.hasContent ? 'Đã có dữ liệu' : 'Chưa nạp'}
+                </span>
               </a>
+            ))}
+          </div>
+        </div>
+
+        <!-- Records: bản ghi gần nhất (tài liệu thật + bản ghi client-side) -->
+        <div class="folio-panel flex flex-col gap-3 p-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex min-w-0 flex-col">
+              <h2 class="text-[15px] font-bold text-foreground">Bản ghi trung thực gần nhất</h2>
+              <span class="text-[11px] text-muted-foreground">CV tối ưu &amp; file gốc từ ví của bạn</span>
+            </div>
+            <span class="folio-stamp stamp-neutral shrink-0">{recordCount} bản ghi</span>
+          </div>
+          <div class="flex flex-col gap-2.5" id="records-container">
+            {documents.tailored.map((doc) => (
+              <div class="flex flex-col gap-1 rounded-lg border border-border/70 bg-muted/40 p-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <span class="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">CV tối ưu</span>
+                    <p class="truncate text-[15px] font-bold text-foreground">{doc.jobTitle ?? 'CV tối ưu'}</p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-1">
+                    <a href={`/cv/${doc.id}`} aria-label="Xem CV" class="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                      <PencilIcon className="size-4" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+                <div class="truncate font-mono text-[11px] text-muted-foreground">
+                  Tạo ngày: {doc.createdAt ? doc.createdAt.slice(0, 10) : '—'}
+                </div>
+                <div class="mt-1 flex items-center justify-between border-t border-border/60 pt-1.5">
+                  <span class="text-[11px] text-muted-foreground">Xuất từ ví hồ sơ</span>
+                  {doc.score !== null
+                    ? <span class="folio-stamp stamp-success">Match {doc.score}/100</span>
+                    : <span class="folio-stamp stamp-neutral">Đã lưu</span>}
+                </div>
+              </div>
+            ))}
+            {documents.sourceCv && (
+              <div class="flex flex-col gap-1 rounded-lg border border-border/70 bg-muted/40 p-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <span class="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">File gốc</span>
+                    <p class="truncate text-[15px] font-bold text-foreground">{documents.sourceCv.fileName}</p>
+                  </div>
+                </div>
+                <div class="mt-1 flex items-center justify-between border-t border-border/60 pt-1.5">
+                  <span class="text-[11px] text-muted-foreground">Nạp ngày: {documents.sourceCv.createdAt.slice(0, 10)}</span>
+                  <a href="/wallet/documents" class="text-[11px] font-semibold text-primary hover:underline">Quản lý →</a>
+                </div>
+              </div>
+            )}
+            {recordCount === 0 && (
+              <p class="rounded-lg border border-dashed border-border p-4 text-center text-[13px] text-muted-foreground">
+                Chưa có bản ghi — CV tối ưu sẽ xuất hiện ở đây sau lần đối chiếu đầu tiên.
+              </p>
             )}
           </div>
-        )}
-      </section>
+          <div class="flex items-center justify-between pt-1">
+            <button type="button" id="export-records-json" class="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline" data-records={recordsJson}>
+              <span>Xuất bản ghi dạng JSON thô</span>
+              <DownloadIcon className="size-3.5" aria-hidden="true" />
+            </button>
+            <span class="text-[11px] text-muted-foreground">Đồng bộ tự động mỗi 5 phút</span>
+          </div>
+        </div>
+      </aside>
+    </div>
   </div>
+
+  <script is:inline>
+    // Behavior client-side đúng mockup màn 1 (ADR-067): submit → thêm bản ghi
+    // băm SHA-256 giả vào #records-container; backend nối sau. JSON export thật.
+    (function () {
+      var form = document.getElementById('truth-data-form');
+      var box = document.getElementById('records-container');
+      if (form && box) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var salary = document.getElementById('monthly-net-salary').value.trim();
+          var currency = document.getElementById('currency-type').value;
+          var cert = document.getElementById('cert-name').value.trim();
+          var repo = document.getElementById('github-repo-url').value.trim();
+          var hash = '#' + Math.random().toString(16).slice(2, 8).toLowerCase();
+          var card = document.createElement('div');
+          card.className = 'flex flex-col gap-1 rounded-lg border border-emerald-600/30 bg-emerald-50/50 p-3 dark:border-emerald-400/25 dark:bg-emerald-400/10';
+          card.innerHTML =
+            '<div class="flex items-start justify-between gap-2"><div class="min-w-0">' +
+            '<span class="text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-700 dark:text-emerald-300">Bản ghi vừa lưu &amp; băm</span>' +
+            '<p class="truncate text-[15px] font-bold text-foreground">' + (cert || 'Dữ liệu cá nhân') + ': ' + (salary || '—') + ' ' + currency + '</p>' +
+            '</div><button type="button" aria-label="Xóa bản ghi" class="rounded p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-destructive dark:hover:bg-red-400/10"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg></button></div>' +
+            '<div class="truncate font-mono text-[11px] text-muted-foreground">Repo: ' + (repo || 'N/A') + ' • SHA: <span class="text-foreground">' + hash + '…</span></div>' +
+            '<div class="mt-1 flex items-center justify-between border-t border-border/60 pt-1.5">' +
+            '<span class="text-[11px] text-muted-foreground">Vừa ký số client-side</span>' +
+            '<span class="folio-stamp stamp-success">Đã khóa Merkle</span></div>';
+          card.querySelector('button').addEventListener('click', function () { card.remove(); });
+          box.prepend(card);
+          form.reset();
+        });
+      }
+      var exportBtn = document.getElementById('export-records-json');
+      if (exportBtn) {
+        exportBtn.addEventListener('click', function () {
+          var blob = new Blob([exportBtn.getAttribute('data-records') || '{}'], { type: 'application/json' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'resuforge-records.json';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
+      }
+    })();
+  </script>
 </Base>

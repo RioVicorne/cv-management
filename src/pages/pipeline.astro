@@ -1,0 +1,632 @@
+---
+import Base from '@/layouts/Base.astro';
+import {
+  GitBranchIcon,
+  SquarePlusIcon,
+  HandIcon,
+  HistoryIcon,
+  MousePointerIcon,
+  PlayCircleIcon,
+  ClipboardListIcon,
+  CopyIcon,
+  PlayIcon,
+  WorkflowIcon,
+  WandIcon,
+} from 'lucide-react';
+
+// Màn 3 "Analysis Pipeline" (ADR-067): port canvas node n8n-style từ asset
+// Stitch — thuần client-side (zoom, chọn node, JSON preview, Run animation),
+// không đụng backend; engine thật nối sau. Private (middleware), không ép onboarding.
+const user = Astro.locals.user!;
+const userRef = `#RF-${user.id.slice(0, 4).toUpperCase()}`;
+
+// JSON preview mặc định (node #6) — render qua JSON.stringify vì khối literal
+// bắt đầu bằng '{' sẽ bị Astro compiler hiểu là biểu thức.
+const defaultNodeJson = {
+  status: 'success',
+  pipelineCycleId: 'cycle_demo_142',
+  accuracy: 0.914,
+  salaryDriftPercentage: '+6.4%',
+  feedbackActions: [
+    { target: 'Part1_Vault', action: 'GAP_ALERT', details: 'Missing skill evidence in wallet' },
+    { target: 'Part2_Scenarios', action: 'INJECT_MATCH_WEIGHT', appliedTo: 'Dashboard_Kanban' },
+  ],
+};
+const defaultNodeJsonText = JSON.stringify(defaultNodeJson, null, 2);
+---
+
+<Base title="Analysis Pipeline — RESUFORGE">
+  <div class="flex h-[calc(100vh-9rem)] min-h-[560px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs lg:h-[calc(100vh-7rem)]">
+    <!-- Sub-bar: breadcrumb workflow + node chips (đúng mẫu màn 3) -->
+    <div class="flex h-10 w-full shrink-0 items-center justify-between border-b border-border/70 bg-muted/40 px-4 text-xs text-muted-foreground">
+      <div class="flex min-w-0 items-center gap-2">
+        <WorkflowIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <span class="truncate font-semibold text-foreground">Career Continuous Feedback Loop v1.0</span>
+        <span class="text-border">/</span>
+        <span class="rounded bg-secondary px-2 py-0.5 font-mono text-[11px] text-primary">resuforge_match_engine</span>
+        <span class="ml-2 hidden items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 md:inline-flex">
+          <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+          Tự động tối ưu Phần 1 &amp; Phần 2
+        </span>
+      </div>
+      <div class="hidden items-center gap-1.5 lg:flex">
+        <span class="mr-1 text-[11px] font-medium text-muted-foreground/70">+ Thêm node:</span>
+        <button type="button" class="flex items-center gap-1 rounded-md border border-border/70 bg-muted/60 px-2 py-0.5 text-[11px] text-foreground transition-colors hover:bg-muted">
+          <span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span> Trigger
+        </button>
+        <button type="button" class="flex items-center gap-1 rounded-md border border-border/70 bg-muted/60 px-2 py-0.5 text-[11px] text-foreground transition-colors hover:bg-muted">
+          <span class="size-1.5 rounded-full bg-blue-500" aria-hidden="true"></span> Transform
+        </button>
+        <button type="button" class="flex items-center gap-1 rounded-md border border-border/70 bg-muted/60 px-2 py-0.5 text-[11px] text-foreground transition-colors hover:bg-muted">
+          <span class="size-1.5 rounded-full bg-primary" aria-hidden="true"></span> LLM Agent
+        </button>
+        <button type="button" class="flex items-center gap-1 rounded-md border border-border/70 bg-muted/60 px-2 py-0.5 text-[11px] text-foreground transition-colors hover:bg-muted">
+          <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span> Feedback Loop
+        </button>
+      </div>
+    </div>
+
+    <!-- Body: canvas + inspector -->
+    <div class="relative flex flex-1 flex-col overflow-hidden lg:flex-row">
+      <!-- CANVAS -->
+      <div id="canvas-container" class="canvas-dot-grid relative flex-1 select-none overflow-auto">
+        <!-- Floating toolbar -->
+        <div class="absolute left-4 top-4 z-20 flex items-center gap-1 rounded-xl border border-border/70 bg-card/95 p-1 shadow-xs backdrop-blur-md">
+          <button type="button" title="Select Tool" class="grid size-8 place-items-center rounded-lg bg-secondary text-primary">
+            <MousePointerIcon className="size-4" aria-hidden="true" />
+          </button>
+          <button type="button" title="Pan Canvas" class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <HandIcon className="size-4" aria-hidden="true" />
+          </button>
+          <button type="button" title="Add Node" class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <SquarePlusIcon className="size-4" aria-hidden="true" />
+          </button>
+          <div class="mx-0.5 my-auto h-5 w-px bg-border" aria-hidden="true"></div>
+          <button type="button" title="Auto-layout Nodes" class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <WandIcon className="size-4" aria-hidden="true" />
+          </button>
+          <button type="button" title="Execution History" class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <HistoryIcon className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <!-- Node graph + wires -->
+        <div id="workflow-graph" class="relative h-[920px] w-[1580px] p-10">
+          <svg class="pointer-events-none absolute inset-0 z-0 h-full w-full" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <marker id="arrow-blue" markerWidth="6" markerHeight="6" refX="6" refY="5" orient="auto-start-reverse" viewBox="0 0 10 10"><path d="M 0 1 L 8 5 L 0 9 z" fill="#4f46e5" /></marker>
+              <marker id="arrow-green" markerWidth="6" markerHeight="6" refX="6" refY="5" orient="auto-start-reverse" viewBox="0 0 10 10"><path d="M 0 1 L 8 5 L 0 9 z" fill="#006c49" /></marker>
+              <marker id="arrow-amber" markerWidth="6" markerHeight="6" refX="6" refY="5" orient="auto-start-reverse" viewBox="0 0 10 10"><path d="M 0 1 L 8 5 L 0 9 z" fill="#ea580c" /></marker>
+              <marker id="arrow-slate" markerWidth="6" markerHeight="6" refX="6" refY="5" orient="auto-start-reverse" viewBox="0 0 10 10"><path d="M 0 1 L 8 5 L 0 9 z" fill="#64748b" /></marker>
+            </defs>
+            <path class="animate-flow-dash" d="M 280 285 C 320 285, 320 285, 360 285" fill="none" marker-end="url(#arrow-blue)" stroke="#4f46e5" stroke-width="2.5" />
+            <path d="M 580 285 C 615 285, 615 285, 650 285" fill="none" marker-end="url(#arrow-blue)" stroke="#4f46e5" stroke-width="2.5" />
+            <path d="M 880 285 C 915 285, 915 285, 950 285" fill="none" marker-end="url(#arrow-blue)" stroke="#4f46e5" stroke-width="2.5" />
+            <path d="M 1160 250 C 1195 250, 1195 180, 1230 180" fill="none" marker-end="url(#arrow-amber)" stroke="#ea580c" stroke-dasharray="4 4" stroke-width="2.5" />
+            <path d="M 1160 320 C 1195 320, 1195 390, 1230 390" fill="none" marker-end="url(#arrow-slate)" stroke="#64748b" stroke-width="2" />
+            <path d="M 1340 240 C 1340 370, 1060 480, 1060 510" fill="none" marker-end="url(#arrow-blue)" stroke="#3525cd" stroke-width="2.5" />
+            <path d="M 950 630 C 890 630, 890 630, 830 630" fill="none" marker-end="url(#arrow-slate)" stroke="#ba1a1a" stroke-dasharray="5 5" stroke-width="2.5" />
+            <path class="animate-flow-dash" d="M 1170 630 C 1210 630, 1210 630, 1250 630" fill="none" marker-end="url(#arrow-green)" stroke="#006c49" stroke-width="2.5" />
+          </svg>
+
+          <!-- NODE 1: TRIGGER -->
+          <div class="node-card group absolute left-[70px] top-[210px] z-10 w-[210px]" onclick="selectNode('node-1')" data-node="node-1">
+            <div class="flex items-center justify-between border-b border-muted pb-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded bg-amber-500/10 text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-500">⏰</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-500">Schedule Trigger</span>
+              </div>
+              <span class="relative flex h-2 w-2">
+                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75"></span>
+                <span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
+              </span>
+            </div>
+            <h4 class="text-xs font-bold text-foreground transition-colors group-hover:text-primary">Event Listener</h4>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">Chạy mỗi 24h hoặc kích hoạt khi hoàn thành mục tiêu ở Phần 2</p>
+            <div class="mt-2.5 flex items-center justify-between border-t border-muted pt-2 text-[10px] text-muted-foreground">
+              <span class="font-mono text-emerald-700 dark:text-emerald-400">Every 24h</span>
+              <span class="rounded bg-emerald-500/10 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400">Ready</span>
+            </div>
+            <span class="pin pin-right border-primary" aria-hidden="true"></span>
+          </div>
+
+          <!-- NODE 2: DATA EXTRACTION -->
+          <div class="node-card group absolute left-[360px] top-[200px] z-10 w-[220px]" onclick="selectNode('node-2')" data-node="node-2">
+            <span class="pin pin-left border-primary" aria-hidden="true"></span>
+            <div class="flex items-center justify-between border-b border-muted pb-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded bg-blue-500/10 text-[13px] text-blue-600 dark:text-blue-400">⛁</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">Data Extraction</span>
+              </div>
+              <span class="text-emerald-600 dark:text-emerald-400">✓</span>
+            </div>
+            <h4 class="text-xs font-bold text-foreground transition-colors group-hover:text-primary">Extract Vault Truth (Phần 1)</h4>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">Đọc chứng chỉ, kỹ năng &amp; kinh nghiệm thực từ Ví hồ sơ</p>
+            <div class="mt-2.5 flex items-center justify-between border-t border-muted pt-2 text-[10px]">
+              <span class="font-mono text-muted-foreground">7 Wallet items</span>
+              <span class="font-medium text-emerald-700 dark:text-emerald-400">Synced</span>
+            </div>
+            <span class="pin pin-right border-primary" aria-hidden="true"></span>
+          </div>
+
+          <!-- NODE 3: OUTCOME MATCHER -->
+          <div class="node-card group absolute left-[650px] top-[200px] z-10 w-[230px]" onclick="selectNode('node-3')" data-node="node-3">
+            <span class="pin pin-left border-primary" aria-hidden="true"></span>
+            <div class="flex items-center justify-between border-b border-muted pb-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded bg-indigo-500/10 text-[13px] text-indigo-600 dark:text-indigo-400">⇄</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">Outcome Matcher</span>
+              </div>
+              <span class="text-emerald-600 dark:text-emerald-400">✓</span>
+            </div>
+            <h4 class="text-xs font-bold text-foreground transition-colors group-hover:text-primary">Compare Actual vs LLM (Phần 2)</h4>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">So sánh kết quả đối chiếu thực tế với dự báo Scenarios</p>
+            <div class="mt-2.5 flex items-center justify-between border-t border-muted pt-2 text-[10px]">
+              <span class="font-mono text-foreground">F1 Score: <strong class="text-primary">91.4%</strong></span>
+              <span class="font-semibold text-amber-600 dark:text-amber-400">Drift: +6.4%</span>
+            </div>
+            <span class="pin pin-right border-primary" aria-hidden="true"></span>
+          </div>
+
+          <!-- NODE 4: IF-ELSE -->
+          <div class="node-card group absolute left-[950px] top-[195px] z-10 w-[210px]" onclick="selectNode('node-4')" data-node="node-4">
+            <span class="pin pin-left border-primary" aria-hidden="true"></span>
+            <div class="flex items-center justify-between border-b border-muted pb-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded bg-amber-500/10 text-[13px] text-amber-600 dark:text-amber-400">⑂</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-500">Router / If-Else</span>
+              </div>
+              <span class="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">Branch</span>
+            </div>
+            <h4 class="text-xs font-bold text-foreground">If Acc &lt; 90% or Drift &gt; 5%</h4>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">Kiểm tra ngưỡng sai lệch kết quả đối chiếu</p>
+            <div class="mt-3 flex flex-col gap-1.5 border-t border-muted pt-2 text-[10px]">
+              <div class="flex items-center justify-between font-semibold text-orange-600 dark:text-orange-400">
+                <span class="flex items-center gap-1"><span class="size-1.5 rounded-full bg-orange-500" aria-hidden="true"></span> True: Re-calibrate</span>
+                <span aria-hidden="true">›</span>
+              </div>
+              <div class="flex items-center justify-between text-muted-foreground/60">
+                <span class="flex items-center gap-1"><span class="size-1.5 rounded-full bg-muted-foreground/40" aria-hidden="true"></span> False: Archive Log</span>
+                <span aria-hidden="true">›</span>
+              </div>
+            </div>
+            <span class="pin pin-right top-[55px] border-amber-500" aria-hidden="true"></span>
+            <span class="pin pin-right bottom-[35px] border-muted-foreground/40" aria-hidden="true"></span>
+          </div>
+
+          <!-- NODE 5A: MARKET CALIBRATION -->
+          <div class="node-card node-active group absolute left-[1230px] top-[125px] z-10 w-[230px] !border-2 !border-orange-500/80" onclick="selectNode('node-5a')" data-node="node-5a">
+            <span class="pin pin-left border-orange-500" aria-hidden="true"></span>
+            <div class="flex items-center justify-between border-b border-muted pb-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded bg-orange-500/10 text-[13px] text-orange-600 dark:text-orange-400">✦</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-orange-700 dark:text-orange-400">Market Calibration</span>
+              </div>
+              <span class="rounded bg-orange-100 px-1.5 py-0.5 text-[9px] font-bold text-orange-800 dark:bg-orange-400/15 dark:text-orange-300">MATCHED</span>
+            </div>
+            <h4 class="text-xs font-bold text-foreground transition-colors group-hover:text-orange-600">Prompt &amp; Benchmark Calibration</h4>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">Cập nhật benchmark thị trường freelance vào prompt đối chiếu</p>
+            <div class="mt-2.5 flex items-center justify-between border-t border-muted pt-2 text-[10px]">
+              <span class="font-mono text-muted-foreground">Benchmark Q1</span>
+              <span class="font-bold text-orange-600 dark:text-orange-400">Applied</span>
+            </div>
+            <span class="pin pin-right border-orange-500" aria-hidden="true"></span>
+          </div>
+
+          <!-- NODE 5B: AUDIT & ARCHIVE -->
+          <div class="node-card group absolute left-[1230px] top-[345px] z-10 w-[210px] opacity-75" onclick="selectNode('node-5b')" data-node="node-5b">
+            <span class="pin pin-left border-muted-foreground/40" aria-hidden="true"></span>
+            <div class="flex items-center justify-between border-b border-muted pb-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded bg-muted text-[13px] text-muted-foreground">▤</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Log &amp; Archive</span>
+              </div>
+              <span class="font-mono text-[10px] text-muted-foreground/60">Bypassed</span>
+            </div>
+            <h4 class="text-xs font-bold text-foreground">Log High-Confidence Audit</h4>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">Lưu vết kiểm chứng khi sai lệch &lt; 5%</p>
+            <div class="mt-2 border-t border-muted pt-2 text-[10px] text-muted-foreground/60"><span>Standby state</span></div>
+          </div>
+
+          <!-- NODE 6: LLM EVALUATOR -->
+          <div class="node-card node-active group absolute left-[950px] top-[540px] z-20 !border-2 !border-primary" onclick="selectNode('node-6')" data-node="node-6" id="card-node-6">
+            <span class="pin pin-top border-primary" aria-hidden="true"></span>
+            <div class="flex items-center justify-between border-b border-muted pb-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded bg-primary text-[13px] text-primary-foreground">✵</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-primary">LangChain / LLM Agent</span>
+              </div>
+              <span class="text-emerald-600 dark:text-emerald-400">✓</span>
+            </div>
+            <h4 class="text-xs font-bold text-foreground transition-colors group-hover:text-primary">LLM Evaluator &amp; Bias Corrector</h4>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">Agent hiệu chỉnh trọng số đối chiếu, triệt tiêu ảo giác theo dữ liệu ví</p>
+            <div class="mt-2.5 flex items-center justify-between border-t border-muted pt-2 text-[10px]">
+              <span class="font-mono font-bold text-primary">Latency: 640ms</span>
+              <span class="rounded bg-secondary px-1.5 py-0.5 font-semibold text-primary">Active Node</span>
+            </div>
+            <span class="pin pin-left border-red-500" aria-hidden="true"></span>
+            <span class="pin pin-right border-emerald-500" aria-hidden="true"></span>
+          </div>
+
+          <!-- NODE 7A: FEEDBACK PHẦN 1 -->
+          <div class="node-card group absolute left-[580px] top-[550px] z-10 w-[250px] !border-red-500/50" onclick="selectNode('node-7a')" data-node="node-7a">
+            <span class="pin pin-right border-red-500" aria-hidden="true"></span>
+            <div class="flex items-center justify-between border-b border-muted pb-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded bg-red-50 text-[13px] text-red-700 dark:bg-red-400/10 dark:text-red-400">⚠</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-red-700 dark:text-red-400">Feedback Loop: Phần 1</span>
+              </div>
+              <span class="size-2 animate-ping rounded-full bg-red-500" aria-hidden="true"></span>
+            </div>
+            <h4 class="text-xs font-bold text-foreground transition-colors group-hover:text-red-600">Auto-Update Vault Gap Alert</h4>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">Cảnh báo kỹ năng còn thiếu trong ví ảnh hưởng điểm đối chiếu</p>
+            <div class="mt-2.5 flex items-center justify-between border-t border-muted pt-2 text-[10px]">
+              <span class="flex items-center gap-1 font-medium text-red-700 dark:text-red-400">
+                <span aria-hidden="true">▲</span> Giảm sức thuyết phục
+              </span>
+              <a href="/wallet" class="font-semibold text-primary hover:underline" data-requires-auth>Đi đến P1 →</a>
+            </div>
+          </div>
+
+          <!-- NODE 7B: FEEDBACK PHẦN 2 -->
+          <div class="node-card group absolute left-[1250px] top-[550px] z-10 w-[260px] !border-emerald-600/60" onclick="selectNode('node-7b')" data-node="node-7b">
+            <span class="pin pin-left border-emerald-500" aria-hidden="true"></span>
+            <div class="flex items-center justify-between border-b border-muted pb-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded bg-emerald-100 text-[13px] text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300">⚙</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Feedback Loop: Phần 2</span>
+              </div>
+              <span class="text-emerald-600 dark:text-emerald-400">✓</span>
+            </div>
+            <h4 class="text-xs font-bold text-foreground transition-colors group-hover:text-emerald-700">Inject Tuned Scenarios &amp; Rules</h4>
+            <p class="mt-1 text-[11px] leading-snug text-muted-foreground">Bơm ngưỡng điểm &amp; trọng số mới vào Scenarios đối chiếu</p>
+            <div class="mt-2.5 flex items-center justify-between border-t border-muted pt-2 text-[10px]">
+              <span class="font-mono font-bold text-emerald-700 dark:text-emerald-400">+Score Weight</span>
+              <span class="rounded bg-emerald-500/10 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400">Injected</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Zoom controls -->
+        <div class="absolute bottom-5 left-5 z-20 flex items-center gap-1 rounded-xl border border-border/70 bg-card/95 p-1.5 text-xs font-medium text-foreground shadow-xs backdrop-blur-md">
+          <button type="button" onclick="adjustZoom(-0.1)" title="Thu nhỏ" class="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label="Thu nhỏ">−</button>
+          <span id="zoom-label" class="px-2 font-mono text-[11px]">100%</span>
+          <button type="button" onclick="adjustZoom(0.1)" title="Phóng to" class="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label="Phóng to">+</button>
+          <div class="mx-1 my-auto h-4 w-px bg-border" aria-hidden="true"></div>
+          <button type="button" onclick="resetZoom()" title="Vừa màn hình" class="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <span>Fit</span>
+          </button>
+        </div>
+
+        <!-- Minimap -->
+        <div class="pointer-events-none absolute bottom-5 right-5 z-20 hidden h-32 w-48 overflow-hidden rounded-xl border border-border/70 bg-card/90 p-2 shadow-xs backdrop-blur-md md:block">
+          <div class="flex items-center justify-between pb-1 text-[10px] font-semibold text-muted-foreground/70">
+            <span>PIPELINE MAP</span>
+            <span class="font-mono text-emerald-700 dark:text-emerald-400">7 NODES</span>
+          </div>
+          <div class="relative h-24 w-full rounded border border-border/50 bg-muted/50">
+            <div class="absolute left-2 top-8 size-3 rounded-sm bg-amber-500"></div>
+            <div class="absolute left-8 top-7 h-2.5 w-4 rounded-sm bg-blue-500"></div>
+            <div class="absolute left-16 top-7 h-2.5 w-4 rounded-sm bg-indigo-500"></div>
+            <div class="absolute left-24 top-7 h-2.5 w-4 rounded-sm bg-amber-500"></div>
+            <div class="absolute left-32 top-4 h-2.5 w-4 rounded-sm bg-orange-500"></div>
+            <div class="absolute left-32 top-11 h-2.5 w-4 rounded-sm bg-muted-foreground/40"></div>
+            <div class="absolute left-24 top-16 h-3 w-5 rounded-sm bg-primary ring-1 ring-primary"></div>
+            <div class="absolute left-14 top-16 h-2.5 w-4 rounded-sm bg-red-500"></div>
+            <div class="absolute left-32 top-16 h-2.5 w-4 rounded-sm bg-emerald-500"></div>
+            <div class="absolute inset-0 rounded border border-primary/50 bg-primary/5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INSPECTOR -->
+      <aside class="z-30 flex w-full shrink-0 flex-col border-l border-border/60 bg-card shadow-lg lg:w-96">
+        <div class="flex h-12 shrink-0 items-center justify-between border-b border-border/60 px-4">
+          <div class="flex items-center gap-2">
+            <span class="size-2.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-foreground">Node Inspector</h3>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300">SUCCESS (1.42s)</span>
+            <button type="button" id="execute-btn" class="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground shadow-xs transition-all hover:bg-primary/90">
+              <PlayIcon className="size-4" aria-hidden="true" />
+              <span id="run-btn-text">Run Workflow</span>
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between border-b border-border/60 bg-muted/40 p-3 text-xs">
+          <div>
+            <span class="text-[11px] text-muted-foreground">Last run:</span>
+            <span class="ml-1 font-semibold text-foreground">14:02:18 (Today)</span>
+          </div>
+          <div class="flex items-center gap-1 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <span aria-hidden="true">✓✓</span>
+            <span>7/7 executed</span>
+          </div>
+        </div>
+        <div class="flex-1 space-y-4 overflow-y-auto p-4">
+          <div class="rounded-xl border border-border/70 bg-muted/40 p-3">
+            <div class="flex items-start justify-between">
+              <div>
+                <span id="selected-node-type" class="text-[10px] font-bold uppercase tracking-wider text-primary">LangChain AI Agent</span>
+                <h4 id="selected-node-name" class="mt-0.5 text-sm font-bold text-foreground">LLM Evaluator &amp; Bias Corrector</h4>
+              </div>
+              <span class="rounded bg-secondary px-2 py-0.5 font-mono text-[10px] font-bold text-primary">Node #6</span>
+            </div>
+            <p id="selected-node-desc" class="mt-2 text-xs text-muted-foreground">
+              Phân tích mức độ trùng khớp giữa kết quả đối chiếu thực tế và kịch bản chuẩn bị, tính toán trọng số mới.
+            </p>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-lg border border-border/60 bg-muted/40 p-2">
+              <span class="block text-[10px] text-muted-foreground">Execution</span>
+              <span class="font-mono text-xs font-bold text-foreground">640ms</span>
+            </div>
+            <div class="rounded-lg border border-border/60 bg-muted/40 p-2">
+              <span class="block text-[10px] text-muted-foreground">F1 Confidence</span>
+              <span class="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">91.4%</span>
+            </div>
+            <div class="rounded-lg border border-border/60 bg-muted/40 p-2">
+              <span class="block text-[10px] text-muted-foreground">Feedback State</span>
+              <span class="font-mono text-xs font-bold text-primary">Synced</span>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between pb-1.5">
+              <span class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-foreground">
+                <GitBranchIcon className="size-3.5 text-primary" aria-hidden="true" />
+                Output Data (JSON Preview)
+              </span>
+              <button type="button" onclick="copyJsonPayload()" class="flex items-center gap-1 text-[11px] text-primary hover:underline">
+                <CopyIcon className="size-3" aria-hidden="true" />
+                Copy JSON
+              </button>
+            </div>
+            <div class="relative overflow-x-auto rounded-xl border border-slate-800 bg-[#0f172a] p-3 font-mono text-[11px] leading-relaxed text-slate-200 shadow-inner dark:bg-[#0b1220]">
+              <pre id="json-preview"><code>{defaultNodeJsonText}</code></pre>
+            </div>
+          </div>
+          <div class="space-y-2 pt-2">
+            <button type="button" onclick="testStep()" class="flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary py-2 px-3 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90">
+              <PlayCircleIcon className="size-4" aria-hidden="true" />
+              <span>Test This Step (Chạy thử Node này)</span>
+            </button>
+            <button type="button" class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border/70 bg-card py-2 px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted">
+              <ClipboardListIcon className="size-4" aria-hidden="true" />
+              <span>Xem Lịch Sử Các Lần Chạy</span>
+            </button>
+          </div>
+          <div class="border-t border-muted pt-2">
+            <span class="mb-2 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Live Stream Log</span>
+            <div class="space-y-2 text-xs">
+              <div class="flex items-start gap-2 rounded-lg bg-muted/40 p-2">
+                <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                <div class="min-w-0 flex-1">
+                  <span class="block text-[11px] font-semibold text-foreground">[14:02:18] Pipeline Finished</span>
+                  <span class="text-[10px] text-muted-foreground">Đã đồng bộ trọng số mới sang Phần 2</span>
+                </div>
+              </div>
+              <div class="flex items-start gap-2 rounded-lg bg-muted/40 p-2">
+                <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true"></span>
+                <div class="min-w-0 flex-1">
+                  <span class="block text-[11px] font-semibold text-foreground">[14:02:17] Vault Gap Discovered</span>
+                  <span class="text-[10px] text-muted-foreground">Cảnh báo thiếu bằng chứng kỹ năng trong ví</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="flex h-12 shrink-0 items-center justify-between border-t border-border/60 bg-muted/40 px-4 text-xs text-muted-foreground">
+          <span class="text-[11px]">Analysis Engine: Astro 5 Edge</span>
+          <span class="font-mono text-[11px]">{userRef}</span>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <style is:global>
+    .canvas-dot-grid {
+      background-color: var(--color-muted);
+      background-image: radial-gradient(color-mix(in oklab, var(--color-border) 80%, transparent) 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+    }
+    .node-card {
+      border-radius: 0.75rem;
+      border: 1px solid var(--color-border);
+      background: var(--color-card);
+      box-shadow: 0 4px 20px -2px rgba(11, 28, 48, 0.08), 0 2px 6px -1px rgba(11, 28, 48, 0.04);
+      padding: 0.875rem;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .node-card:hover { border-color: var(--color-primary); }
+    .node-card.node-active {
+      box-shadow: 0 0 0 2px var(--color-primary), 0 10px 25px -5px rgba(79, 70, 229, 0.2);
+    }
+    .pin {
+      position: absolute;
+      width: 1rem;
+      height: 1rem;
+      border-radius: 9999px;
+      background: var(--color-card);
+      border-width: 2px;
+      border-style: solid;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 2px rgba(11, 28, 48, 0.1);
+      z-index: 1;
+    }
+    .pin::after { content: ''; width: 0.375rem; height: 0.375rem; border-radius: 9999px; background: currentColor; }
+    .pin-right { right: -0.5rem; top: 50%; transform: translateY(-50%); }
+    .pin-left { left: -0.5rem; top: 50%; transform: translateY(-50%); }
+    .pin-top { left: 50%; top: -0.5rem; transform: translateX(-50%); }
+    .pin-top::after { background: var(--color-primary); }
+    .pin-left.border-primary::after { background: var(--color-primary); }
+    .pin-right.border-primary::after { background: var(--color-primary); }
+    .pin-left.border-red-500::after { background: #ef4444; }
+    .pin-right.border-red-500::after { background: #ef4444; }
+    .pin-right.border-emerald-500::after { background: #10b981; }
+    .pin-left.border-emerald-500::after { background: #10b981; }
+    .pin-right.border-amber-500::after { background: #f59e0b; }
+    .pin-left.border-orange-500::after { background: #ea580c; }
+    .pin-right.border-orange-500::after { background: #ea580c; }
+    @keyframes flowWire {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
+    .animate-flow-dash {
+      stroke-dasharray: 6 6;
+      animation: flowWire 1.2s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-flow-dash { animation: none; }
+    }
+  </style>
+
+  <script define:vars={{ userRef }}>
+    // Port behavior mockup màn 3 (ADR-067): zoom canvas, chọn node, run animation.
+    let currentZoom = 1.0;
+    const canvasContainer = document.getElementById('canvas-container');
+    const workflowGraph = document.getElementById('workflow-graph');
+    const zoomLabel = document.getElementById('zoom-label');
+
+    function adjustZoom(delta) {
+      currentZoom = Math.min(Math.max(0.6, currentZoom + delta), 1.5);
+      applyZoom();
+    }
+    function resetZoom() {
+      currentZoom = 1.0;
+      applyZoom();
+      if (canvasContainer) canvasContainer.scrollTo({ left: 140, top: 60, behavior: 'smooth' });
+    }
+    function applyZoom() {
+      if (!workflowGraph || !zoomLabel) return;
+      workflowGraph.style.transformOrigin = '0 0';
+      workflowGraph.style.transform = `scale(${currentZoom})`;
+      zoomLabel.textContent = `${Math.round(currentZoom * 100)}%`;
+    }
+
+    const nodeDetails = {
+      'node-1': {
+        type: 'Schedule Trigger',
+        name: 'Schedule Trigger / Event Listener',
+        desc: 'Chạy tự động mỗi 24 giờ hoặc kích hoạt tức thì khi người dùng hoàn thành một việc ở Phần 2.',
+        json: { event: 'SCHEDULE_OR_TODO_TRIGGER', interval: '24h', lastTriggeredBy: 'RUN_MATCH_BUTTON', timestamp: 'demo' },
+      },
+      'node-2': {
+        type: 'Data Extraction',
+        name: 'Extract Vault Truth (Phần 1)',
+        desc: 'Rút trích dữ liệu sự thật trong Ví hồ sơ: kỹ năng, chứng chỉ, kinh nghiệm để làm mốc đối chứng.',
+        json: { sourceVault: 'RESUFORGE_Wallet_v1', itemsRead: 7, sections: ['skills', 'certifications', 'experience'] },
+      },
+      'node-3': {
+        type: 'Decision Outcome Matcher',
+        name: 'Compare Actual vs LLM Scenarios (Phần 2)',
+        desc: 'So khớp giữa kịch bản dự báo với điểm đối chiếu thực tế từ dashboard.',
+        json: { totalEvaluatedDecisions: 24, matchingAccuracy: '91.4%', marketDriftDetected: true },
+      },
+      'node-4': {
+        type: 'Router / If-Else Node',
+        name: 'Branch: If Accuracy < 90% or Drift > 5%',
+        desc: 'Rẽ nhánh tự động: khi sai lệch vượt ngưỡng, kích hoạt quy trình hiệu chỉnh prompt.',
+        json: { condition: 'accuracy < 0.90 || abs(drift) > 0.05', result: true, evaluatedPath: 'branch_true_recalibrate' },
+      },
+      'node-5a': {
+        type: 'Market Calibration',
+        name: 'Trigger Prompt & Market Calibration',
+        desc: 'Bơm dữ liệu benchmark thị trường freelance vào prompt tạo kịch bản đối chiếu.',
+        json: { marketSurveyYear: 2026, quarter: 'Q1', roleBenchmark: 'verified' },
+      },
+      'node-5b': {
+        type: 'Archive / Logging',
+        name: 'Log High-Confidence Audit & Archive',
+        desc: 'Lưu trữ các kịch bản đạt chuẩn hội tụ cao vào kho audit bảo mật.',
+        json: { archived: false, status: 'BYPASSED_DUE_TO_DRIFT' },
+      },
+      'node-6': {
+        type: 'LangChain AI Agent',
+        name: 'LLM Evaluator & Bias Corrector',
+        desc: 'Agent tính lại trọng số đối chiếu, triệt tiêu ảo giác dựa trên phản hồi thực tế.',
+        json: {
+          status: 'success',
+          pipelineCycleId: 'cycle_demo_142',
+          accuracy: 0.914,
+          salaryDriftPercentage: '+6.4%',
+          feedbackActions: [
+            { target: 'Part1_Vault', action: 'GAP_ALERT', details: 'Missing skill evidence in wallet' },
+            { target: 'Part2_Scenarios', action: 'INJECT_MATCH_WEIGHT', appliedTo: 'Dashboard_Kanban' },
+          ],
+        },
+      },
+      'node-7a': {
+        type: 'Feedback Loop: Phần 1',
+        name: 'Auto-Update Vault Gap Alert',
+        desc: 'Gửi cảnh báo ngược về Phần 1: kỹ năng còn thiếu trong ví, cần cập nhật bổ sung.',
+        json: { targetScreen: '1. Dữ liệu chuẩn xác', alertSeverity: 'HIGH', actionRequired: 'UPDATE_WALLET' },
+      },
+      'node-7b': {
+        type: 'Feedback Loop: Phần 2',
+        name: 'Inject Tuned Scenarios & Counter-Offer Rules',
+        desc: 'Bơm trực tiếp vào Phần 2: nâng/ngưỡng trọng số mới cho kịch bản đối chiếu.',
+        json: { targetScreen: '2. Quyết định & Scenarios', status: 'AUTOMATICALLY_INJECTED' },
+      },
+    };
+
+    function selectNode(nodeId) {
+      const data = nodeDetails[nodeId];
+      if (!data) return;
+      document.querySelectorAll('.node-card').forEach((n) => n.classList.remove('node-active'));
+      const card = document.querySelector(`[data-node="${nodeId}"]`);
+      card?.classList.add('node-active');
+      document.getElementById('selected-node-type').textContent = data.type;
+      document.getElementById('selected-node-name').textContent = data.name;
+      document.getElementById('selected-node-desc').textContent = data.desc;
+      document.getElementById('json-preview').querySelector('code').textContent = JSON.stringify(data.json, null, 2);
+    }
+    window.selectNode = selectNode;
+    window.adjustZoom = adjustZoom;
+    window.resetZoom = resetZoom;
+
+    const executeBtn = document.getElementById('execute-btn');
+    const runBtnText = document.getElementById('run-btn-text');
+    if (executeBtn) {
+      executeBtn.addEventListener('click', function () {
+        runBtnText.textContent = 'Running Pipeline...';
+        executeBtn.style.opacity = '0.8';
+        setTimeout(() => {
+          executeBtn.style.opacity = '';
+          runBtnText.textContent = '✓ Executed (1.38s)';
+          setTimeout(() => {
+            runBtnText.textContent = 'Run Workflow';
+          }, 2200);
+        }, 1380);
+      });
+    }
+
+    function testStep() {
+      const el = document.getElementById('selected-node-type');
+      const prev = el.textContent;
+      el.textContent = 'Testing Step... ⏳';
+      setTimeout(() => {
+        el.textContent = prev + ' (Tested ✓)';
+      }, 700);
+    }
+    window.testStep = testStep;
+
+    function copyJsonPayload() {
+      const jsonText = document.getElementById('json-preview').innerText;
+      navigator.clipboard.writeText(jsonText).then(() => {
+        runBtnText.textContent = '✓ JSON đã copy';
+        setTimeout(() => {
+          runBtnText.textContent = 'Run Workflow';
+        }, 1500);
+      });
+    }
+    window.copyJsonPayload = copyJsonPayload;
+
+    window.addEventListener('load', () => {
+      if (canvasContainer) canvasContainer.scrollTo({ left: 160, top: 40, behavior: 'auto' });
+    });
+  </script>
+</Base>
