@@ -362,19 +362,21 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             ))}
         </ul>
 
-        {/* Form thêm sự kiện */}
+        {/* Form thêm sự kiện — các ô full-width: input datetime-local có bề rộng
+            intrinsic ~237px và select lấy min-content theo option dài nhất, để
+            auto sẽ tràn panel 340px (sm:w-auto của .select-native phải bị ép lại
+            bằng sm:w-full — media query thắng utility thường). */}
         {formOpen ? (
           <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-secondary/40 p-3">
-            <div className="grid grid-cols-2 gap-2">
-              <div className="grid gap-1.5">
-                <label htmlFor="cal-event-kind" className="text-[12px] font-medium text-foreground">
-                  Loại
-                </label>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor="cal-event-kind" className="text-[12px] font-medium text-foreground">
+                Loại
+              </label>
                 <select
                   id="cal-event-kind"
                   value={draft.kind}
                   onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as EventKind }))}
-                  className="select-native h-9 rounded-lg"
+                  className="select-native h-9 w-full rounded-lg sm:w-full"
                 >
                   {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
                     <option key={kind} value={kind}>
@@ -383,7 +385,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                   ))}
                 </select>
               </div>
-              <div className="grid gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label htmlFor="cal-event-at" className="text-[12px] font-medium text-foreground">
                   Thời gian
                 </label>
@@ -392,11 +394,10 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                   type="datetime-local"
                   value={draft.startsAt}
                   onChange={(e) => setDraft((d) => ({ ...d, startsAt: e.target.value }))}
-                  className="h-9 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                  className="h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
                 />
               </div>
-            </div>
-            <div className="grid gap-1.5">
+            <div className="flex flex-col gap-1.5">
               <label htmlFor="cal-event-title" className="text-[12px] font-medium text-foreground">
                 Tiêu đề
               </label>
@@ -406,11 +407,11 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
                 maxLength={120}
                 placeholder="Ví dụ: Phỏng vấn kỹ thuật vòng 1"
-                className="h-9 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
               />
             </div>
             {applications.length > 0 && (
-              <div className="grid gap-1.5">
+              <div className="flex flex-col gap-1.5">
                 <label htmlFor="cal-event-app" className="text-[12px] font-medium text-foreground">
                   Gắn vị trí đang theo dõi
                 </label>
@@ -418,7 +419,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                   id="cal-event-app"
                   value={draft.applicationId}
                   onChange={(e) => setDraft((d) => ({ ...d, applicationId: e.target.value }))}
-                  className="select-native h-9 rounded-lg"
+                  className="select-native h-9 w-full rounded-lg sm:w-full"
                 >
                   <option value="">Không gắn vị trí</option>
                   {applications.map((a) => (

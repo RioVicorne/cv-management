@@ -576,7 +576,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 }}
                 placeholder="Tên cột mới"
                 maxLength={40}
-                className="h-9 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-9 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
                 aria-label="Tên cột mới"
               />
               <div className="flex items-center gap-2">
@@ -612,7 +612,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
-            <div className="grid gap-1.5">
+            <div className="flex flex-col gap-1.5">
               <label htmlFor="deadline-kind" className="text-[13px] font-medium text-foreground">
                 Loại
               </label>
@@ -620,7 +620,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 id="deadline-kind"
                 value={deadlineKind}
                 onChange={(e) => setDeadlineKind(e.target.value as EventKind)}
-                className="select-native h-10 rounded-lg"
+                className="select-native h-10 w-full rounded-lg sm:w-full"
               >
                 {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
                   <option key={kind} value={kind}>
@@ -629,7 +629,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 ))}
               </select>
             </div>
-            <div className="grid gap-1.5">
+            <div className="flex flex-col gap-1.5">
               <label htmlFor="deadline-title" className="text-[13px] font-medium text-foreground">
                 Tiêu đề
               </label>
@@ -638,11 +638,11 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 value={deadlineTitle}
                 onChange={(e) => setDeadlineTitle(e.target.value)}
                 maxLength={120}
-                className="h-10 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
                 placeholder="Ví dụ: Hạn nộp hồ sơ vòng 1"
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="flex flex-col gap-1.5">
               <label htmlFor="deadline-at" className="text-[13px] font-medium text-foreground">
                 Thời gian
               </label>
@@ -651,7 +651,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 type="datetime-local"
                 value={deadlineAt}
                 onChange={(e) => setDeadlineAt(e.target.value)}
-                className="h-10 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
               />
             </div>
           </div>
