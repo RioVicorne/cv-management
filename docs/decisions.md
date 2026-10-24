@@ -1123,7 +1123,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** công thức bezier viết 2 lần (TS frontmatter cho SSR, JS inline cho refine) — chấp nhận cho trang mockup, đã note trong comment; node-6 được thêm width cố định `w-[230px]` để layout deterministic; verify bằng DOM-stub test chạy script thật (15 assert: refine/hover/click/run/pan/minimap) vì không có jsdom trong repo — test này nằm /tmp, không vào CI; US-30 thêm AC canvas tương tác; reduced-motion tắt toàn bộ animation wire/node.
 
-## ADR-078 — 2026-10-24 — accepted — View switcher mobile: tab đang active hiện full, tab không active thu icon + mở rộng accordion sang view Lịch
+## ADR-079 — 2026-10-24 — accepted — View switcher mobile: tab đang active hiện full, tab không active thu icon + mở rộng accordion sang view Lịch
 
 **Bối cảnh:** phản hồi sau ADR-077: chủ project ví dụ "đang ở tab Lịch mà nó chỉ hiển thị icon, tab Kanban không hiển thị lại hiện full" — vấn đề thật nằm ở **thanh view switcher**: label các tab dùng `hidden sm:inline` cứng theo nút (Kanban luôn hiện nhãn dài kể cả khi không active; Lịch/Todos luôn chỉ icon kể cả khi đang active), ngược với kỳ vọng "tab đang xem full, tab còn lại icon".
 
