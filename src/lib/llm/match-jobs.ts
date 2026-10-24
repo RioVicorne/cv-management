@@ -2,6 +2,7 @@
 // Job nào lỗi (LlmError sau khi hết provider để rotate) thì bỏ qua, không làm sập batch.
 
 import { chatJson, LlmError } from './client';
+import type { LlmEnv } from './providers';
 import { matchResultViolationsWithJob } from './fabrication';
 import type { CVProfile } from '@/lib/schemas/profile';
 import { matchResultSchema, type MatchResult } from '@/lib/schemas/match';
@@ -72,7 +73,7 @@ Chấm độ phù hợp và trả về JSON đúng schema.`;
 }
 
 /** Match 1 job; trả null nếu mọi provider đều thất bại cho job này (bỏ qua, không sập batch). */
-async function matchOneJob(env: CloudflareEnv, profile: CVProfile, job: CandidateJob): Promise<JobMatch | null> {
+async function matchOneJob(env: LlmEnv, profile: CVProfile, job: CandidateJob): Promise<JobMatch | null> {
   try {
     const { data, provider } = await chatJson(env, {
       tier: 'bulk',
@@ -113,7 +114,7 @@ export interface MatchRun {
  * (tránh 524), đồng thời không dồn 429 lên free tier (ADR-007).
  */
 export async function matchProfileToJobs(
-  env: CloudflareEnv,
+  env: LlmEnv,
   profile: CVProfile,
   jobs: CandidateJob[]
 ): Promise<MatchRun> {

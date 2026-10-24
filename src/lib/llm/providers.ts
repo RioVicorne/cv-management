@@ -4,10 +4,28 @@
 
 export type LlmTier = 'bulk' | 'premium';
 
+/**
+ * Tập con env mà tầng LLM đọc — CloudflareEnv (app chính) thỏa mãn về mặt cấu trúc;
+ * worker MCP (env riêng, ít binding) truyền được mà không phải khai báo bindings thừa
+ * (pattern SyncEnv của ingest worker).
+ */
+export interface LlmEnv {
+  GEMINI_API_KEY?: string;
+  GROQ_API_KEY?: string;
+  MISTRAL_API_KEY?: string;
+  CEREBRAS_API_KEY?: string;
+  BULK_LLM_BASE_URL?: string;
+  BULK_LLM_API_KEY?: string;
+  BULK_LLM_MODEL?: string;
+  PREMIUM_LLM_BASE_URL?: string;
+  PREMIUM_LLM_API_KEY?: string;
+  PREMIUM_LLM_MODEL?: string;
+}
+
 export interface LlmProvider {
   id: string;
   baseUrl: string;
-  apiKeyEnv: keyof CloudflareEnv;
+  apiKeyEnv: keyof LlmEnv;
   defaultModel: string;
 }
 
@@ -39,7 +57,7 @@ export const BULK_PROVIDERS: LlmProvider[] = [
 ];
 
 /** Provider OpenAI-compatible tuỳ chỉnh cho tier bulk (ADR-010): bật khi đủ 3 biến BULK_LLM_*. */
-function customBulkProvider(env: CloudflareEnv): LlmProvider | null {
+function customBulkProvider(env: LlmEnv): LlmProvider | null {
   if (env.BULK_LLM_BASE_URL && env.BULK_LLM_API_KEY && env.BULK_LLM_MODEL) {
     return {
       id: 'bulk-custom',
@@ -52,7 +70,7 @@ function customBulkProvider(env: CloudflareEnv): LlmProvider | null {
 }
 
 /** Danh sách provider sẽ thử (đã lọc theo key có trong env), theo thứ tự ưu tiên. */
-export function resolveProviders(tier: LlmTier, env: CloudflareEnv): LlmProvider[] {
+export function resolveProviders(tier: LlmTier, env: LlmEnv): LlmProvider[] {
   const bulk = BULK_PROVIDERS.filter((p) => !!env[p.apiKeyEnv]);
   const custom = customBulkProvider(env);
   if (tier === 'premium' && env.PREMIUM_LLM_API_KEY && env.PREMIUM_LLM_BASE_URL) {
