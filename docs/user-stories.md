@@ -299,3 +299,15 @@ AC:
 - [ ] `run_match` chạy đúng chuỗi app (prefilter 25 → LLM bulk → chống bịa ADR-005 → TTL ADR-054 → upsert), rate limit riêng 5 lần/15 phút/user; token chỉ đọc gọi run_match → `insufficient_scope`.
 - [ ] `get_profile` chỉ trả dữ liệu nghề nghiệp rút gọn (headline, skills, ≤5 kinh nghiệm, học vấn, ngôn ngữ) — không fullName/email/phone.
 - [ ] Không bao giờ trả file gốc (worker không binding R2); mọi truy vấn matches/profile ràng buộc user của token.
+## US-29 — Cài đặt tài khoản & giao diện ở trang /settings; sidebar có nhóm, tìm nhanh, phím tắt (FDD 6.9, ADR-065)
+**Là** người dùng, **tôi muốn** một trang Cài đặt gom tài khoản, giao diện và lối tắt bảo mật/tích hợp, cùng sidebar tổ chức theo nhóm có thể gập/mở và tìm nhanh, **để** tôi tìm chức năng nhanh hơn và cá nhân hóa giao diện (theme, trạng thái sidebar) một chỗ.
+
+AC:
+- [ ] `/settings` riêng tư (middleware), không ép onboarding; nav danh mục pill trái (desktop) / dải chip cuộn ngang (mobile), panel phải đổi theo `?tab=account|appearance|security|integrations` (SSR, mặc định account).
+- [ ] Tab Tài khoản: avatar + tên + email + stamp Đã xác thực + mã tài khoản; lối tắt "Hồ sơ & ví giấy tờ" → /wallet.
+- [ ] Tab Giao diện: droplist Chủ đề màu (Sáng/Tối/Theo hệ thống — áp dụng ngay, "Theo hệ thống" bỏ ghi đè localStorage) và droplist Thanh bên mặc định (Mở rộng/Thu gọn — áp dụng luôn phiên hiện tại).
+- [ ] Tab Bảo mật: 3 hàng lối tắt Passkey/Mật khẩu/Phiên → /security?tab=…; Tab Kết nối AI: hàng → /mcp.
+- [ ] Sidebar: nhóm có label ("Ví & hồ sơ", "Đối chiếu", "Tích hợp") gập/mở được, nhớ trạng thái; thanh Tìm nhanh lọc mục theo tên (kể cả tên nhóm), `/` focus, Esc xóa; Ctrl/Cmd+B thu gọn/mở rộng; thu gọn thành rail icon 64px (logo trên, nút mở dưới logo).
+- [ ] Icon nav Typicons, mỗi mục một màu riêng hiện khi hover (mobile drawer: hiện màu trực tiếp mục chưa active).
+- [ ] Thẻ user đáy sidebar: bấm vào mở /settings; hàng Đăng xuất full-width; mobile drawer menu trượt từ trái, nút hamburger không viền bên trái header.
+- [ ] Không có mục cài đặt không tồn tại thật (ngôn ngữ, thông báo, 2FA riêng — không bịa).

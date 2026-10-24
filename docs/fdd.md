@@ -150,3 +150,4 @@ CV-Match
 | 6.6 | US-14 | Bước 9 — Redesign UI/UX |
 | 6.7 | US-26 | F6 — Nền tảng UI: restyle Stitch design system (ADR-061) |
 | 6.8 | US-27 | F6 — Nền tảng UI: trang Bảo mật riêng /security (ADR-062) |
+| 6.9 | US-29 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065) |
