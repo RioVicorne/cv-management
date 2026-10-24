@@ -1008,3 +1008,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** giữ navbar + sidebar dưới (ADR-068) — bị thay bởi ảnh mẫu; dựng lại layout mới từ đầu thay vì khôi phục git (rủi ro cao hơn).
 
 **Hệ quả:** US-30 AC cập nhật lại; ADR-068 được supersede phần shell (nhãn không đánh số vẫn đúng); UserNav.tsx lại thành surface dự phòng; các trang chính (3 màn asset) không đổi — chỉ khung ngoài.
+
+## ADR-070 — 2026-10-24 — accepted — Thẻ user đáy sidebar: bấm mở menu nhiều lựa chọn thay vì link thẳng /settings
+
+**Bối cảnh:** Chủ project bấm thẻ user ở sidebar (đang trỏ thẳng /settings) và yêu cầu: "Click vào thì nó show menu ra nhiều option chứ không nhất thiết phải là Setting".
+
+**Quyết định:**
+1. Island mới `SidebarUserMenu.tsx` thay hàng link cũ trong `sidebar-user-card`: cùng visual (avatar + tên + email + chevron, class `sidebar-hide` tương thích rail 64px), bấm mở **DropdownMenu hướng lên** (`side="top"`, `modal={false}`) gồm: Cài đặt (/settings) · Bảo mật (/security) · Kết nối AI (/mcp) · separator · **Đăng xuất** (destructive → LogoutConfirmDialog).
+2. Bỏ hàng "Đăng xuất" full-width riêng (đã nằm trong menu) và divider → card gọn còn 1 hàng; `SidebarLogoutButton.tsx` xóa lần nữa (mồ côi).
+
+**Hệ quả:** ADR-065/069 pattern "thẻ user link /settings + hàng logout riêng" được thay bằng menu; US-29 AC ghi lịch sử cũ (không sửa — story append-only); chevron xoay 90° khi mở menu (`group-data-open`).

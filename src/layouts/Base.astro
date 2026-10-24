@@ -6,13 +6,11 @@
 import '../styles/global.css';
 import { Toaster } from '@/components/ui/sonner';
 import MobileNav from '@/components/layout/MobileNav';
-import SidebarLogoutButton from '@/components/layout/SidebarLogoutButton';
+import SidebarUserMenu from '@/components/layout/SidebarUserMenu';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
-import { displayName } from '@/lib/utils';
 import {
   ChevronDownIcon,
-  ChevronRightIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PlusIcon,
@@ -95,13 +93,6 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
 // Chip tên khu vực trên header mobile
 const pageLabel =
   MOBILE_NAV_ITEMS.slice(1).find((i) => isActive(i.href))?.label ?? 'Trang chủ';
-const name = user ? displayName(user.name, user.email) : '';
-const initials = name
-  .split(' ')
-  .filter(Boolean)
-  .slice(0, 2)
-  .map((s) => s[0].toUpperCase())
-  .join('');
 ---
 
 <!doctype html>
@@ -110,8 +101,8 @@ const initials = name
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content={description} />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f9ff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1222" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <script is:inline>
@@ -210,22 +201,7 @@ const initials = name
         <div class="border-t border-sidebar-border bg-muted/40 p-2">
           {user ? (
             <div class="sidebar-user-card flex flex-col rounded-xl border border-sidebar-border bg-sidebar p-1.5">
-              <a
-                href="/settings"
-                title="Cài đặt tài khoản"
-                class="group flex min-h-11 items-center gap-2.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring"
-              >
-                <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-mono text-[13px] font-bold text-primary-foreground ring-1 ring-sidebar-border" title={name}>
-                  {user.avatarUrl ? <img src={user.avatarUrl} alt={name} referrerpolicy="no-referrer" class="size-full object-cover" /> : (initials || 'U')}
-                </span>
-                <span class="sidebar-hide flex min-w-0 flex-1 flex-col leading-tight">
-                  <span class="truncate text-[13px] font-semibold text-sidebar-foreground">{name}</span>
-                  <span class="truncate font-mono text-[11px] text-sidebar-foreground/55">{user.email}</span>
-                </span>
-                <ChevronRightIcon className="sidebar-hide size-4 shrink-0 text-sidebar-foreground/35 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-              </a>
-              <div class="sidebar-hide mx-1.5 my-1 h-px bg-sidebar-border" aria-hidden="true"></div>
-              <SidebarLogoutButton client:load />
+              <SidebarUserMenu client:load user={{ name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
             </div>
           ) : (
             <a href="/login" title="Tạo tài khoản" class="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
@@ -442,7 +418,6 @@ const initials = name
         html[data-sidebar='collapsed'] #sidebar-toggle .icon-collapse { display: none; }
         html[data-sidebar='collapsed'] #sidebar-toggle .icon-expand { display: inline-block; }
         html[data-sidebar='collapsed'] .app-sidebar .sidebar-user-card { padding: 0.375rem; }
-        html[data-sidebar='collapsed'] .app-sidebar .sidebar-user-card > a { justify-content: center; padding-inline: 0; }
         html[data-sidebar='collapsed'] .app-sidebar .sidebar-user-card button { justify-content: center; padding-inline: 0; }
       }
     </style>
