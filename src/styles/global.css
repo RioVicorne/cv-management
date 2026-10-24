@@ -2,20 +2,20 @@
 @plugin "@tailwindcss/typography";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
-/* Space Mono (ADR-061, Stitch design system): toàn bộ nhãn mono/stamp/telemetry */
-@import "@fontsource/space-mono/latin-400.css";
-@import "@fontsource/space-mono/latin-700.css";
-@import "@fontsource/space-mono/vietnamese-400.css";
-@import "@fontsource/space-mono/vietnamese-700.css";
+/* Studio Velocity (ADR-066, Stitch DESIGN.md): Be Vietnam Pro toàn app,
+   JetBrains Mono chỉ cho mã/số. Self-host qua fontsource (CSP-safe). */
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Space Mono', 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -47,7 +47,7 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  /* Thang bo góc suy từ --radius (ADR-038/043) */
+  /* Thang bo góc suy từ --radius (ADR-038/043): 8px control / 12px panel (Studio Velocity) */
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
@@ -57,74 +57,77 @@
   --radius-4xl: calc(var(--radius) * 2);
 }
 
-/* Zinc trung tính (ADR-043): canvas xám kwạt, card trắng, viền hairline, primary đen nhám */
+/* Studio Velocity light (ADR-066): canvas #f8f9ff, card trắng viền hairline,
+   primary indigo #4f46e5, emerald = trạng thái tích cực, tertiary slate. */
 :root {
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.141 0.005 285);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285);
-  --primary: oklch(0.21 0.006 285);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286);
-  --secondary-foreground: oklch(0.21 0.006 285);
-  --muted: oklch(0.967 0.001 286);
-  --muted-foreground: oklch(0.552 0.016 285);
-  --accent: oklch(0.967 0.001 286);
-  --accent-foreground: oklch(0.21 0.006 285);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286);
-  --input: oklch(0.92 0.004 286);
-  --ring: oklch(0.705 0.015 286);
-  --chart-1: oklch(0.21 0.006 285);
-  --chart-2: oklch(0.705 0.015 286);
-  --chart-3: oklch(0.92 0.004 286);
-  --chart-4: oklch(0.442 0.017 285);
-  --chart-5: oklch(0.871 0.006 286);
+  --background: #f8f9ff;
+  --foreground: #0b1c30;
+  --card: #ffffff;
+  --card-foreground: #0b1c30;
+  --popover: #ffffff;
+  --popover-foreground: #0b1c30;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #e5eeff;
+  --secondary-foreground: #3525cd;
+  --muted: #eff4ff;
+  --muted-foreground: #464555;
+  --accent: #e5eeff;
+  --accent-foreground: #0b1c30;
+  --destructive: #ba1a1a;
+  --border: #dedceb;
+  --input: #c7c4d8;
+  --ring: #4f46e5;
+  --chart-1: #4f46e5;
+  --chart-2: #006c49;
+  --chart-3: #f59e0b;
+  --chart-4: #0ea5e9;
+  --chart-5: #c3c0ff;
   --radius: 0.5rem;
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285);
-  --sidebar-primary: oklch(0.92 0.004 286);
-  --sidebar-primary-foreground: oklch(0.21 0.006 285);
-  --sidebar-accent: oklch(0.967 0.001 286);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285);
-  --sidebar-border: oklch(0.92 0.004 286);
-  --sidebar-ring: oklch(0.705 0.015 286);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0b1c30;
+  --sidebar-primary: #4f46e5;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e5eeff;
+  --sidebar-accent-foreground: #0b1c30;
+  --sidebar-border: #dedceb;
+  --sidebar-ring: #4f46e5;
 }
 
+/* Dark tự suy từ cặp inverse-primary của DESIGN.md (#c3c0ff / #0f0069),
+   surface navy-indigo đậm — theme 3 chế độ (ADR-065) vẫn hoạt động. */
 .dark {
-  --background: oklch(0.141 0.005 285);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.21 0.006 285);
-  --secondary: oklch(0.274 0.006 286);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286);
-  --muted-foreground: oklch(0.705 0.015 286);
-  --accent: oklch(0.274 0.006 286);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.274 0.006 286);
-  --input: oklch(0.274 0.006 286);
-  --ring: oklch(0.552 0.016 285);
-  --chart-1: oklch(0.985 0 0);
-  --chart-2: oklch(0.705 0.015 286);
-  --chart-3: oklch(0.442 0.017 285);
-  --chart-4: oklch(0.871 0.006 286);
-  --chart-5: oklch(0.552 0.016 285);
-  --sidebar: oklch(0.21 0.006 285);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.274 0.006 286);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.274 0.006 286);
-  --sidebar-ring: oklch(0.552 0.016 285);
+  --background: #0c1222;
+  --foreground: #eaf1ff;
+  --card: #151c31;
+  --card-foreground: #eaf1ff;
+  --popover: #151c31;
+  --popover-foreground: #eaf1ff;
+  --primary: #c3c0ff;
+  --primary-foreground: #0f0069;
+  --secondary: #232c4d;
+  --secondary-foreground: #d4dbf5;
+  --muted: #1b2340;
+  --muted-foreground: #a9b0c9;
+  --accent: #263054;
+  --accent-foreground: #eaf1ff;
+  --destructive: #dc3d43;
+  --border: #2a3352;
+  --input: #3a4568;
+  --ring: #a5a1ff;
+  --chart-1: #c3c0ff;
+  --chart-2: #6cf8bb;
+  --chart-3: #fbbf24;
+  --chart-4: #38bdf8;
+  --chart-5: #8f87ff;
+  --sidebar: #151c31;
+  --sidebar-foreground: #eaf1ff;
+  --sidebar-primary: #c3c0ff;
+  --sidebar-primary-foreground: #0f0069;
+  --sidebar-accent: #263054;
+  --sidebar-accent-foreground: #eaf1ff;
+  --sidebar-border: #2a3352;
+  --sidebar-ring: #a5a1ff;
 }
 
 @layer base {
@@ -133,23 +136,26 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Nền lưới hairline (yêu cầu chủ project 2026-10-24): kẻ theo --border
-       nên tự nhạt/đậm theo light/dark, ô 32px, không che màu nền. */
-    background-image:
-      linear-gradient(to right, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px);
-    background-size: 32px 32px;
+    /* Canvas phẳng #f8f9ff theo DESIGN.md (ADR-066 bỏ lưới hairline ADR-065) */
   }
   html {
     @apply font-sans;
   }
-  :focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 3px;
+  ::selection {
+    background-color: #e2dfff;
+    color: #0f0069;
   }
-  /* Heading sans: vững, rõ, tracking siết nhẹ */
+  .dark ::selection {
+    background-color: #3323cc;
+    color: #e2dfff;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Be Vietnam Pro: tracking âm nhẹ cho heading (optical tracking DESIGN.md) */
   h1, h2, h3, h4 {
-    @apply font-semibold tracking-[-0.025em];
+    @apply font-semibold tracking-[-0.015em];
   }
 }
 
@@ -164,55 +170,60 @@
   }
 }
 
-/* Thành phần dùng chung cho server-rendered Astro và React islands. */
+/* Thành phần dùng chung cho server-rendered Astro và React islands.
+   Tên class giữ từ ADR-061, định nghĩa đổi sang Studio Velocity (ADR-066). */
 @layer components {
   .select-native {
-    @apply h-10 w-full rounded-lg border border-input bg-card text-foreground px-3 py-2 text-sm font-medium shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto;
+    @apply h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm font-medium text-foreground shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto;
   }
 
+  /* Điểm số giữ mono + tabular (JetBrains Mono) — mã/số là chỗ dùng mono hợp lệ */
   .score-high {
-    @apply border border-primary bg-primary font-mono font-bold tabular-nums text-primary-foreground;
+    @apply border border-primary bg-primary font-mono text-[11px] font-bold tabular-nums text-primary-foreground;
   }
   .score-mid {
-    @apply border border-border bg-secondary font-mono font-semibold tabular-nums text-secondary-foreground;
+    @apply border border-border bg-secondary font-mono text-[11px] font-semibold tabular-nums text-secondary-foreground;
   }
   .score-low {
-    @apply border border-dashed border-border bg-card font-mono font-normal tabular-nums text-muted-foreground;
+    @apply border border-dashed border-border bg-card font-mono text-[11px] font-normal tabular-nums text-muted-foreground;
   }
+  /* Chip trạng thái mềm (DESIGN.md "Status Chips & Badges") — sans, nền tint + viền nhạt */
   .badge-success {
-    @apply border border-emerald-700/15 bg-emerald-100/70 font-mono text-emerald-900 dark:border-emerald-300/20 dark:bg-emerald-400/10 dark:text-emerald-200;
+    @apply border border-emerald-600/20 bg-emerald-50 text-[13px] font-medium text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300;
   }
   .badge-danger {
-    @apply border border-orange-700/20 bg-orange-100/70 font-mono font-semibold text-orange-950 dark:border-orange-300/20 dark:bg-orange-400/10 dark:text-orange-200;
+    @apply border border-red-600/15 bg-red-50 text-[13px] font-semibold text-red-700 dark:border-red-400/25 dark:bg-red-400/10 dark:text-red-300;
   }
   .badge-warning {
-    @apply border border-dashed border-orange-700/30 bg-orange-100/60 font-mono text-orange-950 dark:border-orange-300/30 dark:bg-orange-400/10 dark:text-orange-200;
+    @apply border border-amber-600/25 bg-amber-50 text-[13px] font-medium text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300;
   }
   .badge-info {
-    @apply border border-border bg-secondary/70 font-mono text-foreground;
+    @apply border border-border bg-secondary/70 text-[13px] font-medium text-foreground;
   }
+  /* Eyebrow uppercase indigo (label-xs của DESIGN.md) */
   .folio-kicker {
-    @apply font-mono text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground;
+    @apply text-[11px] font-semibold uppercase tracking-[0.1em] text-primary;
   }
+  /* Panel Level 1: card trắng 12px + shadow micro 0.04 */
   .folio-panel {
-    @apply rounded-2xl border border-border bg-card shadow-sm;
+    @apply rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(11,28,48,0.04)];
   }
   .folio-paper {
-    @apply rounded-lg border border-border bg-card shadow-sm transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md;
+    @apply rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(11,28,48,0.04)] transition-[border-color,box-shadow] duration-200 hover:border-primary/30 hover:shadow-[0_4px_12px_-2px_rgba(11,28,48,0.08)];
   }
   .folio-progress {
     @apply h-2 overflow-hidden rounded-full bg-secondary;
   }
   .folio-progress > span {
-    @apply block h-full rounded-full bg-primary transition-[width] duration-300;
+    @apply block h-full rounded-full bg-emerald-600 transition-[width] duration-300 dark:bg-emerald-400;
   }
-  /* Stamp — dấu kiểm hóa Space Mono (ADR-061, Stitch design system).
-     Dùng cho trạng thái ngắn dạng [STATUS: …], chip đếm, nhãn phiên bản. */
+  /* Stamp → chip mềm sans (bỏ mono uppercase cứng ADR-061): nhãn trạng thái ngắn,
+     chip đếm, nhãn phiên bản. */
   .folio-stamp {
-    @apply inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase leading-3 tracking-[.08em];
+    @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-4 tracking-[0.02em];
   }
   .stamp-outline {
-    @apply border border-border text-muted-foreground;
+    @apply border border-border bg-card text-muted-foreground;
   }
   .stamp-neutral {
     @apply bg-secondary text-secondary-foreground;
@@ -221,16 +232,16 @@
     @apply bg-primary text-primary-foreground;
   }
   .stamp-success {
-    @apply bg-emerald-200/85 text-emerald-950 dark:bg-emerald-300/15 dark:text-emerald-200;
+    @apply bg-emerald-100/80 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300;
   }
   .stamp-warning {
-    @apply bg-amber-200/85 text-amber-950 dark:bg-amber-300/15 dark:text-amber-200;
+    @apply bg-amber-100/80 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300;
   }
 }
 
 @media print {
   body { background: #fff !important; }
   .app-frame { padding-left: 0 !important; }
-  .app-sidebar, .app-topbar, .app-mobile-header, .app-mobile-nav, .app-footer, .no-print { display: none !important; }
+  .app-sidebar, .app-navbar, .app-topbar, .app-mobile-header, .app-mobile-nav, .app-footer, .no-print { display: none !important; }
   main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
 }

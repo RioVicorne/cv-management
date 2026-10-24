@@ -106,8 +106,11 @@ CV-Match
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
     ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile; rate limit IP mọi luồng + khóa email 5 lần sai + OAuth start/callback — ADR-058; passkey WebAuthn usernameless + quản lý ở Bảo mật — ADR-059)
-    ├── 6.6 Design System Zinc trung tính (Tailwind v4 + shadcn/ui; Geist Sans/Mono, hairline, bo góc nhỏ; ADR-043 supersedes ADR-042)
-    └── 6.7 Feature flag env-level qua wrangler vars — src/lib/flags.ts, wallet bật mặc định, 4 phase sau tắt (ADR-053)
+    ├── 6.6 Design System — Studio Velocity indigo/emerald sáng (Tailwind v4 + shadcn/ui; Be Vietnam Pro + JetBrains Mono; supersedes Zinc ADR-043 & folio-stamp ADR-061 — ADR-066)
+    ├── 6.7 Feature flag env-level qua wrangler vars — src/lib/flags.ts, wallet bật mặc định, 4 phase sau tắt (ADR-053)
+    ├── 6.8 Trang Bảo mật riêng /security — tab SSR, dual-column (US-27, ADR-062/063)
+    ├── 6.9 Trang /settings + app-shell navbar/palette ⌘K (US-29, ADR-065; shell navbar — ADR-066)
+    └── 6.10 Redesign toàn diện Studio Velocity theo Stitch asset (US-30, ADR-066)
 └── 7. Quản trị
     ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs; đăng nhập quản trị riêng /admin/login, read-only; layout riêng AdminLayout không dùng chung Base, không hiển thị tài khoản user (US-18, ADR-045/046/047/057)
     ├── 7.2 /admin/users — danh sách + chi tiết /admin/users/[id]: ví 7 nhóm giấy tờ, matches, CV đã tạo (US-18)
@@ -150,4 +153,5 @@ CV-Match
 | 6.6 | US-14 | Bước 9 — Redesign UI/UX |
 | 6.7 | US-26 | F6 — Nền tảng UI: restyle Stitch design system (ADR-061) |
 | 6.8 | US-27 | F6 — Nền tảng UI: trang Bảo mật riêng /security (ADR-062) |
-| 6.9 | US-29 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065) |
+| 6.9 | US-29 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065; shell navbar supersede ADR-066) |
+| 6.10 | US-30 | F6 — Nền tảng UI: redesign toàn diện Studio Velocity — top navbar, Be Vietnam Pro, indigo/emerald (ADR-066) |

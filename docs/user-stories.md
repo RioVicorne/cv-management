@@ -311,3 +311,13 @@ AC:
 - [ ] Icon nav Typicons, mỗi mục một màu riêng hiện khi hover (mobile drawer: hiện màu trực tiếp mục chưa active).
 - [ ] Thẻ user đáy sidebar: bấm vào mở /settings; hàng Đăng xuất full-width; mobile drawer menu trượt từ trái, nút hamburger không viền bên trái header.
 - [ ] Không có mục cài đặt không tồn tại thật (ngôn ngữ, thông báo, 2FA riêng — không bịa).
+## US-30 — Toàn bộ giao diện theo design system Stitch "Studio Velocity": top navbar, indigo/emerald, Be Vietnam Pro (FDD 6.10, ADR-066)
+**Là** người dùng, **tôi muốn** toàn bộ giao diện được làm lại theo design system Studio Velocity (canvas sáng, primary indigo, trạng thái tích cực emerald, font Be Vietnam Pro, thanh điều hướng ngang trên đầu), **để** app nhìn đồng nhất, sáng và chuyên nghiệp như một SaaS hiện đại.
+
+AC:
+- [ ] Tokens toàn cục theo DESIGN.md: nền `#f8f9ff`, card trắng viền hairline 12px + shadow micro, primary indigo `#4f46e5`, chip tích cực emerald; dark mode vẫn hoạt động (theme 3 chế độ giữ nguyên).
+- [ ] Font Be Vietnam Pro toàn app (self-host, tiếng Việt hiển thị đúng); mono chỉ còn cho mã/số (JetBrains Mono, tabular).
+- [ ] Shell: navbar ngang cố định trên đầu (brand + chip v1.0, nav chính desktop, nút tìm kiếm mở palette ⌘K hoặc `/`, menu avatar người dùng); mobile: hamburger mở drawer, không còn tab bar đáy.
+- [ ] Menu avatar (đăng nhập): Cài đặt, Bảo mật, Kết nối AI, Đăng xuất (có xác nhận); khách: nút Đăng nhập/Tạo tài khoản.
+- [ ] Các trang hiện hành (ví, đối chiếu, việc làm, settings, security, auth, landing, MCP) giữ nguyên tính năng + dữ liệu thật, chỉ đổi visual theo hệ chip/eyebrow/card mới; không xuất hiện tính năng bịa từ template (lương, n8n, calendar, GPG).
+- [ ] `/settings` droplist "Thanh bên mặc định" được bỏ (sidebar không còn); build + vitest + tsc pass.
