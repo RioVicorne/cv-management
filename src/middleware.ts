@@ -24,11 +24,16 @@ function withSecurityHeaders(response: Response): Response {
     'Content-Security-Policy',
     [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
+      // ADR-098: static.cloudflareinsights.com = beacon Web Analytics mà zone
+      // Cloudflare tự inject vào mọi trang (không có trong code app).
+      "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' https://lh3.googleusercontent.com https://avatars.githubusercontent.com data:",
-      "font-src 'self'",
-      "connect-src 'self'",
+      // ADR-098: Vite inline mọi asset < 4KB thành data URI — subset woff2 nhỏ
+      // của Fontsource (vd JetBrains Mono cyrillic-ext ~2KB) nằm ngay trong CSS.
+      "font-src 'self' data:",
+      // ADR-098: beacon Web Analytics POST số liệu RUM về cloudflareinsights.com.
+      "connect-src 'self' https://cloudflareinsights.com",
       "form-action 'self'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
