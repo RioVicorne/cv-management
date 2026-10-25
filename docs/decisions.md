@@ -1208,6 +1208,34 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 - **Hệ quả:** US-32 AC viết lại tạm theo month-main (đang tiếp diễn — đợi chỉ dẫn tiếp); `ScheduleCalendar.tsx` giản xuống còn state monthOffset/selectedDay/kindFilter + dialog; now-interval, weekStartOf, WEEKDAYS_FULL, TimeColumn, jumpToWeek bỏ.
 
+## ADR-085 — 2026-10-25 — accepted — Trang Lịch: ô tháng cao cố định + panel agenda ngày đang chọn — thay layout giãn full-height của ADR-084
+
+- **Bối cảnh:** chỉ dẫn tiếp của chủ project sau bf9952a: ô lịch bị kéo giãn theo viewport (`flex-1` + `auto-rows-fr`) nên quá to, yêu cầu "đừng để ô to như vậy" và làm lại toàn bộ UI trang Lịch.
+
+- **Quyết định:**
+  1. Bỏ giãn full-height: lưới tháng dùng **ô cao cố định** (72px mobile / 96px desktop), lưới tự co theo số tuần của tháng; trang không còn wrapper `flex-1 min-h-0`.
+  2. Bố cục 2 vùng: lịch tháng (trái) + **panel agenda ngày đang chọn** (phải, 340px, sticky desktop, nằm dưới lưới trên mobile) — hiện giờ, loại, vị trí gắn, ghi chú, empty state + nút thêm; đây là "view chi tiết ngày" mà ADR-084 để ngỏ.
+  3. Header trang theo mẫu trang Tiến độ (folio-panel: icon + eyebrow + số sự kiện sắp tới + nút thêm); pill lọc loại giữ, đưa lên header.
+  4. Bỏ palette `aura-*` khỏi trang Lịch — dùng token semantic `folio-*`/`foreground`/`muted`/`primary` + màu loại sự kiện (đỏ/hổ phách/primary/xám); dialog thêm sự kiện restyle cùng ngôn ngữ form với dialog trang Tiến độ.
+
+- **Phương án đã loại:** giữ ô giãn theo viewport nhưng giảm max-height (vẫn to ở màn hình cao); nhét chi tiết sự kiện vào ô lịch (ô phải cao mới đủ); drawer/popover chi tiết ngày (panel thường trực hữu ích hơn trên desktop).
+
+- **Hệ quả:** không đổi API/DB; toggle-done vẫn chưa có UI. US-32 AC cập nhật theo bố cục mới. `ScheduleCalendar.tsx` thêm memo `dayEvents`/`upcomingCount` + helper `dayLabel`; bỏ `KIND_STYLE.ring`, `ClockIcon` chỉ còn dùng trong agenda.
+
+## ADR-086 — 2026-10-25 — accepted — Scrollbar macOS-style auto-hide toàn app (CSS-only hover-reveal)
+
+- **Bối cảnh:** chủ project yêu cầu "áp dụng scroll theo macOS, set thành auto hide" khi nhìn trang Tiến độ (board kanban cuộn ngang cả bảng + cuộn dọc trong cột); Chromium trên Linux/Windows vẽ scrollbar classic dày, chiếm chỗ và phá cảm giác UI tinh gọn.
+
+- **Quyết định:**
+  1. Thêm 1 block CSS toàn app vào cuối `src/styles/global.css` (không đụng component nào): track + thumb **ẩn mặc định**; thumb = **pill mảnh bo tròn** bán trong suốt (`--foreground` pha 26% qua `color-mix`, lane 10px nhưng pill hiển thị ~4px nhờ border trong suốt + `background-clip: padding-box`) — **hiện khi chuột hover vào vùng cuộn** (`*:hover` — hover lan lên ancestor nên rê vào nội dung con cũng hiện), đậm hơn + dày hơn khi rê trực tiếp lên thumb.
+  2. Firefox tương đương bằng `scrollbar-width: thin` + `scrollbar-color: transparent` mặc định → hiện màu theo hover.
+  3. Chỉ áp dụng trên thiết bị có chuột (`@media (hover: hover) and (pointer: fine)`); touch (`hover: none`) **ẩn scrollbar hoàn toàn** — mobile native đã có edge-fade.
+  4. Không dùng JS lib (OverlayScrollbars/SimpleBar): CSS-only đạt phần lớn cảm giác macOS, không thêm dependency, không rủi ro hydration React island.
+
+- **Phương án đã loại:** lib overlay-scrollbar JS (thêm dep, phải bọc từng container, rủi ro SSR/hydration); `overflow: overlay` (deprecated, không được chuẩn hoá); để OS tự vẽ (Linux chunky — chính là điều user phàn nàn).
+
+- **Hệ quả:** mọi scroller của app (page, board ngang/dọc, calendar, admin) tự nhận style, component không cần class riêng. Giới hạn chấp nhận: thumb hiện theo **hover chuột** chứ không phải theo "đang cuộn rồi fade out" (CSS thuần không bắt được scroll-start cross-browser), cuộn bằng bàn phím không hiện thumb. Không supersedes ADR nào (chưa có ADR về scrollbar).
+
 ## ADR-087 — 2026-10-25 — accepted — Bảng Tiến độ: dialog "Chi tiết ứng tuyển" khi click thẻ — chuẩn bị theo đối chiếu AI + CV riêng render trong panel, in A4 ngay
 
 - **Bối cảnh:** chủ project yêu cầu mỗi vị trí đang ứng tuyển phải chỉ ra việc cụ thể để apply luôn — click thẻ kanban thì hiện đầy đủ: cần chuẩn bị những gì, CV ra sao, và có bản CV in ra ngay (user chọn "dialog nổi trên bảng", "nội dung từ đối chiếu AI", "CV hiện ngay trong panel" qua 3 câu hỏi chốt phương án).
@@ -1222,6 +1250,22 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** navigate sang `/jobs/[id]` khi click (mất ngữ cảnh bảng — user chốt dialog); render CV qua iframe `/cv/[id]` (in từ iframe phức tạp + trùng lặp); xuất PDF server-side (Workers không chạy Puppeteer — ADR-005 giữ window.print()).
 
 - **Hệ quả:** route applications có GET (future surface hóa sớm); `ApplicationRow` thêm service `getApplication`; hai bản render CV (Astro + React) duy trì song song — chấp nhận để không refactor trang đang ổn (ADR-072); ownership GET theo `WHERE user_id` — user khác thấy 404 chung như wallet.
+
+## ADR-088 — 2026-10-25 — accepted — Bảng Tiến độ restyle Trello-gradient theo mockup: panel gradient tím–hồng, cột trắng header pastel — thay style zinc của ADR-080
+
+- **Bối cảnh:** chủ project gửi mockup bảng Trello (nền gradient tím #6B4EE6 → magenta → hồng #E85BC8, cột trắng bo góc, **header cột màu pastel riêng** — vàng/mint kiểu "Today/This Week", badge count, nút "+ Add another list" trắng trong suốt) và yêu cầu "edit lại UIUX của section này custom dựa vào mẫu". Bài học từ ADR-066-era: "theo asset" = đúng màu cảm giác, không chỉ layout.
+
+- **Quyết định:**
+  1. Trang `/dashboard/board` thành **1 panel gradient fixed-color** (`linear-gradient(130deg,#6B4EE6,#A455C9 45%,#E85BC8)`, rounded-2xl, giống hệt cả 2 theme — brand moment); header trang nằm trực tiếp trên gradient: chữ trắng, icon tile + chip `bg-white/20 backdrop-blur` (bỏ folio-panel trắng); empty state = panel trắng/15 dashed backdrop-blur.
+  2. **Cột: trắng cố định** `bg-white/95 backdrop-blur` + shadow tím nhạt, **cả trong dark mode** (như mockup — chữ dùng ink Trello cố định #172B4D / #5E6C84 / #42526E, không theo token theme vì nền cố định sáng); drop-target = ring #6B4EE6.
+  3. **Header cột = pill pastel** (`m-2 rounded-xl`) xoay vòng theo **hash column.id** từ palette 6 màu (vàng #F7DE5A, mint #8CE7BE, đào #FBD3A2, lavender #D9D6FE, sky #BEE3F8, rose #FBCFE0; ink đậm riêng mỗi màu đạt tương phản) — hash để màu **không nhảy khi kéo cột hay đổi tên**; chứa title + count pill `bg-black/10` + ellipsis menu; vẫn là drag-handle sắp xếp cột.
+  4. Thẻ: trắng, border hairline `#091E421F` hover đậm, radius xl; score pill pastel giữ semantic (emerald ≥80, tím #E7E2FF 70–79, xám #EBECF0) — bỏ biến thể `dark:` vì nền thẻ cố định trắng; note chip #F1F2F4.
+  5. "+ Thêm cột" = **pill trắng/25 backdrop-blur chữ trắng** như "Add another list" của mockup; form thêm cột = card trắng cùng ngôn ngữ cột.
+  6. **Logic giữ nguyên 100%** (DnD HTML5, menu đổi tên/xóa, dialog ADR-087 hạn/ghi chú/chi tiết, optimistic mutation) — thuần restyle. Scrollbar trong cột (nền trắng cố định): block ADR-086 bổ sung var `--sb-thumb`/`--sb-thumb-strong` + override `.board-col` để thumb tối cả dark mode.
+
+- **Phương án đã loại:** cột theo token theme (mất trắng Trello của mockup); màu header theo label (mất màu khi đổi tên cột) / theo index (nhảy màu khi kéo sắp xếp) → hash id; gradient pha theo token theme (nhạt, sai vibe mockup); thumbnail/numbered badge như mockup (không có dữ liệu — không bịa UI giả).
+
+- **Hệ quả:** `board.astro` đổi wrapper (`.board-page` giờ là panel gradient, giữ nguyên vai trò trong chuỗi flex + cap `main:has`) + header + empty state; `ApplicationBoard.tsx` thêm `COLUMN_ACCENTS`/`columnAccent` + restyle cột/thẻ/ghost-column; `global.css` ADR-086 tách màu thumb thành var. Dark mode trang này cố định theo mockup (gradient + cột trắng như light) — chủ đích. Không đổi API/DB.
 
 ## ADR-089 — 2026-10-25 — accepted — MCP OAuth 2.1: Authorization Server trên app origin (DCR + PKCE + refresh rotation) mở connector ChatGPT/Claude web — PAT ADR-064 giữ nguyên
 
@@ -1239,15 +1283,67 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 - **Hệ quả:** migration 0011 (bảng `oauth_clients`/`oauth_codes`/`oauth_refresh_tokens` + 3 cột mới mcp_tokens); var mới `MCP_APP_URL` khai báo ở cả 3 env của wrangler.mcp.jsonc; PAT thủ công hoạt động như cũ (expires_at NULL = vô hạn); trang /mcp thêm nhóm token OAuth (nhãn client + hạn) + hướng dẫn connector ChatGPT/Claude; RFC tuân thủ: MCP Authorization 2025-06-18 + RFC 8414/7591/9728 (+8707 resource param client tự gửi, AS chấp nhận thêm sau nếu cần chặt). Số ADR 089 vì 088 đã bị session song song (board Trello-gradient) chiếm trong working tree — đúng quy tắc kiểm tra trùng số AGENTS.md.
 
-## ADR-094 — 2026-10-25 — accepted — Bảng Tiến độ: thẻ LUÔN trắng (cả dark mode) + bộ ink cố định cho nền trắng — user yêu cầu sau ADR-093
+## ADR-090 — 2026-10-25 — accepted — Bảng Tiến độ đổi sang macOS sáng thuần kiểu System Settings (nền #f5f5f7 + panel trắng hairline + system blue) — supersedes style của ADR-088
 
-- **Bối cảnh:** thẻ đang dùng `--mac-panel` nên ở dark mode trùng màu cột (#2c2c2e), chìm mất ranh giới — chủ project yêu cầu "set color của cái card này auto màu trắng đi".
+- **Bối cảnh:** ngay sau restyle Trello-gradient (ADR-088), chủ project hỏi "ứng dụng style macOS vào section này được không" — chốt qua 3 phương án (glass trên gradient / macOS sáng thuần / tinh chỉnh nhẹ) là **macOS sáng thuần kiểu System Settings**: bỏ gradient, cả section về chất Finder/Cài Đặt macOS.
 
-- **Quyết định:** `motion.article` thẻ đổi sang **màu cố định không theo theme** (như cột trắng của ADR-088): `bg-white`, border đen nhạt `#091E421F`, hover fill `#F5F6F8`; toàn bộ chữ/chip trong thẻ dùng bộ cố định cho nền trắng — ink `#1D1D1F`, phụ `#6E6E73`, note chip `#F1F2F4`/`#42526E`, link + progress bar `#0071E3` (system blue light đạt tương phản trên trắng; --mac-blue dark #0a84ff không đạt ở chữ 11px trên trắng). Score pill pastel + badge ĐẬU/RỚT của session song song giữ nguyên (tự chứa tương phản).
+- **Quyết định:**
+  1. **Bộ token scope `--mac-*`** định nghĩa trong `<style is:global>` của `board.astro` trên `.board-page` (island React kế thừa qua CSS var, không truyền props): light đúng macOS (`--mac-bg:#f5f5f7` desktop, `--mac-panel:#ffffff`, hairline `#e4e4e9`, ink `#1d1d1f`/`#6e6e73`, fill `#ececf0`, system blue `#0071e3`) + **dark chuẩn macOS** (`#232326`/`#2c2c2e`/`#3a3a3c`/`#0a84ff`) — cột/thẻ lại theo theme (khác ADR-088 vốn cố định trắng).
+  2. Panel `.board-page`: nền `--mac-bg` + viền hairline, bỏ gradient tím–hồng và shadow tím; header chữ ink, icon tile trắng hairline, chip thống kê = fill pill xám.
+  3. **Bỏ header pastel của ADR-088** (xóa `COLUMN_ACCENTS`/`columnAccent`): header cột = nền `--mac-panel-2` nhạt + tên cột ink đậm + count pill fill; cột/thẻ = panel trắng viền hairline shadow 1px rất nhẹ; hover thẻ = fill nhạt (chuẩn macOS hover là đổi nền, không đổi viền).
+  4. **Accent system blue**: link "Xem tin gốc" xanh không gạch chân (hover underline), drop-target ring + hint line, focus ring input đổi tên/thêm cột; score pill giữ pastel semantic (pill tự chứa tương phản nên dùng được ở cả 2 theme).
+  5. "+ Thêm cột" = panel trắng dashed hairline (bỏ pill trắng/25 blur). Logic DnD/menu/dialog giữ nguyên 100% — tiếp tục thuần restyle.
+  6. Scrollbar macOS auto-hide (ADR-086) đã sẵn; bỏ override `.board-col` (cột giờ theo theme nên thumb chuẩn hoạt động cả 2 nền).
 
-- **Phương án đã loại:** `bg-white dark:bg-panel` (user nói trắng, không phải chỉ light); giữ token + chỉ đổi token (sẽ kéo theo cột trắng — không phải ý user).
+- **Phương án đã loại:** vibrancy glass trên gradient (giữ vibe 088 — user không chọn); giữ pastel header (không đúng chất System Settings); token macOS đưa vào global.css (scope chỉ trang board, tránh ô nhiễm token app Studio Velocity).
 
-- **Hệ quả:** đo IAB dark mode: card rgb(255,255,255) trên cột #2c2c2e, chữ #1D1D1F — thẻ nổi rõ. Dialog/dropdown (portal ngoài thẻ) vẫn theo theme app. CHƯA COMMIT chung chuỗi.
+- **Hệ quả:** `board.astro` (panel + token + header + empty state), `ApplicationBoard.tsx` (bỏ palette pastel, đổi toàn bộ sang `var(--mac-*)`), `global.css` (ADR-086 bỏ rule `.board-col`). Dark mode của trang board = macOS dark thật (khác 088 vốn cố định trắng). Font vẫn Be Vietnam Pro toàn app (ADR-066 — không đổi font vì 1 trang). Số ADR 090 vì 089 bị session MCP chiếm ngay giữa 2 lượt grep (gotcha trùng số lần 4).
+
+## ADR-091 — 2026-10-25 — accepted — Bảng Tiến độ: mỗi cột một màu — header pastel đầy màu theo hash id quay lại trên khung macOS của ADR-090
+
+- **Bối cảnh:** sau khi ADR-090 bỏ header pastel cho đúng chất System Settings, chủ project gửi ảnh chụp trạng thái mới: các cột trắng giống hệt nhau, khó phân biệt — "cho mỗi cột một màu khác nhau cho dễ nhìn đi".
+
+- **Quyết định:**
+  1. **Header cột = pill pastel đầy màu** (tái dùng cơ chế ADR-088): palette 6 màu (vàng #F7DE5A, mint #8CE7BE, đào #FBD3A2, lavender #D9D6FE, sky #BEE3F8, rose #FBCFE0; ink đậm riêng mỗi màu) gán **theo hash column.id** — bền khi kéo cột sắp xếp hay đổi tên.
+  2. Pastel cố định ở **cả light/dark** (kiểu tag màu Apple Notes/Reminders): nền pill tự chứa tương phản nên không cần biến thể theme; phần còn lại của cột/thẻ vẫn theo token `--mac-*` của ADR-090.
+  3. Count pill = `bg-black/10` inherit màu ink của accent; nút ellipsis hover `bg-black/10`; input đổi tên trên nền màu = trắng mờ `#FFFFFFCC` + ink cố định #1D1D1F (tránh mac-ink sáng ở dark mode nghịch với nền input trắng).
+
+- **Phương án đã loại:** chỉ chấm màu nhỏ trước tên cột (không đủ "dễ nhìn" theo yêu cầu); màu theo label/index (nhảy khi đổi tên/kéo cột — đã loại từ ADR-088).
+
+- **Hệ quả:** `ApplicationBoard.tsx` thêm lại `COLUMN_ACCENTS`/`columnAccent` (đã dọn ở 090) + header cột đổi từ `--mac-panel-2` sang accent; không đổi gì khác của macOS shell. Toàn bộ vẫn CHƯA COMMIT chung chuỗi 086/088/090.
+
+## ADR-092 — 2026-10-25 — accepted — Bảng Tiến độ: cột co theo nội dung thay vì giãn full khung — chỉnh bố cục full-height của ADR-080/10c006e
+
+- **Bối cảnh:** chủ project chỉ cột trống vẫn hiển thị full chiều cao ("cột chưa có công việc gì mà nó vẫn hiển thị full — fix thành việc tới đâu hiển thị tới đó").
+
+- **Quyết định:** section cột thêm **`self-start` + `max-h-full`**: cột không còn stretch bằng hàng cột mà co đúng theo số thẻ (Trello thật cũng vậy); khi cột dài hơn khung, `max-h-full` (chiều cao hàng cột — chuỗi flex-1/min-h-0 + cap main của 10c006e giữ nguyên) chặn lại và body `overflow-y-auto` cuộn ngầm như trước.
+
+- **Phương án đã loại:** bỏ hẳn cap chiều cao cho cột (cột dài đẩy trang cao vô hạn — mất cuộn ngầm kiểu Trello); min-height cố định cho cột trống (vẫn chiếm chỗ vô ích).
+
+- **Hệ quả:** đo trong IAB verify: cột trống 122px / 1 thẻ 169px / 2 thẻ ~290px so với hàng 775px; computed `max-height: 100%` resolve đúng. Logic DnD/drop-target không đổi (cột trống vẫn là vùng thả với placeholder "Kéo thẻ vào đây"). CHƯA COMMIT chung chuỗi.
+
+## ADR-093 — 2026-10-25 — accepted — Bảng Tiến độ: nền container đậm thêm 1 bậc để cột nổi — chỉnh token --mac-bg/--mac-fill của ADR-090
+
+- **Bối cảnh:** chủ project phàn nàn "background container này màu trắng khó nhìn quá" — nền board `#f5f5f7` gần trắng bằng cột (`--mac-panel #ffffff`) nên cột chìm, thiếu phân tầng.
+
+- **Quyết định:** chỉnh 3 token trong style scope `.board-page` (không đụng gì ngoài trang board): light `--mac-bg` #f5f5f7 → **#ebecf0** (xám bảng đậm 1 bậc kiểu Trello/Finder, cột trắng nổi rõ), `--mac-hairline` → #dcdde3 và `--mac-fill` → #e3e4e9 đậm theo để chip/hover vẫn thấy trên nền mới; dark `--mac-bg` #232326 → **#1e1e20** (cột #2c2c2e tách bạch hơn). Tương phản giữ: ink #1d1d1f trên #ebecf0 ≈ 12:1, ink-2 #6e6e73 ≈ 4.6:1.
+
+- **Phương án đã loại:** nền có màu/tint (phá chất macOS trung tính); chỉ đổi nền riêng hàng cột bằng class cục bộ (token đã scope sẵn — sửa 1 chỗ nhất quán cả header/empty state).
+
+- **Hệ quả:** chỉ đổi giá trị token trong `board.astro` style block; đo IAB dark mode xác nhận container #1e1e20 vs cột #2c2c2e. CHƯA COMMIT chung chuỗi.
+
+## ADR-095 — 2026-10-25 — accepted — Bảng Tiến độ: thẻ VÀ cột LUÔN trắng (cả dark mode) + bộ ink cố định cho nền trắng — user yêu cầu sau ADR-093
+
+- **Bối cảnh:** thẻ đang dùng `--mac-panel` nên ở dark mode trùng màu cột (#2c2c2e), chìm mất ranh giới — chủ project yêu cầu "set color của cái card này auto màu trắng đi"; xong thẻ user nói tiếp "cả background của cái div này nữa" (cột section) — mở rộng cố định trắng ra cả cột.
+
+- **Quyết định:**
+  1. **Thẻ** (`motion.article`) màu cố định không theo theme: `bg-white`, border đen nhạt `#091E421F`, hover fill `#F5F6F8`; chữ/chip trong thẻ dùng bộ cố định cho nền trắng — ink `#1D1D1F`, phụ `#6E6E73`, note chip `#F1F2F4`/`#42526E`, link + progress bar `#0071E3` (system blue light đạt tương phản trên trắng; --mac-blue dark #0a84ff không đạt ở chữ 11px trên trắng). Score pill pastel + badge ĐẬU/RỚT (ADR-094) giữ nguyên (tự chứa tương phản).
+  2. **Cột** (section) cũng cố định `bg-white` + border `#091E421F` — look Trello gốc: container đậm (ADR-093) → cột trắng → thẻ trắng viền + shadow phân tầng 3 lớp; empty zone "Kéo thẻ vào đây", ghost "+ Thêm cột" (bg-white/60), form thêm cột và input đổi tên đổi sang bộ fixed cho nền trắng; drop-target ring + hint line `#0071E3` fixed.
+  3. Header cột pastel (ADR-091) vốn đã fixed — không đổi. Dialog/dropdown (portal ngoài board) vẫn theo theme app.
+
+- **Phương án đã loại:** `bg-white dark:bg-panel` (user nói trắng, không phải chỉ light); đổi token `--mac-panel` của cả trang (kéo header/empty-state board-page theo trắng — ngoài phạm vi user chỉ).
+
+- **Hệ quả:** đo IAB dark mode: 3 tầng rõ — container #1e1e20 → cột trắng → thẻ trắng viền. Số ADR: ghi ban đầu là 094, trùng với ADR-094 "Lộ trình ứng tuyển AI" của session song song (trùng số lần 5 trong 2 ngày) — session kia renumber thành 095 khi phát hiện. CHƯA COMMIT chung chuỗi.
 
 ## ADR-094 — 2026-10-25 — accepted — Lộ trình ứng tuyển AI trong dialog thẻ (stepper apply→phỏng vấn→Đậu/Rớt) + liên kết 2 chiều Board ↔ Lịch
 
@@ -1292,3 +1388,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** bắt buộc mọi user phải có passkey mới được tạo token (chặn user mới/chưa setup — soft step-up là điểm cân bằng đúng); TOTP 2FA (chưa có hạ tầng, phức tạp hơn WebAuthn sẵn có); re-enter password (yếu hơn — password có thể bị keylogger/phishing, authenticator thì không).
 
 - **Hệ quả:** user có passkey mà session bị cắp vẫn an toàn ở tầng cấp token; E2E script tự động sau này phải kèm ceremony nếu dùng user có passkey (demo local chưa có passkey nên flow test giữ nguyên); số ADR 097 sau khi kiểm tra working tree + origin (session song song đang ở 096).
+
+## ADR-098 — 2026-10-25 — accepted — Nới CSP cho font data: URI và Cloudflare Web Analytics beacon — mở rộng ADR-048
+
+- **Bối cảnh:** console browser trên staging (app.khoa.engineer) báo 2 lỗi CSP sau khi gắn custom domain: (1) `Loading the font 'data:font/woff2;base64,…' violates "font-src 'self'"` — Vite inline mọi asset < 4KB (`assetsInlineLimit` mặc định) thành data URI, subset woff2 nhỏ của Fontsource (JetBrains Mono Variable *cyrillic-ext* ~2KB) nằm ngay trong CSS build nên bị chặn; (2) `Loading the script 'https://static.cloudflareinsights.com/beacon.min.js' violates "script-src"` — zone Cloudflare bật Web Analytics tự inject beacon vào mọi trang (script không hề nằm trong code app), và beacon còn POST số liệu RUM về `cloudflareinsights.com` (bị `connect-src` chặn tiếp nếu chỉ mở script).
+
+- **Quyết định:** trong `withSecurityHeaders` (src/middleware.ts): `font-src 'self' data:`; `script-src` thêm `https://static.cloudflareinsights.com`; `connect-src` thêm `https://cloudflareinsights.com`.
+
+- **Phương án đã loại:** tắt Vite inline (`vite.build.assetsInlineLimit: 0`) — đổi hành vi build toàn cục chỉ để né 1 subset font mà app Việt Nam không bao giờ render (cyrillic), trong khi `data:` ở font-src không tạo kênh exfil/injection mới; tắt Web Analytics trên zone — mất số liệu RUM miễn phí không cookie mà user không yêu cầu tắt.
+
+- **Hệ quả:** 2 lỗi console biến mất, analytics CF bắt đầu thu thập thật (trước đó beacon bị chặn hoàn toàn = không có số liệu); `data:` chỉ thêm đúng font-src — KHÔNG thêm cho script/object (giữ nguyên tư tưởng chống injection của ADR-048); nếu sau này tắt Web Analytics trên dashboard thì gỡ đồng thời 2 origin cloudflareinsights khỏi CSP.
