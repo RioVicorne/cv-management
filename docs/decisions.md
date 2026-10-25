@@ -1263,3 +1263,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** lộ trình cố định không sửa được (user chốt bộ chuẩn + tự chỉnh); lưu tiến độ vào matches (bị re-run ghi đè — ADR-080); AI tự khẳng định ngày giờ phỏng vấn cụ thể (bịa — thay bằng timeline tương đối + lịch thật của user); PDF server-side (Workers, ADR-005).
 
 - **Hệ quả:** ScheduleCalendar (bản ADR-085 chưa commit của session song song) được gắn nút mở dialog — phần đó vào commit của session đó; commit này partial-stage replay để không nuốt restyle ADR-090–093. Migration trùng số 0011 với mcp_oauth đã bị 1 lần — renumber 0012 (rule ADR/US numbering giờ áp cả cho migration). Điểm chưa làm: kéo sắp xếp bước, prep-item tick riêng, roadmap học lồng vào bước.
+
+## ADR-096 — 2026-10-25 — accepted — Lộ trình ứng tuyển chuyển từ dialog sang trang full-page /dashboard/board/[id]
+
+- **Bối cảnh:** sau khi dùng dialog lộ trình (ADR-094), chủ project gửi screenshot và yêu cầu "chuyển thành dạng full page" — modal 1120px chật cho stepper dài + cột CV; trang riêng cho không gian đọc và URL chia sẻ được.
+
+- **Quyết định:**
+  1. Trang riêng `/dashboard/board/[id].astro` (SSR check ownership + truyền fallback header, 404 chung như wallet); nội dung là island `ApplyBriefPage.tsx` tự fetch `GET /api/applications/:id` — markup/logic chuyển nguyên từ ApplyBriefDialog, bỏ Dialog wrapper: header trang có nút "← Bảng Tiến độ" + stamps + score + Apply; grid 2 cột, cột CV sticky desktop (`md:sticky md:top-20` + cuộn ngầm); mobile giữ segmented 2 tab.
+  2. Click thân thẻ board → `window.location.assign('/dashboard/board/:id')` (bỏ state briefApp + refetchApps — trang board SSR lại khi quay lại bằng nút back). Nút "Xem lộ trình ứng tuyển" trên agenda trang Lịch thành `<a>` navigate.
+  3. Form "Đặt lịch" cho bước chuyển INTO trang full-page (tự chứa — không còn callback onSchedule giữa các island); sau khi thêm sự kiện refetch brief để dải "Lịch đã đặt" cập nhật.
+  4. `ApplyBriefDialog.tsx` xóa hẳn (không còn chỗ dùng); print isolation giữ nguyên qua CvDocument — thêm rule reset `main#main-content` (max-width/padding) khi `body.cv-printing` vì vùng in giờ nằm trong main thay vì portal dialog.
+
+- **Phương án đã loại:** dialog phóng max viewport (vẫn là modal, không có URL/back); SSR toàn bộ không island (cần interactivity tick/Đậu/Rớt dày).
+
+- **Hệ quả:** một navigation full-page load thay vì dialog tức thời — chấp nhận đổi lấy không gian + URL; phần liên kết lịch trong ScheduleCalendar (ADR-085 chưa commit của session song song) giờ là link navigate; API không đổi gì so ADR-094.

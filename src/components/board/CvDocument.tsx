@@ -90,6 +90,13 @@ const CV_DOC_CSS = `
   @page { size: A4; margin: 0; }
   body.cv-printing { background: #fff !important; }
   body.cv-printing > *:not(:has(.cv-print-area)) { display: none !important; }
+  /* Trang full-page (ADR-096): main chứa print-area được giữ — tháo khung
+     max-width/padding của main cho CV chiếm trọn khổ A4. */
+  body.cv-printing main#main-content {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
   body.cv-printing [data-slot='dialog-overlay'] { display: none !important; }
   body.cv-printing [data-slot='dialog-content'] {
     position: static !important;

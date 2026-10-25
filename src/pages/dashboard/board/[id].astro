@@ -1,0 +1,39 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { getApplication } from '@/lib/applications';
+import ApplyBriefPage from '@/components/board/ApplyBriefPage';
+
+// Trang full-page "Lộ trình ứng tuyển" (ADR-096 — thay dialog của ADR-094):
+// click thẻ board / sự kiện lịch điều hướng sang đây. SSR chỉ check ownership
+// (404 chung) + truyền fallback cho header hiện ngay; island tự fetch đầy đủ
+// GET /api/applications/:id (steps + events + match + CV).
+
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+const app = await getApplication(env.DB, user.id, Astro.params.id!);
+
+// Không thấy hoặc không thuộc user → 404 (không lộ sự tồn tại của người khác)
+if (!app) {
+  return new Response(
+    `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>404 — RESUFORGE</title></head>
+     <body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;color:#0a0a0a;background:#fafafa">
+       <div style="text-align:center;padding:2rem">
+         <p style="font-size:4rem;font-weight:900;margin:0;color:#0a0a0a;letter-spacing:-0.05em">404</p>
+         <h1 style="font-size:1.25rem;font-weight:700;margin-top:0.5rem">Không tìm thấy vị trí này</h1>
+         <p style="color:#737373;font-size:0.875rem">Vị trí có thể đã bị bỏ khỏi bảng hoặc đường dẫn không đúng.</p>
+         <p style="margin-top:1.5rem"><a href="/dashboard/board" style="color:#0a0a0a;font-weight:600;text-decoration:underline">← Về Bảng Tiến độ</a></p>
+       </div>
+     </body></html>`,
+    { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+  );
+}
+---
+
+<Base title={`${app.jobTitle} — Lộ trình ứng tuyển — RESUFORGE`}>
+  <ApplyBriefPage
+    client:load
+    applicationId={app.id}
+    fallback={{ jobTitle: app.jobTitle, jobCompany: app.jobCompany, jobUrl: app.jobUrl, score: app.score }}
+  />
+</Base>

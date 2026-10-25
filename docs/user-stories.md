@@ -384,3 +384,4 @@ AC:
 - **Đặt lịch từ bước**: nút mở form thêm sự kiện với loại + tiêu đề gợi ý theo bước → sự kiện hiện trên trang Lịch; dải "Lịch đã đặt" trong dialog liệt kê sự kiện thật của vị trí kèm ghi chú khung thời gian AI chỉ là ước lượng.
 - **Từ Lịch về Lộ trình**: agenda card sự kiện gắn vị trí có nút "Xem lộ trình ứng tuyển" mở đúng dialog (lộ trình + CV) ngay trên trang Lịch.
 - API theo envelope ADR-037; ownership qua user_id (404 chung); GET list cho refetch không reload trang.
+- **(ADR-096)** Mở từ click thẻ board / link sự kiện lịch là **trang full-page** `/dashboard/board/[id]` (không còn dialog): header có nút quay lại Bảng Tiến độ, cột CV sticky cuộn riêng, đặt lịch cho bước ngay trong trang, URL dan được + back trình duyệt hoạt động.
