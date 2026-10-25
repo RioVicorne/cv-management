@@ -358,3 +358,17 @@ AC:
 - **Nút "In CV"**: hộ thoại In của trình duyệt chỉ chứa CV chuẩn A4 (không chrome app); Ctrl+P khi dialog mở cũng cho kết quả tương tự; đóng dialog thì in trở lại bình thường.
 - **Mobile**: 2 tab "Chuẩn bị" / "Bản CV"; nội dung flush không card lồng (Hard constraint 12); dialog cao theo khung nhìn.
 - API `GET /api/applications/:id` (session, envelope lỗi ADR-037) trả application + match + tailoredCv; user khác thấy 404 chung.
+
+## US-34 — Kết nối AI bằng OAuth: dán URL MCP vào ChatGPT/Claude rồi đăng nhập RESUFORGE là xong (FDD 3.8, ADR-089)
+**Là** người dùng muốn dùng ChatGPT/Claude/Gemini CLI… làm trợ lý việc làm riêng, **tôi muốn** kết nối client MCP của mình vào RESUFORGE bằng đúng tài khoản của tôi (đăng nhập + bấm Đồng ý) mà không cần tạo/copy token thủ công, **để** con AI của tôi thấy đúng dữ liệu của tôi, hết hạn tự làm mới, và tôi thu hồi kết nối được bất cứ lúc nào.
+
+AC:
+- [ ] Worker MCP trả 401 kèm `WWW-Authenticate: Bearer resource_metadata=…` và serve `GET /.well-known/oauth-protected-resource` trỏ về AS đặt trên app origin (var `MCP_APP_URL`).
+- [ ] App serve `GET /.well-known/oauth-authorization-server` (RFC 8414): authorization/token/registration endpoint, grant `authorization_code` + `refresh_token`, PKCE S256, client public không secret.
+- [ ] `POST /api/oauth/register` (DCR): client MCP tự đăng ký nhận client_id; redirect_uri chỉ https (ngoại lệ localhost dev); rate limit 20/15p/IP.
+- [ ] `GET /mcp/connect`: chưa đăng nhập → chuyển `/login?next=…`; hiển thị tên client + danh sách quyền (mặc định chỉ đọc; tick "cho chạy đối chiếu" mới có `match:run`); Từ chối → redirect `error=access_denied`.
+- [ ] `POST /api/oauth/token`: đổi code (PKCE S256, code TTL 60s single-use, redirect exact-match) → access token `cvmpt_` TTL 60 phút + refresh 30 ngày; grant refresh xoay vòng bắt buộc, reuse refresh cũ → thu hồi cả chuỗi.
+- [ ] Token OAuth hiện trong trang /mcp (nhãn client + loại "Kết nối AI" + hạn), thu hồi như token thường (chết cả refresh).
+- [ ] Token thủ công cũ (ADR-064) hoạt động không đổi.
+- [ ] MCP Inspector chạy trọn flow 401 → discovery → DCR → authorize → token → tools/call; kịch bản sai đều bị chặn: code dùng lại, PKCE sai, redirect không khớp, access hết hạn (client tự refresh).
+- API `GET /api/applications/:id` (session, envelope lỗi ADR-037) trả application + match + tailoredCv; user khác thấy 404 chung.
