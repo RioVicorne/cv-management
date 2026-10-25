@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { SiClaude, SiCursor, SiGooglegemini } from 'react-icons/si';
-import { BotIcon, CheckIcon, CopyIcon, ExternalLinkIcon, TerminalIcon } from 'lucide-react';
+import { BotIcon, CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, TerminalIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -201,15 +201,15 @@ export default function ConnectPanel({ endpoint }: { endpoint: string }) {
           </Button>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {CLIENTS.map((client) => (
+        <div className="mt-3 overflow-hidden rounded-lg border border-border">
+          {CLIENTS.map((client, i) => (
             <button
               key={client.id}
               type="button"
               onClick={() => setOpenId(client.id)}
               className={cn(
-                'flex flex-col items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-3 text-center transition-colors',
-                'hover:border-primary/40 hover:bg-primary/5'
+                'flex w-full items-center gap-3 bg-card px-3 py-2.5 text-left transition-colors hover:bg-primary/5',
+                i > 0 && 'border-t border-border/60'
               )}
             >
               <span
@@ -219,8 +219,11 @@ export default function ConnectPanel({ endpoint }: { endpoint: string }) {
               >
                 {client.icon}
               </span>
-              <span className="text-xs font-semibold leading-tight">{client.name}</span>
-              <span className="text-[11px] leading-tight text-muted-foreground">{client.hint}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold leading-tight">{client.name}</span>
+                <span className="block truncate text-xs leading-tight text-muted-foreground">{client.hint}</span>
+              </span>
+              <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
             </button>
           ))}
         </div>

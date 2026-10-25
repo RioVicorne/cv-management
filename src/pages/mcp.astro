@@ -18,7 +18,7 @@ const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
 ---
 
 <Base title="Kết nối AI — RESUFORGE">
-  <div class="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+  <div class="w-full space-y-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
     <div>
       <a
         href="/dashboard"
@@ -38,7 +38,14 @@ const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
     </div>
 
     {endpoint ? (
-      <ConnectPanel endpoint={endpoint} client:load />
+      <div class="grid gap-5 lg:grid-cols-12">
+        <div class="lg:col-span-7">
+          <ConnectPanel endpoint={endpoint} client:load />
+        </div>
+        <div class="lg:col-span-5">
+          <TokenManager client:load />
+        </div>
+      </div>
     ) : (
       <section class="border-t border-b px-4 py-5 sm:px-6 md:rounded-xl md:border">
         <p class="text-sm text-muted-foreground">
@@ -46,7 +53,5 @@ const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
         </p>
       </section>
     )}
-
-    <TokenManager client:load />
   </div>
 </Base>
