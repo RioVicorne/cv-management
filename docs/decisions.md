@@ -1207,3 +1207,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** giữ week view ẩn/tab (user nói bỏ); month grid đầy gridline/chip sự kiện trong ô (ảnh user là minimal chỉ số).
 
 - **Hệ quả:** US-32 AC viết lại tạm theo month-main (đang tiếp diễn — đợi chỉ dẫn tiếp); `ScheduleCalendar.tsx` giản xuống còn state monthOffset/selectedDay/kindFilter + dialog; now-interval, weekStartOf, WEEKDAYS_FULL, TimeColumn, jumpToWeek bỏ.
+
+## ADR-087 — 2026-10-25 — accepted — Bảng Tiến độ: dialog "Chi tiết ứng tuyển" khi click thẻ — chuẩn bị theo đối chiếu AI + CV riêng render trong panel, in A4 ngay
+
+- **Bối cảnh:** chủ project yêu cầu mỗi vị trí đang ứng tuyển phải chỉ ra việc cụ thể để apply luôn — click thẻ kanban thì hiện đầy đủ: cần chuẩn bị những gì, CV ra sao, và có bản CV in ra ngay (user chọn "dialog nổi trên bảng", "nội dung từ đối chiếu AI", "CV hiện ngay trong panel" qua 3 câu hỏi chốt phương án).
+
+- **Quyết định:**
+  1. **Click thân thẻ mở `ApplyBriefDialog`** (guard: bỏ qua click vào link/nút/menu; chặn 1 nhịp 350ms sau HTML5 DnD để kéo thẻ không mở dialog). Title-link sang `/jobs/[id]`, dropdown "Việc cần làm" và DnD giữ nguyên. Dialog lớn 2 cột kiểu SettingsDialog (`w-[min(1120px,94vw)]`, phải truyền `sm:max-w-none` đè base — gotcha ADR-071): trái "Chuẩn bị", phải "Bản CV"; mobile thành segmented 2 tab, nội dung flush (constraint #12).
+  2. **Dữ liệu qua `GET /api/applications/:id`** (handler GET mới trên route PATCH/DELETE sẵn có; session-auth, read-only nên không cần assertSameOrigin theo ADR-037): trả `{ application, match, tailoredCv }` — match qua `getMatchByJob` (dọn SQL inline của jobs/[id].astro thành hàm chung), CV tailored mới nhất theo (user active profile, jobId) qua `getTailoredCvByJob` + `unwrapTailoredContent` (cũng thay hàm local của /cv/[id].astro).
+  3. **Nội dung "chuẩn bị" lấy nguyên từ match AI** (không nhập tay): % kỹ năng đáp ứng + chips "Đã sẵn sàng" / "Cần chuẩn bị bổ sung" + nhận xét AI + ghi chú của user trên thẻ; chưa có match → hướng dẫn chạy đối chiếu ở Quyết định. Stamp `[Đủ apply ngay]` ≥70 / `[Cần bổ sung]` như /jobs/[id].
+  4. **CV render ngay trong panel**: `CvDocument.tsx` (React, markup + CSS song hành `/cv/[id].astro` — trang Astro giữ nguyên, sửa section CV phải đổi cả hai, đã comment chéo). Chưa có CV → nút "Tạo CV riêng" (POST /api/tailor, rate limit sẵn) xong refetch; CV lỗi schema → nút tạo lại; kèm link "Mở trang in" sang `/cv/[id]`.
+  5. **Print isolation `body.cv-printing`**: `beforeprint` tự bật class khi trong DOM có `.cv-print-area` (áp cả Ctrl+P), `afterprint` gỡ — ẩn mọi body-child không chứa vùng in (`:not(:has(.cv-print-area))`), tháo khung dialog (position static, bỏ viền/nền/animation). `@page A4` nằm trong `<style>` của CvDocument nên chỉ tồn tại khi component mounted. KHÔNG dùng `position:fixed` cho vùng in — fixed chỉ in được trang đầu, CV dài phải nằm trong flow để phân trang.
+
+- **Phương án đã loại:** navigate sang `/jobs/[id]` khi click (mất ngữ cảnh bảng — user chốt dialog); render CV qua iframe `/cv/[id]` (in từ iframe phức tạp + trùng lặp); xuất PDF server-side (Workers không chạy Puppeteer — ADR-005 giữ window.print()).
+
+- **Hệ quả:** route applications có GET (future surface hóa sớm); `ApplicationRow` thêm service `getApplication`; hai bản render CV (Astro + React) duy trì song song — chấp nhận để không refactor trang đang ổn (ADR-072); ownership GET theo `WHERE user_id` — user khác thấy 404 chung như wallet.

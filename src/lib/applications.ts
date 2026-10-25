@@ -146,6 +146,57 @@ export async function listApplications(
   }));
 }
 
+/**
+ * Một application của user theo id (JOIN jobs + điểm match profile ACTIVE) —
+ * cho GET /api/applications/[id] (apply-brief của thẻ kanban).
+ */
+export async function getApplication(
+  db: D1Database,
+  userId: string,
+  applicationId: string
+): Promise<ApplicationRow | null> {
+  const row = await db
+    .prepare(
+      `SELECT a.id, a.job_id, a.column_id, a.position, a.note, a.dismissed_at, a.created_at,
+              j.title AS job_title, j.company AS job_company, j.url AS job_url,
+              (SELECT m.score FROM matches m
+               JOIN profiles p ON p.id = m.profile_id
+               JOIN users u ON u.active_profile_id = p.id
+               WHERE m.job_id = a.job_id AND u.id = ? LIMIT 1) AS score
+       FROM job_applications a
+       JOIN jobs j ON j.id = a.job_id
+       WHERE a.id = ? AND a.user_id = ?`
+    )
+    .bind(userId, applicationId, userId)
+    .first<{
+      id: string;
+      job_id: string;
+      column_id: string;
+      position: number;
+      note: string | null;
+      dismissed_at: string | null;
+      created_at: string;
+      job_title: string;
+      job_company: string;
+      job_url: string;
+      score: number | null;
+    }>();
+  if (!row) return null;
+  return {
+    id: row.id,
+    jobId: row.job_id,
+    columnId: row.column_id,
+    position: row.position,
+    note: row.note,
+    dismissedAt: row.dismissed_at,
+    createdAt: row.created_at,
+    jobTitle: row.job_title,
+    jobCompany: row.job_company,
+    jobUrl: row.job_url,
+    score: row.score,
+  };
+}
+
 /** Sự kiện lịch của user, kèm tên việc làm khi gắn application (khối Lịch). */
 export async function listEvents(db: D1Database, userId: string): Promise<ApplicationEventRow[]> {
   const { results } = await db

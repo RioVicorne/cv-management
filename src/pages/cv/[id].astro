@@ -4,7 +4,7 @@
 // export PDF là client-side window.print() theo ADR-005 (không render server-side).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
-import { tailoredCvSchema, type TailoredCV } from '@/lib/schemas/tailored';
+import { unwrapTailoredContent } from '@/lib/tailored';
 import { Button } from '@/components/ui/button';
 import { ArrowLeftIcon, BadgeCheckIcon, PrinterIcon } from 'lucide-react';
 
@@ -26,27 +26,9 @@ const row = await env.DB.prepare(
 // Không thấy hoặc không thuộc user → 404 (không lộ sự tồn tại của CV người khác)
 if (!row) return new Response('Không tìm thấy CV tailored', { status: 404 });
 
-// content_json do /api/tailor ghi: envelope { cv, provider }.
-// Fallback: bare TailoredCV (tương thích dữ liệu cũ nếu có).
-function unwrapContent(json: string): { cv: TailoredCV | null; provider: string | null } {
-  try {
-    const parsed: unknown = JSON.parse(json);
-    if (parsed && typeof parsed === 'object' && 'cv' in parsed) {
-      const envelope = parsed as { cv?: unknown; provider?: unknown };
-      const result = tailoredCvSchema.safeParse(envelope.cv);
-      return {
-        cv: result.success ? result.data : null,
-        provider: typeof envelope.provider === 'string' ? envelope.provider : null,
-      };
-    }
-    const result = tailoredCvSchema.safeParse(parsed);
-    return { cv: result.success ? result.data : null, provider: null };
-  } catch {
-    return { cv: null, provider: null };
-  }
-}
-
-const { cv, provider } = unwrapContent(row.content_json);
+// content_json do /api/tailor ghi: envelope { cv, provider } — unwrap chung
+// với apply-brief (unwrapTailoredContent trong src/lib/tailored.ts).
+const { cv, provider } = unwrapTailoredContent(row.content_json);
 if (!cv) return new Response('Dữ liệu CV không hợp lệ', { status: 404 });
 
 // Dòng liên hệ: email/phone/location/website cách nhau bởi •

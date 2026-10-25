@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -12,6 +12,7 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react';
+import ApplyBriefDialog from '@/components/board/ApplyBriefDialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -115,6 +116,10 @@ export default function ApplicationBoard({ columns, applications, className }: A
   const [noteDraft, setNoteDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [tailoringId, setTailoringId] = useState<string | null>(null);
+  // Dialog "Chi tiết ứng tuyển" — click thân thẻ mở (ADR-080).
+  const [briefApp, setBriefApp] = useState<BoardApplicationData | null>(null);
+  // Sau HTML5 DnD vài browser vẫn bắn click — chặn một nhịp để không mở dialog khi vừa kéo thẻ.
+  const clickSuppressed = useRef(false);
   const reduceMotion = useReducedMotion();
 
   const cardsByColumn = useMemo(() => {
@@ -440,6 +445,10 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           setDrag(null);
                           setDropHint(null);
                           setDragOverColumnId(null);
+                          clickSuppressed.current = true;
+                          window.setTimeout(() => {
+                            clickSuppressed.current = false;
+                          }, 350);
                         }}
                         onDragOver={(e) => {
                           if (drag?.type !== 'card') return;
@@ -461,6 +470,14 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 32 }}
                           className="cursor-grab rounded-lg border border-border bg-card p-3 shadow-xs transition-colors hover:border-foreground/25 active:cursor-grabbing"
                           aria-label={`${app.jobTitle} tại ${app.jobCompany}`}
+                          onClick={(e) => {
+                            // Click thân thẻ → dialog Chi tiết ứng tuyển. Link/dropdown
+                            // giữ hành vi riêng; vừa kéo thẻ thì bỏ qua (dân DnD).
+                            if (clickSuppressed.current) return;
+                            const target = e.target as HTMLElement;
+                            if (target.closest('a, button, input, textarea, select, [role="menu"], [role="menuitem"]')) return;
+                            setBriefApp(app);
+                          }}
                         >
                         <div className="flex items-start justify-between gap-2">
                           <a
@@ -666,6 +683,9 @@ export default function ApplicationBoard({ columns, applications, className }: A
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Dialog: Chi tiết ứng tuyển (click thẻ) — việc cần chuẩn bị + CV in ngay */}
+      <ApplyBriefDialog application={briefApp} onOpenChange={(o) => !o && setBriefApp(null)} />
 
       {/* Dialog: Ghi chú thẻ */}
       <Dialog open={noteApp !== null} onOpenChange={(open) => !open && setNoteApp(null)}>

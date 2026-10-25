@@ -103,3 +103,37 @@ export async function getOwnedMatch(db: D1Database, userId: string, matchId: str
     profile: row.profile_structured_json,
   };
 }
+
+export interface JobMatchBrief {
+  id: string;
+  score: number;
+  matchedSkills: string[];
+  missingSkills: string[];
+  reasons: string;
+}
+
+/**
+ * Match mới nhất của user (qua profile ACTIVE) với 1 job — nguồn cho trang
+ * /jobs/[id] và apply-brief của thẻ kanban (ADR-080). Trả null khi chưa đối chiếu.
+ */
+export async function getMatchByJob(db: D1Database, userId: string, jobId: string): Promise<JobMatchBrief | null> {
+  const row = await db
+    .prepare(
+      `SELECT m.id, m.score, m.matched_skills_json, m.missing_skills_json, m.reasons
+       FROM matches m
+       JOIN profiles p ON p.id = m.profile_id
+       JOIN users u ON u.active_profile_id = p.id
+       WHERE m.job_id = ? AND u.id = ?
+       ORDER BY m.created_at DESC LIMIT 1`
+    )
+    .bind(jobId, userId)
+    .first<{ id: string; score: number; matched_skills_json: string; missing_skills_json: string; reasons: string }>();
+  if (!row) return null;
+  return {
+    id: row.id,
+    score: row.score,
+    matchedSkills: parseStringArray(row.matched_skills_json),
+    missingSkills: parseStringArray(row.missing_skills_json),
+    reasons: row.reasons,
+  };
+}

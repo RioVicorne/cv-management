@@ -2,8 +2,41 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
-import { deleteApplication, moveApplication } from '@/lib/applications';
+import { deleteApplication, getApplication, moveApplication } from '@/lib/applications';
+import { getMatchByJob } from '@/lib/matches';
+import { getTailoredCvByJob } from '@/lib/tailored';
 import { moveApplicationSchema } from '@/lib/schemas/application';
+
+// Apply-brief (ADR-080 khối Tiến độ): mở thẻ kanban → mọi thứ cần để ứng tuyển
+// vị trí này — match AI (kỹ năng đáp ứng/còn thiếu, lý do) + CV tailored mới nhất.
+// GET session-auth, chỉ đọc → không cần assertSameOrigin (ADR-037).
+export const GET: APIRoute = async ({ params, locals }) => {
+  const user = requireUser(locals);
+  if (!user) return apiUnauthorized();
+
+  const env = getEnv(locals);
+  const app = await getApplication(env.DB, user.id, params.id!);
+  if (!app) return apiError(404, 'application_not_found', 'Không tìm thấy vị trí trên bảng.');
+
+  const [match, tailoredCv] = await Promise.all([
+    getMatchByJob(env.DB, user.id, app.jobId),
+    getTailoredCvByJob(env.DB, user.id, app.jobId),
+  ]);
+
+  return Response.json({
+    application: {
+      id: app.id,
+      jobId: app.jobId,
+      note: app.note,
+      jobTitle: app.jobTitle,
+      jobCompany: app.jobCompany,
+      jobUrl: app.jobUrl,
+      score: app.score,
+    },
+    match,
+    tailoredCv,
+  });
+};
 
 // ADR-080: kéo card giữa cột / sắp xếp trong cột / ghi chú (khối Tiến độ).
 // Ownership (WHERE user_id) nằm trong service — user khác thấy 404 chung.

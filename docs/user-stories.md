@@ -346,3 +346,15 @@ AC:
 - Thẻ có menu: Tạo CV riêng (POST /api/tailor), Thêm hạn vào lịch (chọn loại + ngày giờ), Ghi chú, Bỏ khỏi bảng (việc quay lại trang Quyết định nếu còn khớp).
 - Trang **Lịch** (ADR-080/084, month calendar main — đang tiếp diễn): lịch tháng phong cách mini-calendar iOS làm main section — trắng, chỉ số ngày, không kẻ ô; hôm nay nền tròn tím, ngày chọn nền tím nhạt, chấm tím = ngày có sự kiện; header tháng + [Hôm nay] ‹ ›; pill lọc loại; thêm sự kiện qua dialog (gắn vị trí hoặc tự do, ghi chú); chọn ngày bằng bấm ô (chờ chỉ dẫn tiếp của chủ project cho view chi tiết); badge nav "sự kiện 7 ngày tới" giữ nguyên.
 - Toàn bộ mutation qua API envelope ADR-037 (requireUser + assertSameOrigin); dữ liệu ở bảng riêng user-level (không đụng matches — ADR-080); nav mục /dashboard đổi "Đối chiếu" → "Ứng tuyển", wording theo ngữ nghĩa business, không còn "Slots/Scenarios/Todos" hay stamp kỹ thuật.
+
+## US-33 — Click thẻ Tiến độ mở "Chi tiết ứng tuyển": chuẩn bị + CV in ngay (FDD 3.7, ADR-087)
+**Là** người tìm việc, **tôi muốn** bấm vào thẻ vị trí trên bảng Tiến độ và thấy ngay mọi thứ cần để apply vị trí đó — việc phải chuẩn bị, CV riêng cho vị trí và nút in — **để** hoàn tất hồ sơ nộp mà không rời khỏi bảng.
+
+AC:
+- Click **thân thẻ** (link tiêu đề, menu, link tin gốc giữ hành vi riêng; vừa kéo thẻ không mở dialog) mở dialog Chi tiết ứng tuyển không reload; ESC/nút X đóng.
+- Header: tên vị trí, công ty, điểm /100, stamp `[Đủ apply ngay]` (≥70) / `[Cần bổ sung]`; nút **"Apply / Xem tin gốc"** mở tin gốc công ty.
+- Cột **"Chuẩn bị"** (từ đối chiếu AI của profile active, không nhập tay): thanh % kỹ năng đáp ứng; chips xanh "Đã sẵn sàng" (kỹ năng khớp); chips hổ phách "Cần chuẩn bị / bổ sung" + gợi ý bổ sung Ví hồ sơ; nhận xét AI; ghi chú của user trên thẻ (nếu có). Chưa có match → empty state hướng dẫn chạy đối chiếu ở Quyết định.
+- Cột **"Bản CV"**: render trang A4 CV tailored mới nhất cho vị trí ngay trong panel (cuộn được); chưa có → nút "Tạo CV riêng" (tạo xong tự hiển thị, toast); CV lỗi định dạng → nút tạo lại; link "Mở trang in" sang /cv/[id] bản full.
+- **Nút "In CV"**: hộ thoại In của trình duyệt chỉ chứa CV chuẩn A4 (không chrome app); Ctrl+P khi dialog mở cũng cho kết quả tương tự; đóng dialog thì in trở lại bình thường.
+- **Mobile**: 2 tab "Chuẩn bị" / "Bản CV"; nội dung flush không card lồng (Hard constraint 12); dialog cao theo khung nhìn.
+- API `GET /api/applications/:id` (session, envelope lỗi ADR-037) trả application + match + tailoredCv; user khác thấy 404 chung.

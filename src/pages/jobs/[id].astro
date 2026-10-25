@@ -11,6 +11,7 @@ import { parseStringArray } from '@/lib/json';
 import { renderMarkdownLite } from '@/lib/markdown-lite';
 import { formatBudget } from '@/lib/labels';
 import { isSafeHttpUrl } from '@/lib/url';
+import { getMatchByJob } from '@/lib/matches';
 import Roadmap from '@/components/roadmap/Roadmap';
 import {
   BrainCircuitIcon,
@@ -44,14 +45,6 @@ interface JobRow {
   remote: number;
   posted_at: string | null;
   fetched_at: string;
-}
-
-interface MatchRow {
-  id: string;
-  score: number;
-  matched_skills_json: string;
-  missing_skills_json: string;
-  reasons: string;
 }
 
 function toDate(value: string): Date {
@@ -97,30 +90,18 @@ const fetchedDate = formatDate(job.fetched_at);
 const safeUrl = isSafeHttpUrl(job.url);
 const jobRef = `#JOB-${job.id.slice(0, 4).toUpperCase()}`;
 
-// Match của user với job này qua profile ACTIVE — US-07/US-08
-let match: { id: string; score: number; matched: string[]; missing: string[]; reasons: string } | null = null;
-{
-  const row = await env.DB
-    .prepare(
-      `SELECT m.id, m.score, m.matched_skills_json, m.missing_skills_json, m.reasons
-       FROM matches m
-       JOIN profiles p ON p.id = m.profile_id
-       JOIN users u ON u.active_profile_id = p.id
-       WHERE m.job_id = ? AND u.id = ?
-       ORDER BY m.created_at DESC LIMIT 1`
-    )
-    .bind(job.id, user.id)
-    .first<MatchRow>();
-  if (row) {
-    match = {
-      id: row.id,
-      score: row.score,
-      matched: parseStringArray(row.matched_skills_json),
-      missing: parseStringArray(row.missing_skills_json),
-      reasons: row.reasons,
-    };
-  }
-}
+// Match của user với job này qua profile ACTIVE — US-07/US-08 (service chung
+// với apply-brief của thẻ kanban, xem getMatchByJob)
+const matchBrief = await getMatchByJob(env.DB, user.id, job.id);
+const match = matchBrief
+  ? {
+      id: matchBrief.id,
+      score: matchBrief.score,
+      matched: matchBrief.matchedSkills,
+      missing: matchBrief.missingSkills,
+      reasons: matchBrief.reasons,
+    }
+  : null;
 
 function scoreClass(score: number): string {
   if (score >= 80) return 'score-high';

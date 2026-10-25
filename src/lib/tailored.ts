@@ -1,7 +1,7 @@
 // Service tầng tailored CV (D1) — lưu bản CV đã tối ưu kèm envelope { cv, provider }
 // để trang preview hiển thị provider phục vụ (ADR-007) mà không cần đổi schema bảng.
 
-import type { TailoredCV } from '@/lib/schemas/tailored';
+import { tailoredCvSchema, type TailoredCV } from '@/lib/schemas/tailored';
 
 export async function saveTailoredCv(
   db: D1Database,
@@ -19,4 +19,54 @@ export async function saveTailoredCv(
     .bind(id, profileId, jobId, JSON.stringify({ cv, provider }))
     .run();
   return id;
+}
+
+/**
+ * Mở envelope content_json do /api/tailor ghi: { cv, provider }. Fallback bare
+ * TailoredCV cho dữ liệu cũ. CV hỏng schema → cv: null (caller tự 404/empty-state).
+ */
+export function unwrapTailoredContent(json: string): { cv: TailoredCV | null; provider: string | null } {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (parsed && typeof parsed === 'object' && 'cv' in parsed) {
+      const envelope = parsed as { cv?: unknown; provider?: unknown };
+      const result = tailoredCvSchema.safeParse(envelope.cv);
+      return {
+        cv: result.success ? result.data : null,
+        provider: typeof envelope.provider === 'string' ? envelope.provider : null,
+      };
+    }
+    const result = tailoredCvSchema.safeParse(parsed);
+    return { cv: result.success ? result.data : null, provider: null };
+  } catch {
+    return { cv: null, provider: null };
+  }
+}
+
+export interface TailoredCvByJob {
+  id: string;
+  cv: TailoredCV | null;
+  provider: string | null;
+  createdAt: string;
+}
+
+/** CV tailored mới nhất của user (profile ACTIVE) cho 1 job — cho apply-brief thẻ kanban. */
+export async function getTailoredCvByJob(
+  db: D1Database,
+  userId: string,
+  jobId: string
+): Promise<TailoredCvByJob | null> {
+  const row = await db
+    .prepare(
+      `SELECT t.id, t.content_json, t.created_at
+       FROM tailored_cvs t
+       JOIN profiles p ON p.id = t.profile_id
+       JOIN users u ON u.active_profile_id = p.id
+       WHERE t.job_id = ? AND u.id = ?
+       ORDER BY t.created_at DESC LIMIT 1`
+    )
+    .bind(jobId, userId)
+    .first<{ id: string; content_json: string; created_at: string }>();
+  if (!row) return null;
+  return { id: row.id, createdAt: row.created_at, ...unwrapTailoredContent(row.content_json) };
 }
