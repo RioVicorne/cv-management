@@ -1,6 +1,9 @@
 import { fromBase64Url, toBase64Url } from './codec';
 
-const ITERATIONS = 600_000;
+// Cloudflare Workers (workerd) giới hạn PBKDF2 tối đa 100.000 vòng lặp —
+// 600k (khuyến nghị OWASP cho server riêng) ném NotSupportedError ngay tại
+// derive, làm chết mọi login/register email trên môi trường deploy thật.
+const ITERATIONS = 100_000;
 const encoder = new TextEncoder();
 
 async function derive(password: string, salt: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
