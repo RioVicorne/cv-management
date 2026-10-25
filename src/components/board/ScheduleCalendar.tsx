@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  BriefcaseIcon,
+  CalendarDaysIcon,
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
@@ -8,6 +10,7 @@ import {
   ChevronRightIcon,
   ClockIcon,
   Loader2Icon,
+  PlusIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,11 +22,11 @@ import {
 import { EVENT_KIND_LABELS, type EventKind } from '@/lib/schemas/application';
 import { cn } from '@/lib/utils';
 
-// Khối Lịch (ADR-080/084): MONTH calendar làm main section — month view chuẩn
-// (Apple/Google Calendar): kere hairline, số ngày góc ô, chip sự kiện trong ô
-// (chấm màu + tiêu đề), hôm nay badge tròn đặc, ngày tháng kề mờ (bấm nhảy
-// tháng). Sự kiện gắn vị trí trên bảng hoặc tự do; thêm qua dialog nổi,
-// optimistic + hoàn nguyên khi lỗi. Bảng màu aura-* (M3).
+// Khối Lịch (ADR-080/084): month view gọn + panel agenda bên phải. Ô lưới cao
+// CỐ ĐỊNH (không kéo giãn theo viewport như bản cũ), chip sự kiện trong ô; panel
+// phải liệt kê chi tiết ngày đang chọn (giờ, loại, vị trí gắn, ghi chú) — thay
+// vì nhồi mọi thứ vào ô to. Thêm sự kiện qua dialog nổi, optimistic + hoàn nguyên
+// khi lỗi. Token folio-* đồng bộ với trang Tiến độ.
 
 export interface CalendarEventData {
   id: string;
@@ -49,37 +52,42 @@ interface ScheduleCalendarProps {
 }
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAYS_FULL_VI = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
-/** Màu theo loại sự kiện theo palette asset — chấm (+ring), nền nút chọn, tint chip trong ô. */
-const KIND_STYLE: Record<string, { dot: string; ring: string; solid: string; tint: string }> = {
+/** Màu theo loại sự kiện: chấm, tint chip, nền pill đặc, viền trái card agenda. */
+const KIND_STYLE: Record<string, { dot: string; tint: string; solid: string; edge: string }> = {
   deadline: {
-    dot: 'bg-aura-error',
-    ring: 'ring-2 ring-aura-error-container/60',
-    solid: 'bg-aura-error text-aura-on-error shadow-sm',
-    tint: 'bg-aura-error-container/50',
+    dot: 'bg-red-500',
+    tint: 'bg-red-500/10 text-red-700 dark:text-red-300',
+    solid: 'bg-red-600 text-white shadow-sm',
+    edge: 'border-l-red-500',
   },
   interview: {
-    dot: 'bg-aura-primary',
-    ring: 'ring-2 ring-aura-primary-fixed/70',
-    solid: 'bg-aura-primary text-aura-on-primary shadow-sm',
-    tint: 'bg-aura-primary-fixed/60',
+    dot: 'bg-primary',
+    tint: 'bg-primary/10 text-primary',
+    solid: 'bg-primary text-primary-foreground shadow-sm',
+    edge: 'border-l-primary',
   },
   followup: {
-    dot: 'bg-aura-secondary',
-    ring: 'ring-2 ring-aura-secondary-container/70',
-    solid: 'bg-aura-secondary text-aura-on-secondary shadow-sm',
-    tint: 'bg-aura-secondary-container/40',
+    dot: 'bg-amber-500',
+    tint: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
+    solid: 'bg-amber-500 text-white shadow-sm',
+    edge: 'border-l-amber-500',
   },
   reminder: {
-    dot: 'bg-aura-outline',
-    ring: 'ring-2 ring-aura-surface-highest',
-    solid: 'bg-aura-outline text-white shadow-sm',
-    tint: 'bg-aura-surface-high/50',
+    dot: 'bg-slate-400',
+    tint: 'bg-muted text-muted-foreground',
+    solid: 'bg-slate-600 text-white shadow-sm',
+    edge: 'border-l-slate-400',
   },
 };
 
 function kindStyle(kind: string) {
   return KIND_STYLE[kind] ?? KIND_STYLE.reminder;
+}
+
+function kindLabel(kind: string): string {
+  return EVENT_KIND_LABELS[kind as EventKind] ?? kind;
 }
 
 function pad(n: number): string {
@@ -88,6 +96,13 @@ function pad(n: number): string {
 
 function toDayKey(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** "Thứ Hai, 25/10/2026" từ key YYYY-MM-DD. */
+function dayLabel(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return `${WEEKDAYS_FULL_VI[date.getDay()]}, ${pad(d)}/${pad(m)}/${y}`;
 }
 
 async function api(path: string, method: string, body?: unknown): Promise<Record<string, unknown>> {
@@ -100,6 +115,9 @@ async function api(path: string, method: string, body?: unknown): Promise<Record
   if (!res.ok) throw new Error(data.message ?? data.error ?? `Lỗi ${res.status}`);
   return data as Record<string, unknown>;
 }
+
+const FIELD_CLASS =
+  'h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30';
 
 export default function ScheduleCalendar({ events, applications, className }: ScheduleCalendarProps) {
   const today = useMemo(() => new Date(), []);
@@ -137,7 +155,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     return map;
   }, [eventState, kindFilter]);
 
-  // Tháng đang xem + lưới 6 tuần tròn (ngày tháng kề hiện mờ, bấm để nhảy).
+  // Tháng đang xem + lưới tuần tròn (ngày tháng kề hiện mờ, bấm để nhảy).
   const month = useMemo(() => {
     const base = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
     const startOffset = (base.getDay() + 6) % 7; // T2 = 0
@@ -153,6 +171,20 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
 
   const isCurrentMonth = monthOffset === 0;
   const todayCol = (today.getDay() + 6) % 7;
+  const selectedLabel = dayLabel(selectedDay);
+
+  // Agenda ngày đang chọn — sắp theo giờ.
+  const dayEvents = useMemo(
+    () => (filteredByDay.get(selectedDay) ?? []).slice().sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    [filteredByDay, selectedDay]
+  );
+
+  const upcomingCount = useMemo(
+    () => eventState.filter((e) => !e.done && e.startsAt.slice(0, 10) >= todayKey).length,
+    [eventState, todayKey]
+  );
+  const upcomingLabel =
+    upcomingCount > 0 ? `${upcomingCount} sự kiện sắp tới` : 'Chưa có sự kiện sắp tới';
 
   function toggleKind(kind: string): void {
     setKindFilter((prev) => ({ ...prev, [kind]: prev[kind] === false }));
@@ -209,6 +241,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           jobCompany: null,
         },
       ]);
+      setSelectedDay(draft.startsAt.slice(0, 10));
       toast.success('Đã thêm sự kiện vào lịch.');
       setDialogOpen(false);
     } catch (err) {
@@ -218,232 +251,353 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     }
   }
 
+  const footerLabel = draft.applicationId
+    ? `Gắn với vị trí: ${applications.find((a) => a.id === draft.applicationId)?.label ?? ''}`
+    : 'Sự kiện tự do, không gắn vị trí nào.';
+
   return (
-    <div className={cn('flex min-h-0 flex-1 flex-col gap-3', className)}>
-      {/* Toolbar: tiêu đề + nút thêm */}
-      <section className="flex flex-wrap items-center justify-between gap-3" aria-label="Điều khiển lịch">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-aura-outline">Ứng tuyển</p>
-          <h2 className="text-[22px] font-bold tracking-tight text-aura-on-surface">Lịch ứng tuyển</h2>
-        </div>
-        <Button
-          size="sm"
-          className="rounded-xl bg-aura-primary text-aura-on-primary shadow-[0_2px_8px_rgba(67,56,202,0.16)] hover:bg-aura-primary-container"
-          onClick={() => openFormAt(`${selectedDay}T09:00`)}
-        >
-          <CalendarPlusIcon className="size-3.5" aria-hidden="true" />
-          Thêm sự kiện
-        </Button>
-      </section>
-
-      {/* Pill lọc loại sự kiện */}
-      <section className="flex flex-wrap items-center gap-1.5" aria-label="Lọc theo loại sự kiện">
-        {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => {
-          const active = kindFilter[kind] !== false;
-          return (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => toggleKind(kind)}
-              aria-pressed={active}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
-                active
-                  ? cn('border-transparent', kindStyle(kind).solid)
-                  : 'border-aura-outline-variant/50 bg-aura-surface-lowest text-aura-on-surface-variant hover:bg-aura-surface-container/60'
-              )}
-            >
-              <span
-                className={cn('size-2 rounded-full', active ? 'bg-white/70' : cn(kindStyle(kind).dot, kindStyle(kind).ring))}
-                aria-hidden="true"
-              />
-              {EVENT_KIND_LABELS[kind]}
-            </button>
-          );
-        })}
-      </section>
-
-      {/* MAIN: month view chuẩn (Apple/Google Calendar) — kere hairline giữa
-          các ô, số ngày góc trên trái, CHIP SỰ KIỆN nằm ngay trong ô (chấm màu
-          + tiêu đề, tối đa 2 + "+N"), hôm nay badge tròn đặc, ngày tháng kề
-          hiện mờ và bấm nhảy tháng; grid giãn full chiều cao (auto-rows-fr). */}
+    <div className={cn('flex flex-col gap-5', className)}>
+      {/* Header: tiêu đề + lọc loại + nút thêm (đồng bộ header trang Tiến độ) */}
       <section
-        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-aura-outline-variant/40 bg-aura-surface-lowest shadow-[0_1px_8px_rgba(11,28,48,0.04)]"
-        aria-label="Lịch tháng"
+        className="folio-panel flex flex-col gap-4 p-5 xl:flex-row xl:items-center xl:justify-between"
+        aria-label="Điều khiển lịch"
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-aura-outline-variant/30 bg-aura-surface-low px-4 py-3 sm:px-5">
-          <div className="flex items-baseline gap-1.5">
-            <h3 className="text-xl font-bold tracking-tight text-aura-on-surface">Tháng {month.month + 1}</h3>
-            <span className="text-sm font-light text-aura-on-surface-variant">{month.year}</span>
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+            <CalendarDaysIcon className="size-5" aria-hidden="true" />
           </div>
-          <div className="flex items-center rounded-xl border border-aura-outline-variant/40 bg-aura-surface-lowest p-0.5 shadow-sm">
-            <button
-              type="button"
-              onClick={goToday}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors hover:bg-aura-surface-container',
-                isCurrentMonth ? 'text-aura-outline' : 'text-aura-on-surface'
-              )}
-            >
-              Hôm nay
-            </button>
-            <button
-              type="button"
-              onClick={() => setMonthOffset((m) => m - 1)}
-              className="grid size-7 place-items-center rounded-lg text-aura-on-surface-variant transition-colors hover:bg-aura-surface-container hover:text-aura-on-surface"
-              aria-label="Tháng trước"
-            >
-              <ChevronLeftIcon className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setMonthOffset((m) => m + 1)}
-              className="grid size-7 place-items-center rounded-lg text-aura-on-surface-variant transition-colors hover:bg-aura-surface-container hover:text-aura-on-surface"
-              aria-label="Tháng sau"
-            >
-              <ChevronRightIcon className="size-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid shrink-0 grid-cols-7 border-b border-aura-outline-variant/30 bg-aura-surface-low/60">
-          {WEEKDAYS_VI.map((wd, i) => (
-            <div
-              key={wd}
-              className={cn(
-                'py-2 text-center text-[11px] font-semibold uppercase tracking-wider',
-                isCurrentMonth && i === todayCol
-                  ? 'text-aura-primary'
-                  : i >= 5
-                    ? 'text-aura-outline'
-                    : 'text-aura-on-surface-variant'
-              )}
-            >
-              {wd}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Ứng tuyển
+              </span>
+              <span className="size-1 rounded-full bg-border" aria-hidden="true" />
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <span
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    upcomingCount > 0 ? 'bg-emerald-500' : 'bg-muted-foreground/40'
+                  )}
+                  aria-hidden="true"
+                />
+                {upcomingLabel}
+              </span>
             </div>
-          ))}
+            <h1 className="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">
+              Lịch ứng tuyển
+            </h1>
+          </div>
         </div>
 
-        <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-px bg-aura-outline-variant/25">
-          {month.cells.map((cell, i) => {
-            const cellEvents = filteredByDay.get(cell.key) ?? [];
-            const isToday = cell.key === todayKey;
-            const isSelected = selectedDay === cell.key;
-            const isWeekend = i % 7 >= 5;
-            return (
-              <button
-                key={cell.key}
-                type="button"
-                onClick={() => selectDay(cell.key)}
-                aria-pressed={isSelected}
-                aria-current={isToday ? 'date' : undefined}
-                aria-label={`Ngày ${cell.day} tháng ${month.month + 1} năm ${month.year}${
-                  cell.adjacent ? ' (tháng kề)' : ''
-                }${isToday ? ', hôm nay' : ''}${cellEvents.length > 0 ? `, ${cellEvents.length} sự kiện` : ''}`}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo loại sự kiện">
+            {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => {
+              const active = kindFilter[kind] !== false;
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => toggleKind(kind)}
+                  aria-pressed={active}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                    active
+                      ? cn('border-transparent', kindStyle(kind).solid)
+                      : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'size-1.5 rounded-full',
+                      active ? 'bg-white/80' : kindStyle(kind).dot
+                    )}
+                    aria-hidden="true"
+                  />
+                  {EVENT_KIND_LABELS[kind]}
+                </button>
+              );
+            })}
+          </div>
+          <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
+          <Button size="sm" onClick={() => openFormAt(`${selectedDay}T09:00`)}>
+            <CalendarPlusIcon className="size-3.5" aria-hidden="true" />
+            Thêm sự kiện
+          </Button>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        {/* MAIN: month view ô cao cố định + chip sự kiện */}
+        <section className="folio-panel overflow-hidden" aria-label="Lịch tháng">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-lg font-bold tracking-tight text-foreground">
+                Tháng {month.month + 1}
+              </h2>
+              <span className="text-sm font-medium text-muted-foreground">{month.year}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setMonthOffset((m) => m - 1)}
+                aria-label="Tháng trước"
+              >
+                <ChevronLeftIcon className="size-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={goToday}
+                disabled={isCurrentMonth && selectedDay === todayKey}
+              >
+                Hôm nay
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setMonthOffset((m) => m + 1)}
+                aria-label="Tháng sau"
+              >
+                <ChevronRightIcon className="size-4" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 border-b border-border bg-muted/40">
+            {WEEKDAYS_VI.map((wd, i) => (
+              <div
+                key={wd}
                 className={cn(
-                  'flex min-h-16 flex-col items-stretch gap-1 p-1 text-left transition-colors sm:min-h-24 sm:p-2',
-                  cell.adjacent
-                    ? 'bg-aura-surface/20'
-                    : isWeekend
-                      ? 'bg-aura-surface/40'
-                      : 'bg-aura-surface-lowest',
-                  !cell.adjacent && 'hover:bg-aura-surface-low/70',
-                  isSelected && !isToday && 'bg-aura-primary-fixed/15 ring-1 ring-inset ring-aura-primary/50',
-                  isToday && 'bg-aura-primary-fixed/20'
+                  'py-2 text-center text-[11px] font-semibold uppercase tracking-wider',
+                  isCurrentMonth && i === todayCol
+                    ? 'text-primary'
+                    : i >= 5
+                      ? 'text-muted-foreground/60'
+                      : 'text-muted-foreground'
                 )}
               >
-                <span className="flex items-center justify-between">
-                  {isToday ? (
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-aura-primary text-xs font-bold tabular-nums text-aura-on-primary">
-                      {cell.day}
-                    </span>
-                  ) : (
-                    <span
-                      className={cn(
-                        'text-[13px] font-semibold tabular-nums',
-                        cell.adjacent
-                          ? 'text-aura-outline/60'
-                          : cell.key < todayKey
-                            ? 'text-aura-outline'
-                            : 'text-aura-on-surface'
-                      )}
-                    >
-                      {cell.day}
-                    </span>
-                  )}
-                  {cellEvents.length > 2 && (
-                    <span className="text-[10px] font-semibold text-aura-primary sm:hidden" aria-hidden="true">
-                      +{cellEvents.length - 2}
-                    </span>
-                  )}
-                </span>
-                {/* Chip sự kiện trong ô (desktop) */}
-                <span className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-hidden sm:flex" aria-hidden="true">
-                  {cellEvents.slice(0, 2).map((event) => (
-                    <span
-                      key={event.id}
-                      className={cn(
-                        'flex h-[22px] items-center gap-1.5 truncate rounded-md px-1.5 text-[11px] font-medium text-aura-on-surface',
-                        kindStyle(event.kind).tint,
-                        event.done && 'opacity-55 line-through'
-                      )}
-                    >
-                      <span className={cn('size-1.5 shrink-0 rounded-full', kindStyle(event.kind).dot)} />
-                      <span className="truncate">{event.title}</span>
-                    </span>
-                  ))}
-                  {cellEvents.length > 2 && (
-                    <span className="px-1.5 text-[10px] font-semibold text-aura-primary">
-                      +{cellEvents.length - 2} sự kiện
-                    </span>
-                  )}
-                </span>
-                {/* Chấm sự kiện (mobile) */}
-                <span className="flex items-center justify-center gap-1 sm:hidden" aria-hidden="true">
-                  {cellEvents.length > 0
-                    ? cellEvents.slice(0, 3).map((event) => (
-                        <span key={event.id} className={cn('size-1.5 rounded-full', kindStyle(event.kind).dot)} />
-                      ))
-                    : null}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                {wd}
+              </div>
+            ))}
+          </div>
 
-      {/* Dialog thêm sự kiện: gradient đỉnh, segmented 4 loại màu, ngày/giờ
-          tách ô, ghi chú tùy chọn; footer meta gắn vị trí động + Hủy/Thêm. */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="gap-0 overflow-hidden border-aura-outline-variant/40 bg-aura-surface-lowest p-0 sm:max-w-xl">
-          <div
-            className="h-1.5 w-full bg-gradient-to-r from-aura-error via-aura-primary to-aura-secondary"
-            aria-hidden="true"
-          />
-          <div className="flex items-center gap-3 px-5 pt-4 sm:px-6 sm:pt-5">
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-aura-primary-fixed text-aura-primary shadow-sm">
-              <CalendarPlusIcon className="size-5" aria-hidden="true" />
+          <div className="grid grid-cols-7 gap-px bg-border/60">
+            {month.cells.map((cell, i) => {
+              const cellEvents = filteredByDay.get(cell.key) ?? [];
+              const isToday = cell.key === todayKey;
+              const isSelected = selectedDay === cell.key;
+              const isWeekend = i % 7 >= 5;
+              return (
+                <button
+                  key={cell.key}
+                  type="button"
+                  onClick={() => selectDay(cell.key)}
+                  aria-pressed={isSelected}
+                  aria-current={isToday ? 'date' : undefined}
+                  aria-label={`Ngày ${cell.day} tháng ${month.month + 1} năm ${month.year}${
+                    cell.adjacent ? ' (tháng kề)' : ''
+                  }${isToday ? ', hôm nay' : ''}${cellEvents.length > 0 ? `, ${cellEvents.length} sự kiện` : ''}`}
+                  className={cn(
+                    'flex h-[72px] flex-col items-stretch gap-1 p-1.5 text-left transition-colors sm:h-[96px] sm:p-2',
+                    cell.adjacent
+                      ? 'bg-muted/15'
+                      : isWeekend
+                        ? 'bg-muted/30'
+                        : 'bg-card',
+                    !cell.adjacent && !isSelected && !isToday && 'hover:bg-muted/50',
+                    isToday && !isSelected && 'bg-primary/5',
+                    isSelected && 'bg-primary/10 ring-2 ring-inset ring-primary/50'
+                  )}
+                >
+                  <span className="flex shrink-0 items-center justify-between">
+                    {isToday ? (
+                      <span className="grid size-6 place-items-center rounded-full bg-primary text-xs font-bold tabular-nums text-primary-foreground">
+                        {cell.day}
+                      </span>
+                    ) : (
+                      <span
+                        className={cn(
+                          'text-xs font-semibold tabular-nums sm:text-[13px]',
+                          cell.adjacent
+                            ? 'text-muted-foreground/40'
+                            : cell.key < todayKey
+                              ? 'text-muted-foreground/70'
+                              : 'text-foreground'
+                        )}
+                      >
+                        {cell.day}
+                      </span>
+                    )}
+                    {cellEvents.length > 1 && (
+                      <span className="text-[10px] font-semibold text-primary sm:hidden" aria-hidden="true">
+                        +{cellEvents.length - 1}
+                      </span>
+                    )}
+                  </span>
+
+                  <span className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden" aria-hidden="true">
+                    {cellEvents.slice(0, 2).map((event, idx) => (
+                      <span
+                        key={event.id}
+                        className={cn(
+                          'flex h-[18px] items-center gap-1 rounded px-1 text-[10px] font-medium sm:h-5 sm:gap-1.5 sm:px-1.5 sm:text-[11px]',
+                          kindStyle(event.kind).tint,
+                          event.done && 'opacity-55 line-through',
+                          idx > 0 && 'hidden sm:flex'
+                        )}
+                      >
+                        <span className={cn('size-1.5 shrink-0 rounded-full', kindStyle(event.kind).dot)} />
+                        <span className="truncate">{event.title}</span>
+                      </span>
+                    ))}
+                    {cellEvents.length > 2 && (
+                      <span className="hidden px-1 text-[10px] font-semibold text-primary sm:block">
+                        +{cellEvents.length - 2}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* AGENDA: chi tiết ngày đang chọn — thay cho việc nhồi vào ô lịch to */}
+        <aside
+          className="folio-panel flex flex-col overflow-hidden xl:sticky xl:top-20"
+          aria-label="Sự kiện trong ngày đã chọn"
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Sự kiện trong ngày
+              </p>
+              <h2 className="mt-0.5 truncate text-[15px] font-bold text-foreground">{selectedLabel}</h2>
             </div>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <DialogTitle className="text-left text-base font-bold tracking-tight text-aura-on-surface">
-                Thêm sự kiện lịch
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                {dayEvents.length}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => openFormAt(`${selectedDay}T09:00`)}
+                aria-label="Thêm sự kiện cho ngày này"
+              >
+                <PlusIcon className="size-4" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-1 flex-col gap-2 p-3">
+            {dayEvents.length === 0 ? (
+              <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+                <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
+                  <CalendarIcon className="size-5" aria-hidden="true" />
+                </span>
+                <p className="mt-1 text-sm font-semibold text-foreground">Trống ngày này</p>
+                <p className="text-xs text-muted-foreground">
+                  Chưa có hạn nộp, phỏng vấn hay nhắc theo dõi nào.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => openFormAt(`${selectedDay}T09:00`)}
+                >
+                  <PlusIcon className="size-3.5" aria-hidden="true" />
+                  Thêm sự kiện
+                </Button>
+              </div>
+            ) : (
+              dayEvents.map((event) => (
+                <article
+                  key={event.id}
+                  className={cn(
+                    'rounded-lg border border-border border-l-[3px] bg-card p-3',
+                    kindStyle(event.kind).edge
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                      <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                      {event.startsAt.slice(11, 16)}
+                    </span>
+                    <span
+                      className={cn(
+                        'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold',
+                        kindStyle(event.kind).tint
+                      )}
+                    >
+                      {kindLabel(event.kind)}
+                    </span>
+                  </div>
+                  <h3
+                    className={cn(
+                      'mt-1.5 text-[13px] font-semibold leading-snug text-foreground',
+                      event.done && 'opacity-55 line-through'
+                    )}
+                  >
+                    {event.title}
+                  </h3>
+                  {event.jobTitle && (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <BriefcaseIcon className="size-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {event.jobTitle}
+                        {event.jobCompany ? ` · ${event.jobCompany}` : ''}
+                      </span>
+                    </p>
+                  )}
+                  {event.notes && (
+                    <p className="mt-1.5 whitespace-pre-line text-[11px] leading-relaxed text-muted-foreground">
+                      {event.notes}
+                    </p>
+                  )}
+                  {event.applicationId && (
+                    <a
+                      href={`/dashboard/board/${event.applicationId}`}
+                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary/80"
+                    >
+                      Xem lộ trình ứng tuyển
+                      <ChevronRightIcon className="size-3" aria-hidden="true" />
+                    </a>
+                  )}
+                </article>
+              ))
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Dialog thêm sự kiện — cùng ngôn ngữ form với dialog của trang Tiến độ */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+            <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+              <CalendarPlusIcon className="size-[18px]" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 pr-6">
+              <DialogTitle className="text-left text-[15px] font-bold text-foreground">
+                Thêm sự kiện
               </DialogTitle>
-              <DialogDescription className="text-left text-xs text-aura-on-surface-variant">
-                Sự kiện hiện trên lịch tháng ngày đã chọn.
+              <DialogDescription className="mt-0.5 text-left text-xs text-muted-foreground">
+                Sự kiện hiện trên lịch của ngày {selectedLabel}.
               </DialogDescription>
             </div>
           </div>
 
-          <div className="flex flex-col gap-4 px-5 py-4 sm:px-6">
+          <div className="flex flex-col gap-4 px-5 py-4">
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="cal-event-title"
-                className="flex items-center justify-between text-[13px] font-semibold text-aura-on-surface"
+                className="flex items-center justify-between text-[13px] font-semibold text-foreground"
               >
                 <span>
-                  Tiêu đề sự kiện <span className="text-aura-error">*</span>
+                  Tiêu đề sự kiện <span className="text-red-600 dark:text-red-400">*</span>
                 </span>
-                <span className="text-[11px] font-normal text-aura-on-surface-variant">Tối đa 120 ký tự</span>
+                <span className="text-[11px] font-normal text-muted-foreground">Tối đa 120 ký tự</span>
               </label>
               <input
                 id="cal-event-title"
@@ -452,88 +606,92 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 maxLength={120}
                 autoFocus
                 placeholder="Ví dụ: Phỏng vấn kỹ thuật vòng 1"
-                className="h-11 w-full min-w-0 rounded-xl border-0 bg-aura-surface-low px-3.5 text-sm text-aura-on-surface outline-none transition-colors placeholder:text-aura-on-surface-variant hover:bg-aura-surface-container focus-visible:bg-aura-surface-lowest focus-visible:ring-2 focus-visible:ring-aura-primary"
+                className={cn(FIELD_CLASS, 'h-11')}
               />
             </div>
 
-            {/* Hàng ngày + giờ trong khung nền */}
-            <div className="grid grid-cols-1 gap-3 rounded-xl bg-aura-surface-low p-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="cal-event-date" className="text-[11px] font-medium text-aura-on-surface-variant">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="cal-event-date" className="text-[13px] font-semibold text-foreground">
                   Ngày
                 </label>
-                <div className="flex h-10 items-center gap-2 rounded-xl bg-aura-surface-lowest px-3 shadow-xs">
-                  <CalendarIcon className="size-4 shrink-0 text-aura-primary" aria-hidden="true" />
-                  <input
-                    id="cal-event-date"
-                    type="date"
-                    value={draft.startsAt.slice(0, 10)}
-                    onChange={(e) =>
-                      e.target.value &&
-                      setDraft((d) => ({ ...d, startsAt: `${e.target.value}T${d.startsAt.slice(11, 16)}` }))
-                    }
-                    className="w-full min-w-0 bg-transparent text-sm text-aura-on-surface outline-none"
-                  />
-                </div>
+                <input
+                  id="cal-event-date"
+                  type="date"
+                  value={draft.startsAt.slice(0, 10)}
+                  onChange={(e) =>
+                    e.target.value &&
+                    setDraft((d) => ({ ...d, startsAt: `${e.target.value}T${d.startsAt.slice(11, 16)}` }))
+                  }
+                  className={FIELD_CLASS}
+                />
               </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="cal-event-time" className="text-[11px] font-medium text-aura-on-surface-variant">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="cal-event-time" className="text-[13px] font-semibold text-foreground">
                   Giờ
                 </label>
-                <div className="flex h-10 items-center gap-2 rounded-xl bg-aura-surface-lowest px-3 shadow-xs">
-                  <ClockIcon className="size-4 shrink-0 text-aura-primary" aria-hidden="true" />
-                  <input
-                    id="cal-event-time"
-                    type="time"
-                    value={draft.startsAt.slice(11, 16)}
-                    onChange={(e) =>
-                      e.target.value &&
-                      setDraft((d) => ({ ...d, startsAt: `${d.startsAt.slice(0, 10)}T${e.target.value}` }))
-                    }
-                    className="w-full min-w-0 bg-transparent text-sm text-aura-on-surface outline-none"
-                  />
-                </div>
+                <input
+                  id="cal-event-time"
+                  type="time"
+                  value={draft.startsAt.slice(11, 16)}
+                  onChange={(e) =>
+                    e.target.value &&
+                    setDraft((d) => ({ ...d, startsAt: `${d.startsAt.slice(0, 10)}T${e.target.value}` }))
+                  }
+                  className={FIELD_CLASS}
+                />
               </div>
             </div>
 
-            {/* Segmented chọn loại sự kiện */}
             <div className="flex flex-col gap-1.5" role="group" aria-labelledby="cal-event-kind-label">
-              <span id="cal-event-kind-label" className="text-[13px] font-semibold text-aura-on-surface">
+              <span id="cal-event-kind-label" className="text-[13px] font-semibold text-foreground">
                 Loại sự kiện
               </span>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
-                  <label key={kind} className="cursor-pointer">
-                    <input
-                      type="radio"
-                      name="cal-event-kind"
-                      className="sr-only"
-                      checked={draft.kind === kind}
-                      onChange={() => setDraft((d) => ({ ...d, kind }))}
-                    />
-                    <div
-                      className={cn(
-                        'flex h-9 items-center justify-center rounded-lg bg-aura-surface-container/60 text-xs font-semibold text-aura-on-surface-variant transition-colors',
-                        draft.kind === kind && kindStyle(kind).solid
-                      )}
-                    >
-                      {EVENT_KIND_LABELS[kind]}
-                    </div>
-                  </label>
-                ))}
+                {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => {
+                  const active = draft.kind === kind;
+                  return (
+                    <label key={kind} className="cursor-pointer">
+                      <input
+                        type="radio"
+                        name="cal-event-kind"
+                        className="sr-only"
+                        checked={active}
+                        onChange={() => setDraft((d) => ({ ...d, kind }))}
+                      />
+                      <span
+                        className={cn(
+                          'flex h-9 items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors',
+                          active
+                            ? cn('border-transparent', kindStyle(kind).solid)
+                            : 'border-border bg-card text-muted-foreground hover:bg-muted'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'size-1.5 rounded-full',
+                            active ? 'bg-white/80' : kindStyle(kind).dot
+                          )}
+                          aria-hidden="true"
+                        />
+                        {EVENT_KIND_LABELS[kind]}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
             </div>
 
             {applications.length > 0 && (
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="cal-event-app" className="text-[13px] font-semibold text-aura-on-surface">
+                <label htmlFor="cal-event-app" className="text-[13px] font-semibold text-foreground">
                   Gắn vị trí đang theo dõi
                 </label>
                 <select
                   id="cal-event-app"
                   value={draft.applicationId}
                   onChange={(e) => setDraft((d) => ({ ...d, applicationId: e.target.value }))}
-                  className="select-native h-10 w-full rounded-xl"
+                  className={cn(FIELD_CLASS, 'select-native w-full')}
                 >
                   <option value="">Không gắn vị trí</option>
                   {applications.map((a) => (
@@ -548,10 +706,12 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="cal-event-notes"
-                className="flex items-center justify-between text-[13px] font-semibold text-aura-on-surface"
+                className="flex items-center justify-between text-[13px] font-semibold text-foreground"
               >
                 Ghi chú
-                <span className="text-[11px] font-normal text-aura-on-surface-variant">Tùy chọn, tối đa 500 ký tự</span>
+                <span className="text-[11px] font-normal text-muted-foreground">
+                  Tùy chọn, tối đa 500 ký tự
+                </span>
               </label>
               <textarea
                 id="cal-event-notes"
@@ -560,27 +720,20 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 value={draft.notes}
                 onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
                 placeholder="Link họp, người gặp, việc cần chuẩn bị…"
-                className="w-full resize-none rounded-xl border-0 bg-aura-surface-low px-3.5 py-2.5 text-sm text-aura-on-surface outline-none transition-colors placeholder:text-aura-on-surface-variant hover:bg-aura-surface-container focus-visible:bg-aura-surface-lowest focus-visible:ring-2 focus-visible:ring-aura-primary"
+                className="w-full resize-none rounded-lg border border-input bg-card px-3 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-aura-outline-variant/30 bg-aura-surface-low/60 px-5 py-3 sm:px-6">
-            <p className="min-w-0 flex-1 truncate text-[11px] text-aura-on-surface-variant">
-              {draft.applicationId
-                ? `Gắn với vị trí: ${applications.find((a) => a.id === draft.applicationId)?.label ?? ''}`
-                : 'Sự kiện tự do, không gắn vị trí nào.'}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-5 py-3">
+            <p className="hidden min-w-0 flex-1 truncate text-[11px] text-muted-foreground sm:block">
+              {footerLabel}
             </p>
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                variant="ghost"
-                className="h-9 text-aura-on-surface-variant hover:bg-aura-surface-container hover:text-aura-on-surface"
-                onClick={() => setDialogOpen(false)}
-              >
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <Button variant="ghost" onClick={() => setDialogOpen(false)}>
                 Hủy
               </Button>
               <Button
-                className="h-9 gap-1.5 rounded-xl bg-aura-primary text-aura-on-primary shadow-[0_4px_16px_rgba(42,20,180,0.24)] hover:bg-aura-primary-container"
                 onClick={() => void addEvent()}
                 disabled={saving || !draft.title.trim() || !draft.startsAt}
               >

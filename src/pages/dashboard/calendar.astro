@@ -24,7 +24,7 @@ const calendarAppsProp = boardApps.map((a) => ({ id: a.id, label: `${a.jobTitle}
   <script is:inline>
     document.documentElement.classList.add('js-reveal');
   </script>
-  <div class="flex min-h-0 flex-1 flex-col" data-reveal>
+  <div data-reveal>
     <h1 class="sr-only">Lịch ứng tuyển</h1>
     <ScheduleCalendar client:load events={calendarEventsProp} applications={calendarAppsProp} />
   </div>
