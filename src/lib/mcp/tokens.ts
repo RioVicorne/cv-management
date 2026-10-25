@@ -1,6 +1,8 @@
 // Token truy cập MCP (ADR-064) — PAT kiểu GitHub: token raw chỉ hiển thị ĐÚNG 1 lần
 // khi tạo, D1 chỉ lưu SHA-256 hash (cùng pattern ADR-036 của session id). Scope tách
 // bậc: mặc định chỉ đọc (jobs/matches/profile), match:run là scope ghi duy nhất.
+// ADR-089: thêm expires_at/created_via/client_name — token cấp qua OAuth hết hạn
+// 60 phút (client tự refresh); token thủ công giữ vô hạn như cũ.
 
 import { randomHex, sha256Hex } from '@/lib/auth/codec';
 import { parseStringArray } from '@/lib/json';
@@ -17,6 +19,10 @@ export interface McpTokenInfo {
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
+  /** manual = tạo tay ở /mcp (ADR-064); oauth = cấp qua consent (ADR-089). */
+  via: 'manual' | 'oauth';
+  clientName: string | null;
+  expiresAt: string | null;
 }
 
 export interface AuthenticatedMcpToken {
@@ -30,17 +36,36 @@ export function newMcpToken(): string {
   return MCP_TOKEN_PREFIX + randomHex(32);
 }
 
+export interface CreateMcpTokenOptions {
+  /** ISO — token OAuth TTL 60 phút (ADR-089); bỏ trống = vô hạn (PAT thủ công). */
+  expiresAt?: string;
+  via?: 'manual' | 'oauth';
+  clientName?: string;
+}
+
 export async function createMcpToken(
   db: D1Database,
   userId: string,
   name: string,
-  scopes: readonly string[] = READ_SCOPES
+  scopes: readonly string[] = READ_SCOPES,
+  options: CreateMcpTokenOptions = {}
 ): Promise<{ id: string; token: string }> {
   const id = crypto.randomUUID();
   const token = newMcpToken();
   await db
-    .prepare('INSERT INTO mcp_tokens (id, user_id, name, token_hash, scopes_json) VALUES (?, ?, ?, ?, ?)')
-    .bind(id, userId, name, await sha256Hex(token), JSON.stringify(scopes))
+    .prepare(
+      'INSERT INTO mcp_tokens (id, user_id, name, token_hash, scopes_json, expires_at, created_via, client_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    )
+    .bind(
+      id,
+      userId,
+      name,
+      await sha256Hex(token),
+      JSON.stringify(scopes),
+      options.expiresAt ?? null,
+      options.via ?? 'manual',
+      options.clientName ?? null
+    )
     .run();
   return { id, token };
 }
@@ -48,11 +73,21 @@ export async function createMcpToken(
 export async function listMcpTokens(db: D1Database, userId: string): Promise<McpTokenInfo[]> {
   const { results } = await db
     .prepare(
-      `SELECT id, name, scopes_json, created_at, last_used_at, revoked_at
+      `SELECT id, name, scopes_json, created_at, last_used_at, revoked_at, created_via, client_name, expires_at
        FROM mcp_tokens WHERE user_id = ? ORDER BY created_at DESC`
     )
     .bind(userId)
-    .all<{ id: string; name: string; scopes_json: string; created_at: string; last_used_at: string | null; revoked_at: string | null }>();
+    .all<{
+      id: string;
+      name: string;
+      scopes_json: string;
+      created_at: string;
+      last_used_at: string | null;
+      revoked_at: string | null;
+      created_via: 'manual' | 'oauth';
+      client_name: string | null;
+      expires_at: string | null;
+    }>();
   return results.map((row) => ({
     id: row.id,
     name: row.name,
@@ -60,27 +95,39 @@ export async function listMcpTokens(db: D1Database, userId: string): Promise<Mcp
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
     revokedAt: row.revoked_at,
+    via: row.created_via,
+    clientName: row.client_name,
+    expiresAt: row.expires_at,
   }));
 }
 
 export async function countActiveMcpTokens(db: D1Database, userId: string): Promise<number> {
+  // ADR-089: token OAuth hết hạn không còn chiếm chỗ — nếu không, mỗi lần refresh
+  // (mỗi giờ/client) lại đẻ row mới và lấp đầy cap 10token.
   const row = await db
-    .prepare('SELECT COUNT(*) AS n FROM mcp_tokens WHERE user_id = ? AND revoked_at IS NULL')
+    .prepare(
+      `SELECT COUNT(*) AS n FROM mcp_tokens
+       WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > datetime('now'))`
+    )
     .bind(userId)
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
 
-/** Thu hồi (soft) — token chết ngay ở request kế tiếp, row giữ lại cho lịch sử. */
+/**
+ * Thu hồi (soft) — token chết ngay ở request kế tiếp, row giữ lại cho lịch sử.
+ * ADR-089: batch nguyên tố với việc thu hồi toàn bộ refresh token của token OAuth.
+ */
 export async function revokeMcpToken(db: D1Database, userId: string, tokenId: string): Promise<boolean> {
-  const result = await db
-    .prepare(
-      `UPDATE mcp_tokens SET revoked_at = datetime('now')
-       WHERE id = ? AND user_id = ? AND revoked_at IS NULL`
-    )
-    .bind(tokenId, userId)
-    .run();
-  return (result.meta.changes ?? 0) > 0;
+  const results = await db.batch([
+    db
+      .prepare(`UPDATE mcp_tokens SET revoked_at = datetime('now') WHERE id = ? AND user_id = ? AND revoked_at IS NULL`)
+      .bind(tokenId, userId),
+    db
+      .prepare(`UPDATE oauth_refresh_tokens SET revoked_at = datetime('now') WHERE mcp_token_id = ? AND revoked_at IS NULL`)
+      .bind(tokenId),
+  ]);
+  return ((results[0] as { meta: { changes?: number } }).meta.changes ?? 0) > 0;
 }
 
 /**
@@ -94,7 +141,10 @@ export async function authenticateMcpToken(
 ): Promise<AuthenticatedMcpToken | null> {
   if (!rawToken || !rawToken.startsWith(MCP_TOKEN_PREFIX)) return null;
   const row = await db
-    .prepare('SELECT id, user_id, scopes_json FROM mcp_tokens WHERE token_hash = ? AND revoked_at IS NULL')
+    .prepare(
+      `SELECT id, user_id, scopes_json FROM mcp_tokens
+       WHERE token_hash = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > datetime('now'))`
+    )
     .bind(await sha256Hex(rawToken))
     .first<{ id: string; user_id: string; scopes_json: string }>();
   if (!row) return null;
