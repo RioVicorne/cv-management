@@ -46,40 +46,42 @@ const boardApplicationsProp = boardApps.map((a) => ({
   <script is:inline>
     document.documentElement.classList.add('js-reveal');
   </script>
-  <div class="board-page flex min-h-0 flex-1 flex-col gap-5">
-    <section class="folio-panel flex flex-col gap-4 p-5 xl:flex-row xl:items-center xl:justify-between" data-reveal>
+  {/* ADR-090: board macOS sáng thuần kiểu System Settings — panel nền desktop
+      #f5f5f7, cột/panel trắng hairline, accent system blue (thay gradient ADR-088). */}
+  <div class="board-page flex min-h-0 flex-1 flex-col gap-4 overflow-hidden rounded-2xl border border-[var(--mac-hairline)] bg-[var(--mac-bg)] p-4 sm:gap-5 sm:p-5">
+    <section class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between" data-reveal>
       <div class="flex min-w-0 items-center gap-3.5">
-        <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+        <div class="grid size-10 shrink-0 place-items-center rounded-lg border border-[var(--mac-hairline)] bg-[var(--mac-panel)] text-[var(--mac-ink-2)]">
           <KanbanIcon className="size-5" aria-hidden="true" />
         </div>
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Ứng tuyển</span>
-            <span class="size-1 rounded-full bg-border" aria-hidden="true" />
-            <span class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-              <span class="size-1.5 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
+            <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--mac-ink-2)]">Ứng tuyển</span>
+            <span class="size-1 rounded-full bg-[var(--mac-hairline)]" aria-hidden="true" />
+            <span class="flex items-center gap-1.5 text-[11px] font-medium text-[var(--mac-ink-2)]">
+              <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
               Cột tùy chỉnh, kéo thả tự do
             </span>
           </div>
-          <h1 class="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">Tiến độ ứng tuyển</h1>
+          <h1 class="text-[22px] font-bold leading-8 tracking-[-0.015em] text-[var(--mac-ink)]">Tiến độ ứng tuyển</h1>
         </div>
       </div>
       <div class="flex shrink-0 flex-col gap-2.5">
-        <span class="inline-flex items-center gap-1.5 self-end rounded-lg bg-card px-3 py-1.5 text-[13px] font-semibold text-foreground">
+        <span class="inline-flex items-center gap-1.5 self-end rounded-lg bg-[var(--mac-fill)] px-3 py-1.5 text-[13px] font-semibold text-[var(--mac-ink)]">
           <KanbanIcon className="size-4" aria-hidden="true" />
           {boardApps.length} vị trí đang theo dõi
         </span>
-        <p class="text-right text-[11px] text-muted-foreground">Kéo thẻ giữa các cột, thêm cột tùy ý</p>
+        <p class="text-right text-[11px] text-[var(--mac-ink-2)]">Kéo thẻ giữa các cột, thêm cột tùy ý</p>
       </div>
     </section>
 
     {boardApps.length === 0 && (
-      <section class="folio-panel border-dashed p-6 text-center sm:p-10">
-        <span class="mx-auto grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground">
+      <section class="rounded-2xl border border-dashed border-[var(--mac-hairline)] bg-[var(--mac-panel)] p-6 text-center sm:p-10">
+        <span class="mx-auto grid size-11 place-items-center rounded-xl bg-[var(--mac-fill)] text-[var(--mac-ink-2)]">
           <KanbanIcon className="size-5" />
         </span>
-        <h2 class="mt-3 text-base font-semibold text-foreground">Chưa có vị trí nào trên bảng</h2>
-        <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+        <h2 class="mt-3 text-base font-semibold text-[var(--mac-ink)]">Chưa có vị trí nào trên bảng</h2>
+        <p class="mx-auto mt-1 max-w-md text-sm text-[var(--mac-ink-2)]">
           Vào Quyết định và bấm "Sẽ ứng tuyển" — vị trí sẽ xuất hiện ở cột đầu tiên để bạn kéo qua các bước tiến độ.
         </p>
         <Button href="/dashboard" className="mt-4 gap-2">
@@ -97,6 +99,32 @@ const boardApplicationsProp = boardApps.map((a) => ({
 </Base>
 
 <style is:global>
+  /* ADR-090: token macOS System Settings scope trong .board-page (light + dark
+     chuẩn macOS — #f5f5f7 desktop / panel trắng hairline; dark #232326/#2c2c2e).
+     React island bên trong kế thừa CSS vars, không cần truyền gì qua props.
+     ADR-093: nền container đậm 1 bậc (#ebecf0 light / #1e1e20 dark) để cột
+     trắng nổi rõ — #f5f5f7 trắng gần cột nên user thấy "khó nhìn"; hairline +
+     fill đậm theo để chip/hover vẫn thấy trên nền mới. */
+  .board-page {
+    --mac-bg: #ebecf0;
+    --mac-panel: #ffffff;
+    --mac-panel-2: #fbfbfd;
+    --mac-hairline: #dcdde3;
+    --mac-ink: #1d1d1f;
+    --mac-ink-2: #6e6e73;
+    --mac-fill: #e3e4e9;
+    --mac-blue: #0071e3;
+  }
+  .dark .board-page {
+    --mac-bg: #1e1e20;
+    --mac-panel: #2c2c2e;
+    --mac-panel-2: #323334;
+    --mac-hairline: #3a3a3c;
+    --mac-ink: #f5f5f7;
+    --mac-ink-2: #98989d;
+    --mac-fill: #3a3a3c;
+    --mac-blue: #0a84ff;
+  }
   /* Full-screen board: chuỗi flex-1/min-h-0 chỉ giãn khi nội dung NGẮN hơn
      khung; khi cột dài hơn viewport, main (min-h-svh shell) giãn theo nội dung
      và cột tràn xuống dưới góc màn hình. Chặn main không vượt khung nhìn —

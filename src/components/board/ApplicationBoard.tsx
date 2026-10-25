@@ -35,6 +35,14 @@ import { cn } from '@/lib/utils';
 // Trello (thêm / đổi tên / kéo header sắp xếp / xóa cột trống), thẻ kéo giữa
 // các cột bằng HTML5 DnD (desktop) hoặc menu "Chuyển cột" (mobile). Mọi mutation
 // optimistic — lỗi thì toast + hoàn nguyên trạng thái cũ.
+//
+// ADR-090 restyle macOS sáng thuần (System Settings): panel nền #f5f5f7 + cột
+// trắng hairline + accent system blue; token scope --mac-* định nghĩa trong
+// style is:global của board.astro (kèm dark chuẩn macOS), island chỉ dùng
+// var(...) nên tự theo theme.
+// ADR-091: mỗi cột 1 màu — header cột = pill pastel đầy màu theo hash column.id
+// (bền khi kéo cột/đổi tên; pastel tự chứa tương phản nên dùng cố định cả light/dark,
+// kiểu tag màu Apple Notes/Reminders).
 
 export interface BoardColumnData {
   id: string;
@@ -84,11 +92,30 @@ async function api(path: string, method: string, body?: unknown): Promise<Record
   return data as Record<string, unknown>;
 }
 
+/** Palette pastel header cột (ADR-091) — 6 màu xoay vòng theo hash id; ink
+    đậm riêng mỗi màu để đạt tương phản trên nền pastel (cả dark mode). */
+const COLUMN_ACCENTS = [
+  'bg-[#F7DE5A] text-[#57430A]',
+  'bg-[#8CE7BE] text-[#0A4A32]',
+  'bg-[#FBD3A2] text-[#5F3710]',
+  'bg-[#D9D6FE] text-[#34289F]',
+  'bg-[#BEE3F8] text-[#0E3C5A]',
+  'bg-[#FBCFE0] text-[#7C2148]',
+] as const;
+
+/** Màu accent cố định theo id cột — không nhảy khi kéo sắp xếp hay đổi tên. */
+function columnAccent(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return COLUMN_ACCENTS[h % COLUMN_ACCENTS.length];
+}
+
 function scorePillClass(score: number | null): string {
-  if (score === null) return 'bg-muted text-muted-foreground';
-  if (score >= 80) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300';
-  if (score >= 70) return 'bg-primary/10 text-primary';
-  return 'bg-muted text-muted-foreground';
+  // Pill pastel tự chứa tương phản (nền pill sáng + chữ đậm) nên giữ nguyên ở cả 2 theme.
+  if (score === null) return 'bg-[#EBECF0] text-[#5E6C84]';
+  if (score >= 80) return 'bg-emerald-100 text-emerald-800';
+  if (score >= 70) return 'bg-[#E7E2FF] text-[#4A3AA8]';
+  return 'bg-[#EBECF0] text-[#5E6C84]';
 }
 
 /** Ngày mai 09:00 — giá trị mặc định cho datetime-local "Thêm hạn". */
@@ -122,7 +149,6 @@ export default function ApplicationBoard({ columns, applications, className }: A
   // Sau HTML5 DnD vài browser vẫn bắn click — chặn một nhịp để không mở dialog khi vừa kéo thẻ.
   const clickSuppressed = useRef(false);
   const reduceMotion = useReducedMotion();
-
 
   const cardsByColumn = useMemo(() => {
     const map = new Map<string, BoardApplicationData[]>();
@@ -324,13 +350,19 @@ export default function ApplicationBoard({ columns, applications, className }: A
         {columnState.map((column) => {
           const cards = cardsByColumn.get(column.id) ?? [];
           const isDropTarget = drag?.type === 'card' && dragOverColumnId === column.id;
+          const accent = columnAccent(column.id);
           return (
             <section
               key={column.id}
               aria-label={column.label}
               className={cn(
-                'flex w-[280px] shrink-0 flex-col rounded-xl border bg-secondary/40 transition-colors',
-                isDropTarget ? 'border-primary/60 bg-primary/5' : 'border-border'
+                // ADR-092: cột co theo nội dung (self-start, không stretch full
+                // khung) nhưng vẫn cap bằng chiều cao hàng cột (max-h-full) để
+                // cột dài cuộn ngầm bên trong — đúng kiểu Trello thật.
+                // ADR-095: cột LUÔN trắng (cả dark mode) đồng bộ với thẻ —
+                // trước cột theo theme nên ở dark trùng nền, không phân tầng.
+                'flex max-h-full w-[280px] shrink-0 flex-col self-start rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors',
+                isDropTarget ? 'ring-2 ring-[#0071E3]' : undefined
               )}
               onDragOver={(e) => {
                 if (drag?.type !== 'card') return;
@@ -354,7 +386,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
               }}
             >
               <div
-                className="flex items-center gap-2 border-b border-border/60 px-3 py-2.5"
+                className={cn('m-2 mb-1 flex items-center gap-2 rounded-lg px-2.5 py-2 select-none', accent)}
                 draggable
                 onDragStart={(e) => {
                   setDrag({ type: 'column', id: column.id });
@@ -385,20 +417,20 @@ export default function ApplicationBoard({ columns, applications, className }: A
                       if (e.key === 'Enter') renameColumn(column.id, editingLabel);
                       if (e.key === 'Escape') setEditingColumnId(null);
                     }}
-                    className="h-7 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-[13px] font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                    className="h-7 min-w-0 flex-1 rounded-md border border-[#091E4233] bg-[#FFFFFFCC] px-2 text-[13px] font-semibold text-[#1D1D1F] outline-none focus-visible:ring-2 focus-visible:ring-[#091E4233]"
                     aria-label={`Đổi tên cột ${column.label}`}
                   />
                 ) : (
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">{column.label}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{column.label}</span>
                 )}
-                <span className="shrink-0 rounded-md bg-card px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                <span className="shrink-0 rounded-full bg-[#0000001A] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums">
                   {cards.length}
                 </span>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="grid size-6.5 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      className="grid size-6.5 shrink-0 place-items-center rounded-md opacity-70 transition-opacity hover:bg-[#0000001A] hover:opacity-100"
                       aria-label={`Tùy chọn cột ${column.label}`}
                     >
                       <MoreVerticalIcon className="size-4" />
@@ -422,7 +454,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
 
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
                 {cards.length === 0 && (
-                  <div className="rounded-lg border border-dashed border-border/70 p-4 text-center text-xs text-muted-foreground">
+                  <div className="rounded-lg border border-dashed border-[#091E421F] bg-[#F7F8FA] p-4 text-center text-xs text-[#6E6E73]">
                     Kéo thẻ vào đây
                   </div>
                 )}
@@ -432,7 +464,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                   return (
                     <div key={app.id}>
                       {isHintTarget && (
-                        <div className="mb-2 h-0.5 rounded-full bg-primary/60" aria-hidden="true" />
+                        <div className="mb-2 h-0.5 rounded-full bg-[#0071E3]" aria-hidden="true" />
                       )}
                       {/* DnD HTML5 nằm trên wrapper div thường — onDragStart của
                           motion.* là drag-gesture riêng, không phải event chuẩn. */}
@@ -470,7 +502,9 @@ export default function ApplicationBoard({ columns, applications, className }: A
                         <motion.article
                           layout={!reduceMotion}
                           transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 32 }}
-                          className="cursor-grab rounded-lg border border-border bg-card p-3 shadow-xs transition-colors hover:border-foreground/25 active:cursor-grabbing"
+                          // ADR-095: card LUÔN trắng (cả dark mode — user yêu cầu),
+                          // kèm bộ ink/fill cố định cho nền trắng như ADR-088.
+                          className="cursor-grab rounded-lg border border-[#091E421F] bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#F5F6F8] active:cursor-grabbing"
                           aria-label={`${app.jobTitle} tại ${app.jobCompany}`}
                           onClick={(e) => {
                             // Click thân thẻ → trang full-page Lộ trình ứng tuyển
@@ -485,7 +519,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                         <div className="flex items-start justify-between gap-2">
                           <a
                             href={`/jobs/${app.jobId}`}
-                            className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-foreground hover:text-primary hover:underline hover:decoration-border"
+                            className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-[#1D1D1F] hover:text-[#0071E3] hover:underline"
                           >
                             {app.jobTitle}
                           </a>
@@ -499,7 +533,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                             {app.score === null ? '—' : app.score}
                           </span>
                         </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{app.jobCompany}</p>
+                        <p className="mt-0.5 truncate text-xs text-[#6E6E73]">{app.jobCompany}</p>
                         {(app.outcome ?? (app.stepsTotal ?? 0) > 0) && (
                           <div className="mt-1.5 flex items-center gap-2">
                             {app.outcome ? (
@@ -515,12 +549,12 @@ export default function ApplicationBoard({ columns, applications, className }: A
                               </span>
                             ) : (
                               <span
-                                className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tabular-nums text-muted-foreground"
+                                className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tabular-nums text-[#6E6E73]"
                                 title={`Lộ trình: ${app.stepsDone}/${app.stepsTotal} bước — bấm thẻ để xem chi tiết`}
                               >
-                                <span className="h-1 w-9 overflow-hidden rounded-full bg-muted">
+                                <span className="h-1 w-9 overflow-hidden rounded-full bg-[#F1F2F4]">
                                   <span
-                                    className="block h-full rounded-full bg-primary"
+                                    className="block h-full rounded-full bg-[#0071E3]"
                                     style={{
                                       width: `${Math.round(((app.stepsDone ?? 0) / Math.max(app.stepsTotal ?? 1, 1)) * 100)}%`,
                                     }}
@@ -532,7 +566,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           </div>
                         )}
                         {app.note && (
-                          <p className="mt-1.5 line-clamp-2 rounded-md bg-muted/50 px-2 py-1 text-[11px] leading-relaxed text-muted-foreground">
+                          <p className="mt-1.5 line-clamp-2 rounded-md bg-[#F1F2F4] px-2 py-1 text-[11px] leading-relaxed text-[#42526E]">
                             {app.note}
                           </p>
                         )}
@@ -541,7 +575,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                             <DropdownMenuTrigger asChild>
                               <button
                                 type="button"
-                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F]"
                                 aria-label={`Tùy chọn ${app.jobTitle}`}
                               >
                                 <MoreVerticalIcon className="size-3.5" />
@@ -594,7 +628,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                               href={app.jobUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[11px] font-medium text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground"
+                              className="text-[11px] font-medium text-[#0071E3] underline-offset-2 transition-colors hover:underline"
                             >
                               Xem tin gốc
                             </a>
@@ -606,17 +640,17 @@ export default function ApplicationBoard({ columns, applications, className }: A
                   );
                 })}
                 {cards.length > 0 && drag?.type === 'card' && dropHint?.columnId === column.id && dropHint.index >= cards.length && (
-                  <div className="mt-1 h-0.5 rounded-full bg-primary/60" aria-hidden="true" />
+                  <div className="mt-1 h-0.5 rounded-full bg-[#0071E3]" aria-hidden="true" />
                 )}
               </div>
             </section>
           );
         })}
 
-        {/* Cột ghost "Thêm cột" */}
+        {/* Cột ghost "Thêm cột" — panel trắng dashed hairline (ADR-090) */}
         <div className="w-[280px] shrink-0">
           {addingColumn ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3">
+            <div className="flex flex-col gap-2 rounded-xl border border-[#091E421F] bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
               <input
                 autoFocus
                 value={newColumnLabel}
@@ -627,7 +661,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 }}
                 placeholder="Tên cột mới"
                 maxLength={40}
-                className="h-9 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-9 w-full min-w-0 rounded-lg border border-[#091E4233] bg-white px-3 text-sm text-[#1D1D1F] outline-none placeholder:text-[#8C98A8] focus-visible:border-[#0071E3] focus-visible:ring-2 focus-visible:ring-[#0071E333]"
                 aria-label="Tên cột mới"
               />
               <div className="flex items-center gap-2">
@@ -644,7 +678,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
             <button
               type="button"
               onClick={() => setAddingColumn(true)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/70 px-3 py-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#091E421F] bg-white/60 px-3 py-3 text-[13px] font-medium text-[#6E6E73] transition-colors hover:bg-white hover:text-[#1D1D1F]"
             >
               <PlusIcon className="size-4" />
               Thêm cột
