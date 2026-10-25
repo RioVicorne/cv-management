@@ -16,7 +16,9 @@ import { createOAuthCode } from '@/lib/mcp/oauth-store';
 import { validateAuthorizeParams, type AuthorizeRequestFields } from '@/lib/mcp/authorize-params';
 import { READ_SCOPES, RUN_MATCH_SCOPE } from '@/lib/mcp/tokens';
 
-const AUTHORIZE_RATE_LIMIT = 30; // lần / 15 phút / user (ADR-089)
+// 120/15p/user: mỗi lần bấm Đồng ý/Từ chối trong popup connector tính 1 lần;
+// 30 kiểu cũ quá chặt khi debug kết nối thật (client AI còn tự retry) — ADR-089.
+const AUTHORIZE_RATE_LIMIT = 120;
 
 /** Form-encoded → chuỗi; JSON → giữ nguyên giá trị (assertion passkey là object). */
 async function readBody(request: Request): Promise<Record<string, unknown>> {
