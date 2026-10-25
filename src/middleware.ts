@@ -11,13 +11,16 @@ import { ADMIN_SESSION_COOKIE, verifyAdminSession } from '@/lib/auth/admin-sessi
 // auto-escape (không set:html) — CSP ở đây chống MIME-sniff/framing/data-exfil.
 function withSecurityHeaders(response: Response): Response {
   if (import.meta.env.DEV) return response;
-  const h = response.headers;
-  h.set('X-Content-Type-Options', 'nosniff');
-  h.set('X-Frame-Options', 'DENY');
-  h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  h.set(
+  // Response.redirect() tạo response với headers IMMUTABLE — set() trực tiếp sẽ
+  // throw (TypeError) và Astro trả 500. Clone sang Headers mới + rebuild response;
+  // body stream giữ nguyên, status/Location/Content-Length copy y hệt.
+  const headers = new Headers(response.headers);
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  headers.set(
     'Content-Security-Policy',
     [
       "default-src 'self'",
@@ -32,7 +35,7 @@ function withSecurityHeaders(response: Response): Response {
       "object-src 'none'",
     ].join('; ')
   );
-  return response;
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 // Route riêng tư: chưa đăng nhập → bắt đăng nhập (ADR-006). /profile là tiền tố
