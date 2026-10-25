@@ -197,7 +197,9 @@ export default function ConnectPanel({ endpoint }: { endpoint: string }) {
             }}
           >
             {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-            {copied ? 'Đã copy' : 'Copy endpoint'}
+            {/* Mobile rút còn "Copy" — nhường chỗ cho endpoint đang truncate */}
+            <span className="sm:hidden">{copied ? 'Đã copy' : 'Copy'}</span>
+            <span className="hidden sm:inline">{copied ? 'Đã copy' : 'Copy endpoint'}</span>
           </Button>
         </div>
 
