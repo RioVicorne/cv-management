@@ -17,7 +17,9 @@
   },
   "vars": {
     "ENVIRONMENT": "local",
-    "MCP_ENABLED": "true"
+    "MCP_ENABLED": "true",
+    // Origin của app = Authorization Server (ADR-089) — astro dev chạy 4321
+    "MCP_APP_URL": "http://localhost:4321"
   },
   "d1_databases": [
     {
@@ -31,7 +33,9 @@
       "name": "cv-match-mcp-staging",
       "vars": {
         "ENVIRONMENT": "staging",
-        "MCP_ENABLED": "true"
+        "MCP_ENABLED": "true",
+        // AS đặt trên app origin (ADR-089) — consent dùng được session cookie app
+        "MCP_APP_URL": "https://cv-match-staging.cv-match.workers.dev"
       },
       "d1_databases": [
         {
@@ -46,7 +50,8 @@
       "vars": {
         "ENVIRONMENT": "production",
         // Tắt cho đến khi chủ project duyệt bật sau khi Phase 2 ổn định ở staging
-        "MCP_ENABLED": "false"
+        "MCP_ENABLED": "false",
+        "MCP_APP_URL": "https://cv-match-production.cv-match.workers.dev"
       },
       "d1_databases": [
         {

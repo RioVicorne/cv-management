@@ -178,3 +178,28 @@ describe('MCP server — JSON-RPC (ADR-064)', () => {
     expect(result.content[0].text).toContain('match:run');
   });
 });
+
+describe('MCP server — OAuth discovery (ADR-089)', () => {
+  it('GET /.well-known/oauth-protected-resource → trỏ AS về MCP_APP_URL; thiếu var → 404', async () => {
+    const db = createAuthDb();
+    const env = mcpEnv(db, { MCP_APP_URL: 'https://app.example.com' });
+    const res = await handleMcpRequest(env, new Request('https://mcp.example.com/.well-known/oauth-protected-resource'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { resource: string; authorization_servers: string[]; scopes_supported: string[] };
+    expect(body.resource).toBe('https://mcp.example.com');
+    expect(body.authorization_servers).toEqual(['https://app.example.com']);
+    expect(body.scopes_supported).toContain('match:run');
+
+    const missing = await handleMcpRequest(mcpEnv(db), new Request('https://mcp.example.com/.well-known/oauth-protected-resource'));
+    expect(missing.status).toBe(404);
+  });
+
+  it('401 kèm WWW-Authenticate resource_metadata trỏ về origin worker', async () => {
+    const { env } = await setup();
+    const res = await post(env, rpc('initialize'));
+    expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toBe(
+      'Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource"'
+    );
+  });
+});

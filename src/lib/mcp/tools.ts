@@ -20,6 +20,8 @@ export interface McpEnv extends LlmEnv {
   DB: D1Database;
   ENVIRONMENT?: string;
   MCP_ENABLED?: string;
+  /** Origin của app = Authorization Server (ADR-089) — khai báo từng env trong wrangler.mcp.jsonc. */
+  MCP_APP_URL?: string;
 }
 
 /** Lỗi nghiệp vụ của tool — trả về agent như kết quả isError, không phải lỗi protocol. */

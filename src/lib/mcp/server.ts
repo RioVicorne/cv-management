@@ -7,6 +7,7 @@
 // Auth: Authorization: Bearer <token mcp> — tra hash trong bảng mcp_tokens.
 
 import { authenticateMcpToken } from '@/lib/mcp/tokens';
+import { ALL_SCOPES } from '@/lib/mcp/tokens';
 import { MCP_TOOLS, McpToolError, type McpEnv } from '@/lib/mcp/tools';
 
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -87,6 +88,20 @@ export async function handleMcpRequest(env: McpEnv, request: Request): Promise<R
   if ((env.MCP_ENABLED ?? 'false') !== 'true') {
     return Response.json({ error: 'not_found' }, { status: 404 });
   }
+  // RFC 9728 — spec MCP Authorization bắt buộc MUST: client OAuth khám phá
+  // Authorization Server qua protected resource metadata (ADR-089). Không cần
+  // token vì chính client chưa có token lúc discovery.
+  const url = new URL(request.url);
+  if (request.method === 'GET' && url.pathname.replace(/\/+$/, '') === '/.well-known/oauth-protected-resource') {
+    const appUrl = (env.MCP_APP_URL ?? '').trim().replace(/\/+$/, '');
+    if (!appUrl) {
+      return Response.json({ error: 'not_found', message: 'Worker chưa cấu hình MCP_APP_URL.' }, { status: 404 });
+    }
+    return Response.json(
+      { resource: url.origin, authorization_servers: [appUrl], scopes_supported: [...ALL_SCOPES] },
+      { headers: { 'cache-control': 'public, max-age=300' } }
+    );
+  }
   if (request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405, headers: { allow: 'POST' } });
   }
@@ -97,9 +112,15 @@ export async function handleMcpRequest(env: McpEnv, request: Request): Promise<R
 
   const auth = await authenticateMcpToken(env.DB, bearerToken(request));
   if (!auth) {
+    // Spec MCP Authorization: 401 phải kèm WWW-Authenticate trỏ resource
+    // metadata để client OAuth tự khám phá Authorization Server (ADR-089).
+    const resourceMetadata = `${url.origin}/.well-known/oauth-protected-resource`;
     return Response.json(
       { error: 'unauthorized', message: 'Thiếu hoặc sai token MCP — tạo token ở trang Kết nối AI trong app.' },
-      { status: 401, headers: { 'www-authenticate': 'Bearer' } }
+      {
+        status: 401,
+        headers: { 'www-authenticate': `Bearer resource_metadata="${resourceMetadata}"` },
+      }
     );
   }
 
