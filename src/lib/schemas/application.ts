@@ -72,3 +72,47 @@ export type DecideMatchInput = z.infer<typeof decideMatchSchema>;
 export type MoveApplicationInput = z.infer<typeof moveApplicationSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+
+// ===== Lộ trình ứng tuyển: bước hành trình do AI sinh lần đầu (theo JD + đối
+// chiếu), user tick/thêm/sửa/xóa sau đó; bước cuối chốt offer/reject. =====
+
+/** Trạng thái 1 bước lộ trình. 'skipped' = bỏ qua (không tính vào tiến độ). */
+export const STEP_STATES = ['pending', 'done', 'skipped'] as const;
+export type StepState = (typeof STEP_STATES)[number];
+
+/** Kết quả cuối của hành trình ứng tuyển: đậu (nhận offer) / rớt. */
+export const STEP_OUTCOMES = ['offer', 'reject'] as const;
+export type StepOutcome = (typeof STEP_OUTCOMES)[number];
+
+/** 1 vòng trong kế hoạch phỏng vấn do LLM sinh — dùng seed application_steps. */
+export const interviewPlanStageSchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  focus: z.string().trim().min(1).max(400),
+  prep: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+  timelineHint: z.string().trim().min(1).max(120),
+});
+
+export const interviewPlanSchema = z.object({
+  stages: z.array(interviewPlanStageSchema).min(3).max(7),
+});
+
+export type InterviewPlanStage = z.infer<typeof interviewPlanStageSchema>;
+export type InterviewPlan = z.infer<typeof interviewPlanSchema>;
+
+export const addStepSchema = z.object({
+  label: z.string().trim().min(1, 'Tên bước không được để trống.').max(60),
+});
+
+export const updateStepSchema = z
+  .object({
+    state: z.enum(STEP_STATES).optional(),
+    label: z.string().trim().min(1).max(60).optional(),
+    outcome: z.enum(STEP_OUTCOMES).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'Body rỗng.' });
+
+export const generatePlanSchema = z.object({
+  force: z.boolean().optional(),
+});
+
+export type UpdateStepInput = z.infer<typeof updateStepSchema>;

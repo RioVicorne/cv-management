@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractedProfileViolations,
+  interviewPlanViolations,
   matchResultViolations,
   matchResultViolationsWithJob,
   roadmapViolations,
@@ -10,6 +11,7 @@ import type { CVProfile } from '@/lib/schemas/profile';
 import type { MatchResult } from '@/lib/schemas/match';
 import type { Roadmap } from '@/lib/schemas/roadmap';
 import type { TailoredCV } from '@/lib/schemas/tailored';
+import type { InterviewPlanStage } from '@/lib/schemas/application';
 
 const profile: CVProfile = {
   fullName: 'An Nguyen',
@@ -193,5 +195,39 @@ describe('roadmapViolations — bước học phải nhắm kỹ năng còn thi�
     const violations = roadmapViolations(roadmap, ['Kubernetes']);
     expect(violations).toHaveLength(1);
     expect(violations[0]).toContain('Docker');
+  });
+});
+
+describe('interviewPlanViolations', () => {
+  const basePlan = (overrides: Partial<InterviewPlanStage>[] = []) => ({
+    stages: [
+      { label: 'Sàng lọc CV', focus: 'Xem hồ sơ khớp JD', prep: ['Rà soát JD'], timelineHint: 'Sau khi nộp ~3–7 ngày' },
+      { label: 'Phỏng vấn kỹ thuật', focus: 'Hỏi sâu GraphQL, Node.js', prep: ['Ôn GraphQL schema'], timelineHint: 'Sau vòng sàng lọc ~5–10 ngày' },
+      ...overrides,
+    ] as InterviewPlanStage[],
+  });
+
+  it('plan sạch → không vi phạm', () => {
+    expect(interviewPlanViolations(basePlan())).toEqual([]);
+  });
+
+  it('chứa URL → vi phạm', () => {
+    const plan = basePlan([{ label: 'Vòng test', focus: 'Làm bài tại https://meet.example', prep: ['Chuẩn bị'], timelineHint: 'T+2 ngày' }]);
+    expect(interviewPlanViolations(plan)[0]).toContain('URL');
+  });
+
+  it('chứa ngày tuyệt đối → vi phạm (LLM không biết lịch thật của công ty)', () => {
+    const plan = basePlan([{ label: 'Vòng test', focus: 'Làm bài ngày 15/10', prep: ['Chuẩn bị'], timelineHint: 'T+2 ngày' }]);
+    expect(interviewPlanViolations(plan).some((v) => v.includes('ngày tuyệt đối'))).toBe(true);
+  });
+
+  it('timelineHint dạng tương đối T+ được chấp nhận', () => {
+    const plan = basePlan([{ label: 'Vòng test', focus: 'Làm bài test', prep: ['Ôn tập'], timelineHint: 'T+3–7 ngày sau nộp hồ sơ' }]);
+    expect(interviewPlanViolations(plan)).toEqual([]);
+  });
+
+  it('label vòng trùng nhau → vi phạm', () => {
+    const plan = basePlan([{ label: 'Phỏng vấn kỹ thuật', focus: 'Hỏi tiếp', prep: ['Ôn lại'], timelineHint: 'T+1 tuần' }]);
+    expect(interviewPlanViolations(plan).some((v) => v.includes('trùng'))).toBe(true);
   });
 });

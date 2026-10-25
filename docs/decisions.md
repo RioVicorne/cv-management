@@ -1238,3 +1238,28 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** AS đặt trên worker MCP origin (session cookie không gửi chéo domain được — phải dựng auth-ticket chuyển đổi phức tạp hơn nhiều); JWT access token (opaque hash đã đủ nhu cầu, không đưa thuật toán ký/verify vào hệ); thư viện/Agents SDK OAuth (ADR-064 đã loại SDK — giữ hand-rolled); cookie `Domain=.workers.dev` chung cho app + worker (public suffix, không tin được); AS bên ngoài Auth0/LogTo (dữ liệu user ra khỏi hệ thống, phí).
 
 - **Hệ quả:** migration 0011 (bảng `oauth_clients`/`oauth_codes`/`oauth_refresh_tokens` + 3 cột mới mcp_tokens); var mới `MCP_APP_URL` khai báo ở cả 3 env của wrangler.mcp.jsonc; PAT thủ công hoạt động như cũ (expires_at NULL = vô hạn); trang /mcp thêm nhóm token OAuth (nhãn client + hạn) + hướng dẫn connector ChatGPT/Claude; RFC tuân thủ: MCP Authorization 2025-06-18 + RFC 8414/7591/9728 (+8707 resource param client tự gửi, AS chấp nhận thêm sau nếu cần chặt). Số ADR 089 vì 088 đã bị session song song (board Trello-gradient) chiếm trong working tree — đúng quy tắc kiểm tra trùng số AGENTS.md.
+
+## ADR-094 — 2026-10-25 — accepted — Bảng Tiến độ: thẻ LUÔN trắng (cả dark mode) + bộ ink cố định cho nền trắng — user yêu cầu sau ADR-093
+
+- **Bối cảnh:** thẻ đang dùng `--mac-panel` nên ở dark mode trùng màu cột (#2c2c2e), chìm mất ranh giới — chủ project yêu cầu "set color của cái card này auto màu trắng đi".
+
+- **Quyết định:** `motion.article` thẻ đổi sang **màu cố định không theo theme** (như cột trắng của ADR-088): `bg-white`, border đen nhạt `#091E421F`, hover fill `#F5F6F8`; toàn bộ chữ/chip trong thẻ dùng bộ cố định cho nền trắng — ink `#1D1D1F`, phụ `#6E6E73`, note chip `#F1F2F4`/`#42526E`, link + progress bar `#0071E3` (system blue light đạt tương phản trên trắng; --mac-blue dark #0a84ff không đạt ở chữ 11px trên trắng). Score pill pastel + badge ĐẬU/RỚT của session song song giữ nguyên (tự chứa tương phản).
+
+- **Phương án đã loại:** `bg-white dark:bg-panel` (user nói trắng, không phải chỉ light); giữ token + chỉ đổi token (sẽ kéo theo cột trắng — không phải ý user).
+
+- **Hệ quả:** đo IAB dark mode: card rgb(255,255,255) trên cột #2c2c2e, chữ #1D1D1F — thẻ nổi rõ. Dialog/dropdown (portal ngoài thẻ) vẫn theo theme app. CHƯA COMMIT chung chuỗi.
+
+## ADR-094 — 2026-10-25 — accepted — Lộ trình ứng tuyển AI trong dialog thẻ (stepper apply→phỏng vấn→Đậu/Rớt) + liên kết 2 chiều Board ↔ Lịch
+
+- **Bối cảnh:** user phản hồi dialog Chi tiết ứng tuyển (ADR-087) "khác gì cái cũ đâu" — phần match AI trùng trang /jobs/[id]. Ý muốn: click thẻ phải thấy **plan lộ trình từ lúc apply đến lúc phỏng vấn xong, đậu hay rớt**, góc nhìn người đi phỏng vấn, AI gợi ý chi tiết (phỏng vấn ở đâu/lúc nào, chuẩn bị kiến thức gì) và **minh bạch chính xác, không được bịa**. Yêu cầu thêm: liên kết với cả tab Tiến độ lẫn tab Lịch.
+
+- **Quyết định:**
+  1. **Bảng `application_steps`** (migration 0012): label/position/focus/prep_json/timeline_hint/state(pending|done|skipped)/done_at/**outcome(offer|reject)**. Plan là dữ liệu user (tick/sửa/xóa) — không TTL, seed lazy lần đầu.
+  2. **AI sinh plan lần đầu** (`generate-interview-plan.ts`, tier bulk, prompt build thuần test được): 4–6 vòng theo góc nhìn ứng viên — mỗi vòng: focus (nội dung NEO JD), prep (việc chuẩn bị trước khi đi, ưu tiên kỹ năng còn thiếu), timelineHint **tương đối "T+3–7 ngày"**. App tự nối bước "Kết quả cuối". Chống bịa (`interviewPlanViolations` + unit test): cấm URL, cấm ngày tuyệt đối (LLM không biết lịch công ty — mốc thật do user đặt), cấm label trùng; prompt cấm tên người/link/địa điểm; JD là dữ liệu ngoài (ADR-048). Rate limit 10/15p như tailor.
+  3. **UI stepper trong ApplyBriefDialog** (rework cột trái): node check/ring + connector; tick Hoàn thành (optimistic) / Hoàn tác; thêm/đổi tên/xóa bước; bước cuối: **Đậu/Rớt** — `setStepOutcome` tự chuyển thẻ sang cột "Thư mời"/"Đã đóng" (đổi tên cột rồi thì chỉ stamp) + stamp ĐẬU/RỚT; thẻ board hiện progress "1/5" (SSR subselects + refetch GET /api/applications mới). Đối chiếu AI thu gọn 1 dòng + link /jobs/[id]; cột Bản CV + In A4 giữ nguyên ADR-087.
+  4. **Liên kết 2 chiều:** mỗi bước có nút **"Đặt lịch"** → callback mở dialog thêm event của trang đang đứng (kind/tiêu đề gợi ý theo tên bước) → sự kiện hiện trên /dashboard/calendar; ngược lại agenda card của sự kiện gắn vị trí có nút **"Xem lộ trình ứng tuyển"** mở chính dialog này tại trang Lịch (ApplyBriefDialog đổi sang nhận `applicationId`, tự fetch — dùng chung board + calendar). Dải "Lịch đã đặt" trong dialog hiển thị sự kiện thật + ghi chú khung thời gian AI chỉ là ước lượng.
+  5. **API:** GET /api/applications (list cho refetch), GET /api/applications/:id (+steps +events), POST /api/applications/:id/plan, POST /api/applications/:id/steps, PATCH/DELETE /api/steps/:id — envelope ADR-037, ownership WHERE user_id.
+
+- **Phương án đã loại:** lộ trình cố định không sửa được (user chốt bộ chuẩn + tự chỉnh); lưu tiến độ vào matches (bị re-run ghi đè — ADR-080); AI tự khẳng định ngày giờ phỏng vấn cụ thể (bịa — thay bằng timeline tương đối + lịch thật của user); PDF server-side (Workers, ADR-005).
+
+- **Hệ quả:** ScheduleCalendar (bản ADR-085 chưa commit của session song song) được gắn nút mở dialog — phần đó vào commit của session đó; commit này partial-stage replay để không nuốt restyle ADR-090–093. Migration trùng số 0011 với mcp_oauth đã bị 1 lần — renumber 0012 (rule ADR/US numbering giờ áp cả cho migration). Điểm chưa làm: kéo sắp xếp bước, prep-item tick riêng, roadmap học lồng vào bước.

@@ -2,14 +2,21 @@ import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
-import { deleteApplication, getApplication, moveApplication } from '@/lib/applications';
+import {
+  deleteApplication,
+  getApplication,
+  listEventsForApplication,
+  listSteps,
+  moveApplication,
+} from '@/lib/applications';
 import { getMatchByJob } from '@/lib/matches';
 import { getTailoredCvByJob } from '@/lib/tailored';
 import { moveApplicationSchema } from '@/lib/schemas/application';
 
 // Apply-brief (ADR-080 khối Tiến độ): mở thẻ kanban → mọi thứ cần để ứng tuyển
-// vị trí này — match AI (kỹ năng đáp ứng/còn thiếu, lý do) + CV tailored mới nhất.
-// GET session-auth, chỉ đọc → không cần assertSameOrigin (ADR-037).
+// vị trí này — match AI, CV tailored mới nhất, LỘ TRÌNH từng bước (application_
+// steps) + sự kiện lịch đã đặt. GET session-auth, chỉ đọc → không cần
+// assertSameOrigin (ADR-037). Dùng chung từ board lẫn lịch (click sự kiện).
 export const GET: APIRoute = async ({ params, locals }) => {
   const user = requireUser(locals);
   if (!user) return apiUnauthorized();
@@ -18,9 +25,11 @@ export const GET: APIRoute = async ({ params, locals }) => {
   const app = await getApplication(env.DB, user.id, params.id!);
   if (!app) return apiError(404, 'application_not_found', 'Không tìm thấy vị trí trên bảng.');
 
-  const [match, tailoredCv] = await Promise.all([
+  const [match, tailoredCv, steps, events] = await Promise.all([
     getMatchByJob(env.DB, user.id, app.jobId),
     getTailoredCvByJob(env.DB, user.id, app.jobId),
+    listSteps(env.DB, user.id, app.id),
+    listEventsForApplication(env.DB, user.id, app.id),
   ]);
 
   return Response.json({
@@ -35,6 +44,8 @@ export const GET: APIRoute = async ({ params, locals }) => {
     },
     match,
     tailoredCv,
+    steps,
+    events,
   });
 };
 

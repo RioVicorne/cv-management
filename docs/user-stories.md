@@ -372,3 +372,15 @@ AC:
 - [ ] Token thủ công cũ (ADR-064) hoạt động không đổi.
 - [ ] MCP Inspector chạy trọn flow 401 → discovery → DCR → authorize → token → tools/call; kịch bản sai đều bị chặn: code dùng lại, PKCE sai, redirect không khớp, access hết hạn (client tự refresh).
 - API `GET /api/applications/:id` (session, envelope lỗi ADR-037) trả application + match + tailoredCv; user khác thấy 404 chung.
+
+## US-35 — Lộ trình ứng tuyển AI: click thẻ thấy plan từ apply đến phỏng vấn, chốt Đậu/Rớt, liên kết Board ↔ Lịch (FDD 3.9, ADR-094)
+**Là** người đi ứng tuyển, **tôi muốn** bấm vào thẻ vị trí và thấy lộ trình chi tiết từng bước từ lúc nộp hồ sơ đến phỏng vấn xong — AI gợi ý mỗi vòng phỏng vấn cái gì, tôi cần chuẩn bị kiến thức gì, thường rơi vào thời điểm nào — **để** tôi biết mình đang ở đâu của hành trình, không bỏ sót việc chuẩn bị và ghi nhận được kết quả cuối.
+
+AC:
+- Click thẻ (board) hoặc sự kiện gắn vị trí (trang Lịch) mở dialog **Lộ trình ứng tuyển**; chưa có → nút **"Tạo lộ trình bằng AI"** (rate limit 10/15p); đã có bước hoàn thành thì không tạo lại được (bảo vệ dữ liệu user).
+- Lộ trình AI gồm 4–6 vòng theo trình tự thực tế + bước "Kết quả cuối"; mỗi vòng: tên, khung thời gian TƯƠNG ĐỐI (vd "Sau khi nộp hồ sơ ~3–7 ngày"), nội dung vòng thường tập trung gì (neo JD), 2–4 việc chuẩn bị trước khi đi. **Không bịa**: không URL, không ngày/tháng cụ thể, không tên người/link/địa điểm (validate tự rotate provider khi LLM vi phạm).
+- Tick **Hoàn thành/Hoàn tác** từng bước (optimistic); thêm/đổi tên/xóa bước tùy ý; thẻ board hiện progress "2/5" và cập nhật không reload sau mỗi thay đổi.
+- Bước **Kết quả cuối**: chọn **Đậu — nhận offer** / **Rớt** → thẻ TỰ chuyển sang cột "Thư mời"/"Đã đóng" (nếu cột còn tên chuẩn) + stamp ĐẬU (xanh)/RỚT (đỏ) trên thẻ và dialog; có thể hoàn tác kết quả.
+- **Đặt lịch từ bước**: nút mở form thêm sự kiện với loại + tiêu đề gợi ý theo bước → sự kiện hiện trên trang Lịch; dải "Lịch đã đặt" trong dialog liệt kê sự kiện thật của vị trí kèm ghi chú khung thời gian AI chỉ là ước lượng.
+- **Từ Lịch về Lộ trình**: agenda card sự kiện gắn vị trí có nút "Xem lộ trình ứng tuyển" mở đúng dialog (lộ trình + CV) ngay trên trang Lịch.
+- API theo envelope ADR-037; ownership qua user_id (404 chung); GET list cho refetch không reload trang.

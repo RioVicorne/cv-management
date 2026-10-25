@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -52,6 +52,10 @@ export interface BoardApplicationData {
   jobCompany: string;
   jobUrl: string;
   score: number | null;
+  /** Tiến độ lộ trình ứng tuyển (SSR + refetch GET /api/applications). */
+  stepsTotal?: number;
+  stepsDone?: number;
+  outcome?: 'offer' | 'reject' | null;
 }
 
 interface ApplicationBoardProps {
@@ -121,6 +125,23 @@ export default function ApplicationBoard({ columns, applications, className }: A
   // Sau HTML5 DnD vài browser vẫn bắn click — chặn một nhịp để không mở dialog khi vừa kéo thẻ.
   const clickSuppressed = useRef(false);
   const reduceMotion = useReducedMotion();
+
+  /** Refetch danh sách application sau khi lộ trình thay đổi từ dialog — thẻ
+   * cập nhật progress/stamp mà không reload trang. */
+  const refetchApps = useCallback(async () => {
+    try {
+      const res = await fetch('/api/applications');
+      const data = (await res.json().catch(() => ({}))) as {
+        applications?: BoardApplicationData[];
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.message ?? data.error ?? `Lỗi ${res.status}`);
+      if (Array.isArray(data.applications)) setAppState(data.applications);
+    } catch {
+      /* refetch nền — mutation đã toast lỗi riêng */
+    }
+  }, []);
 
   const cardsByColumn = useMemo(() => {
     const map = new Map<string, BoardApplicationData[]>();
@@ -309,10 +330,10 @@ export default function ApplicationBoard({ columns, applications, className }: A
     }
   }
 
-  function openDeadlineDialog(app: BoardApplicationData): void {
+  function openDeadlineDialog(app: BoardApplicationData, kind: EventKind = 'deadline', title?: string): void {
     setDeadlineApp(app);
-    setDeadlineKind('deadline');
-    setDeadlineTitle(app.jobTitle);
+    setDeadlineKind(kind);
+    setDeadlineTitle(title ?? app.jobTitle);
     setDeadlineAt(defaultDeadlineValue());
   }
 
@@ -497,6 +518,37 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           </span>
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">{app.jobCompany}</p>
+                        {(app.outcome ?? (app.stepsTotal ?? 0) > 0) && (
+                          <div className="mt-1.5 flex items-center gap-2">
+                            {app.outcome ? (
+                              <span
+                                className={cn(
+                                  'rounded px-1.5 py-px text-[10px] font-bold tracking-wide',
+                                  app.outcome === 'offer'
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-red-600 text-white'
+                                )}
+                              >
+                                {app.outcome === 'offer' ? 'ĐẬU' : 'RỚT'}
+                              </span>
+                            ) : (
+                              <span
+                                className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tabular-nums text-muted-foreground"
+                                title={`Lộ trình: ${app.stepsDone}/${app.stepsTotal} bước — bấm thẻ để xem chi tiết`}
+                              >
+                                <span className="h-1 w-9 overflow-hidden rounded-full bg-muted">
+                                  <span
+                                    className="block h-full rounded-full bg-primary"
+                                    style={{
+                                      width: `${Math.round(((app.stepsDone ?? 0) / Math.max(app.stepsTotal ?? 1, 1)) * 100)}%`,
+                                    }}
+                                  />
+                                </span>
+                                {app.stepsDone}/{app.stepsTotal}
+                              </span>
+                            )}
+                          </div>
+                        )}
                         {app.note && (
                           <p className="mt-1.5 line-clamp-2 rounded-md bg-muted/50 px-2 py-1 text-[11px] leading-relaxed text-muted-foreground">
                             {app.note}
@@ -684,8 +736,23 @@ export default function ApplicationBoard({ columns, applications, className }: A
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: Chi tiết ứng tuyển (click thẻ) — việc cần chuẩn bị + CV in ngay */}
-      <ApplyBriefDialog application={briefApp} onOpenChange={(o) => !o && setBriefApp(null)} />
+      {/* Dialog: Chi tiết ứng tuyển (click thẻ) — lộ trình từng bước + CV in ngay.
+          onMutated refetch để thẻ cập nhật progress/stamp sau tick/Đậu/Rớt. */}
+      <ApplyBriefDialog
+        applicationId={briefApp?.id ?? null}
+        onClose={() => setBriefApp(null)}
+        fallback={
+          briefApp
+            ? { jobTitle: briefApp.jobTitle, jobCompany: briefApp.jobCompany, jobUrl: briefApp.jobUrl, score: briefApp.score }
+            : null
+        }
+        onSchedule={(hint) => {
+          const target = appState.find((a) => a.id === hint.applicationId);
+          if (!target) return;
+          openDeadlineDialog(target, hint.suggestedKind, hint.suggestedTitle);
+        }}
+        onMutated={() => void refetchApps()}
+      />
 
       {/* Dialog: Ghi chú thẻ */}
       <Dialog open={noteApp !== null} onOpenChange={(open) => !open && setNoteApp(null)}>

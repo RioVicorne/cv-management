@@ -14,6 +14,7 @@ import type { CVProfile } from '@/lib/schemas/profile';
 import type { MatchResult } from '@/lib/schemas/match';
 import type { Roadmap } from '@/lib/schemas/roadmap';
 import type { TailoredCV } from '@/lib/schemas/tailored';
+import type { InterviewPlan } from '@/lib/schemas/application';
 
 function normalized(skill: string): string {
   return skill.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -157,4 +158,32 @@ export function roadmapViolations(roadmap: Roadmap, missingSkills: string[]): st
     .filter((skill) => !skillKnown(skill, missingSkills));
   if (outside.length === 0) return [];
   return [`steps chứa kỹ năng ngoài danh sách còn thiếu: ${outside.join(', ')}`];
+}
+
+/**
+ * Kế hoạch phỏng vấn (lộ trình ứng tuyển): "không bịa" chặn ở 3 lớp cứng —
+ * (1) cấm URL tự sinh (LLM không biết link họp/tài liệu thật của công ty);
+ * (2) cấm ngày/tháng tuyệt đối — LLM KHÔNG biết lịch của công ty, timeline chỉ
+ * được dạng tương đối "T+3–7 ngày"; mốc thời gian thật do user tự đặt vào lịch
+ * ứng tuyển (application_events) và hiển thị cạnh lộ trình;
+ * (3) label vòng không trùng nhau (dữ liệu bẩn → stepper nhảy loạn).
+ * focus/prep là văn hướng dẫn neo JD (prompt yêu cầu chỉ dùng kỹ năng trong
+ * danh sách cho trước) — văn phong tự do là known-limit như các task khác.
+ */
+export function interviewPlanViolations(plan: InterviewPlan): string[] {
+  const violations: string[] = [];
+  const texts = plan.stages.flatMap((s) => [s.label, s.focus, ...s.prep, s.timelineHint]);
+  const joined = texts.join('\n');
+  if (/https?:\/\/|www\./i.test(joined)) {
+    violations.push('chứa URL — không được tự sinh đường dẫn');
+  }
+  if (/\b\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?\b/.test(joined) || /\b\d{4}-\d{2}-\d{2}\b/.test(joined)) {
+    violations.push('chứa ngày tuyệt đối — thời gian chỉ được dạng tương đối (ví dụ "T+3–7 ngày")');
+  }
+  const labels = plan.stages.map((s) => normalized(s.label));
+  const dup = labels.filter((l, i) => labels.indexOf(l) !== i);
+  if (dup.length > 0) {
+    violations.push(`label vòng bị trùng: ${[...new Set(dup)].join(', ')}`);
+  }
+  return violations;
 }

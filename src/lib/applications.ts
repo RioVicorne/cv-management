@@ -8,9 +8,13 @@
 import type {
   ApplicationAction,
   CreateEventInput,
+  InterviewPlanStage,
   MoveApplicationInput,
+  StepOutcome,
+  StepState,
   UpdateEventInput,
 } from '@/lib/schemas/application';
+import { parseStringArray } from '@/lib/json';
 
 export type ApplicationMutationResult =
   | { ok: true; id?: string }
@@ -45,6 +49,10 @@ export interface ApplicationRow {
   jobCompany: string;
   jobUrl: string;
   score: number | null;
+  /** Tiến độ lộ trình (subselect application_steps) cho thẻ SSR. */
+  stepsTotal: number;
+  stepsDone: number;
+  outcome: StepOutcome | null;
 }
 
 export interface ApplicationEventRow {
@@ -111,7 +119,10 @@ export async function listApplications(
     .prepare(
       `SELECT a.id, a.job_id, a.column_id, a.position, a.note, a.dismissed_at, a.created_at,
               j.title AS job_title, j.company AS job_company, j.url AS job_url,
-              (SELECT m.score FROM matches m WHERE m.job_id = a.job_id AND m.profile_id = ? LIMIT 1) AS score
+              (SELECT m.score FROM matches m WHERE m.job_id = a.job_id AND m.profile_id = ? LIMIT 1) AS score,
+              (SELECT COUNT(*) FROM application_steps s WHERE s.application_id = a.id) AS steps_total,
+              (SELECT COUNT(*) FROM application_steps s WHERE s.application_id = a.id AND s.state = 'done') AS steps_done,
+              (SELECT so.outcome FROM application_steps so WHERE so.application_id = a.id AND so.outcome IS NOT NULL ORDER BY so.done_at DESC LIMIT 1) AS outcome
        FROM job_applications a
        JOIN jobs j ON j.id = a.job_id
        WHERE a.user_id = ?
@@ -130,6 +141,9 @@ export async function listApplications(
       job_company: string;
       job_url: string;
       score: number | null;
+      steps_total: number;
+      steps_done: number;
+      outcome: StepOutcome | null;
     }>();
   return results.map((r) => ({
     id: r.id,
@@ -143,6 +157,9 @@ export async function listApplications(
     jobCompany: r.job_company,
     jobUrl: r.job_url,
     score: r.score,
+    stepsTotal: r.steps_total,
+    stepsDone: r.steps_done,
+    outcome: r.outcome,
   }));
 }
 
@@ -162,7 +179,10 @@ export async function getApplication(
               (SELECT m.score FROM matches m
                JOIN profiles p ON p.id = m.profile_id
                JOIN users u ON u.active_profile_id = p.id
-               WHERE m.job_id = a.job_id AND u.id = ? LIMIT 1) AS score
+               WHERE m.job_id = a.job_id AND u.id = ? LIMIT 1) AS score,
+              (SELECT COUNT(*) FROM application_steps s WHERE s.application_id = a.id) AS steps_total,
+              (SELECT COUNT(*) FROM application_steps s WHERE s.application_id = a.id AND s.state = 'done') AS steps_done,
+              (SELECT so.outcome FROM application_steps so WHERE so.application_id = a.id AND so.outcome IS NOT NULL ORDER BY so.done_at DESC LIMIT 1) AS outcome
        FROM job_applications a
        JOIN jobs j ON j.id = a.job_id
        WHERE a.id = ? AND a.user_id = ?`
@@ -180,6 +200,9 @@ export async function getApplication(
       job_company: string;
       job_url: string;
       score: number | null;
+      steps_total: number;
+      steps_done: number;
+      outcome: StepOutcome | null;
     }>();
   if (!row) return null;
   return {
@@ -194,6 +217,9 @@ export async function getApplication(
     jobCompany: row.job_company,
     jobUrl: row.job_url,
     score: row.score,
+    stepsTotal: row.steps_total,
+    stepsDone: row.steps_done,
+    outcome: row.outcome,
   };
 }
 
@@ -523,4 +549,282 @@ export async function deleteEvent(
   if (!event) return { ok: false, status: 404, code: 'event_not_found', message: 'Không tìm thấy sự kiện.' };
   await db.prepare('DELETE FROM application_events WHERE id = ? AND user_id = ?').bind(eventId, userId).run();
   return { ok: true, id: eventId };
+}
+
+// ===== Lộ trình ứng tuyển (application_steps) =====
+
+export interface ApplicationStep {
+  id: string;
+  applicationId: string;
+  label: string;
+  position: number;
+  focus: string | null;
+  prep: string[];
+  timelineHint: string | null;
+  state: StepState;
+  doneAt: string | null;
+  outcome: StepOutcome | null;
+}
+
+interface StepRowRaw {
+  id: string;
+  application_id: string;
+  label: string;
+  position: number;
+  focus: string | null;
+  prep_json: string;
+  timeline_hint: string | null;
+  state: StepState;
+  done_at: string | null;
+  outcome: StepOutcome | null;
+}
+
+const mapStep = (r: StepRowRaw): ApplicationStep => ({
+  id: r.id,
+  applicationId: r.application_id,
+  label: r.label,
+  position: r.position,
+  focus: r.focus,
+  prep: parseStringArray(r.prep_json),
+  timelineHint: r.timeline_hint,
+  state: r.state,
+  doneAt: r.done_at,
+  outcome: r.outcome,
+});
+
+/** Bước cuối của lộ trình (position cao nhất) — nơi chốt kết quả Đậu/Rớt. */
+export const FINAL_STEP_LABEL = 'Kết quả cuối';
+
+const notFoundStep = () =>
+  ({ ok: false, status: 404, code: 'step_not_found', message: 'Không tìm thấy bước lộ trình.' }) as const;
+
+export async function listSteps(
+  db: D1Database,
+  userId: string,
+  applicationId: string
+): Promise<ApplicationStep[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT s.id, s.application_id, s.label, s.position, s.focus, s.prep_json, s.timeline_hint,
+              s.state, s.done_at, s.outcome
+       FROM application_steps s
+       JOIN job_applications a ON a.id = s.application_id
+       WHERE s.application_id = ? AND a.user_id = ?
+       ORDER BY s.position, s.created_at`
+    )
+    .bind(applicationId, userId)
+    .all<StepRowRaw>();
+  return results.map(mapStep);
+}
+
+/** Sự kiện lịch gắn với một application (cho dải "Lịch đã đặt" trong dialog). */
+export async function listEventsForApplication(
+  db: D1Database,
+  userId: string,
+  applicationId: string
+): Promise<ApplicationEventRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT e.id, e.application_id, e.kind, e.title, e.starts_at, e.notes, e.done,
+              j.title AS job_title, j.company AS job_company
+       FROM application_events e
+       LEFT JOIN job_applications a ON a.id = e.application_id
+       LEFT JOIN jobs j ON j.id = a.job_id
+       WHERE e.application_id = ? AND e.user_id = ?
+       ORDER BY e.starts_at`
+    )
+    .bind(applicationId, userId)
+    .all<{
+      id: string;
+      application_id: string | null;
+      kind: string;
+      title: string;
+      starts_at: string;
+      notes: string | null;
+      done: number;
+      job_title: string | null;
+      job_company: string | null;
+    }>();
+  return results.map((r) => ({
+    id: r.id,
+    applicationId: r.application_id,
+    kind: r.kind,
+    title: r.title,
+    startsAt: r.starts_at,
+    notes: r.notes,
+    done: r.done === 1,
+    jobTitle: r.job_title,
+    jobCompany: r.job_company,
+  }));
+}
+
+/** Seed các bước từ kế hoạch AI + bước "Kết quả cuối" ở cuối — một batch. */
+export async function seedSteps(
+  db: D1Database,
+  applicationId: string,
+  stages: InterviewPlanStage[]
+): Promise<void> {
+  const rows = [...stages, null].map((stage, index) =>
+    db
+      .prepare(
+        `INSERT INTO application_steps (id, application_id, label, position, focus, prep_json, timeline_hint)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        crypto.randomUUID(),
+        applicationId,
+        stage?.label ?? FINAL_STEP_LABEL,
+        index,
+        stage?.focus ?? null,
+        JSON.stringify(stage?.prep ?? []),
+        stage?.timelineHint ?? null
+      )
+  );
+  await db.batch(rows);
+}
+
+/** Xóa toàn bộ steps của application (force-regen kế hoạch). */
+export async function clearSteps(db: D1Database, userId: string, applicationId: string): Promise<void> {
+  await db
+    .prepare(
+      `DELETE FROM application_steps WHERE application_id = ?
+       AND EXISTS (SELECT 1 FROM job_applications a WHERE a.id = application_id AND a.user_id = ?)`
+    )
+    .bind(applicationId, userId)
+    .run();
+}
+
+export async function addStep(
+  db: D1Database,
+  userId: string,
+  applicationId: string,
+  label: string
+): Promise<ApplicationMutationResult> {
+  const app = await db
+    .prepare('SELECT id FROM job_applications WHERE id = ? AND user_id = ?')
+    .bind(applicationId, userId)
+    .first<{ id: string }>();
+  if (!app) return { ok: false, status: 404, code: 'application_not_found', message: 'Không tìm thấy vị trí trên bảng.' };
+  const next = await db
+    .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM application_steps WHERE application_id = ?')
+    .bind(applicationId)
+    .first<{ next: number }>();
+  const id = crypto.randomUUID();
+  await db
+    .prepare(
+      `INSERT INTO application_steps (id, application_id, label, position) VALUES (?, ?, ?, ?)`
+    )
+    .bind(id, applicationId, label, next?.next ?? 0)
+    .run();
+  return { ok: true, id };
+}
+
+export interface StepMutationResult {
+  ok: boolean;
+  status: number;
+  code: string;
+  message?: string;
+  step?: ApplicationStep;
+  /** Label cột đã tự chuyển khi chốt kết quả (null = không chuyển được). */
+  movedToColumnLabel?: string | null;
+}
+
+async function ownedStep(
+  db: D1Database,
+  userId: string,
+  stepId: string
+): Promise<StepRowRaw | null> {
+  return db
+    .prepare(
+      `SELECT s.id, s.application_id, s.label, s.position, s.focus, s.prep_json, s.timeline_hint,
+              s.state, s.done_at, s.outcome
+       FROM application_steps s
+       JOIN job_applications a ON a.id = s.application_id
+       WHERE s.id = ? AND a.user_id = ?`
+    )
+    .bind(stepId, userId)
+    .first<StepRowRaw>();
+}
+
+export async function updateStep(
+  db: D1Database,
+  userId: string,
+  stepId: string,
+  patch: { state?: StepState; label?: string }
+): Promise<StepMutationResult> {
+  const row = await ownedStep(db, userId, stepId);
+  if (!row) return notFoundStep();
+  await db
+    .prepare(
+      `UPDATE application_steps SET
+         state = COALESCE(?, state),
+         label = COALESCE(?, label),
+         done_at = CASE WHEN ? = 'done' THEN datetime('now') WHEN ? = 'pending' THEN NULL ELSE done_at END
+       WHERE id = ?`
+    )
+    .bind(patch.state ?? null, patch.label ?? null, patch.state ?? '', patch.state ?? '', stepId)
+    .run();
+  const updated = await ownedStep(db, userId, stepId);
+  return { ok: true, status: 200, code: 'ok', step: updated ? mapStep(updated) : undefined };
+}
+
+/**
+ * Chốt kết quả cuối: đánh dấu bước done + outcome (offer/reject) và TỰ CHUYỂN
+ * thẻ sang cột "Thư mời" / "Đã đóng" nếu user còn giữ cột tên chuẩn (seed
+ * DEFAULT_BOARD_COLUMNS) — đổi tên/xóa cột rồi thì chỉ stamp, không chuyển.
+ */
+export async function setStepOutcome(
+  db: D1Database,
+  userId: string,
+  stepId: string,
+  outcome: StepOutcome
+): Promise<StepMutationResult> {
+  const row = await ownedStep(db, userId, stepId);
+  if (!row) return notFoundStep();
+
+  const targetLabel = outcome === 'offer' ? 'Thư mời' : 'Đã đóng';
+  const column = await db
+    .prepare('SELECT id FROM board_columns WHERE user_id = ? AND label = ? ORDER BY position LIMIT 1')
+    .bind(userId, targetLabel)
+    .first<{ id: string }>();
+
+  let movedToColumnLabel: string | null = null;
+  if (column) {
+    const next = await db
+      .prepare(
+        `SELECT COALESCE(MAX(position), -1) + 1 AS next
+         FROM job_applications WHERE column_id = ? AND dismissed_at IS NULL`
+      )
+      .bind(column.id)
+      .first<{ next: number }>();
+    await db
+      .prepare(
+        `UPDATE job_applications SET column_id = ?, position = ?, updated_at = datetime('now')
+         WHERE id = ? AND user_id = ?`
+      )
+      .bind(column.id, next?.next ?? 0, row.application_id, userId)
+      .run();
+    movedToColumnLabel = targetLabel;
+  }
+
+  await db
+    .prepare(
+      `UPDATE application_steps SET state = 'done', done_at = datetime('now'), outcome = ? WHERE id = ?`
+    )
+    .bind(outcome, stepId)
+    .run();
+
+  const updated = await ownedStep(db, userId, stepId);
+  return { ok: true, status: 200, code: 'ok', step: updated ? mapStep(updated) : undefined, movedToColumnLabel };
+}
+
+export async function deleteStep(
+  db: D1Database,
+  userId: string,
+  stepId: string
+): Promise<ApplicationMutationResult> {
+  const row = await ownedStep(db, userId, stepId);
+  if (!row) return { ...notFoundStep() };
+  await db.prepare('DELETE FROM application_steps WHERE id = ?').bind(stepId).run();
+  return { ok: true, id: stepId };
 }

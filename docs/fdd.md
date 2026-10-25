@@ -40,6 +40,7 @@ graph TD
     F3 --> F36[3.6 Hành trình ứng tuyển: board_columns + job_applications<br/>+ application_events — quyết định todo / kanban custom / lịch (ADR-080)]
     F3 --> F37[3.7 Dialog Chi tiết ứng tuyển trên thẻ Tiến độ:<br/>match AI + CV tailored render trong panel + in A4 (ADR-087)]
     F3 --> F38[3.8 MCP OAuth 2.1: AS trên app origin<br/>DCR + PKCE + refresh rotation (ADR-089)]
+    F3 --> F39[3.9 Lộ trình ứng tuyển AI: application_steps stepper<br/>apply→phỏng vấn→Đậu/Rớt + link Board↔Lịch (ADR-094)]
 
     F4 --> F41[4.1 Phân tích kỹ năng thiếu]
     F4 --> F42[4.2 LLM sinh lộ trình học]
@@ -97,7 +98,8 @@ CV-Match
 │   ├── 3.5 MCP server worker cv-match-mcp: JSON-RPC Streamable HTTP stateless + PAT mcp_tokens (hash SHA-256, scope tách bậc, mặc định chỉ đọc) + tools list_jobs/get_job/list_matches/get_profile/run_match — chạy đúng chuỗi 3.1→3.2, rate limit riêng mcp-run-match 5/15p/user; UI quản lý token /mcp (US-28, ADR-064)
 │   ├── 3.6 Hành trình ứng tuyển — 3 trang /dashboard (Quyết định todo) + /dashboard/board (kanban custom cột, seed 6 cột chuẩn) + /dashboard/calendar (sự kiện hạn nộp/phỏng vấn/follow-up/lưu ý): board_columns + job_applications (UNIQUE user+job) + application_events + API applications/board-columns/events theo envelope ADR-037 + badge số liệu nav SSR trong Base (US-32, ADR-080)
 │   ├── 3.7 Dialog Chi tiết ứng tuyển — click thân thẻ kanban mở dialog 2 cột: chuẩn bị theo match AI (chips đã đáp ứng/cần bổ sung, % kỹ năng, nhận xét AI) + CV tailored render trang A4 ngay trong panel (CvDocument.tsx song hành /cv/[id].astro) + nút In (body.cv-printing cô lập vùng in, @page A4 scoped theo mount); GET /api/applications/:id trả application+match+tailoredCv (US-33, ADR-087)
-│   └── 3.8 MCP OAuth 2.1 connector — Authorization Server trên app origin (issuer = app): well-known RFC 8414 + DCR /api/oauth/register + consent /mcp/connect (scope mặc định chỉ đọc, tick match:run) + /api/oauth/token PKCE S256 (code 60s single-use, access cvmpt_ TTL 60p, refresh 30 ngày rotation bắt buộc, reuse → thu hồi chuỗi); worker MCP thêm protected-resource RFC 9728 + WWW-Authenticate resource_metadata qua var MCP_APP_URL (US-34, ADR-089; PAT thủ công ADR-064 giữ nguyên)
+│   ├── 3.8 MCP OAuth 2.1 connector — Authorization Server trên app origin (issuer = app): well-known RFC 8414 + DCR /api/oauth/register + consent /mcp/connect (scope mặc định chỉ đọc, tick match:run) + /api/oauth/token PKCE S256 (code 60s single-use, access cvmpt_ TTL 60p, refresh 30 ngày rotation bắt buộc, reuse → thu hồi chuỗi); worker MCP thêm protected-resource RFC 9728 + WWW-Authenticate resource_metadata qua var MCP_APP_URL (US-34, ADR-089; PAT thủ công ADR-064 giữ nguyên)
+│   └── 3.9 Lộ trình ứng tuyển AI — application_steps (migration 0012): dialog thẻ hiển thị stepper apply→phỏng vấn→Kết quả cuối; AI sinh 4–6 vòng lần đầu (focus neo JD + prep + timeline TƯƠNG ĐỐI, chống bịa interviewPlanViolations: cấm URL/ngày tuyệt đối); tick/thêm/sửa/xóa bước; outcome offer/reject → tự chuyển cột Thư mời/Đã đóng + stamp ĐẬU/RỚT trên thẻ (progress n/total SSR + refetch GET /api/applications); đặt lịch từ bước (kind gợi ý) + agenda Lịch mở ngược dialog (ApplyBriefDialog nhận applicationId dùng chung 2 trang) (US-35, ADR-094)
 ├── 4. Gap Analysis & Roadmap
 │   ├── 4.1 Phân tích kỹ năng thiếu theo job
 │   ├── 4.2 LLM sinh lộ trình học (bước, tài nguyên, thời gian ước tính)
@@ -149,6 +151,7 @@ CV-Match
 | 3.6 | US-32 | F3 — Matching (hành trình ứng tuyển: 3 trang Quyết định/Tiến độ/Lịch + badge nav, ADR-080) |
 | 3.7 | US-33 | F3 — Matching (dialog Chi tiết ứng tuyển trên thẻ Tiến độ: chuẩn bị AI + CV in ngay, ADR-087) |
 | 3.8 | US-34 | F3 — Matching (MCP OAuth 2.1 connector: AS trên app, DCR/PKCE/refresh, ADR-089) |
+| 3.9 | US-35 | F3 — Matching (lộ trình ứng tuyển AI stepper + Đậu/Rớt + link Board↔Lịch, ADR-094) |
 | 4.1, 4.2 | US-08 | F4 — Gap & Roadmap |
 | 4.3 | US-09 | F4 — Gap & Roadmap |
 | 5.1, 5.2 | US-10 | F5 — Tailored CV & Export |
