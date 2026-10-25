@@ -45,6 +45,11 @@
   "env": {
     "staging": {
       "name": "cv-match-staging",
+      // Cặp domain riêng staging: app.khoa.engineer (app) + mcp.khoa.engineer (worker MCP,
+      // trong wrangler.mcp.jsonc). URL workers.dev cũ vẫn sống song song trong giai đoạn chuyển.
+      "routes": [
+        { "pattern": "app.khoa.engineer", "custom_domain": true }
+      ],
       "vars": {
         "ENVIRONMENT": "staging",
         "WALLET_ENABLED": "true",

@@ -39,8 +39,8 @@
       "vars": {
         "ENVIRONMENT": "staging",
         "MCP_ENABLED": "true",
-        // AS đặt trên app origin (ADR-089) — consent dùng được session cookie app
-        "MCP_APP_URL": "https://cv-match-staging.cv-match.workers.dev"
+        // AS đặt trên app origin (ADR-089) — giờ qua domain riêng app.khoa.engineer
+        "MCP_APP_URL": "https://app.khoa.engineer"
       },
       "d1_databases": [
         {
