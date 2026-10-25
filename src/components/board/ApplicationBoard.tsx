@@ -312,8 +312,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
   }
 
   return (
-    <div className={cn('flex flex-col gap-3', className)}>
-      <div className="flex gap-3 overflow-x-auto pb-2" role="list" aria-label="Bảng tiến độ ứng tuyển">
+    <div className={cn('flex min-h-0 flex-1 flex-col gap-3', className)}>
+      <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2" role="list" aria-label="Bảng tiến độ ứng tuyển">
         {columnState.map((column) => {
           const cards = cardsByColumn.get(column.id) ?? [];
           const isDropTarget = drag?.type === 'card' && dragOverColumnId === column.id;
@@ -413,7 +413,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 </DropdownMenu>
               </div>
 
-              <div className="flex flex-1 flex-col gap-2 p-2 lg:max-h-[68dvh] lg:overflow-y-auto">
+              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
                 {cards.length === 0 && (
                   <div className="rounded-lg border border-dashed border-border/70 p-4 text-center text-xs text-muted-foreground">
                     Kéo thẻ vào đây

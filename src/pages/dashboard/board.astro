@@ -43,7 +43,7 @@ const boardApplicationsProp = boardApps.map((a) => ({
   <script is:inline>
     document.documentElement.classList.add('js-reveal');
   </script>
-  <div class="flex flex-col gap-5">
+  <div class="board-page flex min-h-0 flex-1 flex-col gap-5">
     <section class="folio-panel flex flex-col gap-4 p-5 xl:flex-row xl:items-center xl:justify-between" data-reveal>
       <div class="flex min-w-0 items-center gap-3.5">
         <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
@@ -87,8 +87,21 @@ const boardApplicationsProp = boardApps.map((a) => ({
       </section>
     )}
 
-    <div data-reveal>
+    <div class="flex min-h-0 flex-1 flex-col" data-reveal>
       <ApplicationBoard client:load columns={boardColumnsProp} applications={boardApplicationsProp} />
     </div>
   </div>
 </Base>
+
+<style is:global>
+  /* Full-screen board: chuỗi flex-1/min-h-0 chỉ giãn khi nội dung NGẮN hơn
+     khung; khi cột dài hơn viewport, main (min-h-svh shell) giãn theo nội dung
+     và cột tràn xuống dưới góc màn hình. Chặn main không vượt khung nhìn —
+     trừ header 3.5rem (topbar desktop / mobile header đều h-14) — để cột cap
+     lại và danh sách thẻ cuộn ngầm trong cột kiểu Trello. max-height thay vì
+     height vì main là flex item flex-basis:0% — height bị bỏ qua, max-height
+     mới cắt được. Chỉ khớp trang có .board-page, không ảnh hưởng trang khác. */
+  main#main-content:has(> .board-page) {
+    max-height: calc(100dvh - 3.5rem);
+  }
+</style>
