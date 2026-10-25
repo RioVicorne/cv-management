@@ -73,7 +73,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const isPrivate = PRIVATE_PREFIXES.some((p) => path.startsWith(p));
   if (isPrivate && !user) {
-    return withSecurityHeaders(context.redirect(`/login?redirect=${encodeURIComponent(path)}`));
+    // Giữ nguyên query khi đẩy đi đăng nhập (ADR-089): consent OAuth ở
+    // /mcp/connect cần client_id/redirect_uri/code_challenge/state sống sót
+    // qua vòng đăng nhập — mất query là hỏng cả flow kết nối.
+    return withSecurityHeaders(context.redirect(`/login?redirect=${encodeURIComponent(path + context.url.search)}`));
   }
 
   // Chưa onboarding (ADR-041/044, wallet-first) → ép về /wallet điền Hồ sơ cơ bản.

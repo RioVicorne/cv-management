@@ -1,0 +1,129 @@
+---
+import Base from '@/layouts/Base.astro';
+import { AlertTriangleIcon, BotIcon, CheckIcon, ShieldCheckIcon, ZapIcon } from 'lucide-react';
+import { getEnv } from '@/lib/env';
+import { getFeatureFlags } from '@/lib/flags';
+import { validateAuthorizeParams } from '@/lib/mcp/authorize-params';
+
+// ADR-089: authorization endpoint — trang consent OAuth cho client MCP (connector
+// ChatGPT/Claude, Gemini CLI…). Middleware đã bắt đăng nhập (prefix /mcp riêng tư,
+// không ép onboarding). Validate xong mọi tham số mới render form; form POST thuần
+// (không island) tới /api/oauth/authorize — API validate lại từ đầu, không tin UI.
+const env = getEnv(Astro.locals);
+if (!getFeatureFlags(env).mcpEnabled) {
+  return Astro.redirect('/dashboard');
+}
+const search = Astro.url.searchParams;
+const result = await validateAuthorizeParams(env.DB, {
+  response_type: search.get('response_type') ?? undefined,
+  client_id: search.get('client_id') ?? undefined,
+  redirect_uri: search.get('redirect_uri') ?? undefined,
+  code_challenge: search.get('code_challenge') ?? undefined,
+  code_challenge_method: search.get('code_challenge_method') ?? undefined,
+  state: search.get('state') ?? undefined,
+});
+
+// Precompute mọi biến cho template (Hard constraint #13 — template thuần)
+const ok = result.ok;
+const clientName = ok ? result.client.name : '';
+const clientHost = ok ? new URL(result.redirectUri).host : '';
+const errorMessage = ok ? '' : result.description;
+const clientId = ok ? result.client.id : '';
+const redirectUri = ok ? result.redirectUri : '';
+const codeChallenge = ok ? result.codeChallenge : '';
+const state = ok ? result.state : '';
+const userName = Astro.locals.user?.name ?? 'bạn';
+const readScopes = [
+  'Xem danh sách việc làm đang mở và chi tiết JD',
+  'Xem kết quả đối chiếu CV – việc làm (điểm, kỹ năng khớp/thiếu)',
+  'Xem hồ sơ nghề nghiệp dạng rút gọn (không gồm thông tin liên lạc)',
+];
+---
+
+<Base title="Kết nối AI — RESUFORGE">
+  <div class="mx-auto w-full max-w-xl px-4 py-8 sm:px-6 lg:py-12">
+    {!ok ? (
+      <section class="border-t border-b px-4 py-6 sm:px-6 md:rounded-xl md:border md:bg-card">
+        <div class="flex items-start gap-3">
+          <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
+          <div>
+            <h1 class="text-lg font-bold tracking-tight">Không thể kết nối</h1>
+            <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
+              {errorMessage} Hãy đóng cửa sổ này và kết nối lại từ ứng dụng AI của bạn.
+            </p>
+          </div>
+        </div>
+      </section>
+    ) : (
+      <section class="border-t border-b md:rounded-xl md:border md:bg-card md:shadow-sm">
+        <div class="border-b border-border/60 px-4 py-5 sm:px-6">
+          <p class="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Kết nối AI</p>
+          <h1 class="mt-1 flex items-center gap-2 text-xl font-bold tracking-tight">
+            <BotIcon className="size-5 text-primary" aria-hidden="true" />
+            {clientName}
+          </h1>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            <span class="font-semibold text-foreground">{clientName}</span>
+            ({clientHost}) xin phép truy cập dữ liệu RESUFORGE của {userName}. Con AI này chỉ thấy đúng những gì
+            {userName} thấy trong app — không hơn — và bị thu hồi được bất cứ lúc nào.
+          </p>
+        </div>
+
+        <form method="post" action="/api/oauth/authorize" class="space-y-5 px-4 py-5 sm:px-6">
+          <input type="hidden" name="response_type" value="code" />
+          <input type="hidden" name="client_id" value={clientId} />
+          <input type="hidden" name="redirect_uri" value={redirectUri} />
+          <input type="hidden" name="code_challenge" value={codeChallenge} />
+          <input type="hidden" name="code_challenge_method" value="S256" />
+          <input type="hidden" name="state" value={state} />
+
+          <ul class="space-y-2.5">
+            {readScopes.map((label) => (
+              <li class="flex items-start gap-2.5 text-sm">
+                <CheckIcon className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                <span>{label}</span>
+              </li>
+            ))}
+          </ul>
+
+          <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-background p-3">
+            <input type="checkbox" name="allow_run_match" class="mt-0.5 size-4 accent-[#4f46e5]" />
+            <span class="text-sm">
+              <span class="flex items-center gap-1.5 font-semibold">
+                <ZapIcon className="size-3.5 text-amber-500" aria-hidden="true" />
+                Cho chạy đối chiếu mới
+              </span>
+              <span class="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                Tốn quota LLM, giới hạn 5 lần/15 phút. Bỏ tick nếu con AI chỉ cần đọc dữ liệu.
+              </span>
+            </span>
+          </label>
+
+          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="submit"
+              name="action"
+              value="deny"
+              class="inline-flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted"
+            >
+              Từ chối
+            </button>
+            <button
+              type="submit"
+              name="action"
+              value="approve"
+              class="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+            >
+              Đồng ý kết nối
+            </button>
+          </div>
+
+          <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
+            Quản lý và thu hồi kết nối bất cứ lúc nào trong trang Kết nối AI (/mcp).
+          </p>
+        </form>
+      </section>
+    )}
+  </div>
+</Base>
