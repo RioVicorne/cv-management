@@ -3,7 +3,7 @@
 // đăng nhập. Public client: KHÔNG phát client_secret — bảo mật dựa PKCE S256
 // + redirect_uri exact-match. Rate limit theo IP vì chưa có danh tính user.
 import type { APIRoute } from 'astro';
-import { apiError, parseJsonBody } from '@/lib/api';
+import { apiError, corsPreflight, parseJsonBody, withCors } from '@/lib/api';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
@@ -30,7 +30,9 @@ function validateRedirectUri(value: string): string | null {
   return null;
 }
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const OPTIONS: APIRoute = () => corsPreflight();
+
+const handlePost: APIRoute = async ({ request, locals }) => {
   const env = getEnv(locals);
   if (!getFeatureFlags(env).mcpEnabled) return apiError(404, 'not_found');
   if (!(await allowAuthAttempt(env.DB, 'oauth-register', request, REGISTER_RATE_LIMIT))) {
@@ -71,3 +73,5 @@ export const POST: APIRoute = async ({ request, locals }) => {
     { status: 201 }
   );
 };
+
+export const POST: APIRoute = async (ctx) => withCors(await handlePost(ctx));

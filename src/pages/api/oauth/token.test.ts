@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAuthDb, testEnv } from '@/testing/d1';
-import { POST } from './token';
+import { POST, OPTIONS } from './token';
 import { createOAuthClient, createOAuthCode, pkceS256Challenge } from '@/lib/mcp/oauth-store';
 import { authenticateMcpToken } from '@/lib/mcp/tokens';
 
@@ -133,5 +133,19 @@ describe('POST /api/oauth/token (ADR-089)', () => {
       last = await call({ body: codeBody(clientId, code), ip: '198.51.100.77' });
     }
     expect(last!.status).toBe(429);
+  });
+
+  it('CORS (ADR-089): OPTIONS preflight → 204; mọi POST response kèm Allow-Origin (client browser claude.ai/Inspector đổi token trực tiếp)', async () => {
+    const pre = await OPTIONS({
+      request: new Request('https://app.example.com/api/oauth/token', { method: 'OPTIONS' }),
+      locals: {} as unknown as App.Locals,
+      url: new URL('https://app.example.com/api/oauth/token'),
+    } as Parameters<typeof OPTIONS>[0]);
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('access-control-allow-origin')).toBe('*');
+    expect(pre.headers.get('access-control-allow-headers')).toContain('content-type');
+
+    const bad = await call({ body: { grant_type: 'rác' } });
+    expect(bad.headers.get('access-control-allow-origin')).toBe('*');
   });
 });

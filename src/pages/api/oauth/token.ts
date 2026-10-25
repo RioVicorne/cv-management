@@ -5,7 +5,7 @@
 // Công khai (client MCP gọi server-to-server, không session cookie → không cần
 // same-origin); bảo mật nằm ở PKCE + code single-use + redirect exact-match.
 import type { APIRoute } from 'astro';
-import { apiError } from '@/lib/api';
+import { apiError, corsPreflight, withCors } from '@/lib/api';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
@@ -35,7 +35,9 @@ function tokenResponse(accessToken: string, refreshToken: string): Response {
   });
 }
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const OPTIONS: APIRoute = () => corsPreflight();
+
+const handlePost: APIRoute = async ({ request, locals }) => {
   const env = getEnv(locals);
   if (!getFeatureFlags(env).mcpEnabled) return apiError(404, 'not_found');
   if (!(await allowAuthAttempt(env.DB, 'oauth-token', request, TOKEN_RATE_LIMIT))) {
@@ -86,3 +88,5 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   return oauthError('unsupported_grant_type', 'Chỉ hỗ trợ authorization_code và refresh_token.');
 };
+
+export const POST: APIRoute = async (ctx) => withCors(await handlePost(ctx));
