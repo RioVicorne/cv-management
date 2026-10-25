@@ -1,0 +1,12 @@
+---
+// Inline brand mark (katana bolt) — currentColor blades + primary spark,
+// inherits text color of the surface so it works in light & dark sidebars.
+// Replaces the old "RF" rounded tile (2026-10-24).
+import { KATANA_BOLT_MARK } from '@/lib/logo';
+
+interface Props {
+  class?: string;
+}
+const { class: className = 'size-8' } = Astro.props;
+---
+<svg class:list={['logo-mark', className]} viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" set:html={KATANA_BOLT_MARK} />

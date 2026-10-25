@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/sonner';
 import MobileNav from '@/components/layout/MobileNav';
 import SidebarUserMenu from '@/components/layout/SidebarUserMenu';
 import ThemeToggle from '@/components/layout/ThemeToggle';
+import LogoMark from '@/components/LogoMark.astro';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
 import {
   ChevronDownIcon,
@@ -174,7 +175,7 @@ const pageLabel =
              collapsed: chuyển cột — logo căn giữa, nút nằm ngay dưới logo) -->
         <div class="sidebar-header flex h-14 shrink-0 items-center gap-1 border-b border-sidebar-border px-2">
           <a href="/" class="sidebar-brand flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring" title="RESUFORGE — Trang chủ">
-            <span class="brand-logo grid size-8 shrink-0 place-items-center rounded-lg bg-primary font-mono text-[13px] font-bold text-primary-foreground">RF</span>
+            <LogoMark class="brand-logo size-8 shrink-0" />
             <span class="sidebar-hide flex min-w-0 flex-col gap-0.5 leading-tight">
               <span class="truncate text-[15px] font-semibold tracking-[-.02em]">RESUFORGE</span>
               <span class="folio-stamp stamp-outline self-start">V1.0.0</span>

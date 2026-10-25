@@ -5,6 +5,7 @@ import '@/styles/global.css';
 import { verifyAdminSession, ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
 import { getEnv } from '@/lib/env';
 import { ShieldCheckIcon, LogInIcon, AlertTriangleIcon } from 'lucide-react';
+import LogoMark from '@/components/LogoMark.astro';
 
 const env = getEnv(Astro.locals);
 const token = Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value;
@@ -48,7 +49,7 @@ const errorMessage = error ? ERROR_MESSAGES[error] ?? 'Đăng nhập thất bạ
     <main class="w-full max-w-sm">
       <div class="rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
         <div class="flex items-center gap-3">
-          <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-foreground text-[12px] font-black tracking-tight text-background">RF</span>
+          <LogoMark class="size-11 shrink-0" />
           <div class="min-w-0">
             <p class="text-[15px] font-extrabold tracking-[-.04em]">RESU<span class="font-normal text-muted-foreground">FORGE</span></p>
             <p class="mt-1 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[.2em] text-muted-foreground">

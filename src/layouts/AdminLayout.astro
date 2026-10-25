@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/sonner';
 import AdminLogoutRow from '@/components/layout/AdminLogoutRow';
 import AdminLogoutButton from '@/components/layout/AdminLogoutButton';
 import ThemeToggle from '@/components/layout/ThemeToggle';
+import LogoMark from '@/components/LogoMark.astro';
 import {
   BriefcaseIcon,
   GaugeIcon,
@@ -86,7 +87,7 @@ const MOBILE_NAV_ITEMS = [
     <div class="app-frame min-h-svh lg:pl-[252px]">
       <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
         <a href="/admin" class="flex h-14 shrink-0 items-center gap-2 border-b border-sidebar-border px-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring">
-          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-foreground font-mono text-[13px] font-bold text-background">RF</span>
+          <LogoMark class="size-8 shrink-0" />
           <span class="text-[15px] font-semibold tracking-[-.02em]">RESUFORGE</span>
           <span class="folio-stamp stamp-solid ml-auto">Admin</span>
         </a>

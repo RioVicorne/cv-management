@@ -11,6 +11,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LogoMarkIcon } from '@/components/LogoMarkIcon';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset';
 
@@ -166,7 +167,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         {/* Băng đầu thẻ: nhận diện + dấu bảo mật */}
         <div className="mb-6 flex items-center justify-between rounded-lg bg-muted/50 p-2.5">
           <a href="/" className="flex items-center gap-2.5">
-            <span className="grid size-7 place-items-center rounded bg-primary font-mono text-[13px] font-bold text-primary-foreground">RF</span>
+            <LogoMarkIcon className="size-7 shrink-0" />
             <span className="flex flex-col leading-none">
               <span className="block text-lg font-semibold tracking-tight">RESUFORGE</span>
               <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">v1.0</span>
