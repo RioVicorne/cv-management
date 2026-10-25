@@ -3,10 +3,12 @@ import Base from '@/layouts/Base.astro';
 import { ArrowLeftIcon, BotIcon, TerminalIcon } from 'lucide-react';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
+import ConnectPanel from '@/components/mcp/ConnectPanel';
 import TokenManager from '@/components/mcp/TokenManager';
 
 // ADR-064: trang quản lý token MCP — sau flag MCP_ENABLED (ADR-053 mục 8).
 // Token là PAT kiểu GitHub: raw chỉ hiện 1 lần, D1 lưu SHA-256 hash.
+// ADR-089: thêm ConnectPanel — kết nối nhanh từng client AI qua OAuth.
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 if (!getFeatureFlags(env).mcpEnabled) {
@@ -38,7 +40,7 @@ const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
     </div>
 
     <section aria-labelledby="mcp-endpoint" class="border-t border-b md:rounded-xl md:border">
-      <div class="border-b border-border/60 px-4 py-5 sm:px-6">
+      <div class="px-4 py-5 sm:px-6">
         <h2 id="mcp-endpoint" class="flex items-center gap-2 text-sm font-semibold">
           <TerminalIcon className="size-4 text-muted-foreground" aria-hidden="true" />
           Endpoint
@@ -55,31 +57,9 @@ const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
           )
         }
       </div>
-      <div class="space-y-3 px-4 py-5 text-xs leading-relaxed text-muted-foreground sm:px-6">
-        <p class="font-semibold text-foreground">Thêm vào trợ lý AI của bạn:</p>
-        <div class="space-y-1">
-          <p>ChatGPT / Claude (web &amp; app): dán endpoint ở trên vào mục <em>Connectors</em> của ứng dụng — đăng nhập RESUFORGE khi được hỏi rồi bấm Đồng ý là xong, không cần token thủ công.</p>
-        </div>
-        <div class="space-y-1">
-          <p>Claude Code:</p>
-          <code class="block overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono">
-            claude mcp add resuforge --transport http {endpoint || '<endpoint>'} --header "Authorization: Bearer &lt;token của bạn&gt;"
-          </code>
-        </div>
-        <div class="space-y-1">
-          <p>Cursor / client hỗ trợ MCP HTTP (thêm vào cấu hình MCP):</p>
-          <pre class="overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono"><code>{`{
-  "mcpServers": {
-    "resuforge": {
-      "url": "${endpoint || '<endpoint>'}",
-      "headers": { "Authorization": "Bearer <token của bạn>" }
-    }
-  }
-}`}</code></pre>
-        </div>
-        <p>Token mặc định chỉ đọc. Khi tạo, bạn chọn thêm có cho agent chạy đối chiếu mới (run_match) hay không — chạy đối chiếu tốn quota LLM và bị giới hạn 5 lần/15 phút.</p>
-      </div>
     </section>
+
+    {endpoint && <ConnectPanel endpoint={endpoint} client:load />}
 
     <TokenManager client:load />
   </div>

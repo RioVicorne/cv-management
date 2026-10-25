@@ -370,6 +370,7 @@ AC:
 - [ ] `POST /api/oauth/token`: đổi code (PKCE S256, code TTL 60s single-use, redirect exact-match) → access token `cvmpt_` TTL 60 phút + refresh 30 ngày; grant refresh xoay vòng bắt buộc, reuse refresh cũ → thu hồi cả chuỗi.
 - [ ] Token OAuth hiện trong trang /mcp (nhãn client + loại "Kết nối AI" + hạn), thu hồi như token thường (chết cả refresh).
 - [ ] Token thủ công cũ (ADR-064) hoạt động không đổi.
+- [ ] Panel **Kết nối nhanh** trên /mcp: ô chọn client (ChatGPT, Claude, Gemini CLI, Claude Code, Cursor & client MCP khác) → dialog hướng dẫn từng bước riêng cho từng client + nút copy endpoint/lệnh; chỉ hiện khi MCP_PUBLIC_URL đã cấu hình.
 - [ ] MCP Inspector chạy trọn flow 401 → discovery → DCR → authorize → token → tools/call; kịch bản sai đều bị chặn: code dùng lại, PKCE sai, redirect không khớp, access hết hạn (client tự refresh).
 - API `GET /api/applications/:id` (session, envelope lỗi ADR-037) trả application + match + tailoredCv; user khác thấy 404 chung.
 
