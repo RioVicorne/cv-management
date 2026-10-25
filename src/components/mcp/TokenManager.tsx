@@ -3,7 +3,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { KeyRoundIcon, CopyIcon, CheckIcon, PlayIcon } from 'lucide-react';
+import { startAuthentication } from '@simplewebauthn/browser';
+import { FingerprintIcon, KeyRoundIcon, CopyIcon, CheckIcon, PlayIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,7 @@ function formatDate(value: string | null): string {
 
 export default function TokenManager() {
   const [tokens, setTokens] = useState<TokenRow[] | null>(null);
+  const [passkeyRequired, setPasskeyRequired] = useState(false);
   const [name, setName] = useState('');
   const [allowRunMatch, setAllowRunMatch] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -47,8 +49,9 @@ export default function TokenManager() {
     try {
       const res = await fetch('/api/mcp/tokens');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const body = (await res.json()) as { tokens: TokenRow[] };
+      const body = (await res.json()) as { tokens: TokenRow[]; passkeyRequired?: boolean };
       setTokens(body.tokens);
+      setPasskeyRequired(body.passkeyRequired === true);
     } catch (err) {
       toast.error(`Không tải được danh sách token: ${(err as Error).message}`);
       setTokens([]);
@@ -59,6 +62,25 @@ export default function TokenManager() {
     void load();
   }, [load]);
 
+  /** ADR-097: user có passkey → ceremony WebAuthn trước khi POST tạo token. */
+  async function runStepUp(): Promise<unknown | null> {
+    try {
+      const optRes = await fetch('/api/mcp/tokens/passkey-options');
+      const options = (await optRes.json()) as { message?: string; error?: string } & Parameters<typeof startAuthentication>[0]['optionsJSON'];
+      if (!optRes.ok) {
+        throw new Error(options.message ?? options.error ?? 'Không sinh được yêu cầu passkey.');
+      }
+      return await startAuthentication({ optionsJSON: options });
+    } catch (err) {
+      if (err instanceof Error && err.name === 'NotAllowedError') {
+        toast.info('Đã huỷ xác thực passkey — token chưa được tạo.');
+      } else {
+        toast.error(`Xác thực passkey thất bại: ${(err as Error).message}`);
+      }
+      return null;
+    }
+  }
+
   async function create() {
     const trimmed = name.trim();
     if (!trimmed) {
@@ -67,10 +89,15 @@ export default function TokenManager() {
     }
     setCreating(true);
     try {
+      let passkey: unknown = undefined;
+      if (passkeyRequired) {
+        passkey = await runStepUp();
+        if (!passkey) return;
+      }
       const res = await fetch('/api/mcp/tokens', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: trimmed, allowRunMatch }),
+        body: JSON.stringify({ name: trimmed, allowRunMatch, passkey }),
       });
       const body = (await res.json()) as { token?: string; message?: string; error?: string };
       if (!res.ok) throw new Error(body.message ?? body.error ?? `HTTP ${res.status}`);
@@ -131,10 +158,18 @@ export default function TokenManager() {
               if (e.key === 'Enter') void create();
             }}
           />
-          <Button onClick={() => void create()} disabled={creating} className="h-9 sm:w-32 shrink-0">
+          <Button onClick={() => void create()} disabled={creating} className="h-9 gap-1.5 sm:w-32 shrink-0">
+            {passkeyRequired && <FingerprintIcon className="size-3.5" aria-hidden="true" />}
             {creating ? 'Đang tạo…' : 'Tạo token'}
           </Button>
         </div>
+
+        {passkeyRequired && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            <FingerprintIcon className="mr-1 inline size-3" aria-hidden="true" />
+            Tài khoản có passkey — mỗi lần tạo token sẽ xác nhận bằng vân tay/khuôn mặt/phím bảo mật.
+          </p>
+        )}
 
         <label className="mt-2.5 flex cursor-pointer items-center gap-2.5 text-xs">
           <Checkbox

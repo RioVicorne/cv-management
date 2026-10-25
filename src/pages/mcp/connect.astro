@@ -3,7 +3,9 @@ import Base from '@/layouts/Base.astro';
 import { AlertTriangleIcon, BotIcon, CheckIcon, ShieldCheckIcon, ZapIcon } from 'lucide-react';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
+import { userHasPasskey } from '@/lib/auth/passkey';
 import { validateAuthorizeParams } from '@/lib/mcp/authorize-params';
+import PasskeyApprove from '@/components/mcp/PasskeyApprove';
 
 // ADR-089: authorization endpoint — trang consent OAuth cho client MCP (connector
 // ChatGPT/Claude, Gemini CLI…). Middleware đã bắt đăng nhập (prefix /mcp riêng tư,
@@ -33,6 +35,8 @@ const redirectUri = ok ? result.redirectUri : '';
 const codeChallenge = ok ? result.codeChallenge : '';
 const state = ok ? result.state : '';
 const userName = Astro.locals.user?.name ?? 'bạn';
+// ADR-097: user đã có passkey → nút Đồng ý chạy ceremony WebAuthn trước khi approve
+const hasPasskey = result.ok && (Astro.locals.user ? await userHasPasskey(env.DB, Astro.locals.user.id) : false);
 const readScopes = [
   'Xem danh sách việc làm đang mở và chi tiết JD',
   'Xem kết quả đối chiếu CV – việc làm (điểm, kỹ năng khớp/thiếu)',
@@ -87,7 +91,7 @@ const readScopes = [
           </ul>
 
           <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-background p-3">
-            <input type="checkbox" name="allow_run_match" class="mt-0.5 size-4 accent-[#4f46e5]" />
+            <input type="checkbox" id="allow-run-match" name="allow_run_match" class="mt-0.5 size-4 accent-[#4f46e5]" />
             <span class="text-sm">
               <span class="flex items-center gap-1.5 font-semibold">
                 <ZapIcon className="size-3.5 text-amber-500" aria-hidden="true" />
@@ -108,19 +112,25 @@ const readScopes = [
             >
               Từ chối
             </button>
-            <button
-              type="submit"
-              name="action"
-              value="approve"
-              class="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
-            >
-              Đồng ý kết nối
-            </button>
+            {hasPasskey ? (
+              <PasskeyApprove client:load clientId={clientId} redirectUri={redirectUri} codeChallenge={codeChallenge} state={state} />
+            ) : (
+              <button
+                type="submit"
+                name="action"
+                value="approve"
+                class="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+              >
+                Đồng ý kết nối
+              </button>
+            )}
           </div>
 
           <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
             <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
-            Quản lý và thu hồi kết nối bất cứ lúc nào trong trang Kết nối AI (/mcp).
+            {hasPasskey
+              ? 'Đồng ý sẽ yêu cầu xác nhận bằng passkey của bạn — an toàn hơn nếu phiên bị lấy cắp.'
+              : 'Quản lý và thu hồi kết nối bất cứ lúc nào trong trang Kết nối AI (/mcp).'}
           </p>
         </form>
       </section>

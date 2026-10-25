@@ -1277,3 +1277,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** dialog phóng max viewport (vẫn là modal, không có URL/back); SSR toàn bộ không island (cần interactivity tick/Đậu/Rớt dày).
 
 - **Hệ quả:** một navigation full-page load thay vì dialog tức thời — chấp nhận đổi lấy không gian + URL; phần liên kết lịch trong ScheduleCalendar (ADR-085 chưa commit của session song song) giờ là link navigate; API không đổi gì so ADR-094.
+
+## ADR-097 — 2026-10-25 — accepted — Step-up passkey khi sinh token MCP: user có passkey thì tạo PAT và OAuth approve phải kèm assertion WebAuthn
+
+- **Bối cảnh:** token MCP là credential truy cập dữ liệu cá nhân (PAT vô hạn hạn ADR-064, OAuth refresh 30 ngày ADR-089) — nhưng cả 2 đường cấp chỉ cần session cookie: session bị cắp là tự sinh token được. Chủ project yêu cầu "gen token bằng passkey cho bảo mật". Repo đã có WebAuthn hoàn chỉnh (ADR-059) — tái dụng thay vì dựng lớp 2FA mới.
+
+- **Quyết định:**
+  1. **Step-up assertion** tái dùng hạ tầng passkey: purpose challenge mới `'stepup'` trong `passkey_challenges` (cột purpose không có CHECK — không cần migration), bind user_id của session, TTL 5 phút single-use như mọi challenge.
+  2. `verifyStepUp` (`src/lib/auth/stepup.ts`): credential PHẢI thuộc user session (không mượn passkey người khác), origin/rpID suy từ request như ADR-059, counter cập nhật chống replay; giữ policy `userVerification: 'preferred'` + không bắt buộc UV (gotcha Linux software passkey UV=false của ADR-059).
+  3. Áp cho **cả 2 đường cấp token**: `POST /api/mcp/tokens` (PAT tay) và `POST /api/oauth/authorize` action approve (consent OAuth). Từ chối (deny) không cần — không cấp gì. `GET /api/mcp/tokens` trả thêm `passkeyRequired` cho UI; endpoint mới `GET /api/mcp/tokens/passkey-options` sinh authentication options (allowCredentials đúng passkey của user).
+  4. User **chưa có passkey → đi như cũ** session-only (không chặn người chưa kịp tạo passkey; options trả 404 `no_passkey`).
+  5. UI: TokenManager chạy ceremony trước POST (icon vân tay trên nút + dòng chú thích); consent `/mcp/connect` đổi nút Đồng ý thành island `PasskeyApprove` khi user có passkey (form thuần khi không); authorize route trả JSON `{redirect}` khi `Accept: application/json` vì fetch browser không đọc được header Location của 302 (opaqueredirect).
+
+- **Phương án đã loại:** bắt buộc mọi user phải có passkey mới được tạo token (chặn user mới/chưa setup — soft step-up là điểm cân bằng đúng); TOTP 2FA (chưa có hạ tầng, phức tạp hơn WebAuthn sẵn có); re-enter password (yếu hơn — password có thể bị keylogger/phishing, authenticator thì không).
+
+- **Hệ quả:** user có passkey mà session bị cắp vẫn an toàn ở tầng cấp token; E2E script tự động sau này phải kèm ceremony nếu dùng user có passkey (demo local chưa có passkey nên flow test giữ nguyên); số ADR 097 sau khi kiểm tra working tree + origin (session song song đang ở 096).

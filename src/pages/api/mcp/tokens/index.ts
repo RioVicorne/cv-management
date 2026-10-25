@@ -8,6 +8,8 @@ import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { allowUserAction } from '@/lib/auth/rate-limit';
+import { userHasPasskey } from '@/lib/auth/passkey';
+import { verifyStepUp } from '@/lib/auth/stepup';
 import { getFeatureFlags } from '@/lib/flags';
 import { countActiveMcpTokens, createMcpToken, listMcpTokens, READ_SCOPES, RUN_MATCH_SCOPE } from '@/lib/mcp/tokens';
 
@@ -16,10 +18,13 @@ const MAX_ACTIVE_TOKENS = 10;
 export const GET: APIRoute = async ({ locals }) => {
   const user = requireUser(locals);
   if (!user) return apiUnauthorized();
-  if (!getFeatureFlags(getEnv(locals)).mcpEnabled) return apiError(404, 'not_found');
+  const env = getEnv(locals);
+  if (!getFeatureFlags(env).mcpEnabled) return apiError(404, 'not_found');
 
-  const tokens = await listMcpTokens(getEnv(locals).DB, user.id);
-  return Response.json({ tokens });
+  const tokens = await listMcpTokens(env.DB, user.id);
+  // ADR-097: UI cần biết có phải xác thực passkey trước khi tạo token hay không
+  const passkeyRequired = await userHasPasskey(env.DB, user.id);
+  return Response.json({ tokens, passkeyRequired });
 };
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
@@ -33,13 +38,20 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     return apiError(429, 'rate_limited', 'Đã tạo quá nhiều token trong 15 phút — thử lại sau.');
   }
 
-  const parsed = await parseJsonBody<{ name?: unknown; allowRunMatch?: unknown }>(request);
+  const parsed = await parseJsonBody<{ name?: unknown; allowRunMatch?: unknown; passkey?: unknown }>(request);
   if (!parsed.ok) return parsed.response;
   const name = typeof parsed.body.name === 'string' ? parsed.body.name.trim() : '';
   if (name.length < 1 || name.length > 60) {
     return apiError(400, 'invalid_name', 'Tên token dài 1–60 ký tự.');
   }
   const allowRunMatch = parsed.body.allowRunMatch === true;
+
+  // ADR-097: user có passkey → bắt buộc xác thực presence trước khi cấp token
+  if (await userHasPasskey(env.DB, user.id)) {
+    if (!(await verifyStepUp(env.DB, url, user.id, parsed.body.passkey))) {
+      return apiError(403, 'passkey_required', 'Xác nhận bằng passkey để tạo token.');
+    }
+  }
 
   if ((await countActiveMcpTokens(env.DB, user.id)) >= MAX_ACTIVE_TOKENS) {
     return apiError(400, 'too_many_tokens', `Đang có ${MAX_ACTIVE_TOKENS} token active — thu hồi bớt trước khi tạo mới.`);

@@ -371,6 +371,7 @@ AC:
 - [ ] Token OAuth hiện trong trang /mcp (nhãn client + loại "Kết nối AI" + hạn), thu hồi như token thường (chết cả refresh).
 - [ ] Token thủ công cũ (ADR-064) hoạt động không đổi.
 - [ ] Panel **Kết nối nhanh** trên /mcp: ô chọn client (ChatGPT, Claude, Gemini CLI, Claude Code, Cursor & client MCP khác) → dialog hướng dẫn từng bước riêng cho từng client + nút copy endpoint/lệnh; chỉ hiện khi MCP_PUBLIC_URL đã cấu hình.
+- [ ] **Step-up passkey khi sinh token (ADR-097)**: user đã có passkey thì tạo token tay và "Đồng ý kết nối" OAuth đều phải xác nhận WebAuthn (challenge `stepup` bind user, TTL 5 phút single-use, credential phải của chính user); thiếu/sai → 403 `passkey_required`; chưa có passkey thì như cũ; UI hiện icon vân tay kèm chú thích, consent đổi nút Đồng ý sang ceremony passkey.
 - [ ] MCP Inspector chạy trọn flow 401 → discovery → DCR → authorize → token → tools/call; kịch bản sai đều bị chặn: code dùng lại, PKCE sai, redirect không khớp, access hết hạn (client tự refresh).
 - API `GET /api/applications/:id` (session, envelope lỗi ADR-037) trả application + match + tailoredCv; user khác thấy 404 chung.
 

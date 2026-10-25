@@ -1,6 +1,7 @@
 // Passkey (WebAuthn) service — ADR-059. Chia 2 phần:
 // - Challenge một lần (passkey_challenges, TTL 5 phút): 'register' gắn user đang đăng nhập,
-//   'auth' usernameless (user_id NULL) vì đăng nhập không cần gõ email.
+//   'auth' usernameless (user_id NULL) vì đăng nhập không cần gõ email; 'stepup' gắn user
+//   session — xác thực presence khi sinh token MCP (ADR-097).
 // - Credential CRUD (passkey_credentials): public key COSE base64url + counter chống replay.
 // RP (rpID/origin) suy từ request URL — localhost:4321, staging, production tự đúng,
 // không cần cấu hình thêm (origin có port, rpID chỉ hostname — chuẩn WebAuthn).
@@ -10,13 +11,15 @@ import { toBase64Url, fromBase64Url } from './codec';
 
 const CHALLENGE_TTL_MODIFIER = '+5 minutes';
 
+export type PasskeyChallengePurpose = 'register' | 'auth' | 'stepup';
+
 export function passkeyRp(url: URL): { rpID: string; origin: string } {
   return { rpID: url.hostname, origin: url.origin };
 }
 
 export async function createPasskeyChallenge(
   db: D1Database,
-  purpose: 'register' | 'auth',
+  purpose: PasskeyChallengePurpose,
   userId: string | null
 ): Promise<string> {
   const challenge = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
@@ -32,14 +35,14 @@ export async function createPasskeyChallenge(
 }
 
 /**
- * Đổi challenge lấy user_id — challenge phải đúng purpose, còn hạn và CHỈ dùng được
+ * Đổi challenge lấy user_id — challenge phải đúng purpose, còn hạn và CHỦ dùng được
  * một lần (DELETE ... RETURNING). Trả về null nếu challenge không tồn tại/hết hạn/
  * đã dùng. user_id NULL với 'auth' (usernameless) — route tự tra credential.
  */
 export async function consumePasskeyChallenge(
   db: D1Database,
   challenge: string,
-  purpose: 'register' | 'auth'
+  purpose: PasskeyChallengePurpose
 ): Promise<string | null | undefined> {
   const row = await db
     .prepare(
@@ -50,6 +53,15 @@ export async function consumePasskeyChallenge(
     .bind(challenge, purpose)
     .first<{ user_id: string | null }>();
   return row?.user_id;
+}
+
+/** User có passkey nào đang hoạt động không — quyết định bước step-up có bắt buộc (ADR-097). */
+export async function userHasPasskey(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT COUNT(*) AS n FROM passkey_credentials WHERE user_id = ?')
+    .bind(userId)
+    .first<{ n: number }>();
+  return (row?.n ?? 0) > 0;
 }
 
 export interface PasskeyListItem {

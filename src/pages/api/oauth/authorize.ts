@@ -2,10 +2,14 @@
 // validate lại TOÀN BỘ tham số (không tin hidden field), phát authorization
 // code (hash, TTL 60s, single-use) rồi 302 về redirect_uri đã đăng ký.
 // assertSameOrigin chặn cross-site form đánh cắp consent; PKCE chặn code injection.
+// ADR-097: user có passkey thì approve phải kèm assertion step-up (session cookie
+// bị cắp không tự kết nối được AI vào tài khoản).
 import type { APIRoute } from 'astro';
 import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { allowUserAction } from '@/lib/auth/rate-limit';
 import { requireUser } from '@/lib/auth/session';
+import { userHasPasskey } from '@/lib/auth/passkey';
+import { verifyStepUp } from '@/lib/auth/stepup';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
 import { createOAuthCode } from '@/lib/mcp/oauth-store';
@@ -14,14 +18,16 @@ import { READ_SCOPES, RUN_MATCH_SCOPE } from '@/lib/mcp/tokens';
 
 const AUTHORIZE_RATE_LIMIT = 30; // lần / 15 phút / user (ADR-089)
 
-async function readBody(request: Request): Promise<Record<string, string>> {
+/** Form-encoded → chuỗi; JSON → giữ nguyên giá trị (assertion passkey là object). */
+async function readBody(request: Request): Promise<Record<string, unknown>> {
   const contentType = request.headers.get('content-type') ?? '';
   try {
     if (contentType.includes('application/json')) {
-      return (await request.json()) as Record<string, string>;
+      const raw = (await request.json()) as Record<string, unknown>;
+      return raw && typeof raw === 'object' ? raw : {};
     }
     const form = await request.formData();
-    const out: Record<string, string> = {};
+    const out: Record<string, unknown> = {};
     for (const [key, value] of form.entries()) out[key] = typeof value === 'string' ? value : value.name;
     return out;
   } catch {
@@ -29,10 +35,18 @@ async function readBody(request: Request): Promise<Record<string, string>> {
   }
 }
 
-function redirectWith(uri: string, params: Record<string, string>): Response {
+function redirectParams(uri: string, params: Record<string, string>): string {
   const target = new URL(uri);
   for (const [key, value] of Object.entries(params)) target.searchParams.set(key, value);
-  return Response.redirect(target.toString(), 302);
+  return target.toString();
+}
+
+/** Client island (fetch) không đọc được Location của 302 → trả JSON khi Accept JSON. */
+function redirectResponse(request: Request, target: string): Response {
+  if ((request.headers.get('accept') ?? '').includes('application/json')) {
+    return Response.json({ redirect: target });
+  }
+  return Response.redirect(target, 302);
 }
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
@@ -54,7 +68,15 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   if (body.action !== 'approve') {
     const denyParams: Record<string, string> = { error: 'access_denied' };
     if (result.state) denyParams.state = result.state;
-    return redirectWith(result.redirectUri, denyParams);
+    return redirectResponse(request, redirectParams(result.redirectUri, denyParams));
+  }
+
+  // ADR-097: cấp token qua consent cũng là cấp credential — có passkey thì phải
+  // chứng minh presence, không khác tạo token tay.
+  if (await userHasPasskey(env.DB, user.id)) {
+    if (!(await verifyStepUp(env.DB, url, user.id, body.passkey))) {
+      return apiError(403, 'passkey_required', 'Xác nhận bằng passkey để kết nối.');
+    }
   }
 
   // Scope giữ đúng mô hình ADR-064: mặc định chỉ đọc; match:run chỉ khi user tick.
@@ -70,5 +92,5 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   });
   const approveParams: Record<string, string> = { code };
   if (result.state) approveParams.state = result.state;
-  return redirectWith(result.redirectUri, approveParams);
+  return redirectResponse(request, redirectParams(result.redirectUri, approveParams));
 };
