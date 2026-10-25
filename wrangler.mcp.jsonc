@@ -31,6 +31,11 @@
   "env": {
     "staging": {
       "name": "cv-match-mcp-staging",
+      // Custom domain (ADR-089): endpoint ngắn gọn thay vì URL workers.dev dài —
+      // Cloudflare tự tạo DNS record + cert khi deploy. URL workers.dev cũ vẫn sống song song.
+      "routes": [
+        { "pattern": "mcp.khoa.engineer", "custom_domain": true }
+      ],
       "vars": {
         "ENVIRONMENT": "staging",
         "MCP_ENABLED": "true",
