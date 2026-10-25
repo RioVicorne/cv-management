@@ -58,6 +58,9 @@ const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
       <div class="space-y-3 px-4 py-5 text-xs leading-relaxed text-muted-foreground sm:px-6">
         <p class="font-semibold text-foreground">Thêm vào trợ lý AI của bạn:</p>
         <div class="space-y-1">
+          <p>ChatGPT / Claude (web &amp; app): dán endpoint ở trên vào mục <em>Connectors</em> của ứng dụng — đăng nhập RESUFORGE khi được hỏi rồi bấm Đồng ý là xong, không cần token thủ công.</p>
+        </div>
+        <div class="space-y-1">
           <p>Claude Code:</p>
           <code class="block overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono">
             claude mcp add resuforge --transport http {endpoint || '<endpoint>'} --header "Authorization: Bearer &lt;token của bạn&gt;"

@@ -17,6 +17,10 @@ interface TokenRow {
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
+  /** manual = tạo tay (ADR-064); oauth = kết nối qua đăng nhập (ADR-089). */
+  via: 'manual' | 'oauth';
+  clientName: string | null;
+  expiresAt: string | null;
 }
 
 interface CreatedToken {
@@ -182,10 +186,12 @@ export default function TokenManager() {
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-medium">
                   {t.name}
+                  {t.via === 'oauth' && !revoked && <Badge variant="secondary" className="text-[10px]">Kết nối AI</Badge>}
                   {revoked && <Badge variant="outline" className="text-[10px]">Đã thu hồi</Badge>}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Tạo {formatDate(t.createdAt)} · Dùng gần nhất {formatDate(t.lastUsedAt)}
+                  {t.via === 'oauth' && !revoked && ' · Tự động gia hạn'}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {t.scopes.map((s) => (
