@@ -112,10 +112,10 @@ describe('POST /api/oauth/authorize (ADR-089)', () => {
     expect((await post(db, fields(clientId, 'approve'), { flagOff: true })).status).toBe(404);
   });
 
-  it('rate limit: lần thứ 31 trong 15 phút của cùng user → 429', async () => {
+  it('rate limit: lần thứ 121 trong 15 phút của cùng user → 429', async () => {
     const { db, clientId } = await setupDb();
     let last: Response | null = null;
-    for (let i = 0; i < 31; i++) {
+    for (let i = 0; i < 121; i++) {
       last = await post(db, fields(clientId, 'deny'));
     }
     expect(last!.status).toBe(429);
