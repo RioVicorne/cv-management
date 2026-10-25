@@ -163,42 +163,64 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
 
 export default function ConnectPanel({ endpoint }: { endpoint: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const active = CLIENTS.find((c) => c.id === openId);
   const guide = active ? guideFor(active.id, endpoint) : null;
 
   return (
     <section aria-labelledby="mcp-connect" className="border-t border-b md:rounded-xl md:border">
-      <div className="px-4 py-5 sm:px-6">
-        <h2 id="mcp-connect" className="flex items-center gap-2 text-sm font-semibold">
-          <ExternalLinkIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          Kết nối nhanh
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Chọn trợ lý AI của bạn — đăng nhập RESUFORGE khi được hỏi, không cần tạo token tay.
-        </p>
+      <div className="px-4 py-4 sm:px-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 id="mcp-connect" className="flex items-center gap-2 text-sm font-semibold">
+            <ExternalLinkIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            Kết nối nhanh
+          </h2>
+          <p className="text-xs text-muted-foreground">Đăng nhập RESUFORGE khi được hỏi — không cần token tay.</p>
+        </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {/* Endpoint + copy một hàng — mọi dialog đều cần nó, đặt ngay tầm mắt */}
+        <div className="mt-3 flex items-center gap-2">
+          <code className="flex h-9 min-w-0 flex-1 items-center overflow-hidden rounded-lg bg-muted px-2.5 font-mono text-xs">
+            <span className="truncate">{endpoint}</span>
+          </code>
+          <Button
+            variant="outline"
+            className="h-9 shrink-0 gap-1.5 px-3 text-xs"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(endpoint);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              } catch {
+                toast.error('Không copy được tự động — chọn tay văn bản.');
+              }
+            }}
+          >
+            {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+            {copied ? 'Đã copy' : 'Copy endpoint'}
+          </Button>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {CLIENTS.map((client) => (
             <button
               key={client.id}
               type="button"
               onClick={() => setOpenId(client.id)}
               className={cn(
-                'flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 text-left transition-colors',
+                'flex flex-col items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-3 text-center transition-colors',
                 'hover:border-primary/40 hover:bg-primary/5'
               )}
             >
               <span
-                className="flex size-9 shrink-0 items-center justify-center rounded-lg"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg"
                 style={{ backgroundColor: `${client.color}1a`, color: client.color }}
                 aria-hidden="true"
               >
                 {client.icon}
               </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{client.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">{client.hint}</span>
-              </span>
+              <span className="text-xs font-semibold leading-tight">{client.name}</span>
+              <span className="text-[11px] leading-tight text-muted-foreground">{client.hint}</span>
             </button>
           ))}
         </div>

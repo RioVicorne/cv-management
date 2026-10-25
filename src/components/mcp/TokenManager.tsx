@@ -111,46 +111,43 @@ export default function TokenManager() {
 
   return (
     <section aria-labelledby="mcp-tokens" className="border-t border-b md:rounded-xl md:border">
-      <div className="border-b border-border/60 px-4 py-5 sm:px-6">
+      <div className="px-4 py-4 sm:px-5">
         <h2 id="mcp-tokens" className="flex items-center gap-2 text-sm font-semibold">
           <KeyRoundIcon className="size-4 text-muted-foreground" aria-hidden="true" />
           Token truy cập
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Mỗi agent/máy một token — đặt tên để biết đang cho ai. Mặc định token chỉ đọc việc làm, hồ sơ và kết quả đối chiếu.
+        <p className="mt-1 text-xs text-muted-foreground">
+          Dùng khi app cần token dán tay — mỗi máy một token, mặc định chỉ đọc. Kết nối OAuth hiện ở đây kèm badge Kết nối AI.
         </p>
 
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Tên máy/agent (ví dụ: Claude ở laptop)"
             maxLength={60}
-            className="h-10"
+            className="h-9"
             onKeyDown={(e) => {
               if (e.key === 'Enter') void create();
             }}
           />
-          <Button onClick={() => void create()} disabled={creating} className="h-10 sm:w-36">
+          <Button onClick={() => void create()} disabled={creating} className="h-9 sm:w-32 shrink-0">
             {creating ? 'Đang tạo…' : 'Tạo token'}
           </Button>
         </div>
 
-        <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm">
+        <label className="mt-2.5 flex cursor-pointer items-center gap-2.5 text-xs">
           <Checkbox
             checked={allowRunMatch}
             onCheckedChange={(v) => setAllowRunMatch(v === true)}
-            className="mt-0.5"
             aria-label="Cho phép chạy đối chiếu mới"
           />
           <span className="text-muted-foreground">
-            <span className="flex items-center gap-1.5 font-medium text-foreground">
-              <PlayIcon className="size-3.5" aria-hidden="true" />
-              Cho phép chạy đối chiếu mới
+            <span className="inline-flex items-center gap-1 font-medium text-foreground">
+              <PlayIcon className="size-3" aria-hidden="true" />
+              Cho chạy đối chiếu mới
             </span>
-            <span className="mt-0.5 block text-xs">
-              Agent chạy được run_match (tốn quota LLM, giới hạn 5 lần/15 phút). Không tick thì token chỉ đọc.
-            </span>
+            <span className="ml-1.5">tốn quota LLM, giới hạn 5 lần/15 phút</span>
           </span>
         </label>
 
@@ -182,7 +179,7 @@ export default function TokenManager() {
         {tokens?.map((t) => {
           const revoked = !!t.revokedAt;
           return (
-            <li key={t.id} className={cn('flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6', revoked && 'opacity-55')}>
+            <li key={t.id} className={cn('flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5', revoked && 'opacity-55')}>
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-medium">
                   {t.name}
