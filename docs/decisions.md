@@ -1533,3 +1533,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   3. Header /mcp: h1 + stamp MCP + stamp trạng thái + `#MCP-xxxx` (font-mono, muted) cùng một trục; bỏ span góc phải.
   4. Card provider: `border-border/80`, hover `border-foreground/20` (trung tính, bỏ viền tím), p-4; nút "Kết nối" đổi `variant="secondary"` (tím primary chỉ còn cho nút "Tạo token"); "Quản lý token" outline giữ nguyên.
 - **Hệ quả:** trang sạch, hierarchy nút rõ (1 primary tối đa mỗi view); grid nhóm web 2 cột / dev 2-3 cột giữ nguyên ADR-110; verify thật: body backgroundImage=none, img OpenAI/Claude/Claude Code có aria-label, mobile 390px ổn; screenshot IAB bị timeout surface nên verify bằng evaluate + domSnapshot; FDD 3.5 + US-28 sync.
+
+## ADR-112 — 2026-10-28 — accepted — /mcp dựng lại THEO MOCKUP chủ project: 1 card lớn duy nhất (header icon-badge + pill trạng thái + 3 tile lựa chọn + divider + section) thay nav-trái/panel của ADR-100; provider = row ngang logo tròn + nút pill
+
+- **Bối cảnh:** chủ project gửi kèm task polish một ảnh — hóa ra là MOCKUP thiết kế đích (không phải screenshot trang hiện tại như mình hiểu nhầm lúc đầu), phản hồi "sao không làm giống như trong ảnh".
+- **Quyết định:**
+  1. Bố cục: bỏ nav trái + panel riêng — MỘT card trắng lớn (max-w 1080, rounded-3xl từ md, mobile flush theo HC#12) chứa: header (icon badge muted + "Kết nối AI" + mô tả + pill xanh "n đang hoạt động" khi có token OAuth sống), 3 TILE LỰA CHỌN (Kết nối nhanh/Custom endpoint/Access tokens — thay nav, active nền muted, SSR ?tab= giữ nguyên), divider, section header (tiêu đề lớn + mô tả + note/primary phải).
+  2. Provider list: row ngang full-width (bỏ grid card + nhóm web/dev của ADR-110) — logo TRÒN size-12 (Claude vòng màu brand #D97757 chữ trắng; các provider khác vòng trắng viền + logo đen — mọi theme), tên 15-16px + mô tả, nút pill rounded-full bên phải (Kết nối / Quản lý token khi đã nối, dot xanh cạnh tên); divider hairline giữa row.
+  3. Nút "Tạo token" (tab tokens) giữ vị trí primary ở header section (pill primary), listener pattern ADR-109 không đổi; CustomEndpoint/TokenManager nội dung giữ nguyên.
+  4. Logo: bỏ dark:invert của asset OpenAI (logo giờ luôn nằm trên vòng trắng theo mock).
+- **Phương án đã loại:** tile-tab client-side (mất SSR/refresh an toàn); tách nhóm web/dev trong list (mock là list phẳng).
+- **Hệ quả:** trang gọn như mock, 1 viewport chứa đủ; mất badge "n/5 đã kết nối" (thay bằng pill header + dot từng row); FDD 3.5 + US-28 sync. Bài học: ảnh đính kèm task UI phải hỏi/hỏi lại "đây là mockup đích hay ảnh hiện trạng" trước khi xử lý theo văn bản.

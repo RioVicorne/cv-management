@@ -1,11 +1,10 @@
 ---
-// Kết nối AI (ADR-064 token MCP, ADR-089 OAuth connector). ADR-100: dựng lại
-// theo paradigm trang Cài đặt (giống /settings ADR-065 + /security ADR-063) —
-// nav danh mục pill + panel phải SSR qua ?tab= (connect/tokens/scopes); mobile
-// flush không card (Hard constraint #12), card panel chỉ từ md+. Islands chỉ
-// render phần thân — header panel nằm ở trang.
+// Kết nối AI (ADR-064 token MCP, ADR-089 OAuth connector). ADR-112: dựng theo
+// mockup chủ project — MỘT card lớn duy nhất chứa toàn bộ: header (icon badge
+// + tiêu đề + pill trạng thái), 3 tile lựa chọn (thay nav trái), divider, rồi
+// nội dung tab (provider rows / custom endpoint / token). Tab vẫn SSR ?tab=.
 import Base from '@/layouts/Base.astro';
-import { KeyRoundIcon, PlugZapIcon, TerminalIcon } from 'lucide-react';
+import { KeyRoundIcon, PlugZapIcon, ServerIcon } from 'lucide-react';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
 import { listMcpTokens, type McpTokenInfo } from '@/lib/mcp/tokens';
@@ -20,11 +19,8 @@ if (!getFeatureFlags(env).mcpEnabled) {
 }
 const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
 
-// Đếm SSR cho badge nav + stamp panel (đếm đúng cả token OAuth chưa hết hạn —
-// ADR-089: expires_at của D1 là "YYYY-MM-DD HH:MM:SS" UTC, OAuth cấp ISO có 'T').
+// Đếm SSR cho pill "đang hoạt động" (token OAuth còn sống — ADR-089).
 const allTokens = await listMcpTokens(env.DB, user.id);
-// Chuẩn hoá thời gian D1: "YYYY-MM-DD HH:MM:SS" (UTC) lẫn ISO có sẵn Z của
-// token OAuth — nối Z khi thiếu, KHÔNG nối kép khi đã có (bug "…ZZ" → NaN).
 const parseDbTime = (value: string): number => {
   if (value.includes(' ')) {
     const iso = value.replace(' ', 'T');
@@ -40,63 +36,53 @@ const isAlive = (t: McpTokenInfo): boolean => {
 };
 const activeTokens = allTokens.filter(isAlive);
 const oauthCount = activeTokens.filter((t) => t.via === 'oauth').length;
-// ADR-102: client_name của token OAuth đang sống — ConnectPanel khớp với tile AI
-// để hiện chấm xanh "đã kết nối" (không lặp tên, bỏ token không ghi client).
 const oauthClientNames = [...new Set(activeTokens.filter((t) => t.via === 'oauth' && t.clientName).map((t) => t.clientName!))];
 
 type McpTab = 'connect' | 'custom' | 'tokens';
 const rawTab = Astro.url.searchParams.get('tab');
 const tab: McpTab = rawTab === 'custom' || rawTab === 'tokens' ? rawTab : 'connect';
 
-const TAB_ITEMS: Array<{ id: McpTab; href: string; label: string; icon: typeof PlugZapIcon; badge?: string }> = [
-  { id: 'connect', href: '/mcp', label: 'Kết nối nhanh', icon: PlugZapIcon, badge: oauthCount > 0 ? String(oauthCount) : undefined },
-  { id: 'custom', href: '/mcp?tab=custom', label: 'Custom endpoint', icon: TerminalIcon },
-  { id: 'tokens', href: '/mcp?tab=tokens', label: 'Token truy cập', icon: KeyRoundIcon, badge: activeTokens.length > 0 ? String(activeTokens.length) : undefined },
+// 3 tile lựa chọn theo mockup — desc là dữ liệu thật (5 client MCP).
+const TILES: Array<{ id: McpTab; href: string; label: string; desc: string; icon: typeof PlugZapIcon }> = [
+  { id: 'connect', href: '/mcp', label: 'Kết nối nhanh', desc: '5 phương thức', icon: PlugZapIcon },
+  { id: 'custom', href: '/mcp?tab=custom', label: 'Custom endpoint', desc: 'Kết nối riêng', icon: ServerIcon },
+  { id: 'tokens', href: '/mcp?tab=tokens', label: 'Access tokens', desc: 'Quản lý credentials', icon: KeyRoundIcon },
 ];
 
-// ADR-102/105: tab connect là card Trợ lý AI riêng; Custom endpoint tách thành
-// tab riêng — PANEL_META áp cho mọi tab có panel (custom/tokens). Tab
-// "Quyền & phạm vi" đã xóa (ADR-108) — quyền giải thích ngay trong modal tạo
-// token (ADR-107) là đủ, bảng tham chiếu riêng không ai đọc.
-const PANEL_META: Record<Exclude<McpTab, 'connect'>, { icon: typeof PlugZapIcon; title: string; sub: string; stamp?: string; stampClass: string }> = {
-  custom: {
-    icon: TerminalIcon,
-    title: 'Custom endpoint',
-    sub: 'Client khác hoặc cấu hình tay',
-  },
-  tokens: {
-    icon: KeyRoundIcon,
-    title: 'Token truy cập',
-    sub: 'Credential cho ứng dụng và tích hợp cần dán tay — mỗi máy một token, mặc định chỉ đọc',
-    stamp: activeTokens.length > 0 ? `${activeTokens.length} hoạt động` : undefined,
-    stampClass: 'stamp-neutral',
-  },
+// Header nội dung từng tab (tiêu đề lớn + mô tả + số liệu phụ phải).
+const SECTION_META: Record<McpTab, { title: string; sub: string; note?: string }> = {
+  connect: { title: 'Trợ lý AI tương thích', sub: 'Chọn ứng dụng bạn muốn kết nối.', note: '5 tích hợp' },
+  custom: { title: 'Custom endpoint', sub: 'Client khác hoặc cấu hình thủ công.', note: endpoint ? undefined : 'Chưa cấu hình' },
+  tokens: { title: 'Access tokens', sub: 'Credential dán tay — mỗi máy một token, mặc định chỉ đọc.', note: activeTokens.length > 0 ? `${activeTokens.length} đang hoạt động` : undefined },
 };
-const panel = tab === 'connect' ? null : PANEL_META[tab];
-const PanelIcon = panel?.icon;
-
-const statusStamp = endpoint
-  ? { class: 'stamp-success', label: 'Đang hoạt động' }
-  : { class: 'stamp-warning', label: 'Chưa cấu hình' };
+const section = SECTION_META[tab];
 ---
 
 <Base title="Kết nối AI — RESUFORGE">
-  <div class="flex flex-col gap-5">
-    <header class="flex min-w-0 flex-col gap-1">
-      <div class="flex flex-wrap items-center gap-2.5">
-        <h1 class="text-[22px] font-semibold leading-7 tracking-[-0.02em] lg:text-[26px]">Kết nối AI</h1>
-        <span class="folio-stamp stamp-outline">MCP</span>
-        <span class:list={['folio-stamp', statusStamp.class]}>{statusStamp.label}</span>
-        <!-- Mã định danh = thông tin phụ, cùng trục với stamps (ADR-111) -->
-        <span class="font-mono text-[11px] text-muted-foreground">#MCP-{user.id.slice(0, 4).toUpperCase()}</span>
-      </div>
-      <p class="text-[13px] text-muted-foreground">Kết nối trợ lý AI với dữ liệu RESUFORGE của bạn — quyền hạn tách bậc, thu hồi bất cứ lúc nào.</p>
-    </header>
+  <div class="mx-auto flex w-full max-w-[1080px] flex-col py-2 lg:py-6">
+    <div class="flex flex-col rounded-none border-0 bg-card p-4 sm:p-6 md:rounded-3xl md:border md:border-border md:p-8 lg:p-10">
+      <!-- Header card: icon badge + tiêu đề + pill trạng thái (mockup ADR-112) -->
+      <header class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-3.5">
+          <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
+            <PlugZapIcon className="size-5" aria-hidden="true" />
+          </span>
+          <div class="flex min-w-0 flex-col">
+            <h1 class="text-[20px] font-bold leading-7 tracking-[-0.02em] sm:text-[22px]">Kết nối AI</h1>
+            <p class="text-sm text-muted-foreground">Kết nối trợ lý AI với dữ liệu RESUFORGE.</p>
+          </div>
+        </div>
+        {oauthCount > 0 && (
+          <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100/80 px-3 py-1 text-[12px] font-semibold text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
+            <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+            {oauthCount} đang hoạt động
+          </span>
+        )}
+      </header>
 
-    <div class="grid gap-6 lg:grid-cols-[210px_1fr] lg:gap-8">
-      <!-- Nav danh mục: mobile = dải chip cuộn ngang, desktop = cột pill -->
-      <nav aria-label="Danh mục kết nối AI" class="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
-        {TAB_ITEMS.map((t) => {
+      <!-- 3 tile lựa chọn — thay nav trái, active = nền muted (mockup) -->
+      <div class="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
+        {TILES.map((t) => {
           const Icon = t.icon;
           const active = t.id === tab;
           return (
@@ -104,69 +90,64 @@ const statusStamp = endpoint
               href={t.href}
               aria-current={active ? 'page' : undefined}
               class:list={[
-                'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors',
+                'flex min-h-[104px] flex-col justify-between gap-4 rounded-xl border p-3.5 transition-colors sm:p-4',
                 active
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  ? 'border-border bg-muted'
+                  : 'border-border bg-card hover:border-foreground/20',
               ]}
             >
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
-              <span>{t.label}</span>
-              {t.badge && <span class="ml-auto hidden font-mono text-[11px] opacity-70 lg:inline">{t.badge}</span>}
+              <Icon className="size-5 shrink-0 text-foreground" aria-hidden="true" />
+              <span class="flex min-w-0 flex-col">
+                <span class="truncate text-[14px] font-semibold sm:text-[15px]">{t.label}</span>
+                <span class="truncate text-[12px] text-muted-foreground sm:text-[13px]">{t.desc}</span>
+              </span>
             </a>
           );
         })}
-      </nav>
+      </div>
+
+      <div class="my-6 border-t border-border"></div>
+
+      <!-- Header section nội dung -->
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div class="flex min-w-0 flex-col">
+          <h2 class="text-[16px] font-bold tracking-[-0.01em] sm:text-[18px]">{section.title}</h2>
+          <p class="text-[13px] text-muted-foreground sm:text-sm">{section.sub}</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-3">
+          {section.note && <span class="text-[12px] text-muted-foreground">{section.note}</span>}
+          {tab === 'tokens' && (
+            <!-- Primary action của tab token — island TokenManager gắn listener mở modal (ADR-107/109) -->
+            <button
+              id="mcp-create-token"
+              type="button"
+              class="inline-flex h-9 cursor-pointer items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Tạo token
+            </button>
+          )}
+        </div>
+      </div>
 
       {tab === 'connect' && (
         endpoint ? (
           <ConnectPanel endpoint={endpoint} oauthClientNames={oauthClientNames} client:load />
         ) : (
-          <section class="min-w-0 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-5">
-            <p class="text-[13px] text-muted-foreground">
-              Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="rounded bg-muted px-1 font-mono text-xs">MCP_PUBLIC_URL</code>.
-            </p>
-          </section>
+          <p class="py-6 text-[13px] text-muted-foreground">
+            Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="rounded bg-muted px-1 font-mono text-xs">MCP_PUBLIC_URL</code>.
+          </p>
         )
       )}
 
-      {tab !== 'connect' && (
-        <section class="min-w-0 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-5">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
-            <div class="flex min-w-0 items-center gap-2.5">
-              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
-                <PanelIcon className="size-5" aria-hidden="true" />
-              </span>
-              <span class="flex min-w-0 flex-col">
-                <h2 class="text-[15px] font-semibold leading-5 tracking-[-0.01em]">{panel!.title}</h2>
-                <span class="truncate text-[12px] text-muted-foreground">{panel!.sub}</span>
-              </span>
-            </div>
-            {panel!.stamp && <span class:list={['folio-stamp shrink-0', panel!.stampClass]}>{panel!.stamp}</span>}
-            {tab === 'tokens' && (
-              <!-- ADR-109: primary action ở header panel — island TokenManager
-                   gắn listener mở modal tạo token (client:load). -->
-              <button
-                id="mcp-create-token"
-                type="button"
-                class="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Tạo token
-              </button>
-            )}
-          </div>
-
-          {tab === 'custom' && (
-            endpoint ? <CustomEndpoint endpoint={endpoint} client:load /> : (
-              <p class="py-4 text-[13px] text-muted-foreground">
-                Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="rounded bg-muted px-1 font-mono text-xs">MCP_PUBLIC_URL</code>.
-              </p>
-            )
-          )}
-
-          {tab === 'tokens' && <TokenManager client:load />}
-        </section>
+      {tab === 'custom' && (
+        endpoint ? <CustomEndpoint endpoint={endpoint} client:load /> : (
+          <p class="py-6 text-[13px] text-muted-foreground">
+            Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="rounded bg-muted px-1 font-mono text-xs">MCP_PUBLIC_URL</code>.
+          </p>
+        )
       )}
+
+      {tab === 'tokens' && <TokenManager client:load />}
     </div>
   </div>
 </Base>

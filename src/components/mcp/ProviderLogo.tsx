@@ -41,7 +41,7 @@ export default function ProviderLogo({ provider, size = 20 }: { provider: string
   if (visual?.img) {
     return (
       <span role="img" aria-label={visual.label} style={{ display: 'inline-flex', lineHeight: 0 }}>
-        <img src={visual.img} alt="" width={size} height={size} style={{ objectFit: 'contain' }} className="dark:invert" />
+        <img src={visual.img} alt="" width={size} height={size} style={{ objectFit: 'contain' }} />
       </span>
     );
   }
