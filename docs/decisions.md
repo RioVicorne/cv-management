@@ -1468,3 +1468,9 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Bối cảnh:** sau ADR-103 chủ project phản hồi: dialog bước hiện ra cùng lúc forward gây rối; muốn hướng dẫn thu về một icon dấu hỏi cạnh tên AI, bấm Kết nối thì "chỉ trỏ sang thôi", và trạng thái đã kết nối phải nhận biết được ngay.
 - **Quyết định:** tile AI = tên + icon `CircleHelpIcon` (mở dialog guide, có aria-label/title); nút "Kết nối" chỉ forward (tab mới → fallback same-tab) + copy endpoint, KHÔNG mở dialog; client CLI không có URL web thì nút vẫn mở dialog (đó là flow connect của chúng); đã kết nối → badge stamp-success "Đã kết nối" kèm dot ping thay hẳn nút.
 - **Hệ quả:** bớt tiếng ồn khi bấm Kết nối; trạng thái kết nối là visual duy nhất thay thế nút hành động (muốn xem lại hướng dẫn luôn có icon ?); FDD 3.5 + US-28 sync.
+
+## ADR-105 — 2026-10-28 — accepted — Custom endpoint tách khỏi card Trợ lý AI thành tab riêng thứ 2 trong nav /mcp — tinh chỉnh ADR-102
+
+- **Bối cảnh:** chủ project chọn card Custom endpoint (nằm cạnh card Trợ lý AI từ ADR-102) và yêu cầu "chuyển thành 1 section riêng luôn".
+- **Quyết định:** nav /mcp thành 4 mục: Kết nối nhanh / **Custom endpoint** / Token truy cập / Quyền & phạm vi. Nội dung custom (endpoint + copy + JSON mcpServers + link tab Token) chuyển sang island riêng `CustomEndpoint.tsx` render trong panel chuẩn cùng PANEL_META header (icon Terminal); card Trợ lý AI giờ chiếm toàn chiều rộng panel — grid tile 2 cột sm, 3 cột xl.
+- **Hệ quả:** ConnectPanel chỉ còn trách nhiệm Trợ lý AI (đơn giản island); badge nav tokens/oauth giữ nguyên; FDD 3.5 + US-28 sync.

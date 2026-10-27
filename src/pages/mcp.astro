@@ -14,6 +14,7 @@ import {
   PlugZapIcon,
   ShieldCheckIcon,
   TargetIcon,
+  TerminalIcon,
   UserIcon,
   WalletIcon,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
 import { listMcpTokens, type McpTokenInfo } from '@/lib/mcp/tokens';
 import ConnectPanel from '@/components/mcp/ConnectPanel';
+import CustomEndpoint from '@/components/mcp/CustomEndpoint';
 import TokenManager from '@/components/mcp/TokenManager';
 
 const user = Astro.locals.user!;
@@ -45,19 +47,25 @@ const oauthCount = activeTokens.filter((t) => t.via === 'oauth').length;
 // để hiện chấm xanh "đã kết nối" (không lặp tên, bỏ token không ghi client).
 const oauthClientNames = [...new Set(activeTokens.filter((t) => t.via === 'oauth' && t.clientName).map((t) => t.clientName!))];
 
-type McpTab = 'connect' | 'tokens' | 'scopes';
+type McpTab = 'connect' | 'custom' | 'tokens' | 'scopes';
 const rawTab = Astro.url.searchParams.get('tab');
-const tab: McpTab = rawTab === 'tokens' || rawTab === 'scopes' ? rawTab : 'connect';
+const tab: McpTab = rawTab === 'custom' || rawTab === 'tokens' || rawTab === 'scopes' ? rawTab : 'connect';
 
 const TAB_ITEMS: Array<{ id: McpTab; href: string; label: string; icon: typeof PlugZapIcon; badge?: string }> = [
   { id: 'connect', href: '/mcp', label: 'Kết nối nhanh', icon: PlugZapIcon, badge: oauthCount > 0 ? String(oauthCount) : undefined },
+  { id: 'custom', href: '/mcp?tab=custom', label: 'Custom endpoint', icon: TerminalIcon },
   { id: 'tokens', href: '/mcp?tab=tokens', label: 'Token truy cập', icon: KeyRoundIcon, badge: activeTokens.length > 0 ? String(activeTokens.length) : undefined },
   { id: 'scopes', href: '/mcp?tab=scopes', label: 'Quyền & phạm vi', icon: ShieldCheckIcon, badge: '7' },
 ];
 
-// ADR-102: tab connect render 2 card riêng (Trợ lý AI + Custom endpoint) thay
-// vì nằm trong 1 panel — PANEL_META chỉ còn panel của tab tokens/scopes.
+// ADR-102/105: tab connect là card Trợ lý AI riêng; Custom endpoint tách thành
+// tab riêng — PANEL_META áp cho mọi tab có panel (custom/tokens/scopes).
 const PANEL_META: Record<Exclude<McpTab, 'connect'>, { icon: typeof PlugZapIcon; title: string; sub: string; stamp?: string; stampClass: string }> = {
+  custom: {
+    icon: TerminalIcon,
+    title: 'Custom endpoint',
+    sub: 'Client khác hoặc cấu hình tay',
+  },
   tokens: {
     icon: KeyRoundIcon,
     title: 'Token truy cập',
@@ -174,6 +182,14 @@ const statusStamp = endpoint
             </div>
             {panel!.stamp && <span class:list={['folio-stamp shrink-0', panel!.stampClass]}>{panel!.stamp}</span>}
           </div>
+
+          {tab === 'custom' && (
+            endpoint ? <CustomEndpoint endpoint={endpoint} client:load /> : (
+              <p class="py-4 text-[13px] text-muted-foreground">
+                Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="rounded bg-muted px-1 font-mono text-xs">MCP_PUBLIC_URL</code>.
+              </p>
+            )
+          )}
 
           {tab === 'tokens' && <TokenManager client:load />}
 

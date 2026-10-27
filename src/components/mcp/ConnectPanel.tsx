@@ -186,7 +186,6 @@ function openExternal(url: string): void {
 
 export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endpoint: string; oauthClientNames?: string[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const active = CLIENTS.find((c) => c.id === openId);
   const guide = active ? guideFor(active.id, endpoint) : null;
   const connectedIds = new Set(oauthClientNames.map(matchClientId).filter((id): id is string => id !== null));
@@ -213,10 +212,9 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
 
   return (
     <>
-      {/* ADR-102: 2 card — Trợ lý AI (tile từng client + chấm xanh khi đã kết nối
-          qua OAuth) và Custom endpoint (cấu hình tay cho client khác). */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-        <section aria-labelledby="mcp-ai-clients" className="flex flex-col gap-3 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-4 lg:col-span-2">
+      {/* ADR-102/105: card Trợ lý AI — tile từng client + chấm xanh khi đã kết
+          nối qua OAuth. Custom endpoint đã tách thành tab riêng (CustomEndpoint). */}
+      <section aria-labelledby="mcp-ai-clients" className="flex flex-col gap-3 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
@@ -230,7 +228,7 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
             <span className="folio-stamp stamp-neutral shrink-0">{connectedIds.size}/{CLIENTS.length} đã kết nối</span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
             {CLIENTS.map((client) => {
               const connected = connectedIds.has(client.id);
               return (
@@ -284,51 +282,6 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
             })}
           </div>
         </section>
-
-        <section aria-labelledby="mcp-custom-endpoint" className="flex flex-col gap-3 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
-              <TerminalIcon className="size-4" aria-hidden="true" />
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <h2 id="mcp-custom-endpoint" className="text-[14px] font-semibold leading-5 tracking-[-0.01em]">Custom endpoint</h2>
-              <span className="truncate text-[12px] text-muted-foreground">Client khác hoặc cấu hình tay</span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <code className="flex h-9 min-w-0 flex-1 items-center overflow-hidden rounded-lg bg-muted px-2.5 font-mono text-xs">
-              <span className="truncate">{endpoint}</span>
-            </code>
-            <Button
-              variant="outline"
-              className="h-9 shrink-0 gap-1.5 px-3 text-xs"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(endpoint);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                } catch {
-                  toast.error('Không copy được tự động — chọn tay văn bản.');
-                }
-              }}
-            >
-              {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-              {/* Mobile rút còn "Copy" — nhường chỗ cho endpoint đang truncate */}
-              <span className="sm:hidden">{copied ? 'Đã copy' : 'Copy'}</span>
-              <span className="hidden sm:inline">{copied ? 'Đã copy' : 'Copy endpoint'}</span>
-            </Button>
-          </div>
-
-          <CodeBlock code={JSON.stringify({ mcpServers: { resuforge: { url: endpoint } } }, null, 2)} />
-          <p className="text-[12px] text-muted-foreground">
-            Client gặp 401 sẽ tự mở cửa sổ đăng nhập RESUFORGE. Cần token dán tay?{' '}
-            <a href="/mcp?tab=tokens" className="font-medium text-foreground underline decoration-dotted underline-offset-4">
-              Tab Token truy cập
-            </a>
-          </p>
-        </section>
-      </div>
 
       <Dialog open={!!active} onOpenChange={(o) => !o && setOpenId(null)}>
         <DialogContent className="sm:max-w-lg">
