@@ -5,28 +5,33 @@
 
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { SiClaude, SiCursor, SiGooglegemini } from 'react-icons/si';
-import { BotIcon, CheckIcon, CircleHelpIcon, CopyIcon, ExternalLinkIcon, TerminalIcon } from 'lucide-react';
+import { CheckIcon, CircleHelpIcon, CopyIcon, ExternalLinkIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import ProviderLogo from '@/components/mcp/ProviderLogo';
 
 interface ClientDef {
   id: string;
   name: string;
   hint: string;
-  icon: ReactNode;
-  color: string;
+  /** Nhóm hiển thị: web app hay công cụ lập trình (ADR-110). */
+  group: 'web' | 'dev';
   /** ADR-103: trang thêm connector của client (best-effort, UI bên họ có thể
-   *  đổi) — có url thì nút Kết nối nhảy thẳng sang đó, không có thì mở dialog. */
+   *  đổi) — có url thì nút Kết nối nhảy thẳng đó, không có thì mở dialog. */
   connectUrl?: string;
 }
 
 const CLIENTS: ClientDef[] = [
-  { id: 'chatgpt', name: 'ChatGPT', hint: 'Qua Connectors', icon: <BotIcon className="size-5" aria-hidden="true" />, color: '#10a37f', connectUrl: 'https://chatgpt.com/#settings/Connectors' },
-  { id: 'claude', name: 'Claude', hint: 'Web & app', icon: <SiClaude className="size-5" aria-hidden="true" />, color: '#d97757', connectUrl: 'https://claude.ai/settings/connectors' },
-  { id: 'gemini', name: 'Gemini CLI', hint: 'Terminal của Google', icon: <SiGooglegemini className="size-5" aria-hidden="true" />, color: '#7c6cf0' },
-  { id: 'claude-code', name: 'Claude Code', hint: 'Terminal', icon: <TerminalIcon className="size-5" aria-hidden="true" />, color: '#d97757' },
-  { id: 'cursor', name: 'Cursor & khác', hint: 'Cline, Windsurf, ZCode…', icon: <SiCursor className="size-5" aria-hidden="true" />, color: '#64748b' },
+  { id: 'chatgpt', name: 'ChatGPT', hint: 'Qua Connectors — cần gói Plus trở lên', group: 'web', connectUrl: 'https://chatgpt.com/#settings/Connectors' },
+  { id: 'claude', name: 'Claude', hint: 'Web & desktop app — cần gói Pro/Max', group: 'web', connectUrl: 'https://claude.ai/settings/connectors' },
+  { id: 'gemini', name: 'Gemini CLI', hint: 'Agent của Google chạy trong terminal', group: 'dev' },
+  { id: 'claude-code', name: 'Claude Code', hint: 'Agent của Anthropic chạy trong terminal', group: 'dev' },
+  { id: 'cursor', name: 'Cursor & khác', hint: 'Cline, Windsurf, ZCode…', group: 'dev' },
+];
+
+const CLIENT_GROUPS: Array<{ id: ClientDef['group']; label: string }> = [
+  { id: 'web', label: 'Ứng dụng web' },
+  { id: 'dev', label: 'Công cụ lập trình' },
 ];
 
 function CodeBlock({ code }: { code: string }) {
@@ -212,75 +217,76 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
 
   return (
     <>
-      {/* ADR-102/105: card Trợ lý AI — tile từng client + chấm xanh khi đã kết
-          nối qua OAuth. Custom endpoint đã tách thành tab riêng (CustomEndpoint). */}
-      <section aria-labelledby="mcp-ai-clients" className="flex flex-col gap-3 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-4">
+      {/* ADR-102/105/110: card Trợ lý AI — provider chia 2 nhóm (web/dev),
+          logo THẬT qua ProviderLogo (Simple Icons; ChatGPT monogram trung
+          tính), chấm xanh khi đã kết nối qua OAuth. */}
+      <section aria-labelledby="mcp-ai-clients" className="flex flex-col gap-4 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
-                <BotIcon className="size-4" aria-hidden="true" />
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <h2 id="mcp-ai-clients" className="text-[14px] font-semibold leading-5 tracking-[-0.01em]">Trợ lý AI</h2>
-                <span className="truncate text-[12px] text-muted-foreground">Kết nối bằng tài khoản RESUFORGE — không cần token tay</span>
-              </span>
+            <div className="flex min-w-0 flex-col">
+              <h2 id="mcp-ai-clients" className="text-[14px] font-semibold leading-5 tracking-[-0.01em]">Trợ lý AI</h2>
+              <span className="truncate text-[12px] text-muted-foreground">Kết nối bằng tài khoản RESUFORGE — không cần token tay</span>
             </div>
             <span className="folio-stamp stamp-neutral shrink-0">{connectedIds.size}/{CLIENTS.length} đã kết nối</span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-            {CLIENTS.map((client) => {
-              const connected = connectedIds.has(client.id);
-              return (
-                <div
-                  key={client.id}
-                  className="flex items-center gap-2 rounded-lg border border-border/70 p-3 transition-colors hover:bg-muted/40"
-                >
-                  <span
-                    className="flex size-10 shrink-0 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: `${client.color}1a`, color: client.color }}
-                    aria-hidden="true"
-                  >
-                    {client.icon}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">{client.name}</span>
-                      {/* ADR-104: hướng dẫn từng bước — icon ? cạnh tên */}
-                      <button
-                        type="button"
-                        onClick={() => setOpenId(client.id)}
-                        aria-label={`Hướng dẫn kết nối ${client.name}`}
-                        title={`Hướng dẫn kết nối ${client.name}`}
-                        className="shrink-0 cursor-pointer rounded-full text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        <CircleHelpIcon className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </span>
-                    <span className="block truncate text-[12px] leading-tight text-muted-foreground">{client.hint}</span>
-                  </span>
-                  {connected ? (
-                    <span className="folio-stamp stamp-success shrink-0 gap-1.5 px-2 py-1" title="Kết nối OAuth đang hoạt động">
-                      <span className="relative flex size-1.5" aria-hidden="true">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                        <span className="relative inline-flex size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-                      </span>
-                      Đã kết nối
-                    </span>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="shrink-0"
-                      onClick={() => startConnect(client)}
+          {CLIENT_GROUPS.map((group) => (
+            <div key={group.id} className="flex flex-col gap-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.label}</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {CLIENTS.filter((client) => client.group === group.id).map((client) => {
+                  const connected = connectedIds.has(client.id);
+                  return (
+                    <div
+                      key={client.id}
+                      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5 transition-colors hover:border-primary/30"
                     >
-                      Kết nối
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted/60 text-foreground">
+                          <ProviderLogo provider={client.id} size={22} />
+                        </span>
+                        {connected && (
+                          <span className="folio-stamp stamp-success shrink-0 gap-1.5 px-2 py-1" title="Kết nối OAuth đang hoạt động">
+                            <span className="relative flex size-1.5" aria-hidden="true">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                              <span className="relative inline-flex size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                            </span>
+                            Đã kết nối
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">{client.name}</span>
+                          {/* ADR-104: hướng dẫn từng bước — icon ? cạnh tên */}
+                          <button
+                            type="button"
+                            onClick={() => setOpenId(client.id)}
+                            aria-label={`Hướng dẫn kết nối ${client.name}`}
+                            title={`Hướng dẫn kết nối ${client.name}`}
+                            className="shrink-0 cursor-pointer rounded-full text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            <CircleHelpIcon className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </span>
+                        <span className="text-[12px] leading-4 text-muted-foreground">{client.hint}</span>
+                      </div>
+                      <div className="mt-auto pt-1">
+                        {connected ? (
+                          <Button variant="outline" size="sm" className="w-full" asChild>
+                            <a href="/mcp?tab=tokens">Quản lý token</a>
+                          </Button>
+                        ) : (
+                          <Button size="sm" className="w-full" onClick={() => startConnect(client)}>
+                            Kết nối
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </section>
 
       <Dialog open={!!active} onOpenChange={(o) => !o && setOpenId(null)}>
@@ -289,12 +295,8 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2.5">
-                  <span
-                    className="flex size-8 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: `${active.color}1a`, color: active.color }}
-                    aria-hidden="true"
-                  >
-                    {active.icon}
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted/60 text-foreground">
+                    <ProviderLogo provider={active.id} size={18} />
                   </span>
                   {guide.title}
                 </DialogTitle>

@@ -1513,3 +1513,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   5. Nút "Tạo token" chuyển lên header panel (SSR id=mcp-create-token, styled primary) — island TokenManager gắn listener mở modal; toolbar chỉ còn tabs + search + đếm n/N cùng hàng.
   6. Actions theo trạng thái: active → Xem chi tiết + Thu hồi… (destructive → AlertDialog như ADR-107); expired → chỉ Xem chi tiết (không có API gia hạn); revoked → không menu.
 - **Hệ quả:** 1 viewport thấy được nhiều token hơn hẳn; thông tin quyền không mất (hàng mở rộng + modal tạo); filter/search/count giữ nguyên ADR-106/107; FDD 3.5 + US-28 sync.
+
+## ADR-110 — 2026-10-28 — accepted — Chuẩn hóa logo nhà cung cấp + card provider /mcp theo nhóm (Ứng dụng web / Công cụ lập trình) — component ProviderLogo, ChatGPT dùng monogram trung tính
+
+- **Bối cảnh:** task redesign "Kết nối AI" + thay icon giả: ChatGPT đang dùng BotIcon lucide (giả), Claude Code dùng TerminalIcon (giả) — vi phạm quy tắc không dùng icon ngẫu nhiên đại diện thương hiệu.
+- **Quyết định:**
+  1. Component `ProviderLogo` (src/components/mcp): map provider id → logo Simple Icons qua react-icons (CC0, đóng gói bundle, không CDN runtime) — Claude (SiClaude), Claude Code (SiClaudecode), Gemini (SiGooglegemini), Cursor (SiCursor); role="img" + aria-label; fallback monogram 3 chữ cái trung tính cho id lạ (không giả vờ logo).
+  2. **OpenAI/ChatGPT không có logo**: Simple Icons gỡ OpenAI theo yêu cầu pháp lý của họ; openai.com chặn tải asset tự động (403 cả favicon.svg/ico/apple-touch-icon, cdn 404) → dùng monogram trung tính "GPT" + ghi rõ nguồn/lý do trong code — đúng nguyên tắc "không tìm được logo đáng tin cậy thì fallback trung tính, không giả vờ logo chính thức". Khi nào chủ project tải tay asset từ openai.com/brand (press kit chính thức) thì thay vào là xong.
+  3. Card provider mới: chia 2 nhóm thật — "Ứng dụng web" (ChatGPT, Claude) / "Công cụ lập trình" (Gemini CLI, Claude Code, Cursor); card flex-col đồng nhất (logo ô muted/60 + trạng thái badge phải-trên + tên & ? hướng dẫn + mô tả + nút full-width dưới cùng mt-auto); hover chỉ đổi border-primary/30 (cả card KHÔNG phải nút bấm); chưa kết nối → nút primary "Kết nối" (forward ADR-103); đã kết nối → nút outline "Quản lý token" dẫn /mcp?tab=tokens (luồng thật — token OAuth quản lý/thu hồi ở đó, không tạo nút "Ngắt kết nối" giả); dialog title dùng ProviderLogo thay icon màu.
+  4. CLIENTS bỏ field icon/color (logo + tint cũ), thêm group + hint chính xác hơn (ghi rõ yêu cầu gói Plus/Pro).
+- **Hệ quả:** grid sm:2 / xl:3 cột, chiều cao card đều (mt-auto); không phụ thuộc CDN; logo đổi màu theo theme qua currentColor; FDD 3.5 + US-28 sync.
