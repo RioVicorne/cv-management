@@ -67,7 +67,7 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
   },
   {
     label: 'Tích hợp',
-    items: [{ href: '/mcp', label: 'Kết nối AI', icon: TiPlug, color: '#f43f5e' }],
+    items: [{ href: '/mcp', label: 'MCP', icon: TiPlug, color: '#f43f5e' }],
   },
 ];
 
