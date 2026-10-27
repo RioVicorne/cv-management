@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { SiClaude, SiCursor, SiGooglegemini } from 'react-icons/si';
-import { BotIcon, CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, TerminalIcon } from 'lucide-react';
+import { BotIcon, CheckIcon, CopyIcon, ExternalLinkIcon, TerminalIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -161,61 +161,130 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
   }
 }
 
-export default function ConnectPanel({ endpoint }: { endpoint: string }) {
+/** Khớp client_name (đăng ký qua OAuth DCR) với tile AI — Claude Code phải
+ *  check trước "claude" kẻo bị nuốt vào tile Claude. */
+export function matchClientId(clientName: string): string | null {
+  const n = clientName.toLowerCase();
+  if (n.includes('chatgpt') || n.includes('openai')) return 'chatgpt';
+  if (n.includes('claude code') || n.includes('claude-code')) return 'claude-code';
+  if (n.includes('claude')) return 'claude';
+  if (n.includes('gemini')) return 'gemini';
+  if (['cursor', 'cline', 'windsurf', 'zcode', 'vscode'].some((k) => n.includes(k))) return 'cursor';
+  return null;
+}
+
+export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endpoint: string; oauthClientNames?: string[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const active = CLIENTS.find((c) => c.id === openId);
   const guide = active ? guideFor(active.id, endpoint) : null;
+  const connectedIds = new Set(oauthClientNames.map(matchClientId).filter((id): id is string => id !== null));
 
   return (
     <>
-      {/* Endpoint + copy một hàng — mọi dialog đều cần nó, đặt ngay tầm mắt */}
-      <div className="flex items-center gap-2 py-3">
-        <code className="flex h-9 min-w-0 flex-1 items-center overflow-hidden rounded-lg bg-muted px-2.5 font-mono text-xs">
-          <span className="truncate">{endpoint}</span>
-        </code>
-        <Button
-          variant="outline"
-          className="h-9 shrink-0 gap-1.5 px-3 text-xs"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(endpoint);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            } catch {
-              toast.error('Không copy được tự động — chọn tay văn bản.');
-            }
-          }}
-        >
-          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-          {/* Mobile rút còn "Copy" — nhường chỗ cho endpoint đang truncate */}
-          <span className="sm:hidden">{copied ? 'Đã copy' : 'Copy'}</span>
-          <span className="hidden sm:inline">{copied ? 'Đã copy' : 'Copy endpoint'}</span>
-        </Button>
-      </div>
+      {/* ADR-102: 2 card — Trợ lý AI (tile từng client + chấm xanh khi đã kết nối
+          qua OAuth) và Custom endpoint (cấu hình tay cho client khác). */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        <section aria-labelledby="mcp-ai-clients" className="flex flex-col gap-3 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-4 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
+                <BotIcon className="size-4" aria-hidden="true" />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <h2 id="mcp-ai-clients" className="text-[14px] font-semibold leading-5 tracking-[-0.01em]">Trợ lý AI</h2>
+                <span className="truncate text-[12px] text-muted-foreground">Kết nối bằng tài khoản RESUFORGE — không cần token tay</span>
+              </span>
+            </div>
+            <span className="folio-stamp stamp-neutral shrink-0">{connectedIds.size}/{CLIENTS.length} đã kết nối</span>
+          </div>
 
-      <div className="flex flex-col">
-        {CLIENTS.map((client) => (
-          <button
-            key={client.id}
-            type="button"
-            onClick={() => setOpenId(client.id)}
-            className="flex min-h-14 w-full items-center gap-3 border-t border-border/70 py-2.5 text-left transition-colors hover:bg-muted/40"
-          >
-            <span
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg"
-              style={{ backgroundColor: `${client.color}1a`, color: client.color }}
-              aria-hidden="true"
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {CLIENTS.map((client) => {
+              const connected = connectedIds.has(client.id);
+              return (
+                <div
+                  key={client.id}
+                  className="flex items-center gap-3 rounded-lg border border-border/70 p-3 transition-colors hover:bg-muted/40"
+                >
+                  <span
+                    className="flex size-10 shrink-0 items-center justify-center rounded-lg"
+                    style={{ backgroundColor: `${client.color}1a`, color: client.color }}
+                    aria-hidden="true"
+                  >
+                    {client.icon}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">{client.name}</span>
+                      {connected && (
+                        <span className="relative flex size-2 shrink-0" title="Đã kết nối" aria-label="Đã kết nối">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                        </span>
+                      )}
+                    </span>
+                    <span className="block truncate text-[12px] leading-tight text-muted-foreground">
+                      {connected ? 'Đã kết nối · ' : ''}{client.hint}
+                    </span>
+                  </span>
+                  <Button
+                    variant={connected ? 'ghost' : 'outline'}
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => setOpenId(client.id)}
+                  >
+                    {connected ? 'Chi tiết' : 'Kết nối'}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section aria-labelledby="mcp-custom-endpoint" className="flex flex-col gap-3 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
+              <TerminalIcon className="size-4" aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <h2 id="mcp-custom-endpoint" className="text-[14px] font-semibold leading-5 tracking-[-0.01em]">Custom endpoint</h2>
+              <span className="truncate text-[12px] text-muted-foreground">Client khác hoặc cấu hình tay</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <code className="flex h-9 min-w-0 flex-1 items-center overflow-hidden rounded-lg bg-muted px-2.5 font-mono text-xs">
+              <span className="truncate">{endpoint}</span>
+            </code>
+            <Button
+              variant="outline"
+              className="h-9 shrink-0 gap-1.5 px-3 text-xs"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(endpoint);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                } catch {
+                  toast.error('Không copy được tự động — chọn tay văn bản.');
+                }
+              }}
             >
-              {client.icon}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">{client.name}</span>
-              <span className="block truncate text-[13px] leading-tight text-muted-foreground">{client.hint}</span>
-            </span>
-            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
-          </button>
-        ))}
+              {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+              {/* Mobile rút còn "Copy" — nhường chỗ cho endpoint đang truncate */}
+              <span className="sm:hidden">{copied ? 'Đã copy' : 'Copy'}</span>
+              <span className="hidden sm:inline">{copied ? 'Đã copy' : 'Copy endpoint'}</span>
+            </Button>
+          </div>
+
+          <CodeBlock code={JSON.stringify({ mcpServers: { resuforge: { url: endpoint } } }, null, 2)} />
+          <p className="text-[12px] text-muted-foreground">
+            Client gặp 401 sẽ tự mở cửa sổ đăng nhập RESUFORGE. Cần token dán tay?{' '}
+            <a href="/mcp?tab=tokens" className="font-medium text-foreground underline decoration-dotted underline-offset-4">
+              Tab Token truy cập
+            </a>
+          </p>
+        </section>
       </div>
 
       <Dialog open={!!active} onOpenChange={(o) => !o && setOpenId(null)}>

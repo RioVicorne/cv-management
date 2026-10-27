@@ -41,6 +41,9 @@ const isAlive = (t: McpTokenInfo): boolean => {
 };
 const activeTokens = allTokens.filter(isAlive);
 const oauthCount = activeTokens.filter((t) => t.via === 'oauth').length;
+// ADR-102: client_name của token OAuth đang sống — ConnectPanel khớp với tile AI
+// để hiện chấm xanh "đã kết nối" (không lặp tên, bỏ token không ghi client).
+const oauthClientNames = [...new Set(activeTokens.filter((t) => t.via === 'oauth' && t.clientName).map((t) => t.clientName!))];
 
 type McpTab = 'connect' | 'tokens' | 'scopes';
 const rawTab = Astro.url.searchParams.get('tab');
@@ -52,14 +55,9 @@ const TAB_ITEMS: Array<{ id: McpTab; href: string; label: string; icon: typeof P
   { id: 'scopes', href: '/mcp?tab=scopes', label: 'Quyền & phạm vi', icon: ShieldCheckIcon, badge: '7' },
 ];
 
-const PANEL_META: Record<McpTab, { icon: typeof PlugZapIcon; title: string; sub: string; stamp?: string; stampClass: string }> = {
-  connect: {
-    icon: PlugZapIcon,
-    title: 'Kết nối nhanh',
-    sub: 'Đăng nhập RESUFORGE khi được hỏi — không cần token tay',
-    stamp: oauthCount > 0 ? `${oauthCount} kết nối OAuth` : undefined,
-    stampClass: 'stamp-success',
-  },
+// ADR-102: tab connect render 2 card riêng (Trợ lý AI + Custom endpoint) thay
+// vì nằm trong 1 panel — PANEL_META chỉ còn panel của tab tokens/scopes.
+const PANEL_META: Record<Exclude<McpTab, 'connect'>, { icon: typeof PlugZapIcon; title: string; sub: string; stamp?: string; stampClass: string }> = {
   tokens: {
     icon: KeyRoundIcon,
     title: 'Token truy cập',
@@ -75,8 +73,8 @@ const PANEL_META: Record<McpTab, { icon: typeof PlugZapIcon; title: string; sub:
     stampClass: 'stamp-neutral',
   },
 };
-const panel = PANEL_META[tab];
-const PanelIcon = panel.icon;
+const panel = tab === 'connect' ? null : PANEL_META[tab];
+const PanelIcon = panel?.icon;
 
 // Nội dung tab scopes — THẬT theo src/lib/mcp/tools.ts + tokens.ts (ADR-064/089/099).
 const SCOPE_GROUPS = [
@@ -150,70 +148,74 @@ const statusStamp = endpoint
         })}
       </nav>
 
-      <section class="min-w-0 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
-          <div class="flex min-w-0 items-center gap-2.5">
-            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
-              <PanelIcon className="size-5" aria-hidden="true" />
-            </span>
-            <span class="flex min-w-0 flex-col">
-              <h2 class="text-[15px] font-semibold leading-5 tracking-[-0.01em]">{panel.title}</h2>
-              <span class="truncate text-[12px] text-muted-foreground">{panel.sub}</span>
-            </span>
-          </div>
-          {panel.stamp && <span class:list={['folio-stamp shrink-0', panel.stampClass]}>{panel.stamp}</span>}
-        </div>
-
-        {tab === 'connect' && (
-          endpoint ? (
-            <ConnectPanel endpoint={endpoint} client:load />
-          ) : (
-            <p class="py-4 text-[13px] text-muted-foreground">
+      {tab === 'connect' && (
+        endpoint ? (
+          <ConnectPanel endpoint={endpoint} oauthClientNames={oauthClientNames} client:load />
+        ) : (
+          <section class="min-w-0 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-5">
+            <p class="text-[13px] text-muted-foreground">
               Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="rounded bg-muted px-1 font-mono text-xs">MCP_PUBLIC_URL</code>.
             </p>
-          )
-        )}
+          </section>
+        )
+      )}
 
-        {tab === 'tokens' && <TokenManager client:load />}
+      {tab !== 'connect' && (
+        <section class="min-w-0 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
+                <PanelIcon className="size-5" aria-hidden="true" />
+              </span>
+              <span class="flex min-w-0 flex-col">
+                <h2 class="text-[15px] font-semibold leading-5 tracking-[-0.01em]">{panel!.title}</h2>
+                <span class="truncate text-[12px] text-muted-foreground">{panel!.sub}</span>
+              </span>
+            </div>
+            {panel!.stamp && <span class:list={['folio-stamp shrink-0', panel!.stampClass]}>{panel!.stamp}</span>}
+          </div>
 
-        {tab === 'scopes' && (
-          <div class="flex flex-col">
-            {SCOPE_GROUPS.map((group) => (
-              <div class="flex flex-col">
-                <p class="pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.label}</p>
-                {group.rows.map((row) => {
-                  const RowIcon = row.icon;
-                  return (
-                    <div class="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 py-3 last:border-b-0">
-                      <div class="flex min-w-0 items-start gap-3">
-                        <RowIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-                        <div class="flex min-w-0 flex-col">
-                          <p class="font-mono text-[13px] font-semibold leading-5">{row.name}</p>
-                          <p class="text-[13px] leading-5 text-muted-foreground">{row.desc}</p>
+          {tab === 'tokens' && <TokenManager client:load />}
+
+          {tab === 'scopes' && (
+            <div class="flex flex-col">
+              {SCOPE_GROUPS.map((group) => (
+                <div class="flex flex-col">
+                  <p class="pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.label}</p>
+                  {group.rows.map((row) => {
+                    const RowIcon = row.icon;
+                    return (
+                      <div class="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 py-3 last:border-b-0">
+                        <div class="flex min-w-0 items-start gap-3">
+                          <RowIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                          <div class="flex min-w-0 flex-col">
+                            <p class="font-mono text-[13px] font-semibold leading-5">{row.name}</p>
+                            <p class="text-[13px] leading-5 text-muted-foreground">{row.desc}</p>
+                          </div>
                         </div>
+                        <span class="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{row.scope}</span>
                       </div>
-                      <span class="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{row.scope}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-
-            <div class="mt-4 flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-3">
-              <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-foreground">
-                <ShieldCheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                Luôn được đảm bảo
-              </div>
-              {PRIVACY_ROWS.map((row) => (
-                <div class="flex items-center justify-between gap-2 rounded bg-emerald-50/60 px-2 py-1.5 text-[11px] dark:bg-emerald-400/5">
-                  <span class="text-foreground">{row}</span>
-                  <span class="folio-stamp stamp-success px-1.5">[✓]</span>
+                    );
+                  })}
                 </div>
               ))}
+
+              <div class="mt-4 flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-3">
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-foreground">
+                  <ShieldCheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  Luôn được đảm bảo
+                </div>
+                {PRIVACY_ROWS.map((row) => (
+                  <div class="flex items-center justify-between gap-2 rounded bg-emerald-50/60 px-2 py-1.5 text-[11px] dark:bg-emerald-400/5">
+                    <span class="text-foreground">{row}</span>
+                    <span class="folio-stamp stamp-success px-1.5">[✓]</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      )}
     </div>
   </div>
 </Base>

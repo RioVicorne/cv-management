@@ -1438,3 +1438,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** chỉ breakout riêng /mcp bằng margin âm (không thoát được max-w của cha, hack mong manh, lệch footer); nâng cap lên con số lớn hơn (vẫn còn dải trống trên màn lớn hơn).
 
 - **Hệ quả:** các trang từng dựa vào cap 1480 (/mcp, /overview, /settings, /dashboard/*, /jobs, /profiles) giờ fill width — đúng ý "fill width luôn"; /security giữ 1200 như thiết kế dual-column; docs/ui-design-prompt.md dòng "Content max-width ~1480px" cập nhật theo.
+
+## ADR-102 — 2026-10-28 — accepted — Tab Kết nối nhanh /mcp chuyển sang 2 card (Trợ lý AI + Custom endpoint) với chấm xanh "đã kết nối" — tinh chỉnh hiển thị của ADR-100
+
+- **Bối cảnh:** chủ project muốn tab connect bớt dạng danh sách hàng: "1 card chứa các AI, 1 card chứa custom endpoint, mỗi AI một nút bấm để connect, connect xong hiện chấm xanh" (2026-10-28).
+
+- **Quyết định:**
+  1. Tab connect bỏ panel đơn: grid 2 card — "Trợ lý AI" (lg:col-span-2, grid tile 2 cột từng client, nút Kết nối/Chi tiết mở dialog hướng dẫn như cũ) + "Custom endpoint" (endpoint + copy + JSON mcpServers + link tab Token).
+  2. Chấm xanh (animate-ping emerald) trên tile + label "Đã kết nối ·" khi có token OAuth đang sống khớp client: trang SSR dedupe `client_name` từ listMcpTokens, ConnectPanel khớp bằng `matchClientId` (contains lowercase; "claude code" check trước "claude"; cursor nhóm cursor/cline/windsurf/zcode/vscode) — có test riêng connect-panel.test.ts.
+  3. Tab tokens/scopes giữ nguyên panel ADR-100.
+
+- **Phương án đã loại:** nút Kết nối deep-link thẳng vào cài đặt từng client (không có đường link chuẩn công khai, dialog hướng dẫn vẫn là flow thật); Poll trạng thái connected realtime (SSR theo refresh là đủ, token OAuth do client chủ động tạo).
+
+- **Hệ quả:** trạng thái connected chỉ cập nhật khi load lại trang (giống badge đếm /mcp khác); client_name lạ không khớp tile nào → không có chấm xanh (dữ liệu vẫn thấy ở tab Token); FDD 3.5 + US-28 cập nhật.
