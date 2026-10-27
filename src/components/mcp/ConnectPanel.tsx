@@ -211,30 +211,32 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
 
   return (
     <>
-      {/* ADR-112 (mockup chủ project): danh sách provider dạng ROW ngang —
-          logo tròn 48px (Claude vòng màu brand, còn lại vòng trắng viền),
-          tên + mô tả trái, nút pill phải; divider hairline giữa các row. */}
-      <div className="mt-5 flex flex-col">
-        {CLIENTS.map((client, i) => {
+      {/* ADR-112/113: provider dạng GRID CARD responsive (mockup logo tròn +
+          nút pill) — fill chiều rộng khả dụng: 1 cột mobile → 2 sm → 3 xl →
+          4 màn rộng; không còn khung hẹp căn giữa. */}
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        {CLIENTS.map((client) => {
           const connected = connectedIds.has(client.id);
           const circle =
             client.id === 'claude'
               ? 'border-transparent bg-[#D97757] text-white'
               : 'border-border bg-white text-black';
           return (
-            <div key={client.id} className={cn('flex flex-wrap items-center gap-4 py-4', i > 0 && 'border-t border-border')}>
-              <span className={cn('grid size-12 shrink-0 place-items-center rounded-full border', circle)}>
-                <ProviderLogo provider={client.id} size={22} />
-              </span>
-              <span className="min-w-0 flex-1">
+            <div key={client.id} className="flex flex-col gap-3 rounded-xl border border-border/80 bg-card p-4 transition-colors hover:border-foreground/20">
+              <div className="flex items-start justify-between gap-2">
+                <span className={cn('grid size-12 shrink-0 place-items-center rounded-full border', circle)}>
+                  <ProviderLogo provider={client.id} size={22} />
+                </span>
+                {connected && (
+                  <span className="relative flex size-2 shrink-0 pt-1" title="Đã kết nối" aria-label="Đã kết nối">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                  </span>
+                )}
+              </div>
+              <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate text-[15px] font-semibold tracking-[-0.01em] sm:text-[16px]">{client.name}</span>
-                  {connected && (
-                    <span className="relative flex size-2 shrink-0" title="Đã kết nối" aria-label="Đã kết nối">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-                    </span>
-                  )}
+                  <span className="truncate text-[15px] font-semibold tracking-[-0.01em]">{client.name}</span>
                   {/* ADR-104: hướng dẫn từng bước — icon ? cạnh tên */}
                   <button
                     type="button"
@@ -246,17 +248,19 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
                     <CircleHelpIcon className="size-3.5" aria-hidden="true" />
                   </button>
                 </span>
-                <span className="block truncate text-[13px] text-muted-foreground sm:text-sm">{client.hint}</span>
-              </span>
-              {connected ? (
-                <Button variant="outline" className="shrink-0 rounded-full px-6" asChild>
-                  <a href="/mcp?tab=tokens">Quản lý token</a>
-                </Button>
-              ) : (
-                <Button variant="outline" className="shrink-0 rounded-full px-6" onClick={() => startConnect(client)}>
-                  Kết nối
-                </Button>
-              )}
+                <span className="text-[13px] leading-4 text-muted-foreground">{client.hint}</span>
+              </div>
+              <div className="mt-auto pt-1">
+                {connected ? (
+                  <Button variant="outline" size="sm" className="w-full rounded-full" asChild>
+                    <a href="/mcp?tab=tokens">Quản lý token</a>
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" className="w-full rounded-full" onClick={() => startConnect(client)}>
+                    Kết nối
+                  </Button>
+                )}
+              </div>
             </div>
           );
         })}

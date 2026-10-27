@@ -1544,3 +1544,12 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   4. Logo: bỏ dark:invert của asset OpenAI (logo giờ luôn nằm trên vòng trắng theo mock).
 - **Phương án đã loại:** tile-tab client-side (mất SSR/refresh an toàn); tách nhóm web/dev trong list (mock là list phẳng).
 - **Hệ quả:** trang gọn như mock, 1 viewport chứa đủ; mất badge "n/5 đã kết nối" (thay bằng pill header + dot từng row); FDD 3.5 + US-28 sync. Bài học: ảnh đính kèm task UI phải hỏi/hỏi lại "đây là mockup đích hay ảnh hiện trạng" trước khi xử lý theo văn bản.
+
+## ADR-113 — 2026-10-28 — accepted — /mcp full-width: bỏ khung mockup max-w-1080 mx-auto (ADR-112), provider chuyển row-dọc → grid card responsive 1/2/3/4 cột
+
+- **Bối cảnh:** sau khi dựng theo mockup (ADR-112, card căn giữa max-w-1080), chủ project yêu cầu FIX LAYOUT FULL-WIDTH: viewport rộng nhưng trang chỉ chiếm vùng nhỏ giữa màn hình — muốn tận dụng toàn khung bên phải sidebar, cấm "tăng max-width từ nhỏ lên lớn" mà phải bỏ constraint đúng cấp.
+- **Quyết định:**
+  1. Nguyên nhân gốc: chính wrapper của trang (`mx-auto max-w-[1080px]` đặt khi dựng mockup ADR-112) — parent `main` của Base vốn full-width từ ADR-101. Bỏ `mx-auto + max-w-[1080px]`, wrapper còn `w-full`; padding ngang giữ nguyên chuỗi `px-4/6/8` của shell (không thêm clamp riêng).
+  2. Danh sách provider từ row ngang (mock) chuyển lại GRID CARD responsive để dùng tốt chiều rộng: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4` — card giữ ngôn ngữ mockup (logo tròn size-12, Claude vòng #D97757, nút pill rounded-full mt-auto, dot xanh khi đã kết nối); 3 tile lựa chọn giữ nguyên 3 cột.
+  3. min-w-0 giữ ở text spans (truncate) — không overflow.
+- **Hệ quả:** đo thật trên app chạy: desktop rộng card=1263/1327px khung main (~95% sau padding), provider 4 cột (286px/card); laptop 1280: 3 cột; mobile 390: 1 cột, KHÔNG scroll ngang ở size nào; FDD 3.5 + US-28 sync.

@@ -59,7 +59,10 @@ const section = SECTION_META[tab];
 ---
 
 <Base title="Kết nối AI — RESUFORGE">
-  <div class="mx-auto flex w-full max-w-[1080px] flex-col py-2 lg:py-6">
+  <!-- ADR-113: full-width theo yêu cầu — bỏ mx-auto/max-w-1080 của mockup
+       (ADR-112); card lớn trải toàn khung main (main Base vốn đã full-width
+       từ ADR-101, padding ngang do px-4/6/8 của shell lo). -->
+  <div class="flex w-full flex-col py-2 lg:py-6">
     <div class="flex flex-col rounded-none border-0 bg-card p-4 sm:p-6 md:rounded-3xl md:border md:border-border md:p-8 lg:p-10">
       <!-- Header card: icon badge + tiêu đề + pill trạng thái (mockup ADR-112) -->
       <header class="flex flex-wrap items-start justify-between gap-3">
