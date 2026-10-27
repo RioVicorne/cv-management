@@ -1,17 +1,37 @@
 // Island quản lý token MCP (ADR-064) — tạo (hiển thị raw 1 lần), xem, thu hồi.
 // Token raw KHÔNG bao giờ lưu state lâu hơn màn hình xác nhận — đóng là mất.
-// ADR-100: body-only trong panel của trang. ADR-106: restyle theo tinh thần
-// GitHub Settings — bỏ badge màu rải rác, metadata 1 định dạng đồng nhất
-// (Tạo / Dùng gần nhất / Hết hạn), scope là chip mono trung tính, thêm bộ lọc
-// All/Active/Revoked + tìm kiếm theo tên (dữ liệu có sẵn client-side).
+// ADR-100: body-only trong panel của trang. ADR-106: phong cách developer
+// console (3 hàng metadata đồng nhất, scope chip trung tính). ADR-107: tạo
+// token chuyển vào MODAL (tên + quyền cơ bản cố định + "Tùy chọn nâng cao"
+// thu gọn chứa 2 quyền opt-in), thu hồi qua menu "…" + AlertDialog confirm.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { CheckIcon, CopyIcon, SearchIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  LockIcon,
+  MoreHorizontalIcon,
+  SearchIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 
 interface TokenRow {
@@ -32,7 +52,7 @@ interface CreatedToken {
   name: string;
 }
 
-type TokenFilter = 'all' | 'active' | 'revoked';
+type TokenFilter = 'all' | 'active' | 'expired' | 'revoked';
 
 /** D1 trả "YYYY-MM-DD HH:MM:SS" (UTC, không marker); OAuth lưu sẵn ISO/có Z —
  *  chuẩn hoá cả hai, cẩn thận KHÔNG nối thêm Z khi chuỗi đã có timezone. */
@@ -57,18 +77,33 @@ function isExpired(t: TokenRow): boolean {
   return !isNaN(exp.getTime()) && exp <= new Date();
 }
 
+/** Quyền cơ bản luôn cấp cho mọi PAT (READ_SCOPES của ADR-064 — backend cố
+ *  định, không cho bỏ) — hiển thị trong modal để người dùng thấy baseline. */
+const BASE_SCOPES = [
+  { scope: 'jobs:read', label: 'Xem việc làm đang mở' },
+  { scope: 'matches:read', label: 'Xem kết quả đối chiếu' },
+  { scope: 'profile:read', label: 'Xem hồ sơ & ví giấy tờ' },
+];
+
 export default function TokenManager() {
   const [tokens, setTokens] = useState<TokenRow[] | null>(null);
   const [passkeyRequired, setPasskeyRequired] = useState(false);
+  const [filter, setFilter] = useState<TokenFilter>('all');
+  const [query, setQuery] = useState('');
+
+  // Modal tạo token (ADR-107)
+  const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [allowRunMatch, setAllowRunMatch] = useState(false);
   const [allowWalletWrite, setAllowWalletWrite] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedToken | null>(null);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [filter, setFilter] = useState<TokenFilter>('all');
-  const [query, setQuery] = useState('');
+
+  // Thu hồi qua menu "…" + AlertDialog
+  const [revokeTarget, setRevokeTarget] = useState<TokenRow | null>(null);
+  const [revoking, setRevoking] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -108,10 +143,7 @@ export default function TokenManager() {
 
   async function create() {
     const trimmed = name.trim();
-    if (!trimmed) {
-      toast.error('Đặt tên cho token (ví dụ: "Claude laptop cá nhân").');
-      return;
-    }
+    if (!trimmed || creating) return;
     setCreating(true);
     try {
       let passkey: unknown = undefined;
@@ -126,27 +158,45 @@ export default function TokenManager() {
       });
       const body = (await res.json()) as { token?: string; message?: string; error?: string };
       if (!res.ok) throw new Error(body.message ?? body.error ?? `HTTP ${res.status}`);
+      // Secret chỉ nằm trong state màn hình thành công của modal — không log.
       setCreated({ token: body.token!, name: trimmed });
       setName('');
-      toast.success('Đã tạo token — copy ngay, chỉ hiển thị lần này.');
+      setAllowRunMatch(false);
+      setAllowWalletWrite(false);
+      setAdvancedOpen(false);
       await load();
     } catch (err) {
+      // Lỗi: giữ modal mở, chỉ toast (không tắt form đang nhập dở).
       toast.error(`Tạo token thất bại: ${(err as Error).message}`);
     } finally {
       setCreating(false);
     }
   }
 
-  async function revoke(id: string) {
+  function closeCreate() {
+    setCreateOpen(false);
+    setCreated(null);
+    setName('');
+    setAllowRunMatch(false);
+    setAllowWalletWrite(false);
+    setAdvancedOpen(false);
+    setCopied(false);
+  }
+
+  async function revoke() {
+    if (!revokeTarget || revoking) return;
+    setRevoking(true);
     try {
-      const res = await fetch(`/api/mcp/tokens/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/mcp/tokens/${revokeTarget.id}`, { method: 'DELETE' });
       const body = (await res.json()) as { ok?: boolean; message?: string; error?: string };
       if (!res.ok) throw new Error(body.message ?? body.error ?? `HTTP ${res.status}`);
       toast.success('Đã thu hồi token.');
-      setConfirmingId(null);
+      setRevokeTarget(null);
       await load();
     } catch (err) {
       toast.error(`Thu hồi thất bại: ${(err as Error).message}`);
+    } finally {
+      setRevoking(false);
     }
   }
 
@@ -164,7 +214,8 @@ export default function TokenManager() {
   const counts = useMemo(() => {
     const list = tokens ?? [];
     const revoked = list.filter((t) => !!t.revokedAt).length;
-    return { all: list.length, active: list.filter((t) => !t.revokedAt && !isExpired(t)).length, revoked };
+    const expired = list.filter((t) => !t.revokedAt && isExpired(t)).length;
+    return { all: list.length, active: list.length - revoked - expired, expired, revoked };
   }, [tokens]);
 
   const visible = useMemo(() => {
@@ -173,6 +224,7 @@ export default function TokenManager() {
     return tokens.filter((t) => {
       if (q && !t.name.toLowerCase().includes(q)) return false;
       if (filter === 'active') return !t.revokedAt && !isExpired(t);
+      if (filter === 'expired') return !t.revokedAt && isExpired(t);
       if (filter === 'revoked') return !!t.revokedAt;
       return true;
     });
@@ -180,159 +232,83 @@ export default function TokenManager() {
 
   const FILTERS: Array<{ id: TokenFilter; label: string; count: number }> = [
     { id: 'all', label: 'Tất cả', count: counts.all },
-    { id: 'active', label: 'Hoạt động', count: counts.active },
+    { id: 'active', label: 'Đang hoạt động', count: counts.active },
+    { id: 'expired', label: 'Đã hết hạn', count: counts.expired },
     { id: 'revoked', label: 'Đã thu hồi', count: counts.revoked },
   ];
 
+  const extraScopeCount = (allowRunMatch ? 1 : 0) + (allowWalletWrite ? 1 : 0);
+  const canSubmit = !!name.trim() && !creating;
+
   return (
     <div className="flex flex-col">
-      <section aria-labelledby="mcp-token-create" className="border-b border-border/70 py-4">
-        <h3 id="mcp-token-create" className="text-[13px] font-semibold tracking-[-0.01em]">Tạo token mới</h3>
-        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+      {/* Tabs trạng thái + primary action — không còn form tạo thường trực (ADR-107) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Lọc token theo trạng thái">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilter(f.id)}
+              aria-pressed={filter === f.id}
+              className={cn(
+                'h-8 cursor-pointer rounded-md px-2.5 text-[12px] font-medium transition-colors',
+                filter === f.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {f.label} <span className="tabular-nums opacity-70">{f.count}</span>
+            </button>
+          ))}
+        </div>
+        <Button size="sm" className="h-8 shrink-0" onClick={() => setCreateOpen(true)}>
+          Tạo token
+        </Button>
+      </div>
+
+      {/* Toolbar: tìm kiếm + số kết quả */}
+      <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+        <div className="relative">
+          <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" aria-hidden="true" />
           <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="VD: MCP server production"
-            maxLength={60}
-            aria-label="Tên token"
-            className="h-9 sm:max-w-md"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void create();
-            }}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Tìm theo tên…"
+            aria-label="Tìm token theo tên"
+            className="h-8 w-44 pl-8 text-[13px] sm:w-56"
           />
-          <Button onClick={() => void create()} disabled={creating} className="h-9 shrink-0 sm:w-32">
-            {creating ? 'Đang tạo…' : 'Tạo token'}
-          </Button>
         </div>
-
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-          <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
-            <Checkbox
-              checked={allowRunMatch}
-              onCheckedChange={(v) => setAllowRunMatch(v === true)}
-              aria-label="Cho phép chạy đối chiếu mới"
-              className="mt-0.5"
-            />
-            <span className="flex flex-col gap-0.5">
-              <span className="font-medium leading-4">Cho chạy đối chiếu mới</span>
-              <span className="text-[12px] leading-4 text-muted-foreground">Tốn quota LLM — giới hạn 5 lần/15 phút</span>
-            </span>
-          </label>
-          <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
-            <Checkbox
-              checked={allowWalletWrite}
-              onCheckedChange={(v) => setAllowWalletWrite(v === true)}
-              aria-label="Cho phép AI thêm thông tin vào ví"
-              className="mt-0.5"
-            />
-            <span className="flex flex-col gap-0.5">
-              <span className="font-medium leading-4">Cho AI thêm thông tin vào ví</span>
-              <span className="text-[12px] leading-4 text-muted-foreground">Chỉ được THÊM mục — giới hạn 30 lần/15 phút</span>
-            </span>
-          </label>
-        </div>
-
-        {passkeyRequired && (
-          <p className="mt-2.5 text-[12px] text-muted-foreground">
-            Tài khoản có passkey — mỗi lần tạo token sẽ xác nhận bằng vân tay/khuôn mặt/phím bảo mật.
-          </p>
+        {tokens !== null && (
+          <span className="text-[12px] tabular-nums text-muted-foreground">
+            {visible?.length ?? 0}/{tokens.length} token
+          </span>
         )}
+      </div>
 
-        {created && (
-          <div className="mt-3 rounded-lg border border-border bg-muted/50 p-3.5">
-            <p className="text-[12px] font-semibold">Token “{created.name}” — chỉ hiển thị đúng lần này:</p>
-            <div className="mt-2 flex items-start gap-2">
-              <code className="min-w-0 flex-1 break-all rounded bg-background px-2 py-1.5 font-mono text-xs">
-                {created.token}
-              </code>
-              <Button variant="outline" size="icon" className="size-8 shrink-0" onClick={() => void copyToken()} aria-label="Copy token">
-                {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-              </Button>
-            </div>
-            <p className="mt-2 text-[12px] text-muted-foreground">
-              Đóng trang hoặc tạo token khác là không xem lại được — mất thì thu hồi và tạo mới.
-            </p>
-          </div>
+      <ul className="flex flex-col">
+        {tokens === null && <li className="py-6 text-[13px] text-muted-foreground">Đang tải…</li>}
+        {tokens !== null && tokens.length === 0 && (
+          <li className="py-6 text-[13px] text-muted-foreground">Chưa có token nào.</li>
         )}
-      </section>
-
-      <section aria-labelledby="mcp-token-list">
-        <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <h3 id="mcp-token-list" className="text-[13px] font-semibold tracking-[-0.01em]">Token của bạn</h3>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" aria-hidden="true" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm theo tên…"
-                aria-label="Tìm token theo tên"
-                className="h-8 w-40 pl-8 text-[13px] sm:w-48"
-              />
-            </div>
-            <div className="flex items-center gap-0.5" role="group" aria-label="Lọc token theo trạng thái">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilter(f.id)}
-                  aria-pressed={filter === f.id}
-                  className={cn(
-                    'h-8 cursor-pointer rounded-md px-2.5 text-[12px] font-medium transition-colors',
-                    filter === f.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {f.label} <span className="tabular-nums opacity-70">{f.count}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <ul className="flex flex-col">
-          {tokens === null && <li className="py-5 text-[13px] text-muted-foreground">Đang tải…</li>}
-          {tokens !== null && tokens.length === 0 && (
-            <li className="py-5 text-[13px] text-muted-foreground">Chưa có token nào.</li>
-          )}
-          {visible?.length === 0 && tokens !== null && tokens.length > 0 && (
-            <li className="py-5 text-[13px] text-muted-foreground">Không có token nào khớp.</li>
-          )}
-          {visible?.map((t) => {
-            const revoked = !!t.revokedAt;
-            const expired = !revoked && isExpired(t);
-            return (
-              <li key={t.id} className={cn('border-t border-border/70 py-3', (revoked || expired) && 'opacity-60')}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-baseline gap-2">
-                    <span className={cn('truncate text-[14px] font-semibold tracking-[-0.01em]', revoked && 'line-through decoration-muted-foreground/50')}>
-                      {t.name}
-                    </span>
-                    {revoked ? (
-                      <span className="shrink-0 text-[12px] text-muted-foreground">Đã thu hồi</span>
-                    ) : expired ? (
-                      <span className="shrink-0 text-[12px] text-muted-foreground">Đã hết hạn</span>
-                    ) : t.via === 'oauth' ? (
-                      <span className="shrink-0 text-[12px] text-muted-foreground">OAuth</span>
-                    ) : null}
-                  </div>
-                  {!revoked && (
-                    <div className="shrink-0">
-                      {confirmingId === t.id ? (
-                        <div className="flex gap-2">
-                          <Button variant="destructive" size="sm" onClick={() => void revoke(t.id)}>
-                            Xác nhận thu hồi
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => setConfirmingId(null)}>
-                            Để sau
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmingId(t.id)}>
-                          Thu hồi
-                        </Button>
-                      )}
-                    </div>
-                  )}
+        {visible?.length === 0 && tokens !== null && tokens.length > 0 && (
+          <li className="py-6 text-[13px] text-muted-foreground">Không có token nào khớp.</li>
+        )}
+        {visible?.map((t) => {
+          const revoked = !!t.revokedAt;
+          const expired = !revoked && isExpired(t);
+          return (
+            <li key={t.id} className={cn('flex items-start justify-between gap-3 border-t border-border/70 py-3', (revoked || expired) && 'opacity-60')}>
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <span className={cn('truncate text-[14px] font-semibold tracking-[-0.01em]', revoked && 'line-through decoration-muted-foreground/50')}>
+                    {t.name}
+                  </span>
+                  {revoked ? (
+                    <span className="shrink-0 text-[12px] text-muted-foreground">Đã thu hồi</span>
+                  ) : expired ? (
+                    <span className="shrink-0 text-[12px] text-muted-foreground">Đã hết hạn</span>
+                  ) : t.via === 'oauth' ? (
+                    <span className="shrink-0 text-[12px] text-muted-foreground">OAuth</span>
+                  ) : null}
                 </div>
 
                 <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] tabular-nums text-muted-foreground">
@@ -350,11 +326,192 @@ export default function TokenManager() {
                     </code>
                   ))}
                 </p>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+              </div>
+
+              {!revoked && (
+                <div className="shrink-0 pt-0.5">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={`Hành động của token ${t.name}`}>
+                        <MoreHorizontalIcon className="size-4" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem variant="destructive" onSelect={() => setRevokeTarget(t)}>
+                        <Trash2Icon aria-hidden="true" />
+                        Thu hồi…
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Modal tạo token (ADR-107) — secret chỉ hiển thị trong màn thành công */}
+      <Dialog open={createOpen} onOpenChange={(o) => !o && closeCreate()}>
+        <DialogContent className="sm:max-w-md">
+          {created ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Token đã tạo</DialogTitle>
+                <DialogDescription>
+                  Token “{created.name}” chỉ hiển thị đúng lần này — copy và lưu an toàn ngay bây giờ.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex items-start gap-2">
+                <code className="min-w-0 flex-1 break-all rounded-lg bg-muted px-2.5 py-2 font-mono text-xs">
+                  {created.token}
+                </code>
+                <Button variant="outline" size="icon" className="size-8 shrink-0" onClick={() => void copyToken()} aria-label="Copy token">
+                  {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+                </Button>
+              </div>
+              <p className="text-[12px] text-muted-foreground">
+                Đóng màn hình này là không xem lại được — mất thì phải thu hồi và tạo mới. Không đưa token vào repo, log hay chat.
+              </p>
+              <DialogFooter>
+                <Button onClick={closeCreate}>Xong</Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>Tạo access token</DialogTitle>
+                <DialogDescription>Token dán tay cho ứng dụng cần kết nối trực tiếp — mặc định chỉ đọc.</DialogDescription>
+              </DialogHeader>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="mcp-token-name" className="text-[13px] font-medium">Tên token</label>
+                <Input
+                  id="mcp-token-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="VD: MCP server production"
+                  maxLength={60}
+                  autoComplete="off"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && canSubmit) void create();
+                  }}
+                />
+                <p className="text-[12px] text-muted-foreground">1–60 ký tự, nên đặt theo máy/ứng dụng dùng token.</p>
+                {passkeyRequired && (
+                  <p className="text-[12px] text-muted-foreground">Tài khoản có passkey — sẽ xác nhận bằng vân tay/khuôn mặt/phím bảo mật khi tạo.</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-medium">Quyền truy cập</span>
+                  <span className="text-[12px] text-muted-foreground">
+                    3 quyền cơ bản{extraScopeCount > 0 ? ` + ${extraScopeCount} nâng cao` : ''}
+                  </span>
+                </div>
+                <div className="flex flex-col rounded-lg border border-border">
+                  {BASE_SCOPES.map((s) => (
+                    <div key={s.scope} className="flex items-center gap-2.5 px-3 py-2 [&:not(:first-child)]:border-t [&:not(:first-child)]:border-border/70">
+                      <LockIcon className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate text-[13px]">{s.label}</span>
+                      <code className="shrink-0 font-mono text-[11px] text-muted-foreground">{s.scope}</code>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tùy chọn nâng cao — thu gọn mặc định (ADR-107) */}
+              <div className="flex flex-col rounded-lg border border-border">
+                <button
+                  type="button"
+                  onClick={() => setAdvancedOpen((v) => !v)}
+                  aria-expanded={advancedOpen}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-[13px] font-medium"
+                >
+                  Tùy chọn nâng cao
+                  <span className="flex items-center gap-2">
+                    {extraScopeCount > 0 && (
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                        +{extraScopeCount}
+                      </span>
+                    )}
+                    <ChevronDownIcon className={cn('size-4 text-muted-foreground transition-transform', advancedOpen && 'rotate-180')} aria-hidden="true" />
+                  </span>
+                </button>
+                {advancedOpen && (
+                  <div className="flex flex-col gap-3 border-t border-border/70 px-3 py-3">
+                    <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+                      <Checkbox
+                        checked={allowRunMatch}
+                        onCheckedChange={(v) => setAllowRunMatch(v === true)}
+                        aria-label="Cho phép chạy đối chiếu mới"
+                        className="mt-0.5"
+                      />
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="flex flex-wrap items-center gap-1.5 font-medium leading-4">
+                          Cho chạy đối chiếu mới
+                          <code className="rounded bg-muted px-1 font-mono text-[10px] font-normal text-muted-foreground">match:run</code>
+                        </span>
+                        <span className="text-[12px] leading-4 text-muted-foreground">Tốn quota LLM mỗi lần chạy — giới hạn 5 lần/15 phút.</span>
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">
+                      <Checkbox
+                        checked={allowWalletWrite}
+                        onCheckedChange={(v) => setAllowWalletWrite(v === true)}
+                        aria-label="Cho phép AI thêm thông tin vào ví"
+                        className="mt-0.5"
+                      />
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="flex flex-wrap items-center gap-1.5 font-medium leading-4">
+                          Cho AI thêm thông tin cá nhân vào ví
+                          <code className="rounded bg-muted px-1 font-mono text-[10px] font-normal text-muted-foreground">wallet:write</code>
+                          <span className="rounded bg-amber-100/70 px-1 py-px text-[10px] font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">Ghi dữ liệu</span>
+                        </span>
+                        <span className="text-[12px] leading-4 text-muted-foreground">Quyền ghi — AI chỉ được THÊM mục, không sửa/xóa. Giới hạn 30 lần/15 phút.</span>
+                      </span>
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={closeCreate} disabled={creating}>
+                  Hủy
+                </Button>
+                <Button onClick={() => void create()} disabled={!canSubmit}>
+                  {creating ? 'Đang tạo…' : 'Tạo token'}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Xác nhận thu hồi — hành động không thể hoàn tác */}
+      <AlertDialog open={!!revokeTarget} onOpenChange={(o) => !o && !revoking && setRevokeTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Thu hồi token này?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Token “{revokeTarget?.name}” ngừng hoạt động ngay ở request kế tiếp. Hành động không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={revoking}>Để sau</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              disabled={revoking}
+              onClick={(e) => {
+                e.preventDefault();
+                void revoke();
+              }}
+            >
+              {revoking ? 'Đang thu hồi…' : 'Thu hồi'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
