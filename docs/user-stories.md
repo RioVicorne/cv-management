@@ -293,7 +293,7 @@ AC:
 **Là** người tìm việc dùng trợ lý AI (Claude, Cursor, ZCode…), **tôi muốn** cấp cho agent một token để nó đọc việc làm, hồ sơ, kết quả đối chiếu và chạy đối chiếu mới thay tôi, **để** tôi hỏi việc trên chat của agent mình mà dữ liệu vẫn nằm trong RESUFORGE và tôi thu hồi quyền được bất cứ lúc nào.
 
 AC:
-- [ ] Trang `/mcp` (flag `MCP_ENABLED`, sidebar "MCP") theo template Cài đặt — nav danh mục + panel `?tab=`: tab Kết nối nhanh = 2 card Trợ lý AI (nút Kết nối mở thẳng trang connector của AI đó kèm endpoint đã copy — ADR-103; chấm xanh khi đã kết nối OAuth) và Custom endpoint; tab Token truy cập; tab Quyền & phạm vi (7 tool theo scope, ADR-100+102).
+- [ ] Trang `/mcp` (flag `MCP_ENABLED`, sidebar "MCP") theo template Cài đặt — nav danh mục + panel `?tab=`: tab Kết nối nhanh = 2 card Trợ lý AI (icon ? cạnh tên AI mở hướng dẫn; nút Kết nối chỉ trỏ thẳng trang connector của AI kèm endpoint đã copy — ADR-103/104; đã kết nối hiện badge "Đã kết nối" dot xanh) và Custom endpoint; tab Token truy cập; tab Quyền & phạm vi (7 tool theo scope, ADR-100→104).
 - [ ] Tạo token: đặt tên (1–60 ký tự), tick thêm "cho phép chạy đối chiếu mới" (scope `match:run`) hoặc giữ chỉ đọc; token raw `cvmpt_…` hiển thị đúng 1 lần kèm nút copy; DB chỉ lưu SHA-256 hash.
 - [ ] Giới hạn: tối đa 10 token active/user; tạo tối đa 10 lần/15 phút (429 `rate_limited`); thu hồi 2 bước ngay trong dòng (soft revoke — token chết ở request kế tiếp); danh sách hiện scopes, ngày tạo, dùng gần nhất, trạng thái đã thu hồi.
 - [ ] Worker `cv-match-mcp` (Streamable HTTP stateless): initialize/ping/tools/list/tools/call; thiếu/sai token → 401; flag tắt → 404; tool lỗi nghiệp vụ trả `isError` kèm mã (`insufficient_scope`, `no_profile`, `rate_limited`, `not_found`…).

@@ -1462,3 +1462,9 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   3. Client không có URL web (Gemini CLI, Claude Code, Cursor & editor) giữ hành vi cũ: nút mở dialog.
 - **Phương án đã loại:** proxy/danh hộ phía server — MCP OAuth là client-initiated (RFC 8414/7591: client đăng ký rồi mới mở consent của AS), app không thể thay user đăng nhập vào Claude/ChatGPT; URL scheme `cursor://` không chính thức.
 - **Hệ quả:** trải nghiệm gần "proxy" nhất trong chuẩn MCP; connectUrl là liên kết mềm — hỏng thì user vẫn có dialog từng bước; FDD 3.5 + US-28 sync.
+
+## ADR-104 — 2026-10-28 — accepted — Tinh chỉnh tile AI /mcp theo phản hồi: hướng dẫn từng bước chuyển sang icon ? cạnh tên; nút Kết nối chỉ trỏ sang client (không mở dialog); đã kết nối hiện badge "Đã kết nối" thay nút
+
+- **Bối cảnh:** sau ADR-103 chủ project phản hồi: dialog bước hiện ra cùng lúc forward gây rối; muốn hướng dẫn thu về một icon dấu hỏi cạnh tên AI, bấm Kết nối thì "chỉ trỏ sang thôi", và trạng thái đã kết nối phải nhận biết được ngay.
+- **Quyết định:** tile AI = tên + icon `CircleHelpIcon` (mở dialog guide, có aria-label/title); nút "Kết nối" chỉ forward (tab mới → fallback same-tab) + copy endpoint, KHÔNG mở dialog; client CLI không có URL web thì nút vẫn mở dialog (đó là flow connect của chúng); đã kết nối → badge stamp-success "Đã kết nối" kèm dot ping thay hẳn nút.
+- **Hệ quả:** bớt tiếng ồn khi bấm Kết nối; trạng thái kết nối là visual duy nhất thay thế nút hành động (muốn xem lại hướng dẫn luôn có icon ?); FDD 3.5 + US-28 sync.

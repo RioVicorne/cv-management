@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { SiClaude, SiCursor, SiGooglegemini } from 'react-icons/si';
-import { BotIcon, CheckIcon, CopyIcon, ExternalLinkIcon, TerminalIcon } from 'lucide-react';
+import { BotIcon, CheckIcon, CircleHelpIcon, CopyIcon, ExternalLinkIcon, TerminalIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -191,23 +191,24 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
   const guide = active ? guideFor(active.id, endpoint) : null;
   const connectedIds = new Set(oauthClientNames.map(matchClientId).filter((id): id is string => id !== null));
 
-  /** ADR-103: "kiểu proxy" — nhảy thẳng sang trang thêm connector của client:
-   *  mở tab mới TRƯỚC (giữ user gesture cho popup blocker), copy endpoint sẵn
-   *  vào clipboard, dialog hướng dẫn vẫn mở ở tab này để user tra khi quay lại.
-   *  Client không có connectUrl (CLI/editor) thì chỉ mở dialog. */
+  /** ADR-103/104: "kiểu proxy" — nút Kết nối CHỈ trỏ sang trang thêm connector
+   *  của client (tab mới, chặn thì forward tab hiện tại) + copy endpoint sẵn;
+   *  hướng dẫn nằm ở icon ? cạnh tên AI. Client không có connectUrl (CLI/editor)
+   *  thì nút mở dialog hướng dẫn — đó là flow connect của chúng. */
   function startConnect(client: ClientDef) {
-    if (client.connectUrl) {
-      openExternal(client.connectUrl);
-      void (async () => {
-        try {
-          await navigator.clipboard.writeText(endpoint);
-          toast.success('Đã copy endpoint — dán vào trang vừa mở, rồi đăng nhập RESUFORGE khi được hỏi.');
-        } catch {
-          toast.info('Không copy được tự động — copy endpoint trong hướng dẫn bên dưới.');
-        }
-      })();
+    if (!client.connectUrl) {
+      setOpenId(client.id);
+      return;
     }
-    setOpenId(client.id);
+    openExternal(client.connectUrl);
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(endpoint);
+        toast.success('Đã copy endpoint — dán vào trang vừa mở, rồi đăng nhập RESUFORGE khi được hỏi.');
+      } catch {
+        toast.info('Không copy được tự động — bấm icon ? để copy tay.');
+      }
+    })();
   }
 
   return (
@@ -237,43 +238,47 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
                   key={client.id}
                   className="flex items-center gap-2 rounded-lg border border-border/70 p-3 transition-colors hover:bg-muted/40"
                 >
-                  {/* Thân tile: mở dialog hướng dẫn (tra bước khi cần) */}
-                  <button
-                    type="button"
-                    onClick={() => setOpenId(client.id)}
-                    aria-label={`Hướng dẫn kết nối ${client.name}`}
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md text-left"
+                  <span
+                    className="flex size-10 shrink-0 items-center justify-center rounded-lg"
+                    style={{ backgroundColor: `${client.color}1a`, color: client.color }}
+                    aria-hidden="true"
                   >
-                    <span
-                      className="flex size-10 shrink-0 items-center justify-center rounded-lg"
-                      style={{ backgroundColor: `${client.color}1a`, color: client.color }}
-                      aria-hidden="true"
+                    {client.icon}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">{client.name}</span>
+                      {/* ADR-104: hướng dẫn từng bước — icon ? cạnh tên */}
+                      <button
+                        type="button"
+                        onClick={() => setOpenId(client.id)}
+                        aria-label={`Hướng dẫn kết nối ${client.name}`}
+                        title={`Hướng dẫn kết nối ${client.name}`}
+                        className="shrink-0 cursor-pointer rounded-full text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <CircleHelpIcon className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </span>
+                    <span className="block truncate text-[12px] leading-tight text-muted-foreground">{client.hint}</span>
+                  </span>
+                  {connected ? (
+                    <span className="folio-stamp stamp-success shrink-0 gap-1.5 px-2 py-1" title="Kết nối OAuth đang hoạt động">
+                      <span className="relative flex size-1.5" aria-hidden="true">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                        <span className="relative inline-flex size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                      </span>
+                      Đã kết nối
+                    </span>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => startConnect(client)}
                     >
-                      {client.icon}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        <span className="truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">{client.name}</span>
-                        {connected && (
-                          <span className="relative flex size-2 shrink-0" title="Đã kết nối" aria-label="Đã kết nối">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                            <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-                          </span>
-                        )}
-                      </span>
-                      <span className="block truncate text-[12px] leading-tight text-muted-foreground">
-                        {connected ? 'Đã kết nối · ' : ''}{client.hint}
-                      </span>
-                    </span>
-                  </button>
-                  <Button
-                    variant={connected ? 'ghost' : 'outline'}
-                    size="sm"
-                    className="shrink-0"
-                    onClick={() => (connected ? setOpenId(client.id) : startConnect(client))}
-                  >
-                    {connected ? 'Chi tiết' : 'Kết nối'}
-                  </Button>
+                      Kết nối
+                    </Button>
+                  )}
                 </div>
               );
             })}
