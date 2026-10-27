@@ -1,6 +1,7 @@
 // Panel "Kết nối nhanh" trên /mcp (ADR-089) — mỗi client MCP một ô bấm, mở
 // dialog hướng dẫn từng bước RIÊNG cho client đó (kèm nút copy endpoint/lệnh).
 // Không tạo token tay: mọi client đi qua OAuth đăng nhập RESUFORGE.
+// ADR-100: chỉ còn phần thân — header panel + shell card do trang render.
 
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -8,7 +9,6 @@ import { SiClaude, SiCursor, SiGooglegemini } from 'react-icons/si';
 import { BotIcon, CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, TerminalIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 
 interface ClientDef {
   id: string;
@@ -168,67 +168,54 @@ export default function ConnectPanel({ endpoint }: { endpoint: string }) {
   const guide = active ? guideFor(active.id, endpoint) : null;
 
   return (
-    <section aria-labelledby="mcp-connect" className="border-t border-b md:rounded-xl md:border">
-      <div className="px-4 py-4 sm:px-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 id="mcp-connect" className="flex items-center gap-2 text-sm font-semibold">
-            <ExternalLinkIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            Kết nối nhanh
-          </h2>
-          <p className="text-xs text-muted-foreground">Đăng nhập RESUFORGE khi được hỏi — không cần token tay.</p>
-        </div>
+    <>
+      {/* Endpoint + copy một hàng — mọi dialog đều cần nó, đặt ngay tầm mắt */}
+      <div className="flex items-center gap-2 py-3">
+        <code className="flex h-9 min-w-0 flex-1 items-center overflow-hidden rounded-lg bg-muted px-2.5 font-mono text-xs">
+          <span className="truncate">{endpoint}</span>
+        </code>
+        <Button
+          variant="outline"
+          className="h-9 shrink-0 gap-1.5 px-3 text-xs"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(endpoint);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            } catch {
+              toast.error('Không copy được tự động — chọn tay văn bản.');
+            }
+          }}
+        >
+          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+          {/* Mobile rút còn "Copy" — nhường chỗ cho endpoint đang truncate */}
+          <span className="sm:hidden">{copied ? 'Đã copy' : 'Copy'}</span>
+          <span className="hidden sm:inline">{copied ? 'Đã copy' : 'Copy endpoint'}</span>
+        </Button>
+      </div>
 
-        {/* Endpoint + copy một hàng — mọi dialog đều cần nó, đặt ngay tầm mắt */}
-        <div className="mt-3 flex items-center gap-2">
-          <code className="flex h-9 min-w-0 flex-1 items-center overflow-hidden rounded-lg bg-muted px-2.5 font-mono text-xs">
-            <span className="truncate">{endpoint}</span>
-          </code>
-          <Button
-            variant="outline"
-            className="h-9 shrink-0 gap-1.5 px-3 text-xs"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(endpoint);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              } catch {
-                toast.error('Không copy được tự động — chọn tay văn bản.');
-              }
-            }}
+      <div className="flex flex-col">
+        {CLIENTS.map((client) => (
+          <button
+            key={client.id}
+            type="button"
+            onClick={() => setOpenId(client.id)}
+            className="flex min-h-14 w-full items-center gap-3 border-t border-border/70 py-2.5 text-left transition-colors hover:bg-muted/40"
           >
-            {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-            {/* Mobile rút còn "Copy" — nhường chỗ cho endpoint đang truncate */}
-            <span className="sm:hidden">{copied ? 'Đã copy' : 'Copy'}</span>
-            <span className="hidden sm:inline">{copied ? 'Đã copy' : 'Copy endpoint'}</span>
-          </Button>
-        </div>
-
-        <div className="mt-3 overflow-hidden rounded-lg border border-border">
-          {CLIENTS.map((client, i) => (
-            <button
-              key={client.id}
-              type="button"
-              onClick={() => setOpenId(client.id)}
-              className={cn(
-                'flex w-full items-center gap-3 bg-card px-3 py-2.5 text-left transition-colors hover:bg-primary/5',
-                i > 0 && 'border-t border-border/60'
-              )}
+            <span
+              className="flex size-10 shrink-0 items-center justify-center rounded-lg"
+              style={{ backgroundColor: `${client.color}1a`, color: client.color }}
+              aria-hidden="true"
             >
-              <span
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg"
-                style={{ backgroundColor: `${client.color}1a`, color: client.color }}
-                aria-hidden="true"
-              >
-                {client.icon}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold leading-tight">{client.name}</span>
-                <span className="block truncate text-xs leading-tight text-muted-foreground">{client.hint}</span>
-              </span>
-              <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
-            </button>
-          ))}
-        </div>
+              {client.icon}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">{client.name}</span>
+              <span className="block truncate text-[13px] leading-tight text-muted-foreground">{client.hint}</span>
+            </span>
+            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+          </button>
+        ))}
       </div>
 
       <Dialog open={!!active} onOpenChange={(o) => !o && setOpenId(null)}>
@@ -257,6 +244,6 @@ export default function ConnectPanel({ endpoint }: { endpoint: string }) {
           )}
         </DialogContent>
       </Dialog>
-    </section>
+    </>
   );
 }

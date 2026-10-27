@@ -1,10 +1,11 @@
 // Island quản lý token MCP (ADR-064) — tạo (hiển thị raw 1 lần), xem, thu hồi.
 // Token raw KHÔNG bao giờ lưu state lâu hơn màn hình xác nhận — đóng là mất.
+// ADR-100: chỉ còn phần thân — header panel + shell card do trang /mcp render.
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { FingerprintIcon, KeyRoundIcon, CopyIcon, CheckIcon, PenLineIcon, PlayIcon } from 'lucide-react';
+import { FingerprintIcon, CopyIcon, CheckIcon, PenLineIcon, PlayIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -138,17 +139,11 @@ export default function TokenManager() {
   }
 
   return (
-    <section aria-labelledby="mcp-tokens" className="border-t border-b md:rounded-xl md:border">
-      <div className="px-4 py-4 sm:px-5">
-        <h2 id="mcp-tokens" className="flex items-center gap-2 text-sm font-semibold">
-          <KeyRoundIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          Token truy cập
-        </h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Dùng khi app cần token dán tay — mỗi máy một token, mặc định chỉ đọc. Kết nối OAuth hiện ở đây kèm badge Kết nối AI.
-        </p>
+    <div className="flex flex-col">
+      <div className="flex flex-col gap-2.5 border-b border-border/70 py-3">
+        <p className="text-[13px] font-semibold tracking-[-0.01em]">Tạo token mới</p>
 
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -166,13 +161,13 @@ export default function TokenManager() {
         </div>
 
         {passkeyRequired && (
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             <FingerprintIcon className="mr-1 inline size-3" aria-hidden="true" />
             Tài khoản có passkey — mỗi lần tạo token sẽ xác nhận bằng vân tay/khuôn mặt/phím bảo mật.
           </p>
         )}
 
-        <label className="mt-2.5 flex cursor-pointer items-center gap-2.5 text-xs">
+        <label className="flex cursor-pointer items-center gap-2.5 text-xs">
           <Checkbox
             checked={allowRunMatch}
             onCheckedChange={(v) => setAllowRunMatch(v === true)}
@@ -187,7 +182,7 @@ export default function TokenManager() {
           </span>
         </label>
 
-        <label className="mt-1.5 flex cursor-pointer items-center gap-2.5 text-xs">
+        <label className="flex cursor-pointer items-center gap-2.5 text-xs">
           <Checkbox
             checked={allowWalletWrite}
             onCheckedChange={(v) => setAllowWalletWrite(v === true)}
@@ -203,7 +198,7 @@ export default function TokenManager() {
         </label>
 
         {created && (
-          <div className="mt-4 rounded-lg border border-primary/30 bg-primary/5 p-4">
+          <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
             <p className="text-xs font-semibold text-primary">
               Token "{created.name}" — chỉ hiển thị ĐÚNG lần này:
             </p>
@@ -222,15 +217,15 @@ export default function TokenManager() {
         )}
       </div>
 
-      <ul className="divide-y divide-border/60">
-        {tokens === null && <li className="px-4 py-6 text-sm text-muted-foreground sm:px-6">Đang tải…</li>}
+      <ul className="flex flex-col">
+        {tokens === null && <li className="py-4 text-[13px] text-muted-foreground">Đang tải…</li>}
         {tokens !== null && tokens.length === 0 && (
-          <li className="px-4 py-6 text-sm text-muted-foreground sm:px-6">Chưa có token nào.</li>
+          <li className="py-4 text-[13px] text-muted-foreground">Chưa có token nào.</li>
         )}
         {tokens?.map((t) => {
           const revoked = !!t.revokedAt;
           return (
-            <li key={t.id} className={cn('flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5', revoked && 'opacity-55')}>
+            <li key={t.id} className={cn('flex flex-col gap-2 border-b border-border/70 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between', revoked && 'opacity-55')}>
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-medium">
                   {t.name}
@@ -271,6 +266,6 @@ export default function TokenManager() {
           );
         })}
       </ul>
-    </section>
+    </div>
   );
 }

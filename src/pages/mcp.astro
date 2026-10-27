@@ -1,59 +1,219 @@
 ---
+// Kết nối AI (ADR-064 token MCP, ADR-089 OAuth connector). ADR-100: dựng lại
+// theo paradigm trang Cài đặt (giống /settings ADR-065 + /security ADR-063) —
+// nav danh mục pill + panel phải SSR qua ?tab= (connect/tokens/scopes); mobile
+// flush không card (Hard constraint #12), card panel chỉ từ md+. Islands chỉ
+// render phần thân — header panel nằm ở trang.
 import Base from '@/layouts/Base.astro';
-import { ArrowLeftIcon, BotIcon } from 'lucide-react';
+import {
+  FileTextIcon,
+  KeyRoundIcon,
+  ListIcon,
+  PenLineIcon,
+  PlayIcon,
+  PlugZapIcon,
+  ShieldCheckIcon,
+  TargetIcon,
+  UserIcon,
+  WalletIcon,
+} from 'lucide-react';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
+import { listMcpTokens, type McpTokenInfo } from '@/lib/mcp/tokens';
 import ConnectPanel from '@/components/mcp/ConnectPanel';
 import TokenManager from '@/components/mcp/TokenManager';
 
-// ADR-064: trang quản lý token MCP — sau flag MCP_ENABLED (ADR-053 mục 8).
-// Token là PAT kiểu GitHub: raw chỉ hiện 1 lần, D1 lưu SHA-256 hash.
-// ADR-089: thêm ConnectPanel — kết nối nhanh từng client AI qua OAuth.
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 if (!getFeatureFlags(env).mcpEnabled) {
   return Astro.redirect('/dashboard');
 }
 const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
+
+// Đếm SSR cho badge nav + stamp panel (đếm đúng cả token OAuth chưa hết hạn —
+// ADR-089: expires_at của D1 là "YYYY-MM-DD HH:MM:SS" UTC, OAuth cấp ISO có 'T').
+const allTokens = await listMcpTokens(env.DB, user.id);
+const isAlive = (t: McpTokenInfo): boolean => {
+  if (t.revokedAt) return false;
+  if (!t.expiresAt) return true;
+  const exp = new Date(t.expiresAt.includes('T') ? t.expiresAt : `${t.expiresAt.replace(' ', 'T')}Z`);
+  return !isNaN(exp.getTime()) && exp > new Date();
+};
+const activeTokens = allTokens.filter(isAlive);
+const oauthCount = activeTokens.filter((t) => t.via === 'oauth').length;
+
+type McpTab = 'connect' | 'tokens' | 'scopes';
+const rawTab = Astro.url.searchParams.get('tab');
+const tab: McpTab = rawTab === 'tokens' || rawTab === 'scopes' ? rawTab : 'connect';
+
+const TAB_ITEMS: Array<{ id: McpTab; href: string; label: string; icon: typeof PlugZapIcon; badge?: string }> = [
+  { id: 'connect', href: '/mcp', label: 'Kết nối nhanh', icon: PlugZapIcon, badge: oauthCount > 0 ? String(oauthCount) : undefined },
+  { id: 'tokens', href: '/mcp?tab=tokens', label: 'Token truy cập', icon: KeyRoundIcon, badge: activeTokens.length > 0 ? String(activeTokens.length) : undefined },
+  { id: 'scopes', href: '/mcp?tab=scopes', label: 'Quyền & phạm vi', icon: ShieldCheckIcon, badge: '7' },
+];
+
+const PANEL_META: Record<McpTab, { icon: typeof PlugZapIcon; title: string; sub: string; stamp?: string; stampClass: string }> = {
+  connect: {
+    icon: PlugZapIcon,
+    title: 'Kết nối nhanh',
+    sub: 'Đăng nhập RESUFORGE khi được hỏi — không cần token tay',
+    stamp: oauthCount > 0 ? `${oauthCount} kết nối OAuth` : undefined,
+    stampClass: 'stamp-success',
+  },
+  tokens: {
+    icon: KeyRoundIcon,
+    title: 'Token truy cập',
+    sub: 'Dán tay khi app cần — mỗi máy một token, mặc định chỉ đọc',
+    stamp: activeTokens.length > 0 ? `${activeTokens.length} hoạt động` : undefined,
+    stampClass: 'stamp-neutral',
+  },
+  scopes: {
+    icon: ShieldCheckIcon,
+    title: 'Quyền & phạm vi',
+    sub: 'Trợ lý AI được thấy và làm gì với dữ liệu của bạn',
+    stamp: '7 tools',
+    stampClass: 'stamp-neutral',
+  },
+};
+const panel = PANEL_META[tab];
+const PanelIcon = panel.icon;
+
+// Nội dung tab scopes — THẬT theo src/lib/mcp/tools.ts + tokens.ts (ADR-064/089/099).
+const SCOPE_GROUPS = [
+  {
+    label: 'Đọc dữ liệu — luôn bật',
+    rows: [
+      { icon: ListIcon, name: 'list_jobs', desc: 'Việc làm freelance đang mở, lọc theo từ khóa', scope: 'jobs:read' },
+      { icon: FileTextIcon, name: 'get_job', desc: 'Chi tiết một tin: JD, kỹ năng, ngân sách, link gốc', scope: 'jobs:read' },
+      { icon: TargetIcon, name: 'list_matches', desc: 'Kết quả đối chiếu CV × việc làm đã chạy', scope: 'matches:read' },
+      { icon: UserIcon, name: 'get_profile', desc: 'Hồ sơ đang active: kỹ năng, kinh nghiệm, học vấn', scope: 'profile:read' },
+      { icon: WalletIcon, name: 'get_wallet', desc: 'Ví giấy tờ đầy đủ kèm id từng mục', scope: 'profile:read' },
+    ],
+  },
+  {
+    label: 'Chạy & ghi — chỉ khi cấp quyền',
+    rows: [
+      { icon: PlayIcon, name: 'run_match', desc: 'Chạy đối chiếu mới — tốn quota LLM, 5 lần/15 phút', scope: 'match:run' },
+      { icon: PenLineIcon, name: 'add_wallet_item', desc: 'AI được THÊM mục vào ví, không sửa/xóa — 30 lần/15 phút', scope: 'wallet:write' },
+    ],
+  },
+];
+
+const PRIVACY_ROWS = [
+  'AI chỉ thấy đúng dữ liệu của bạn',
+  'Token lưu băm SHA-256 — không lưu raw',
+  'Thu hồi bất cứ lúc nào, hiệu lực ngay',
+  'Kết nối OAuth hết hạn 60 phút, tự gia hạn',
+];
+
+const statusStamp = endpoint
+  ? { class: 'stamp-success', label: 'Đang hoạt động' }
+  : { class: 'stamp-warning', label: 'Chưa cấu hình' };
 ---
 
 <Base title="Kết nối AI — RESUFORGE">
-  <div class="w-full space-y-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-    <div>
-      <a
-        href="/dashboard"
-        class="inline-flex h-8 items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary"
-      >
-        <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-        Quay lại Đối chiếu
-      </a>
-
-      <h1 class="mt-2.5 flex items-center gap-2.5 text-xl font-bold tracking-tight">
-        <BotIcon className="size-5 text-primary" aria-hidden="true" />
-        Kết nối AI
-      </h1>
-      <p class="mt-1.5 text-sm text-muted-foreground">
-        Kết nối trợ lý AI của bạn với dữ liệu RESUFORGE — AI chỉ thấy đúng dữ liệu của bạn, thu hồi được bất cứ lúc nào.
-      </p>
-    </div>
-
-    {endpoint ? (
-      <!-- grid-cols-1 (minmax(0,1fr)) bắt buộc — cột ngầm auto lấy max-content
-           của endpoint nowrap (truncate) khiến trang tràn ngang ~54px trên mobile -->
-      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div class="lg:col-span-7">
-          <ConnectPanel endpoint={endpoint} client:load />
+  <div class="flex flex-col gap-5">
+    <header class="flex flex-wrap items-start justify-between gap-2">
+      <div class="flex min-w-0 flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-[22px] font-semibold leading-7 tracking-[-0.02em] lg:text-[26px]">Kết nối AI</h1>
+          <span class="folio-stamp stamp-outline">MCP</span>
+          <span class:list={['folio-stamp', statusStamp.class]}>{statusStamp.label}</span>
         </div>
-        <div class="lg:col-span-5">
-          <TokenManager client:load />
-        </div>
+        <p class="text-[13px] text-muted-foreground">Kết nối trợ lý AI với dữ liệu RESUFORGE của bạn — quyền hạn tách bậc, thu hồi bất cứ lúc nào.</p>
       </div>
-    ) : (
-      <section class="border-t border-b px-4 py-5 sm:px-6 md:rounded-xl md:border">
-        <p class="text-sm text-muted-foreground">
-          Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="font-mono text-xs">MCP_PUBLIC_URL</code>.
-        </p>
+      <span class="text-[11px] text-muted-foreground">#MCP-{user.id.slice(0, 4).toUpperCase()}</span>
+    </header>
+
+    <div class="grid gap-6 lg:grid-cols-[210px_1fr] lg:gap-8">
+      <!-- Nav danh mục: mobile = dải chip cuộn ngang, desktop = cột pill -->
+      <nav aria-label="Danh mục kết nối AI" class="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
+        {TAB_ITEMS.map((t) => {
+          const Icon = t.icon;
+          const active = t.id === tab;
+          return (
+            <a
+              href={t.href}
+              aria-current={active ? 'page' : undefined}
+              class:list={[
+                'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors',
+                active
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              ]}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <span>{t.label}</span>
+              {t.badge && <span class="ml-auto hidden font-mono text-[11px] opacity-70 lg:inline">{t.badge}</span>}
+            </a>
+          );
+        })}
+      </nav>
+
+      <section class="min-w-0 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
+              <PanelIcon className="size-5" aria-hidden="true" />
+            </span>
+            <span class="flex min-w-0 flex-col">
+              <h2 class="text-[15px] font-semibold leading-5 tracking-[-0.01em]">{panel.title}</h2>
+              <span class="truncate text-[12px] text-muted-foreground">{panel.sub}</span>
+            </span>
+          </div>
+          {panel.stamp && <span class:list={['folio-stamp shrink-0', panel.stampClass]}>{panel.stamp}</span>}
+        </div>
+
+        {tab === 'connect' && (
+          endpoint ? (
+            <ConnectPanel endpoint={endpoint} client:load />
+          ) : (
+            <p class="py-4 text-[13px] text-muted-foreground">
+              Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="rounded bg-muted px-1 font-mono text-xs">MCP_PUBLIC_URL</code>.
+            </p>
+          )
+        )}
+
+        {tab === 'tokens' && <TokenManager client:load />}
+
+        {tab === 'scopes' && (
+          <div class="flex flex-col">
+            {SCOPE_GROUPS.map((group) => (
+              <div class="flex flex-col">
+                <p class="pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.label}</p>
+                {group.rows.map((row) => {
+                  const RowIcon = row.icon;
+                  return (
+                    <div class="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 py-3 last:border-b-0">
+                      <div class="flex min-w-0 items-start gap-3">
+                        <RowIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                        <div class="flex min-w-0 flex-col">
+                          <p class="font-mono text-[13px] font-semibold leading-5">{row.name}</p>
+                          <p class="text-[13px] leading-5 text-muted-foreground">{row.desc}</p>
+                        </div>
+                      </div>
+                      <span class="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{row.scope}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+
+            <div class="mt-4 flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-3">
+              <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-foreground">
+                <ShieldCheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                Luôn được đảm bảo
+              </div>
+              {PRIVACY_ROWS.map((row) => (
+                <div class="flex items-center justify-between gap-2 rounded bg-emerald-50/60 px-2 py-1.5 text-[11px] dark:bg-emerald-400/5">
+                  <span class="text-foreground">{row}</span>
+                  <span class="folio-stamp stamp-success px-1.5">[✓]</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
-    )}
+    </div>
   </div>
 </Base>

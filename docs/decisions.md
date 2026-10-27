@@ -1414,3 +1414,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** tool `mutate_wallet` chung thêm/sửa/xoá (quyền quá rộng cho v1 ghi); ghi thẳng `profiles.structured_json` (vi phạm ADR-041 — profiles là bản chiếu chỉ sinh lại từ ví); dùng chung scope `match:run` cho mọi thao tác ghi (một scope một ý nghĩa, ghi ví không tốn quota LLM); bỏ rate limit (token lộ = spam vô hạn vào ví).
 
 - **Hệ quả:** worker có 7 tools; token cũ không có `wallet:write` gọi tool mới nhận `insufficient_scope` (cùng hành vi đã xác nhận khi test); `ALL_SCOPES` (khai báo RFC 8414/9728) tự thêm `wallet:write`; FDD 3.9 + US-36.
+
+## ADR-100 — 2026-10-28 — accepted — Dựng lại /mcp theo paradigm trang Cài đặt: nav danh mục pill + panel phải SSR `?tab=` (connect/tokens/scopes) — thống nhất ngôn ngữ UI với /settings (ADR-065) và /security (ADR-063)
+
+- **Bối cảnh:** /mcp từ ADR-089 dùng layout 2 cột ad-hoc (ConnectPanel 7/12 + TokenManager 5/12, mỗi island tự vẽ shell card riêng) — lệch hẳn ngôn ngữ "settings" app đã chuẩn hóa ở /settings (nav pill + panel) và /security (nav danh mục + panel). Chủ project yêu cầu đập đi xây lại "giống mấy cái setting" (2026-10-28).
+
+- **Quyết định:**
+  1. /mcp dùng đúng paradigm /settings: nav danh mục pill (mobile = dải chip cuộn ngang, desktop = cột 210px) + 1 panel phải duy nhất `md:rounded-xl md:border md:bg-card md:p-5` (mobile flush không card — Hard constraint #12); tab SSR qua `?tab=`: `connect` (mặc định) / `tokens` / `scopes`.
+  2. Header panel (icon + tiêu đề + phụ đề + stamp trạng thái) render SSR ở trang; ConnectPanel/TokenManager chỉ còn phần thân (bỏ shell + heading riêng), row hairline `min-h-14 border-b border-border/70` như AppearanceSettings.
+  3. Tab mới `scopes` (SSR thuần, không island): 7 tool theo 2 nhóm "Đọc dữ liệu — luôn bật" / "Chạy & ghi — chỉ khi cấp quyền" kèm scope chip + rate limit, kèm checklist "Luôn được đảm bảo" — nội dung THẬT theo tools.ts/tokens.ts (ADR-064/089/099).
+  4. Badge nav + stamp panel đếm SSR bằng `listMcpTokens` (lọc revoked + hết hạn): số kết nối OAuth, số token hoạt động.
+
+- **Phương án đã loại:** gộp /mcp thành tab của /settings (đổi IA, sidebar và client OAuth đã anchor /mcp); giữ layout 2 cột cũ chỉ restyle CSS (bố cục chính là thứ bị đập).
+
+- **Hệ quả:** island chỉ tải ở tab tương ứng — trang mặc định nhẹ hơn bản cũ (không còn tải TokenManager ở /mcp trần); badge đếm SSR stale tới khi refresh (cùng tradeoff /security); FDD 3.5 + US-28 cập nhật mô tả UI.
