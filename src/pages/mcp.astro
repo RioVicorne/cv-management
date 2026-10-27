@@ -35,11 +35,20 @@ const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
 // Đếm SSR cho badge nav + stamp panel (đếm đúng cả token OAuth chưa hết hạn —
 // ADR-089: expires_at của D1 là "YYYY-MM-DD HH:MM:SS" UTC, OAuth cấp ISO có 'T').
 const allTokens = await listMcpTokens(env.DB, user.id);
+// Chuẩn hoá thời gian D1: "YYYY-MM-DD HH:MM:SS" (UTC) lẫn ISO có sẵn Z của
+// token OAuth — nối Z khi thiếu, KHÔNG nối kép khi đã có (bug "…ZZ" → NaN).
+const parseDbTime = (value: string): number => {
+  if (value.includes(' ')) {
+    const iso = value.replace(' ', 'T');
+    return new Date(/Z$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`).getTime();
+  }
+  return new Date(value).getTime();
+};
 const isAlive = (t: McpTokenInfo): boolean => {
   if (t.revokedAt) return false;
   if (!t.expiresAt) return true;
-  const exp = new Date(t.expiresAt.includes('T') ? t.expiresAt : `${t.expiresAt.replace(' ', 'T')}Z`);
-  return !isNaN(exp.getTime()) && exp > new Date();
+  const exp = parseDbTime(t.expiresAt);
+  return !isNaN(exp) && exp > Date.now();
 };
 const activeTokens = allTokens.filter(isAlive);
 const oauthCount = activeTokens.filter((t) => t.via === 'oauth').length;
@@ -69,7 +78,7 @@ const PANEL_META: Record<Exclude<McpTab, 'connect'>, { icon: typeof PlugZapIcon;
   tokens: {
     icon: KeyRoundIcon,
     title: 'Token truy cập',
-    sub: 'Dán tay khi app cần — mỗi máy một token, mặc định chỉ đọc',
+    sub: 'Credential cho ứng dụng và tích hợp cần dán tay — mỗi máy một token, mặc định chỉ đọc',
     stamp: activeTokens.length > 0 ? `${activeTokens.length} hoạt động` : undefined,
     stampClass: 'stamp-neutral',
   },

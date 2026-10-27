@@ -1474,3 +1474,12 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Bối cảnh:** chủ project chọn card Custom endpoint (nằm cạnh card Trợ lý AI từ ADR-102) và yêu cầu "chuyển thành 1 section riêng luôn".
 - **Quyết định:** nav /mcp thành 4 mục: Kết nối nhanh / **Custom endpoint** / Token truy cập / Quyền & phạm vi. Nội dung custom (endpoint + copy + JSON mcpServers + link tab Token) chuyển sang island riêng `CustomEndpoint.tsx` render trong panel chuẩn cùng PANEL_META header (icon Terminal); card Trợ lý AI giờ chiếm toàn chiều rộng panel — grid tile 2 cột sm, 3 cột xl.
 - **Hệ quả:** ConnectPanel chỉ còn trách nhiệm Trợ lý AI (đơn giản island); badge nav tokens/oauth giữ nguyên; FDD 3.5 + US-28 sync.
+
+## ADR-106 — 2026-10-28 — accepted — Restyle tab Token truy cập theo tinh thần GitHub Settings/Stripe (bỏ look "AI dashboard"): metadata đồng nhất, scope chip trung tính, filter + search thật; fix bug parse expires_at đúp Z
+
+- **Bối cảnh:** chủ project giao task refactor chuẩn "Remove the Generic AI Dashboard Look": quá nhiều badge xanh/tím, thiếu phân cấp, khó quét; yêu cầu giữ nguyên API/nghiệp vụ.
+- **Quyết định:**
+  1. Form tạo token: input rộng (sm:max-w-md) + nút phải, placeholder hướng dẫn "VD: MCP server production", 2 checkbox quyền thành cặp title + mô tả hạn mức (grid 2 cột sm) — bỏ icon trang trí; banner token một-lần đổi neutral (border + bg-muted/50 thay tint tím).
+  2. Danh sách: heading "Token của bạn" + bộ lọc Tất cả/Hoạt động/Đã thu hồi (đếm thật) + ô tìm theo tên (client-side, dữ liệu có sẵn); mỗi token 3 hàng cố định — tên + trạng thái text trung tính (Đã thu hồi / Đã hết hạn / OAuth) + action; metadata 1 định dạng "Tạo dd/mm/yyyy · Dùng gần nhất …/chưa dùng · Hết hạn …/Không hết hạn" (+ Client name, Tự động gia hạn cho OAuth); scope thành chip mono `bg-muted` trung tính thay Badge secondary; hairline border-t thay card; revoked dim + line-through tên; nút Thu hồi ghost (đỏ chỉ khi hover/xác nhận), giữ confirm 2 bước inline + passkey step-up (ADR-097) nguyên vẹn.
+  3. Bug fix kèm theo: parse thời gian D1 — expiresAt OAuth lưu "YYYY-MM-DD HH:MM:SSZ" (có sẵn Z) bị nối thêm Z thành "…ZZ" → NaN → hiển thị chuỗi thô VÀ isAlive SSR (badge "N hoạt động") đếm sai token OAuth còn sống. Helper parseDbTime mới: có space → ISO hoá, chỉ thêm Z khi thiếu timezone marker — dùng ở cả TokenManager và mcp.astro.
+- **Hệ quả:** trạng thái active/revoked/expired phân biệt bằng text + dim (không chỉ màu); "Hoạt động" giờ loại cả token hết hạn — khớp stamp SSR; FDD 3.5 + US-28 sync.
