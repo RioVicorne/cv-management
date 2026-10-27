@@ -1501,3 +1501,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Quyết định:** bỏ tab scopes khỏi nav /mcp (còn 3 mục: Kết nối nhanh / Custom endpoint / Token truy cập), xóa SCOPE_GROUPS + PRIVACY_ROWS + branch render trong mcp.astro; `?tab=scopes` cũ fallback về connect (same pattern ?tab lạ).
 - **Phương án đã loại:** giữ làm trang tra cứu (không ai đọc — đúng phản hồi user); gộp vào tab Token (vẫn là văn giải thích thừa).
 - **Hệ quả:** thông tin quyền sống ở 2 nơi có ngữ cảnh: modal tạo token (ADR-107) và consent OAuth `/mcp/connect` (ADR-089/099); scope thật của từng token vẫn hiện trong list row; FDD 3.5 + US-28 sync.
+
+## ADR-109 — 2026-10-28 — accepted — Danh sách token chuyển sang bảng compact 5 cột (Token/Trạng thái/Sử dụng gần nhất/Hết hạn/Thao tác) + hàng mở rộng scope — tinh chỉnh ADR-106/107
+
+- **Bối cảnh:** chủ project yêu cầu bảng console gọn hơn: hàng token cũ quá cao, metadata lặp (Tạo/Dùng/Hết hạn + chip scope mỗi dòng), khó quét trạng thái.
+- **Quyết định:**
+  1. Bảng grid 5 cột desktop (Token | Trạng thái | Sử dụng gần nhất | Hết hạn | Thao tác căn phải), header cột chữ hoa nhỏ, hairline border-b, py-2 compact; mobile xếp dọc — status + metadata xuống dòng phụ dưới tên, không cuộn ngang.
+  2. Cột Trạng thái icon + label theo domain model: revoked (BanIcon, xám) > expired (ClockIcon, amber) > active (CheckCircle2Icon, xanh tiết chế) — precedence giữ nguyên backend, không suy đoán.
+  3. Scope rút thành nút "n quyền ▾" trên dòng chính — bấm/mục "Xem chi tiết" mở HÀNG MỞ RỘNG (bg-muted/20) chứa scope chips thật + metadata phụ (Tạo, PAT/OAuth, Client, Tự động gia hạn) — đúng spec D "metadata phụ vào phần chi tiết".
+  4. Metadata dòng chính chỉ còn Sử dụng gần nhất ("Chưa sử dụng") + Hết hạn ("Không hết hạn") — bỏ ngày tạo khỏi dòng chính (nằm trong chi tiết).
+  5. Nút "Tạo token" chuyển lên header panel (SSR id=mcp-create-token, styled primary) — island TokenManager gắn listener mở modal; toolbar chỉ còn tabs + search + đếm n/N cùng hàng.
+  6. Actions theo trạng thái: active → Xem chi tiết + Thu hồi… (destructive → AlertDialog như ADR-107); expired → chỉ Xem chi tiết (không có API gia hạn); revoked → không menu.
+- **Hệ quả:** 1 viewport thấy được nhiều token hơn hẳn; thông tin quyền không mất (hàng mở rộng + modal tạo); filter/search/count giữ nguyên ADR-106/107; FDD 3.5 + US-28 sync.

@@ -9,9 +9,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { startAuthentication } from '@simplewebauthn/browser';
 import {
+  BanIcon,
+  CheckCircle2Icon,
   CheckIcon,
   ChevronDownIcon,
+  ClockIcon,
   CopyIcon,
+  EyeIcon,
   LockIcon,
   MoreHorizontalIcon,
   SearchIcon,
@@ -77,6 +81,14 @@ function isExpired(t: TokenRow): boolean {
   return !isNaN(exp.getTime()) && exp <= new Date();
 }
 
+/** Trạng thái theo domain model: revoked thắng expired (precedence backend),
+ *  còn lại là active — không suy đoán từ tên/ngày tạo (ADR-109). */
+function statusOf(t: TokenRow): { label: string; Icon: typeof BanIcon; className: string } {
+  if (t.revokedAt) return { label: 'Đã thu hồi', Icon: BanIcon, className: 'text-muted-foreground' };
+  if (isExpired(t)) return { label: 'Đã hết hạn', Icon: ClockIcon, className: 'text-amber-600 dark:text-amber-400' };
+  return { label: 'Đang hoạt động', Icon: CheckCircle2Icon, className: 'text-emerald-600 dark:text-emerald-400' };
+}
+
 /** Quyền cơ bản luôn cấp cho mọi PAT (READ_SCOPES của ADR-064 — backend cố
  *  định, không cho bỏ) — hiển thị trong modal để người dùng thấy baseline. */
 const BASE_SCOPES = [
@@ -104,6 +116,18 @@ export default function TokenManager() {
   // Thu hồi qua menu "…" + AlertDialog
   const [revokeTarget, setRevokeTarget] = useState<TokenRow | null>(null);
   const [revoking, setRevoking] = useState(false);
+
+  // Hàng mở rộng xem scope + metadata phụ (ADR-109)
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Nút "Tạo token" nằm ở header panel (SSR) — island gắn listener mở modal
+  useEffect(() => {
+    const btn = document.getElementById('mcp-create-token');
+    if (!btn) return;
+    const open = () => setCreateOpen(true);
+    btn.addEventListener('click', open);
+    return () => btn.removeEventListener('click', open);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -242,7 +266,8 @@ export default function TokenManager() {
 
   return (
     <div className="flex flex-col">
-      {/* Tabs trạng thái + primary action — không còn form tạo thường trực (ADR-107) */}
+      {/* Toolbar: tabs trạng thái + search + đếm — nút Tạo token nằm ở header
+          panel phía trên (ADR-109), không còn form thường trực ở trang. */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Lọc token theo trạng thái">
           {FILTERS.map((f) => (
@@ -260,28 +285,36 @@ export default function TokenManager() {
             </button>
           ))}
         </div>
-        <Button size="sm" className="h-8 shrink-0" onClick={() => setCreateOpen(true)}>
-          Tạo token
-        </Button>
+        <div className="flex items-center gap-2.5">
+          {tokens !== null && (
+            <span className="text-[12px] tabular-nums text-muted-foreground">
+              {visible?.length ?? 0}/{tokens.length} token
+            </span>
+          )}
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" aria-hidden="true" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Tìm theo tên…"
+              aria-label="Tìm token theo tên"
+              className="h-8 w-40 pl-8 text-[13px] sm:w-52"
+            />
+          </div>
+        </div>
       </div>
 
-      {/* Toolbar: tìm kiếm + số kết quả */}
-      <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" aria-hidden="true" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm theo tên…"
-            aria-label="Tìm token theo tên"
-            className="h-8 w-44 pl-8 text-[13px] sm:w-56"
-          />
-        </div>
-        {tokens !== null && (
-          <span className="text-[12px] tabular-nums text-muted-foreground">
-            {visible?.length ?? 0}/{tokens.length} token
-          </span>
-        )}
+      {/* Bảng compact (ADR-109): desktop 5 cột thẳng hàng, mobile xếp dọc
+          (status + meta nằm dòng phụ dưới tên). */}
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-x-2 border-b border-border/70 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:grid-cols-[minmax(0,2.4fr)_128px_minmax(0,1fr)_minmax(0,1fr)_44px] md:gap-x-3"
+      >
+        <span>Token</span>
+        <span className="hidden md:block">Trạng thái</span>
+        <span className="hidden md:block">Sử dụng gần nhất</span>
+        <span className="hidden md:block">Hết hạn</span>
+        <span />
       </div>
 
       <ul className="flex flex-col">
@@ -295,54 +328,95 @@ export default function TokenManager() {
         {visible?.map((t) => {
           const revoked = !!t.revokedAt;
           const expired = !revoked && isExpired(t);
+          const st = statusOf(t);
+          const expanded = expandedId === t.id;
           return (
-            <li key={t.id} className={cn('flex items-start justify-between gap-3 border-t border-border/70 py-3', (revoked || expired) && 'opacity-60')}>
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-baseline gap-2">
+            <li key={t.id} className={cn('border-b border-border/70 last:border-b-0', (revoked || expired) && 'opacity-70', expanded && 'bg-muted/20')}>
+              <div className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-x-2 py-2 md:grid-cols-[minmax(0,2.4fr)_128px_minmax(0,1fr)_minmax(0,1fr)_44px] md:gap-x-3">
+                {/* Token — tên nổi bật + tổng quyền (mở rộng xem chi tiết) */}
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <span className={cn('truncate text-[14px] font-semibold tracking-[-0.01em]', revoked && 'line-through decoration-muted-foreground/50')}>
                     {t.name}
                   </span>
-                  {revoked ? (
-                    <span className="shrink-0 text-[12px] text-muted-foreground">Đã thu hồi</span>
-                  ) : expired ? (
-                    <span className="shrink-0 text-[12px] text-muted-foreground">Đã hết hạn</span>
-                  ) : t.via === 'oauth' ? (
-                    <span className="shrink-0 text-[12px] text-muted-foreground">OAuth</span>
-                  ) : null}
+                  {/* Mobile: status + metadata dòng phụ */}
+                  <span className="flex flex-wrap items-center gap-x-1.5 text-[12px] md:hidden">
+                    <span className={cn('inline-flex shrink-0 items-center gap-1', st.className)}>
+                      <st.Icon className="size-3.5" aria-hidden="true" />
+                      {st.label}
+                    </span>
+                    <span className="truncate tabular-nums text-muted-foreground">
+                      {t.lastUsedAt ? formatDate(t.lastUsedAt) : 'Chưa sử dụng'} · {t.expiresAt ? formatDate(t.expiresAt) : 'Không hết hạn'}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(expanded ? null : t.id)}
+                    aria-expanded={expanded}
+                    className="flex w-fit cursor-pointer items-center gap-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {t.scopes.length} quyền
+                    <ChevronDownIcon className={cn('size-3 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
+                  </button>
                 </div>
 
-                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] tabular-nums text-muted-foreground">
-                  <span>Tạo {formatDate(t.createdAt)}</span>
-                  <span>Dùng gần nhất {t.lastUsedAt ? formatDate(t.lastUsedAt) : 'chưa dùng'}</span>
-                  <span>{t.expiresAt ? `Hết hạn ${formatDate(t.expiresAt)}` : 'Không hết hạn'}</span>
-                  {t.via === 'oauth' && t.clientName && <span>Client {t.clientName}</span>}
-                  {t.via === 'oauth' && !revoked && <span>Tự động gia hạn</span>}
-                </p>
+                {/* Trạng thái (desktop) */}
+                <span className={cn('hidden items-center gap-1.5 text-[12px] md:flex', st.className)}>
+                  <st.Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  {st.label}
+                </span>
 
-                <p className="mt-1.5 flex flex-wrap gap-1.5">
-                  {t.scopes.map((s) => (
-                    <code key={s} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                      {s}
-                    </code>
-                  ))}
-                </p>
+                {/* Sử dụng gần nhất (desktop) */}
+                <span className="hidden text-[12px] tabular-nums text-muted-foreground md:block">
+                  {t.lastUsedAt ? formatDate(t.lastUsedAt) : 'Chưa sử dụng'}
+                </span>
+
+                {/* Hết hạn (desktop) */}
+                <span className="hidden text-[12px] tabular-nums text-muted-foreground md:block">
+                  {t.expiresAt ? formatDate(t.expiresAt) : 'Không hết hạn'}
+                </span>
+
+                {/* Thao tác */}
+                <div className="flex justify-end">
+                  {!revoked && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="size-8" aria-label={`Hành động của token ${t.name}`}>
+                          <MoreHorizontalIcon className="size-4" aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setExpandedId(expanded ? null : t.id)}>
+                          <EyeIcon aria-hidden="true" />
+                          Xem chi tiết
+                        </DropdownMenuItem>
+                        {!expired && (
+                          <DropdownMenuItem variant="destructive" onSelect={() => setRevokeTarget(t)}>
+                            <Trash2Icon aria-hidden="true" />
+                            Thu hồi…
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
               </div>
 
-              {!revoked && (
-                <div className="shrink-0 pt-0.5">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="size-8" aria-label={`Hành động của token ${t.name}`}>
-                        <MoreHorizontalIcon className="size-4" aria-hidden="true" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem variant="destructive" onSelect={() => setRevokeTarget(t)}>
-                        <Trash2Icon aria-hidden="true" />
-                        Thu hồi…
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+              {/* Hàng mở rộng: scope thật + metadata phụ (Tạo, client, gia hạn) */}
+              {expanded && (
+                <div className="flex flex-col gap-2 px-1 pb-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {t.scopes.map((s) => (
+                      <code key={s} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                        {s}
+                      </code>
+                    ))}
+                  </div>
+                  <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground">
+                    <span>Tạo {formatDate(t.createdAt)}</span>
+                    <span>{t.via === 'oauth' ? 'OAuth' : 'Token dán tay (PAT)'}</span>
+                    {t.via === 'oauth' && t.clientName && <span>Client {t.clientName}</span>}
+                    {t.via === 'oauth' && !revoked && <span>Tự động gia hạn</span>}
+                  </p>
                 </div>
               )}
             </li>

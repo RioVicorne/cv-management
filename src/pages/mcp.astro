@@ -144,6 +144,17 @@ const statusStamp = endpoint
               </span>
             </div>
             {panel!.stamp && <span class:list={['folio-stamp shrink-0', panel!.stampClass]}>{panel!.stamp}</span>}
+            {tab === 'tokens' && (
+              <!-- ADR-109: primary action ở header panel — island TokenManager
+                   gắn listener mở modal tạo token (client:load). -->
+              <button
+                id="mcp-create-token"
+                type="button"
+                class="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Tạo token
+              </button>
+            )}
           </div>
 
           {tab === 'custom' && (
