@@ -1451,3 +1451,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** nút Kết nối deep-link thẳng vào cài đặt từng client (không có đường link chuẩn công khai, dialog hướng dẫn vẫn là flow thật); Poll trạng thái connected realtime (SSR theo refresh là đủ, token OAuth do client chủ động tạo).
 
 - **Hệ quả:** trạng thái connected chỉ cập nhật khi load lại trang (giống badge đếm /mcp khác); client_name lạ không khớp tile nào → không có chấm xanh (dữ liệu vẫn thấy ở tab Token); FDD 3.5 + US-28 cập nhật.
+
+## ADR-103 — 2026-10-28 — accepted — Nút Kết nối tile AI nhảy thẳng trang thêm connector của client ("kiểu proxy"): mở tab mới + copy endpoint sẵn + dialog hướng dẫn vẫn mở ở tab RESUFORGE
+
+- **Bối cảnh:** chủ project muốn bấm Kết nối là "chuyển hướng sang con AI đó để user đăng nhập luôn, kiểu làm proxy" — thay vì chỉ hiện dialog hướng dẫn (ADR-102).
+
+- **Quyết định:**
+  1. CLIENTS thêm `connectUrl` best-effort: Claude `claude.ai/settings/connectors`, ChatGPT `chatgpt.com/#settings/Connectors` — UI bên họ có thể đổi, chấp nhận drift.
+  2. Bấm "Kết nối": mở tab mới sang connectUrl TRƯỚC (giữ user-gesture cho popup blocker) → copy endpoint vào clipboard (toast hướng dẫn) → vẫn mở dialog guide ở tab mình để user tra bước khi quay lại (ChatGPT cần Developer mode, v.v.). Thân tile bấm được = mở guide; đã kết nối nút thành "Chi tiết". Dialog cũng có nút "Mở trang kết nối <tên>".
+  3. Client không có URL web (Gemini CLI, Claude Code, Cursor & editor) giữ hành vi cũ: nút mở dialog.
+- **Phương án đã loại:** proxy/danh hộ phía server — MCP OAuth là client-initiated (RFC 8414/7591: client đăng ký rồi mới mở consent của AS), app không thể thay user đăng nhập vào Claude/ChatGPT; URL scheme `cursor://` không chính thức.
+- **Hệ quả:** trải nghiệm gần "proxy" nhất trong chuẩn MCP; connectUrl là liên kết mềm — hỏng thì user vẫn có dialog từng bước; FDD 3.5 + US-28 sync.

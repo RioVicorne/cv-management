@@ -16,11 +16,14 @@ interface ClientDef {
   hint: string;
   icon: ReactNode;
   color: string;
+  /** ADR-103: trang thêm connector của client (best-effort, UI bên họ có thể
+   *  đổi) — có url thì nút Kết nối nhảy thẳng sang đó, không có thì mở dialog. */
+  connectUrl?: string;
 }
 
 const CLIENTS: ClientDef[] = [
-  { id: 'chatgpt', name: 'ChatGPT', hint: 'Qua Connectors', icon: <BotIcon className="size-5" aria-hidden="true" />, color: '#10a37f' },
-  { id: 'claude', name: 'Claude', hint: 'Web & app', icon: <SiClaude className="size-5" aria-hidden="true" />, color: '#d97757' },
+  { id: 'chatgpt', name: 'ChatGPT', hint: 'Qua Connectors', icon: <BotIcon className="size-5" aria-hidden="true" />, color: '#10a37f', connectUrl: 'https://chatgpt.com/#settings/Connectors' },
+  { id: 'claude', name: 'Claude', hint: 'Web & app', icon: <SiClaude className="size-5" aria-hidden="true" />, color: '#d97757', connectUrl: 'https://claude.ai/settings/connectors' },
   { id: 'gemini', name: 'Gemini CLI', hint: 'Terminal của Google', icon: <SiGooglegemini className="size-5" aria-hidden="true" />, color: '#7c6cf0' },
   { id: 'claude-code', name: 'Claude Code', hint: 'Terminal', icon: <TerminalIcon className="size-5" aria-hidden="true" />, color: '#d97757' },
   { id: 'cursor', name: 'Cursor & khác', hint: 'Cline, Windsurf, ZCode…', icon: <SiCursor className="size-5" aria-hidden="true" />, color: '#64748b' },
@@ -180,6 +183,25 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
   const guide = active ? guideFor(active.id, endpoint) : null;
   const connectedIds = new Set(oauthClientNames.map(matchClientId).filter((id): id is string => id !== null));
 
+  /** ADR-103: "kiểu proxy" — nhảy thẳng sang trang thêm connector của client:
+   *  mở tab mới TRƯỚC (giữ user gesture cho popup blocker), copy endpoint sẵn
+   *  vào clipboard, dialog hướng dẫn vẫn mở ở tab này để user tra khi quay lại.
+   *  Client không có connectUrl (CLI/editor) thì chỉ mở dialog. */
+  function startConnect(client: ClientDef) {
+    if (client.connectUrl) {
+      window.open(client.connectUrl, '_blank', 'noopener,noreferrer');
+      void (async () => {
+        try {
+          await navigator.clipboard.writeText(endpoint);
+          toast.success('Đã copy endpoint — dán vào trang vừa mở, rồi đăng nhập RESUFORGE khi được hỏi.');
+        } catch {
+          toast.info('Không copy được tự động — copy endpoint trong hướng dẫn bên dưới.');
+        }
+      })();
+    }
+    setOpenId(client.id);
+  }
+
   return (
     <>
       {/* ADR-102: 2 card — Trợ lý AI (tile từng client + chấm xanh khi đã kết nối
@@ -205,34 +227,42 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
               return (
                 <div
                   key={client.id}
-                  className="flex items-center gap-3 rounded-lg border border-border/70 p-3 transition-colors hover:bg-muted/40"
+                  className="flex items-center gap-2 rounded-lg border border-border/70 p-3 transition-colors hover:bg-muted/40"
                 >
-                  <span
-                    className="flex size-10 shrink-0 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: `${client.color}1a`, color: client.color }}
-                    aria-hidden="true"
+                  {/* Thân tile: mở dialog hướng dẫn (tra bước khi cần) */}
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(client.id)}
+                    aria-label={`Hướng dẫn kết nối ${client.name}`}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md text-left"
                   >
-                    {client.icon}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">{client.name}</span>
-                      {connected && (
-                        <span className="relative flex size-2 shrink-0" title="Đã kết nối" aria-label="Đã kết nối">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                          <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-                        </span>
-                      )}
+                    <span
+                      className="flex size-10 shrink-0 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: `${client.color}1a`, color: client.color }}
+                      aria-hidden="true"
+                    >
+                      {client.icon}
                     </span>
-                    <span className="block truncate text-[12px] leading-tight text-muted-foreground">
-                      {connected ? 'Đã kết nối · ' : ''}{client.hint}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-[14px] font-semibold leading-tight tracking-[-0.01em]">{client.name}</span>
+                        {connected && (
+                          <span className="relative flex size-2 shrink-0" title="Đã kết nối" aria-label="Đã kết nối">
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                            <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                          </span>
+                        )}
+                      </span>
+                      <span className="block truncate text-[12px] leading-tight text-muted-foreground">
+                        {connected ? 'Đã kết nối · ' : ''}{client.hint}
+                      </span>
                     </span>
-                  </span>
+                  </button>
                   <Button
                     variant={connected ? 'ghost' : 'outline'}
                     size="sm"
                     className="shrink-0"
-                    onClick={() => setOpenId(client.id)}
+                    onClick={() => (connected ? setOpenId(client.id) : startConnect(client))}
                   >
                     {connected ? 'Chi tiết' : 'Kết nối'}
                   </Button>
@@ -307,6 +337,17 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
                 </DialogDescription>
               </DialogHeader>
               <div className="max-h-[60vh] overflow-y-auto px-1">
+                {active.connectUrl && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mb-3 w-fit gap-1.5"
+                    onClick={() => window.open(active.connectUrl, '_blank', 'noopener,noreferrer')}
+                  >
+                    <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+                    Mở trang kết nối {active.name}
+                  </Button>
+                )}
                 <Steps items={guide.steps} />
               </div>
             </>
