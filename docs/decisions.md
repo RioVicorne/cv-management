@@ -1409,6 +1409,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   3. Guard riêng cho kênh AI mà UI không cần: `basic_info` là mục đơn nên tool GỘP các trường được gửi vào dữ liệu hiện có (agent gửi `{phone}` không được phép xoá `fullName` sẵn có — chống ghi mất dữ liệu); `skill` trùng tên (không phân biệt hoa thường) trả về id cũ kèm `existed: true` thay vì thêm bản sao.
   4. Tool `get_wallet` (scope `profile:read`) trả toàn bộ ví kèm `id` từng mục — `get_profile` chỉ trả bản chiếu rút gọn không có id, agent không đủ ngữ cảnh để ghi an toàn.
   5. CHỈ THÊM: không expose update/delete wallet qua MCP trong ADR này — sửa/xoá vẫn phải vào app (thu nhỏ mặt tấn công khi token bị lộ).
+  6. Hardening theo yêu cầu chủ project ("AI chỉ được dùng tính năng, không được làm gì hệ thống" — audit 2026-10-27): payload `data` cap 8KB riêng cho kênh MCP (schema ví không maxLength từng trường text — không cap thì token lộ nhét được chuỗi ~1MB vào ví 30 lần/15 phút); skill do AI thêm LUÔN `source: 'extracted'`, xoá `confirmedAt` — quyền "user_confirmed" chỉ user bấm xác nhận trong app mới có (ADR-056).
 
 - **Phương án đã loại:** tool `mutate_wallet` chung thêm/sửa/xoá (quyền quá rộng cho v1 ghi); ghi thẳng `profiles.structured_json` (vi phạm ADR-041 — profiles là bản chiếu chỉ sinh lại từ ví); dùng chung scope `match:run` cho mọi thao tác ghi (một scope một ý nghĩa, ghi ví không tốn quota LLM); bỏ rate limit (token lộ = spam vô hạn vào ví).
 

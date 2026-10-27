@@ -397,3 +397,4 @@ AC:
 - Mọi mục thêm qua MCP đi đúng ràng buộc của UI: validate zod schema từng loại, ownership theo user, và **tự chiếu lại active profile** (ADR-041) — mục mới hiện ngay ở /wallet và các lần match sau.
 - Tool `get_wallet` đọc toàn bộ ví **kèm id từng mục** để AI biết cấu trúc trước khi ghi (scope đọc profile:read, không cần scope ghi).
 - Giới hạn 30 lượt ghi / 15 phút / user (bucket riêng `mcp-wallet-write`); vượt → lỗi `rate_limited` kèm thông điệp rõ ràng.
+- AI **không thể tự phong trạng thái tin cậy**: skill AI thêm luôn là `extracted` (chờ tôi bấm Xác nhận trong app), nội dung mục cap 8KB; AI không có tool nào sửa/xoá dữ liệu, tạo/thu hồi token, hay chạm dữ liệu người khác.

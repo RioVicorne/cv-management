@@ -306,10 +306,23 @@ const addWalletItem: McpTool = {
     const data: Record<string, unknown> =
       args.data && typeof args.data === 'object' && !Array.isArray(args.data) ? { ...(args.data as Record<string, unknown>) } : {};
 
+    // Cap payload riêng cho kênh MCP: schema ví không maxLength từng trường text,
+    // không cap thì token lộ có thể nhét chuỗi ~1MB vào ví 30 lần/15 phút.
+    if (JSON.stringify(data).length > 8_192) {
+      throw new McpToolError('item_too_large', 'Nội dung mục quá lớn (giới hạn 8KB cho kênh MCP) — thu gọn hoặc nhập trong app.');
+    }
+
     // Seed ví từ profile upload (ADR-054) phải chạy TRƯỚC khi đọc bundle phía
     // dưới — nếu không merge basic_info không thấy trường profile đã có (đè rỗng)
     // và dedupe skill không thấy skill profile đã seed (tạo bản sao).
     await ensureWalletSeededFromProfile(env.DB, auth.userId);
+
+    // Kỹ năng do AI thêm luôn là 'extracted' (chờ user xác nhận trong app,
+    // ADR-056) — token không được tự phong "user_confirmed"/đặt confirmedAt.
+    if (kind === 'skill') {
+      data.source = 'extracted';
+      delete data.confirmedAt;
+    }
 
     // basic_info là mục đơn: merge trường được gửi vào dữ liệu hiện có — agent
     // gửi {phone} không được phép làm mất fullName đã có (schema default '').

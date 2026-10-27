@@ -174,6 +174,31 @@ describe('MCP wallet tools (ADR-099)', () => {
     expect((after.skills as unknown[]).filter((s) => ((s as { data: { name: string } }).data.name === 'GraphQL'))).toHaveLength(1);
   });
 
+  it('AI thêm skill luôn là extracted — không tự phong user_confirmed (ADR-056)', async () => {
+    const { env, token } = await setup();
+    await callTool(env, token, 'add_wallet_item', {
+      kind: 'skill',
+      data: { name: 'React', source: 'user_confirmed', confirmedAt: '2026-10-27T00:00:00Z' },
+    });
+    const wallet = await getWalletData(env, token);
+    const skill = (wallet.skills as { data: Record<string, unknown> }[])[0];
+    expect(skill.data.source).toBe('extracted');
+    expect(skill.data.confirmedAt).toBeUndefined();
+  });
+
+  it('payload quá 8KB → item_too_large, không ghi gì', async () => {
+    const { env, token, db } = await setup();
+    const err = errorPayload(
+      await callTool(env, token, 'add_wallet_item', {
+        kind: 'basic_info',
+        data: { summary: 'x'.repeat(9_000) },
+      })
+    );
+    expect(err.error).toBe('item_too_large');
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM wallet_items WHERE user_id = ?').bind(USER).first<{ n: number }>();
+    expect(count?.n).toBe(0);
+  });
+
   it('rate limit mcp-wallet-write: quá 30 lượt/15 phút → rate_limited', async () => {
     const { env, token } = await setup();
     for (let i = 0; i < 30; i++) {
