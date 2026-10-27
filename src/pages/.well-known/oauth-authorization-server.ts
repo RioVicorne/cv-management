@@ -16,6 +16,8 @@ export const GET: APIRoute = ({ url }) => {
       response_types: ['code'],
       grant_types: ['authorization_code', 'refresh_token'],
       token_endpoint_auth_methods: ['none'],
+      // RFC 9207: authorization response kèm iss — client connector strict cần nó.
+      authorization_response_iss_parameter_supported: true,
       code_challenge_methods: ['S256'],
       scopes_supported: [...ALL_SCOPES],
     },

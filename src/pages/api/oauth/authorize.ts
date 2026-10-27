@@ -68,7 +68,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   }
 
   if (body.action !== 'approve') {
-    const denyParams: Record<string, string> = { error: 'access_denied' };
+    const denyParams: Record<string, string> = { error: 'access_denied', iss: url.origin };
     if (result.state) denyParams.state = result.state;
     return redirectResponse(request, redirectParams(result.redirectUri, denyParams));
   }
@@ -92,7 +92,9 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     redirectUri: result.redirectUri,
     codeChallenge: result.codeChallenge,
   });
-  const approveParams: Record<string, string> = { code };
+  // iss (RFC 9207): client OAuth strict (connector OpenAI/Anthropic/xAI) kiểm tra
+  // issuer trong authorization response — thiếu là từ chối ÂM THẦM, không đổi token.
+  const approveParams: Record<string, string> = { code, iss: url.origin };
   if (result.state) approveParams.state = result.state;
   return redirectResponse(request, redirectParams(result.redirectUri, approveParams));
 };
