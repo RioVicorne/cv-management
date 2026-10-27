@@ -1553,3 +1553,9 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   2. Danh sách provider từ row ngang (mock) chuyển lại GRID CARD responsive để dùng tốt chiều rộng: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4` — card giữ ngôn ngữ mockup (logo tròn size-12, Claude vòng #D97757, nút pill rounded-full mt-auto, dot xanh khi đã kết nối); 3 tile lựa chọn giữ nguyên 3 cột.
   3. min-w-0 giữ ở text spans (truncate) — không overflow.
 - **Hệ quả:** đo thật trên app chạy: desktop rộng card=1263/1327px khung main (~95% sau padding), provider 4 cột (286px/card); laptop 1280: 3 cột; mobile 390: 1 cột, KHÔNG scroll ngang ở size nào; FDD 3.5 + US-28 sync.
+
+## ADR-114 — 2026-10-28 — accepted — Phục hồi nền lưới hairline toàn trang — supersedes ADR-111 (phần nền)
+
+- **Bối cảnh:** sau khi ADR-111 bỏ lưới theo task polish ("giảm mạnh nền lưới"), chủ project hỏi "background dạng lưới đâu rồi" — muốn lại.
+- **Quyết định:** trả về nguyên trạng ADR-073: `body` kẻ lưới hairline bằng `--border` pha 60%, ô 32px, tự theo light/dark. Đây là lần lật quyết định thứ 2 của cùng hiệu ứng (066 bỏ → 073 đặt → 111 bỏ → 114 đặt) — ghi nhận đây là preference hay đảo chiều: các task sau có đề cập "nền/trang trí" thì hỏi lại chủ project trước khi bỏ đặt vành đai an toàn.
+- **Hệ quả:** mọi trang có lại nền lưới như trước; các thay đổi khác của ADR-111 (logo OpenAI, header 1 trục) không đổi.

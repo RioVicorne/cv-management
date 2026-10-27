@@ -210,10 +210,13 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Nền sạch trung tính — ADR-111 bỏ lưới hairline toàn trang của ADR-073:
-       lưới 60% --border phủ mọi trang, cạnh tranh với nội dung (phản hồi khi
-       polish /mcp); nhận diện thương hiệu dựa vào typography + stamps thay vì
-       họa tiết nền. */
+    /* Nền lưới hairline — ADR-114 PHỤC HỒI lần 2 theo yêu cầu chủ project
+       (ADR-073 đặt, ADR-111 bỏ theo task polish, nay muốn lại); kẻ bằng
+       --border pha 60% nên tự theo light/dark, ô 32px. */
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--border) 60%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--border) 60%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
   }
   html {
     @apply font-sans;
