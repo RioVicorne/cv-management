@@ -13,7 +13,9 @@ import { selectCandidateJobs } from '@/lib/matching/prefilter';
 import { matchProfileToJobs } from '@/lib/llm/match-jobs';
 
 // Giới hạn CỨNG số job gửi LLM mỗi lần chạy — không nhận giá trị lớn hơn từ client
-const MAX_JOBS_PER_RUN = 25;
+// 10 việc/lần: gói Free Workers cap 50 subrequest/invocation — mỗi việc 1 lượt LLM
+// (kèm rotate provider khi fail) nên 25 việc chắc chắn vỡ trần ("Too many subrequests").
+const MAX_JOBS_PER_RUN = 10;
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
   const user = requireUser(locals);

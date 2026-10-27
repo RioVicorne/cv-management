@@ -355,7 +355,9 @@ const addWalletItem: McpTool = {
   },
 };
 
-const MAX_JOBS_PER_RUN = 25;
+// 10 việc/lần: gói Free Workers cap 50 subrequest/invocation — mỗi việc 1 lượt LLM
+// (kèm rotate provider khi fail) nên 25 việc chắc chắn vỡ trần ("Too many subrequests").
+const MAX_JOBS_PER_RUN = 10;
 const MCP_RUN_MATCH_LIMIT = 5; // lần / 15 phút — riêng cho kênh MCP (ADR-064)
 
 const runMatch: McpTool = {
