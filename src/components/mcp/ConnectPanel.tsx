@@ -176,6 +176,14 @@ export function matchClientId(clientName: string): string | null {
   return null;
 }
 
+/** Mở URL ngoài: thử tab mới; webview/popup-blocker chặn (window.open trả null)
+ *  thì forward thẳng tab hiện tại — back để quay lại /mcp. */
+function openExternal(url: string): void {
+  const win = window.open(url, '_blank');
+  if (win) win.opener = null;
+  else window.location.href = url;
+}
+
 export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endpoint: string; oauthClientNames?: string[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -189,7 +197,7 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
    *  Client không có connectUrl (CLI/editor) thì chỉ mở dialog. */
   function startConnect(client: ClientDef) {
     if (client.connectUrl) {
-      window.open(client.connectUrl, '_blank', 'noopener,noreferrer');
+      openExternal(client.connectUrl);
       void (async () => {
         try {
           await navigator.clipboard.writeText(endpoint);
@@ -342,7 +350,7 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
                     variant="outline"
                     size="sm"
                     className="mb-3 w-fit gap-1.5"
-                    onClick={() => window.open(active.connectUrl, '_blank', 'noopener,noreferrer')}
+                    onClick={() => openExternal(active.connectUrl!)}
                   >
                     <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
                     Mở trang kết nối {active.name}
