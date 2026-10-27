@@ -137,6 +137,43 @@ describe('MCP wallet tools (ADR-099)', () => {
     expect(count?.n).toBe(0);
   });
 
+  it('regression staging 2026-10-27: user có profile upload — lượt ghi ĐẦU TIÊN seed trước, merge không đè trường profile', async () => {
+    const { env, token, db } = await setup();
+    // Giống tài khoản thật trên staging: profile seed trực tiếp, ví trống trơn.
+    const pid = 'p-upload-seed';
+    await db
+      .prepare("INSERT INTO profiles (id, user_id, file_name, raw_text, structured_json) VALUES (?, ?, 'cv.pdf', 'raw', ?)")
+      .bind(
+        pid,
+        USER,
+        JSON.stringify({
+          fullName: 'Tran Rio',
+          headline: 'Senior Dev',
+          summary: '',
+          skills: ['GraphQL'],
+          experiences: [],
+          education: [],
+          projects: [],
+          certifications: [],
+          languages: [],
+        })
+      )
+      .run();
+    await db.prepare('UPDATE users SET active_profile_id = ? WHERE id = ?').bind(pid, USER).run();
+
+    await callTool(env, token, 'add_wallet_item', { kind: 'basic_info', data: { phone: '0912345678' } });
+    const wallet = await getWalletData(env, token);
+    const basic = wallet.basicInfo as { data: Record<string, unknown> };
+    // Trước fix: seed chạy SAU merge trong saveWalletItem → fullName bị đè thành ''
+    expect(basic.data).toMatchObject({ fullName: 'Tran Rio', headline: 'Senior Dev', phone: '0912345678' });
+
+    // Skill profile đã seed phải bị dedupe bắt ngay cả khi đây là lượt skill đầu tiên
+    const dup = payload(await callTool(env, token, 'add_wallet_item', { kind: 'skill', data: { name: 'GraphQL' } }));
+    expect(dup.existed).toBe(true);
+    const after = await getWalletData(env, token);
+    expect((after.skills as unknown[]).filter((s) => ((s as { data: { name: string } }).data.name === 'GraphQL'))).toHaveLength(1);
+  });
+
   it('rate limit mcp-wallet-write: quá 30 lượt/15 phút → rate_limited', async () => {
     const { env, token } = await setup();
     for (let i = 0; i < 30; i++) {

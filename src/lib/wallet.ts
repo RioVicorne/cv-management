@@ -97,8 +97,12 @@ const invalidKindResult: WalletMutationResult = {
  * ĐẦU TIÊN user thêm sẽ khiến projection ghi đè mất toàn bộ dữ liệu trích xuất
  * (ADR-054). Chỉ gọi từ đường INSERT (saveWalletItem) nên không "hồi sinh" dữ
  * liệu user đã chủ động xóa.
+ *
+ * Export thêm cho kênh MCP (ADR-099): add_wallet_item phải gọi seed TRƯỚC khi
+ * đọc bundle merge/dedupe — nếu không, seed chạy bên trong saveWalletItem sau
+ * đó sẽ đè basic_info vừa merge hoặc tạo bản sao skill trùng profile.
  */
-async function ensureWalletSeededFromProfile(db: D1Database, userId: string): Promise<void> {
+export async function ensureWalletSeededFromProfile(db: D1Database, userId: string): Promise<void> {
   const listCount = await db
     .prepare("SELECT COUNT(*) AS n FROM wallet_items WHERE user_id = ? AND kind != 'basic_info'")
     .bind(userId)

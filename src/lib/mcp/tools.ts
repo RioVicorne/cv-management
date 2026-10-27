@@ -13,7 +13,7 @@ import { selectCandidateJobs } from '@/lib/matching/prefilter';
 import { matchProfileToJobs } from '@/lib/llm/match-jobs';
 import { parseStringArray } from '@/lib/json';
 import { isSafeHttpUrl } from '@/lib/url';
-import { getWalletBundle, saveWalletItem } from '@/lib/wallet';
+import { ensureWalletSeededFromProfile, getWalletBundle, saveWalletItem } from '@/lib/wallet';
 import { WALLET_KINDS } from '@/lib/schemas/wallet';
 import type { AuthenticatedMcpToken } from '@/lib/mcp/tokens';
 import { RUN_MATCH_SCOPE, WALLET_WRITE_SCOPE } from '@/lib/mcp/tokens';
@@ -305,6 +305,11 @@ const addWalletItem: McpTool = {
     const kind = typeof args.kind === 'string' ? args.kind : '';
     const data: Record<string, unknown> =
       args.data && typeof args.data === 'object' && !Array.isArray(args.data) ? { ...(args.data as Record<string, unknown>) } : {};
+
+    // Seed ví từ profile upload (ADR-054) phải chạy TRƯỚC khi đọc bundle phía
+    // dưới — nếu không merge basic_info không thấy trường profile đã có (đè rỗng)
+    // và dedupe skill không thấy skill profile đã seed (tạo bản sao).
+    await ensureWalletSeededFromProfile(env.DB, auth.userId);
 
     // basic_info là mục đơn: merge trường được gửi vào dữ liệu hiện có — agent
     // gửi {phone} không được phép làm mất fullName đã có (schema default '').
