@@ -1523,3 +1523,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   3. Card provider mới: chia 2 nhóm thật — "Ứng dụng web" (ChatGPT, Claude) / "Công cụ lập trình" (Gemini CLI, Claude Code, Cursor); card flex-col đồng nhất (logo ô muted/60 + trạng thái badge phải-trên + tên & ? hướng dẫn + mô tả + nút full-width dưới cùng mt-auto); hover chỉ đổi border-primary/30 (cả card KHÔNG phải nút bấm); chưa kết nối → nút primary "Kết nối" (forward ADR-103); đã kết nối → nút outline "Quản lý token" dẫn /mcp?tab=tokens (luồng thật — token OAuth quản lý/thu hồi ở đó, không tạo nút "Ngắt kết nối" giả); dialog title dùng ProviderLogo thay icon màu.
   4. CLIENTS bỏ field icon/color (logo + tint cũ), thêm group + hint chính xác hơn (ghi rõ yêu cầu gói Plus/Pro).
 - **Hệ quả:** grid sm:2 / xl:3 cột, chiều cao card đều (mt-auto); không phụ thuộc CDN; logo đổi màu theo theme qua currentColor; FDD 3.5 + US-28 sync.
+
+## ADR-111 — 2026-10-28 — accepted — Polish UI /mcp: bỏ nền lưới toàn trang (supersedes ADR-073), logo OpenAI chính thức từ Wikimedia Commons, header 1 trục, card hover trung tính + nút Kết nối secondary
+
+- **Bối cảnh:** task UI POLISH tiếp theo: nền lưới hairline phủ toàn trang cạnh tranh nội dung; #MCP nằm lẻ góc phải; card hover viền tím + 5 nút primary cùng lúc gây ồn; ChatGPT vẫn monogram "GPT".
+- **Quyết định:**
+  1. Bỏ `background-image` lưới hairline của body (ADR-073) — app nền sạch trung tính; nhận diện thương hiệu bằng typography + folio-stamps. Ảnh hưởng toàn app, đúng yêu cầu "giảm mạnh nền lưới, nền sạch".
+  2. Logo OpenAI: tải "OpenAI logo 2025 (symbol).svg" từ Wikimedia Commons (file có trang nguồn riêng) về `src/assets/providers/openai.svg`, import `?url` (tránh type SvgComponent của Astro), render `<img object-contain>` + `dark:invert` = biến thể trắng chính thức của OpenAI; thay monogram "GPT" trong ProviderLogo.
+  3. Header /mcp: h1 + stamp MCP + stamp trạng thái + `#MCP-xxxx` (font-mono, muted) cùng một trục; bỏ span góc phải.
+  4. Card provider: `border-border/80`, hover `border-foreground/20` (trung tính, bỏ viền tím), p-4; nút "Kết nối" đổi `variant="secondary"` (tím primary chỉ còn cho nút "Tạo token"); "Quản lý token" outline giữ nguyên.
+- **Hệ quả:** trang sạch, hierarchy nút rõ (1 primary tối đa mỗi view); grid nhóm web 2 cột / dev 2-3 cột giữ nguyên ADR-110; verify thật: body backgroundImage=none, img OpenAI/Claude/Claude Code có aria-label, mobile 390px ổn; screenshot IAB bị timeout surface nên verify bằng evaluate + domSnapshot; FDD 3.5 + US-28 sync.

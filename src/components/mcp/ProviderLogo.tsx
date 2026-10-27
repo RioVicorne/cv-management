@@ -1,24 +1,28 @@
-// Logo nhà cung cấp MCP (ADR-110) — nguồn Simple Icons (giấy phép CC0, đóng
-// gói qua dependency react-icons sẵn có, không phụ thuộc CDN runtime).
-// OpenAI KHÔNG còn trên Simple Icons (bị gỡ theo yêu cầu pháp lý của OpenAI)
-// và openai.com chặn tải asset tự động (403) → provider ChatGPT dùng monogram
-// trung tính "GPT" — fallback trung thực, KHÔNG giả vờ là logo chính thức.
-// Fallback chung cho id lạ: 3 chữ cái đầu, không mang tính thương hiệu.
+// Logo nhà cung cấp MCP (ADR-110/111) — nguồn:
+// - Claude / Claude Code / Gemini / Cursor: Simple Icons (CC0, đóng gói qua
+//   dependency react-icons, không phụ thuộc CDN runtime).
+// - OpenAI/ChatGPT: "OpenAI logo 2025 (symbol).svg" từ Wikimedia Commons
+//   (file có trang nguồn riêng, tải về src/assets/providers/openai.svg);
+//   dark mode dùng dark:invert = biến thể trắng chính thức của OpenAI.
+// Fallback chung cho id lạ: monogram 3 chữ cái, không mang tính thương hiệu.
 
 import type { ReactNode } from 'react';
 import { SiClaude, SiClaudecode, SiCursor, SiGooglegemini } from 'react-icons/si';
+import openaiLogo from '@/assets/providers/openai.svg?url';
 
 interface ProviderVisual {
   /** Node logo theo size px (Simple Icons). */
   node?: (size: number) => ReactNode;
+  /** Ảnh asset đóng gói trong dự án (object-contain). */
+  img?: string;
   /** Monogram trung tính khi không có logo đáng tin cậy. */
   mono?: string;
-  /** Tên cho screen reader (chỉ set khi là logo thật). */
+  /** Tên cho screen reader. */
   label: string;
 }
 
 const PROVIDER_VISUALS: Record<string, ProviderVisual> = {
-  chatgpt: { mono: 'GPT', label: 'ChatGPT' },
+  chatgpt: { img: openaiLogo, label: 'OpenAI' },
   claude: { node: (s) => <SiClaude size={s} />, label: 'Claude' },
   'claude-code': { node: (s) => <SiClaudecode size={s} />, label: 'Claude Code' },
   gemini: { node: (s) => <SiGooglegemini size={s} />, label: 'Gemini' },
@@ -31,6 +35,13 @@ export default function ProviderLogo({ provider, size = 20 }: { provider: string
     return (
       <span role="img" aria-label={visual.label} style={{ display: 'inline-flex', lineHeight: 0 }}>
         {visual.node(size)}
+      </span>
+    );
+  }
+  if (visual?.img) {
+    return (
+      <span role="img" aria-label={visual.label} style={{ display: 'inline-flex', lineHeight: 0 }}>
+        <img src={visual.img} alt="" width={size} height={size} style={{ objectFit: 'contain' }} className="dark:invert" />
       </span>
     );
   }

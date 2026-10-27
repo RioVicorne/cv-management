@@ -238,7 +238,7 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
                   return (
                     <div
                       key={client.id}
-                      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5 transition-colors hover:border-primary/30"
+                      className="flex flex-col gap-3 rounded-lg border border-border/80 bg-card p-4 transition-colors hover:border-foreground/20"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted/60 text-foreground">
@@ -276,7 +276,7 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
                             <a href="/mcp?tab=tokens">Quản lý token</a>
                           </Button>
                         ) : (
-                          <Button size="sm" className="w-full" onClick={() => startConnect(client)}>
+                          <Button variant="secondary" size="sm" className="w-full" onClick={() => startConnect(client)}>
                             Kết nối
                           </Button>
                         )}

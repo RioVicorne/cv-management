@@ -82,16 +82,15 @@ const statusStamp = endpoint
 
 <Base title="Kết nối AI — RESUFORGE">
   <div class="flex flex-col gap-5">
-    <header class="flex flex-wrap items-start justify-between gap-2">
-      <div class="flex min-w-0 flex-col gap-1">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <h1 class="text-[22px] font-semibold leading-7 tracking-[-0.02em] lg:text-[26px]">Kết nối AI</h1>
-          <span class="folio-stamp stamp-outline">MCP</span>
-          <span class:list={['folio-stamp', statusStamp.class]}>{statusStamp.label}</span>
-        </div>
-        <p class="text-[13px] text-muted-foreground">Kết nối trợ lý AI với dữ liệu RESUFORGE của bạn — quyền hạn tách bậc, thu hồi bất cứ lúc nào.</p>
+    <header class="flex min-w-0 flex-col gap-1">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h1 class="text-[22px] font-semibold leading-7 tracking-[-0.02em] lg:text-[26px]">Kết nối AI</h1>
+        <span class="folio-stamp stamp-outline">MCP</span>
+        <span class:list={['folio-stamp', statusStamp.class]}>{statusStamp.label}</span>
+        <!-- Mã định danh = thông tin phụ, cùng trục với stamps (ADR-111) -->
+        <span class="font-mono text-[11px] text-muted-foreground">#MCP-{user.id.slice(0, 4).toUpperCase()}</span>
       </div>
-      <span class="text-[11px] text-muted-foreground">#MCP-{user.id.slice(0, 4).toUpperCase()}</span>
+      <p class="text-[13px] text-muted-foreground">Kết nối trợ lý AI với dữ liệu RESUFORGE của bạn — quyền hạn tách bậc, thu hồi bất cứ lúc nào.</p>
     </header>
 
     <div class="grid gap-6 lg:grid-cols-[210px_1fr] lg:gap-8">
