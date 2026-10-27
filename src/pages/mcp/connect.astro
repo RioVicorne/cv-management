@@ -9,8 +9,9 @@ import PasskeyApprove from '@/components/mcp/PasskeyApprove';
 
 // ADR-089: authorization endpoint — trang consent OAuth cho client MCP (connector
 // ChatGPT/Claude, Gemini CLI…). Middleware đã bắt đăng nhập (prefix /mcp riêng tư,
-// không ép onboarding). Validate xong mọi tham số mới render form; form POST thuần
-// (không island) tới /api/oauth/authorize — API validate lại từ đầu, không tin UI.
+// không ép onboarding). Validate xong mọi tham số mới render. KHÔNG dùng <form>:
+// popup connector từng bị tầng chặn form-action ngoài header (kể cả khi CSP cho
+// phép đích) — island PasskeyApprove POST fetch JSON, API validate lại từ đầu.
 const env = getEnv(Astro.locals);
 if (!getFeatureFlags(env).mcpEnabled) {
   return Astro.redirect('/dashboard');
@@ -73,14 +74,7 @@ const readScopes = [
           </p>
         </div>
 
-        <form method="post" action="/api/oauth/authorize" class="space-y-5 px-4 py-5 sm:px-6">
-          <input type="hidden" name="response_type" value="code" />
-          <input type="hidden" name="client_id" value={clientId} />
-          <input type="hidden" name="redirect_uri" value={redirectUri} />
-          <input type="hidden" name="code_challenge" value={codeChallenge} />
-          <input type="hidden" name="code_challenge_method" value="S256" />
-          <input type="hidden" name="state" value={state} />
-
+        <div class="space-y-5 px-4 py-5 sm:px-6">
           <ul class="space-y-2.5">
             {readScopes.map((label) => (
               <li class="flex items-start gap-2.5 text-sm">
@@ -104,26 +98,7 @@ const readScopes = [
           </label>
 
           <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button
-              type="submit"
-              name="action"
-              value="deny"
-              class="inline-flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted"
-            >
-              Từ chối
-            </button>
-            {hasPasskey ? (
-              <PasskeyApprove client:load clientId={clientId} redirectUri={redirectUri} codeChallenge={codeChallenge} state={state} />
-            ) : (
-              <button
-                type="submit"
-                name="action"
-                value="approve"
-                class="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
-              >
-                Đồng ý kết nối
-              </button>
-            )}
+            <PasskeyApprove client:load clientId={clientId} redirectUri={redirectUri} codeChallenge={codeChallenge} state={state} hasPasskey={hasPasskey} />
           </div>
 
           <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -132,7 +107,7 @@ const readScopes = [
               ? 'Đồng ý sẽ yêu cầu xác nhận bằng passkey của bạn — an toàn hơn nếu phiên bị lấy cắp.'
               : 'Quản lý và thu hồi kết nối bất cứ lúc nào trong trang Kết nối AI (/mcp).'}
           </p>
-        </form>
+        </div>
       </section>
     )}
   </div>
