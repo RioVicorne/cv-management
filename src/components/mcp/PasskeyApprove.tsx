@@ -37,6 +37,7 @@ export default function PasskeyApprove({ clientId, redirectUri, codeChallenge, s
 
   function baseFields() {
     const allowRunMatch = (document.getElementById('allow-run-match') as HTMLInputElement | null)?.checked ?? false;
+    const allowWalletWrite = (document.getElementById('allow-wallet-write') as HTMLInputElement | null)?.checked ?? false;
     return {
       response_type: 'code',
       client_id: clientId,
@@ -45,6 +46,7 @@ export default function PasskeyApprove({ clientId, redirectUri, codeChallenge, s
       code_challenge_method: 'S256',
       state,
       allow_run_match: allowRunMatch ? 'on' : '',
+      allow_wallet_write: allowWalletWrite ? 'on' : '',
     };
   }
 

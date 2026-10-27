@@ -15,8 +15,9 @@ const DEFAULT_PROTOCOL_VERSION = '2025-06-18';
 const SERVER_INFO = { name: 'resuforge-mcp', version: '1.0.0' } as const;
 const SERVER_INSTRUCTIONS =
   'Bộ máy đối chiếu CV–việc làm của RESUFORGE. Dùng list_jobs/get_job để đọc thị trường, ' +
-  'get_profile để xem hồ sơ, run_match để chạy đối chiếu mới (tốn quota, có rate limit), ' +
-  'list_matches để đọc kết quả đã có.';
+  'get_profile/get_wallet để xem hồ sơ và ví (ADR-041), run_match để chạy đối chiếu mới ' +
+  '(tốn quota, có rate limit), list_matches để đọc kết quả đã có; nếu user yêu cầu cập nhật ' +
+  'thông tin cá nhân thì add_wallet_item thêm mục vào ví (cần scope wallet:write, ADR-099).';
 
 const MAX_BODY_BYTES = 1_000_000;
 

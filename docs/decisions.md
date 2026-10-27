@@ -1398,3 +1398,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** tắt Vite inline (`vite.build.assetsInlineLimit: 0`) — đổi hành vi build toàn cục chỉ để né 1 subset font mà app Việt Nam không bao giờ render (cyrillic), trong khi `data:` ở font-src không tạo kênh exfil/injection mới; tắt Web Analytics trên zone — mất số liệu RUM miễn phí không cookie mà user không yêu cầu tắt.
 
 - **Hệ quả:** 2 lỗi console biến mất, analytics CF bắt đầu thu thập thật (trước đó beacon bị chặn hoàn toàn = không có số liệu); `data:` chỉ thêm đúng font-src — KHÔNG thêm cho script/object (giữ nguyên tư tưởng chống injection của ADR-048); nếu sau này tắt Web Analytics trên dashboard thì gỡ đồng thời 2 origin cloudflareinsights khỏi CSP.
+
+## ADR-099 — 2026-10-27 — accepted — MCP tool ghi ví hồ sơ: scope `wallet:write` cho `add_wallet_item` (chỉ THÊM) + `get_wallet` đọc ví có id — mở rộng ADR-064/089, giữ mô hình "AI quyền ≤ UI"
+
+- **Bối cảnh:** test E2E kênh MCP (2026-10-27, PAT account thật) xác nhận 5 tool đọc + run_match hoạt động, nhưng chủ project muốn trợ lý AI đã nối (Claude/ZCode/ChatGPT qua PAT hoặc OAuth ADR-089) THÊM được thông tin cá nhân vào ví /wallet thay vì chỉ đọc — đúng tầm nhìn "mỗi người một con AI riêng" (ADR-089). Cho tới giờ mọi tool ghi đều bị loại theo mặc định read-only của ADR-064/053.
+
+- **Quyết định:**
+  1. Scope mới `wallet:write` — opt-in bằng checkbox riêng ở CẢ HAI đường cấp token (tạo PAT tay /mcp + consent OAuth /mcp/connect), mặc định vẫn chỉ đọc.
+  2. Tool `add_wallet_item` (scope `wallet:write`, rate limit riêng `mcp-wallet-write` 30 lần/15 phút/user): input `{kind, data}` với kind ∈ 7 loại ví; gọi đúng `saveWalletItem` của service layer nên mọi ràng buộc của UI giữ nguyên — zod `walletKindSchemas`, ownership `user_id`, write-through `rebuildActiveProfile` (ADR-041), seed-vì-từ-profile lần đầu (ADR-054).
+  3. Guard riêng cho kênh AI mà UI không cần: `basic_info` là mục đơn nên tool GỘP các trường được gửi vào dữ liệu hiện có (agent gửi `{phone}` không được phép xoá `fullName` sẵn có — chống ghi mất dữ liệu); `skill` trùng tên (không phân biệt hoa thường) trả về id cũ kèm `existed: true` thay vì thêm bản sao.
+  4. Tool `get_wallet` (scope `profile:read`) trả toàn bộ ví kèm `id` từng mục — `get_profile` chỉ trả bản chiếu rút gọn không có id, agent không đủ ngữ cảnh để ghi an toàn.
+  5. CHỈ THÊM: không expose update/delete wallet qua MCP trong ADR này — sửa/xoá vẫn phải vào app (thu nhỏ mặt tấn công khi token bị lộ).
+
+- **Phương án đã loại:** tool `mutate_wallet` chung thêm/sửa/xoá (quyền quá rộng cho v1 ghi); ghi thẳng `profiles.structured_json` (vi phạm ADR-041 — profiles là bản chiếu chỉ sinh lại từ ví); dùng chung scope `match:run` cho mọi thao tác ghi (một scope một ý nghĩa, ghi ví không tốn quota LLM); bỏ rate limit (token lộ = spam vô hạn vào ví).
+
+- **Hệ quả:** worker có 7 tools; token cũ không có `wallet:write` gọi tool mới nhận `insufficient_scope` (cùng hành vi đã xác nhận khi test); `ALL_SCOPES` (khai báo RFC 8414/9728) tự thêm `wallet:write`; FDD 3.9 + US-36.

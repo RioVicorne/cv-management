@@ -386,3 +386,14 @@ AC:
 - **Từ Lịch về Lộ trình**: agenda card sự kiện gắn vị trí có nút "Xem lộ trình ứng tuyển" mở đúng dialog (lộ trình + CV) ngay trên trang Lịch.
 - API theo envelope ADR-037; ownership qua user_id (404 chung); GET list cho refetch không reload trang.
 - **(ADR-096)** Mở từ click thẻ board / link sự kiện lịch là **trang full-page** `/dashboard/board/[id]` (không còn dialog): header có nút quay lại Bảng Tiến độ, cột CV sticky cuộn riêng, đặt lịch cho bước ngay trong trang, URL dan được + back trình duyệt hoạt động.
+
+## US-36 — Cho con AI thêm thông tin cá nhân vào ví /wallet (FDD 3.10, ADR-099)
+**Là** người dùng đã kết nối trợ lý AI (PAT dán tay hoặc OAuth ADR-089), **tôi muốn** tick cấp quyền để con AI THÊM được thông tin cá nhân vào ví hồ sơ của tôi (liên hệ, kỹ năng, kinh nghiệm, học vấn…) **để** không phải tự gõ lại — nói chuyện với AI là thông tin vào đúng chỗ, mà tôi vẫn kiểm soát được AI được làm gì.
+
+AC:
+- Tạo token /mcp và consent OAuth /mcp/connect đều có **checkbox riêng "Cho AI thêm thông tin cá nhân vào ví"** — mặc định KHÔNG tick; token cũ không có scope `wallet:write` gọi tool ghi nhận `insufficient_scope` (đúng hành vi test 2026-10-27).
+- Tool `add_wallet_item` chỉ làm MỘT việc: **THÊM** mục `{kind, data}` với 7 loại ví; AI không sửa/xóa được mục đã có qua MCP.
+- AI thêm `basic_info` (mục đơn) thì các trường gửi vào được **GỘP** vào dữ liệu hiện có — thêm số điện thoại không làm mất tên đã lưu; `skill` trùng tên (không phân biệt hoa thường) không tạo bản sao, trả id mục cũ.
+- Mọi mục thêm qua MCP đi đúng ràng buộc của UI: validate zod schema từng loại, ownership theo user, và **tự chiếu lại active profile** (ADR-041) — mục mới hiện ngay ở /wallet và các lần match sau.
+- Tool `get_wallet` đọc toàn bộ ví **kèm id từng mục** để AI biết cấu trúc trước khi ghi (scope đọc profile:read, không cần scope ghi).
+- Giới hạn 30 lượt ghi / 15 phút / user (bucket riêng `mcp-wallet-write`); vượt → lỗi `rate_limited` kèm thông điệp rõ ràng.

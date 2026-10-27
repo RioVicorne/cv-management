@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { createAuthDb } from '@/testing/d1';
+import { createMcpToken, READ_SCOPES, WALLET_WRITE_SCOPE } from './tokens';
+import { handleMcpRequest } from './server';
+import type { McpEnv } from './tools';
+
+// ADR-099: add_wallet_item (scope wallet:write) chỉ THÊM mục ví qua đúng
+// saveWalletItem của service layer — merge basic_info, dedupe skill, rate limit
+// mcp-wallet-write 30/15p; get_wallet (profile:read) trả ví kèm id từng mục.
+
+const USER = 'u-mcp-wallet';
+
+interface ToolResult {
+  isError?: boolean;
+  content: { text: string }[];
+}
+
+async function setup(scopes: readonly string[] = [...READ_SCOPES, WALLET_WRITE_SCOPE]): Promise<{
+  env: McpEnv;
+  token: string;
+  db: D1Database;
+}> {
+  const db = createAuthDb();
+  await db
+    .prepare("INSERT INTO users (id, primary_auth_key, email, name, onboarded) VALUES (?, 'google:x', 'wallet@example.com', 'W', 0)")
+    .bind(USER)
+    .run();
+  const { token } = await createMcpToken(db, USER, 'test', scopes);
+  return { env: { DB: db, MCP_ENABLED: 'true' }, token, db };
+}
+
+async function callTool(env: McpEnv, token: string, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+  const res = await handleMcpRequest(
+    env,
+    new Request('https://mcp.example.com/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    })
+  );
+  const body = (await res.json()) as { result: ToolResult };
+  return body.result;
+}
+
+/** Payload thành công của tool = JSON nằm trong text content. */
+function payload(result: ToolResult): Record<string, unknown> {
+  expect(result.isError).toBeFalsy();
+  return JSON.parse(result.content[0].text) as Record<string, unknown>;
+}
+
+function errorPayload(result: ToolResult): { error: string; message: string } {
+  expect(result.isError).toBe(true);
+  return JSON.parse(result.content[0].text) as { error: string; message: string };
+}
+
+async function getWalletData(env: McpEnv, token: string): Promise<Record<string, unknown>> {
+  return payload(await callTool(env, token, 'get_wallet')) as Record<string, unknown>;
+}
+
+describe('MCP wallet tools (ADR-099)', () => {
+  it('get_wallet trả ví rỗng cho user mới — không lỗi', async () => {
+    const { env, token } = await setup();
+    const wallet = await getWalletData(env, token);
+    expect(wallet.basicInfo).toBeNull();
+    expect(wallet.skills).toEqual([]);
+  });
+
+  it('add_wallet_item thêm basic_info và GỘP trường — lần sau không mất trường lần trước', async () => {
+    const { env, token } = await setup();
+    const first = payload(await callTool(env, token, 'add_wallet_item', {
+      kind: 'basic_info',
+      data: { fullName: 'Tran Rio', phone: '0900123456' },
+    }));
+    expect(first.existed).toBe(false);
+
+    const second = payload(await callTool(env, token, 'add_wallet_item', {
+      kind: 'basic_info',
+      data: { location: 'Ho Chi Minh City' },
+    }));
+    expect(second.id).toBe(first.id);
+    expect(second.existed).toBe(true);
+
+    const wallet = await getWalletData(env, token);
+    const basic = wallet.basicInfo as { data: Record<string, unknown> };
+    expect(basic.data.fullName).toBe('Tran Rio');
+    expect(basic.data.phone).toBe('0900123456');
+    expect(basic.data.location).toBe('Ho Chi Minh City');
+  });
+
+  it('add_wallet_item ghi ví → tự sinh active profile (write-through ADR-041)', async () => {
+    const { env, token, db } = await setup();
+    await callTool(env, token, 'add_wallet_item', { kind: 'basic_info', data: { fullName: 'Tran Rio' } });
+    await callTool(env, token, 'add_wallet_item', { kind: 'skill', data: { name: 'React' } });
+
+    const user = await db.prepare('SELECT active_profile_id, onboarded FROM users WHERE id = ?').bind(USER).first<{ active_profile_id: string | null; onboarded: number }>();
+    expect(user?.active_profile_id).toBeTruthy();
+    expect(user?.onboarded).toBe(1);
+    const profile = await db
+      .prepare('SELECT structured_json FROM profiles WHERE id = ?')
+      .bind(user!.active_profile_id)
+      .first<{ structured_json: string }>();
+    expect(JSON.parse(profile!.structured_json)).toMatchObject({ fullName: 'Tran Rio', skills: ['React'] });
+  });
+
+  it('skill trùng tên (không phân biệt hoa thường) không tạo bản sao', async () => {
+    const { env, token } = await setup();
+    const first = payload(await callTool(env, token, 'add_wallet_item', { kind: 'skill', data: { name: 'React', level: 'advanced' } }));
+    expect(first.existed).toBe(false);
+
+    const dup = payload(await callTool(env, token, 'add_wallet_item', { kind: 'skill', data: { name: 'react' } }));
+    expect(dup.existed).toBe(true);
+    expect(dup.id).toBe(first.id);
+
+    const wallet = await getWalletData(env, token);
+    expect(wallet.skills).toHaveLength(1);
+  });
+
+  it('token thiếu wallet:write → isError insufficient_scope; get_wallet vẫn chạy được với profile:read', async () => {
+    const { env, token } = await setup(READ_SCOPES);
+    const err = errorPayload(await callTool(env, token, 'add_wallet_item', { kind: 'skill', data: { name: 'React' } }));
+    expect(err.error).toBe('insufficient_scope');
+    expect(err.message).toContain('wallet:write');
+
+    const wallet = await getWalletData(env, token);
+    expect(wallet.basicInfo).toBeNull();
+  });
+
+  it('kind lạ / data thiếu trường bắt buộc → lỗi nghiệp vụ, không ghi gì', async () => {
+    const { env, token, db } = await setup();
+    const badKind = errorPayload(await callTool(env, token, 'add_wallet_item', { kind: 'credit_card', data: { number: 'x' } }));
+    expect(badKind.error).toBe('invalid_kind');
+
+    const badData = errorPayload(await callTool(env, token, 'add_wallet_item', { kind: 'skill', data: { level: 'advanced' } }));
+    expect(badData.error).toBe('item_invalid');
+
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM wallet_items WHERE user_id = ?').bind(USER).first<{ n: number }>();
+    expect(count?.n).toBe(0);
+  });
+
+  it('rate limit mcp-wallet-write: quá 30 lượt/15 phút → rate_limited', async () => {
+    const { env, token } = await setup();
+    for (let i = 0; i < 30; i++) {
+      await callTool(env, token, 'add_wallet_item', { kind: 'skill', data: { name: `Skill ${i}` } });
+    }
+    const err = errorPayload(await callTool(env, token, 'add_wallet_item', { kind: 'skill', data: { name: 'Quá giới hạn' } }));
+    expect(err.error).toBe('rate_limited');
+  });
+});

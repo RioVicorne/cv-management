@@ -1,8 +1,9 @@
 // MCP tools (ADR-064) — expose đúng service layer của app cho agent ngoài:
 // đọc jobs/matches/profile qua cùng query D1, chạy matching qua đúng chuỗi
 // prefilter → LLM bulk tier → validate chống bịa → upsert của /api/match.
-// ADR-053 mục 4: mặc định chỉ đọc; match:run là scope ghi duy nhất, rate limit
-// riêng để agent ngoài không đốt quota LLM free tier của user.
+// ADR-053 mục 4: mặc định chỉ đọc; scope ghi opt-in từng cái một — match:run
+// (ADR-064) đốt quota LLM nên rate limit 5/15p, wallet:write (ADR-099) chỉ
+// thêm mục ví qua saveWalletItem nên giới hạn 30/15p.
 
 import type { LlmEnv } from '@/lib/llm/providers';
 import { allowUserAction } from '@/lib/auth/rate-limit';
@@ -12,8 +13,10 @@ import { selectCandidateJobs } from '@/lib/matching/prefilter';
 import { matchProfileToJobs } from '@/lib/llm/match-jobs';
 import { parseStringArray } from '@/lib/json';
 import { isSafeHttpUrl } from '@/lib/url';
+import { getWalletBundle, saveWalletItem } from '@/lib/wallet';
+import { WALLET_KINDS } from '@/lib/schemas/wallet';
 import type { AuthenticatedMcpToken } from '@/lib/mcp/tokens';
-import { RUN_MATCH_SCOPE } from '@/lib/mcp/tokens';
+import { RUN_MATCH_SCOPE, WALLET_WRITE_SCOPE } from '@/lib/mcp/tokens';
 
 /** Env tối thiểu worker MCP truyền xuống (pattern SyncEnv) — không cần R2/ASSETS. */
 export interface McpEnv extends LlmEnv {
@@ -250,6 +253,90 @@ const getProfile: McpTool = {
 };
 
 // Giới hạn CỨNG như /api/match — agent ngoài không tự nâng số job gửi LLM được.
+// ADR-099: ví hồ sơ là nguồn sự thật (ADR-041) — agent cần thấy cấu trúc + id
+// từng mục trước khi ghi; get_profile chỉ trả bản chiếu rút gọn không có id.
+const getWallet: McpTool = {
+  name: 'get_wallet',
+  description:
+    'Toàn bộ ví hồ sơ (/wallet) kèm id từng mục: basic_info, experiences, education, certifications, skills, languages, projects. Gọi trước add_wallet_item để biết mục nào đã có và data từng loại trông thế nào.',
+  scope: 'profile:read',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  run: async ({ env, auth }) => {
+    const bundle = await getWalletBundle(env.DB, auth.userId);
+    return {
+      basicInfo: bundle.basicInfo,
+      experiences: bundle.experiences,
+      education: bundle.education,
+      certifications: bundle.certifications,
+      skills: bundle.skills,
+      languages: bundle.languages,
+      projects: bundle.projects,
+    };
+  },
+};
+
+const MCP_WALLET_WRITE_LIMIT = 30; // lần / 15 phút — riêng cho kênh MCP (ADR-099)
+
+// ADR-099: CHỈ THÊM mục ví — không update/delete qua MCP (sửa/xoá phải vào app).
+const addWalletItem: McpTool = {
+  name: 'add_wallet_item',
+  description:
+    'THÊM một mục vào ví hồ sơ (/wallet). kind ∈ basic_info | experience | education | certification | skill | language | project; data theo schema từng loại (xem get_wallet để lấy ví dụ). basic_info là mục đơn — các trường gửi vào được GỘP vào dữ liệu hiện có, không xoá trường còn lại; skill trùng tên (không phân biệt hoa thường) không tạo bản sao. Muốn sửa/xoá mục thì vào app.',
+  scope: WALLET_WRITE_SCOPE,
+  inputSchema: {
+    type: 'object',
+    required: ['kind', 'data'],
+    properties: {
+      kind: { type: 'string', enum: [...WALLET_KINDS] },
+      data: {
+        type: 'object',
+        description: 'Nội dung mục theo kind — ví dụ skill: {name: "React", level: "advanced"}, basic_info: {phone: "...", location: "..."}.',
+      },
+    },
+    additionalProperties: false,
+  },
+  run: async ({ env, auth }, args) => {
+    if (!(await allowUserAction(env.DB, 'mcp-wallet-write', auth.userId, MCP_WALLET_WRITE_LIMIT))) {
+      throw new McpToolError(
+        'rate_limited',
+        `Đã vượt ${MCP_WALLET_WRITE_LIMIT} lượt ghi trong 15 phút — thử lại sau hoặc sửa trong app.`
+      );
+    }
+    const kind = typeof args.kind === 'string' ? args.kind : '';
+    const data: Record<string, unknown> =
+      args.data && typeof args.data === 'object' && !Array.isArray(args.data) ? { ...(args.data as Record<string, unknown>) } : {};
+
+    // basic_info là mục đơn: merge trường được gửi vào dữ liệu hiện có — agent
+    // gửi {phone} không được phép làm mất fullName đã có (schema default '').
+    if (kind === 'basic_info') {
+      const bundle = await getWalletBundle(env.DB, auth.userId);
+      const merged: Record<string, unknown> = { ...(bundle.basicInfo?.data ?? {}) };
+      for (const [key, value] of Object.entries(data)) {
+        if (value === undefined || value === null) continue;
+        if (typeof value === 'string' && value.trim() === '') continue;
+        merged[key] = value;
+      }
+      const saved = await saveWalletItem(env.DB, auth.userId, 'basic_info', merged);
+      if (!saved.ok) throw new McpToolError(saved.code ?? 'item_invalid', saved.message ?? 'Dữ liệu mục ví không hợp lệ.');
+      return { id: saved.id, kind, mergedFields: Object.keys(data).length, existed: !!bundle.basicInfo };
+    }
+
+    // Skill trùng tên (case-insensitive) là bản sao — trả id cũ thay vì thêm.
+    if (kind === 'skill' && typeof data.name === 'string' && data.name.trim()) {
+      const name = data.name.trim();
+      const bundle = await getWalletBundle(env.DB, auth.userId);
+      const dup = bundle.skills.find((s) => s.data.name.trim().toLowerCase() === name.toLowerCase());
+      if (dup) {
+        return { id: dup.id, kind, existed: true, message: `Kỹ năng "${name}" đã có trong ví — không thêm bản sao.` };
+      }
+    }
+
+    const saved = await saveWalletItem(env.DB, auth.userId, kind, data);
+    if (!saved.ok) throw new McpToolError(saved.code ?? 'item_invalid', saved.message ?? 'Dữ liệu mục ví không hợp lệ.');
+    return { id: saved.id, kind, existed: false };
+  },
+};
+
 const MAX_JOBS_PER_RUN = 25;
 const MCP_RUN_MATCH_LIMIT = 5; // lần / 15 phút — riêng cho kênh MCP (ADR-064)
 
@@ -300,4 +387,4 @@ const runMatch: McpTool = {
   },
 };
 
-export const MCP_TOOLS: readonly McpTool[] = [listJobs, getJob, listMatches, getProfile, runMatch];
+export const MCP_TOOLS: readonly McpTool[] = [listJobs, getJob, listMatches, getProfile, getWallet, addWalletItem, runMatch];

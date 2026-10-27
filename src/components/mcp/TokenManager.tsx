@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { FingerprintIcon, KeyRoundIcon, CopyIcon, CheckIcon, PlayIcon } from 'lucide-react';
+import { FingerprintIcon, KeyRoundIcon, CopyIcon, CheckIcon, PenLineIcon, PlayIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -40,6 +40,7 @@ export default function TokenManager() {
   const [passkeyRequired, setPasskeyRequired] = useState(false);
   const [name, setName] = useState('');
   const [allowRunMatch, setAllowRunMatch] = useState(false);
+  const [allowWalletWrite, setAllowWalletWrite] = useState(false);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedToken | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -97,7 +98,7 @@ export default function TokenManager() {
       const res = await fetch('/api/mcp/tokens', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: trimmed, allowRunMatch, passkey }),
+        body: JSON.stringify({ name: trimmed, allowRunMatch, allowWalletWrite, passkey }),
       });
       const body = (await res.json()) as { token?: string; message?: string; error?: string };
       if (!res.ok) throw new Error(body.message ?? body.error ?? `HTTP ${res.status}`);
@@ -183,6 +184,21 @@ export default function TokenManager() {
               Cho chạy đối chiếu mới
             </span>
             <span className="ml-1.5">tốn quota LLM, giới hạn 5 lần/15 phút</span>
+          </span>
+        </label>
+
+        <label className="mt-1.5 flex cursor-pointer items-center gap-2.5 text-xs">
+          <Checkbox
+            checked={allowWalletWrite}
+            onCheckedChange={(v) => setAllowWalletWrite(v === true)}
+            aria-label="Cho phép AI thêm thông tin vào ví"
+          />
+          <span className="text-muted-foreground">
+            <span className="inline-flex items-center gap-1 font-medium text-foreground">
+              <PenLineIcon className="size-3" aria-hidden="true" />
+              Cho AI thêm thông tin cá nhân vào ví
+            </span>
+            <span className="ml-1.5">chỉ được THÊM mục (ADR-099), giới hạn 30 lần/15 phút</span>
           </span>
         </label>
 

@@ -11,7 +11,7 @@ import { allowUserAction } from '@/lib/auth/rate-limit';
 import { userHasPasskey } from '@/lib/auth/passkey';
 import { verifyStepUp } from '@/lib/auth/stepup';
 import { getFeatureFlags } from '@/lib/flags';
-import { countActiveMcpTokens, createMcpToken, listMcpTokens, READ_SCOPES, RUN_MATCH_SCOPE } from '@/lib/mcp/tokens';
+import { countActiveMcpTokens, createMcpToken, listMcpTokens, READ_SCOPES, RUN_MATCH_SCOPE, WALLET_WRITE_SCOPE } from '@/lib/mcp/tokens';
 
 const MAX_ACTIVE_TOKENS = 10;
 
@@ -38,13 +38,14 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     return apiError(429, 'rate_limited', 'Đã tạo quá nhiều token trong 15 phút — thử lại sau.');
   }
 
-  const parsed = await parseJsonBody<{ name?: unknown; allowRunMatch?: unknown; passkey?: unknown }>(request);
+  const parsed = await parseJsonBody<{ name?: unknown; allowRunMatch?: unknown; allowWalletWrite?: unknown; passkey?: unknown }>(request);
   if (!parsed.ok) return parsed.response;
   const name = typeof parsed.body.name === 'string' ? parsed.body.name.trim() : '';
   if (name.length < 1 || name.length > 60) {
     return apiError(400, 'invalid_name', 'Tên token dài 1–60 ký tự.');
   }
   const allowRunMatch = parsed.body.allowRunMatch === true;
+  const allowWalletWrite = parsed.body.allowWalletWrite === true;
 
   // ADR-097: user có passkey → bắt buộc xác thực presence trước khi cấp token
   if (await userHasPasskey(env.DB, user.id)) {
@@ -57,8 +58,12 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     return apiError(400, 'too_many_tokens', `Đang có ${MAX_ACTIVE_TOKENS} token active — thu hồi bớt trước khi tạo mới.`);
   }
 
-  // ADR-064: mặc định chỉ đọc; match:run (scope ghi duy nhất) chỉ khi user chủ động tick
-  const scopes = allowRunMatch ? [...READ_SCOPES, RUN_MATCH_SCOPE] : [...READ_SCOPES];
+  // ADR-064/099: mặc định chỉ đọc; scope ghi (match:run, wallet:write) chỉ khi user chủ động tick
+  const scopes = [
+    ...READ_SCOPES,
+    ...(allowWalletWrite ? [WALLET_WRITE_SCOPE] : []),
+    ...(allowRunMatch ? [RUN_MATCH_SCOPE] : []),
+  ];
   const { id, token } = await createMcpToken(env.DB, user.id, name, scopes);
   return Response.json(
     {

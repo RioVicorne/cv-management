@@ -41,6 +41,7 @@ graph TD
     F3 --> F37[3.7 Dialog Chi tiết ứng tuyển trên thẻ Tiến độ:<br/>match AI + CV tailored render trong panel + in A4 (ADR-087)]
     F3 --> F38[3.8 MCP OAuth 2.1: AS trên app origin<br/>DCR + PKCE + refresh rotation (ADR-089)]
     F3 --> F39[3.9 Lộ trình ứng tuyển AI: application_steps stepper<br/>apply→phỏng vấn→Đậu/Rớt, trang full-page /dashboard/board/[id]<br/>+ link Board↔Lịch (ADR-094→096)]
+    F3 --> F310[3.10 MCP tool ghi ví hồ sơ: scope wallet:write<br/>add_wallet_item (chỉ THÊM) + get_wallet (ADR-099)]
 
     F4 --> F41[4.1 Phân tích kỹ năng thiếu]
     F4 --> F42[4.2 LLM sinh lộ trình học]
@@ -99,7 +100,8 @@ CV-Match
 │   ├── 3.6 Hành trình ứng tuyển — 3 trang /dashboard (Quyết định todo) + /dashboard/board (kanban custom cột, seed 6 cột chuẩn, restyle macOS System Settings: nền #f5f5f7 + panel trắng hairline + token --mac-* scope kèm dark — ADR-090, thay gradient ADR-088; ADR-091: header cột pastel màu riêng theo hash id; ADR-092: cột co theo nội dung, cap bằng khung + cuộn ngầm; ADR-093: nền container đậm 1 bậc #ebecf0 cho cột nổi; ADR-095: cột + thẻ luôn trắng + ink cố định) + /dashboard/calendar (month calendar ô cao cố định + panel agenda ngày đang chọn; sự kiện hạn nộp/phỏng vấn/follow-up/lưu ý): board_columns + job_applications (UNIQUE user+job) + application_events + API applications/board-columns/events theo envelope ADR-037 + badge số liệu nav SSR trong Base (US-32, ADR-080)
 │   ├── 3.7 Dialog Chi tiết ứng tuyển — click thân thẻ kanban mở dialog 2 cột: chuẩn bị theo match AI (chips đã đáp ứng/cần bổ sung, % kỹ năng, nhận xét AI) + CV tailored render trang A4 ngay trong panel (CvDocument.tsx song hành /cv/[id].astro) + nút In (body.cv-printing cô lập vùng in, @page A4 scoped theo mount); GET /api/applications/:id trả application+match+tailoredCv (US-33, ADR-087)
 │   ├── 3.8 MCP OAuth 2.1 connector — Authorization Server trên app origin (issuer = app): well-known RFC 8414 + DCR /api/oauth/register + consent /mcp/connect (scope mặc định chỉ đọc, tick match:run) + /api/oauth/token PKCE S256 (code 60s single-use, access cvmpt_ TTL 60p, refresh 30 ngày rotation bắt buộc, reuse → thu hồi chuỗi); worker MCP thêm protected-resource RFC 9728 + WWW-Authenticate resource_metadata qua var MCP_APP_URL (US-34, ADR-089; PAT thủ công ADR-064 giữ nguyên; panel Kết nối nhanh tile từng client + dialog hướng dẫn từng bước; step-up passkey khi sinh token — ADR-097)
-│   └── 3.9 Lộ trình ứng tuyển AI — application_steps (migration 0012): dialog thẻ hiển thị stepper apply→phỏng vấn→Kết quả cuối; AI sinh 4–6 vòng lần đầu (focus neo JD + prep + timeline TƯƠNG ĐỐI, chống bịa interviewPlanViolations: cấm URL/ngày tuyệt đối); tick/thêm/sửa/xóa bước; outcome offer/reject → tự chuyển cột Thư mời/Đã đóng + stamp ĐẬU/RỚT trên thẻ (progress n/total SSR + refetch GET /api/applications); đặt lịch từ bước (kind gợi ý) + agenda Lịch mở ngược dialog (ApplyBriefDialog nhận applicationId dùng chung 2 trang) — giờ là TRANG FULL-PAGE /dashboard/board/[id] thay dialog (ADR-096) (US-35, ADR-094→096)
+│   ├── 3.9 Lộ trình ứng tuyển AI — application_steps (migration 0012): dialog thẻ hiển thị stepper apply→phỏng vấn→Kết quả cuối; AI sinh 4–6 vòng lần đầu (focus neo JD + prep + timeline TƯƠNG ĐỐI, chống bịa interviewPlanViolations: cấm URL/ngày tuyệt đối); tick/thêm/sửa/xóa bước; outcome offer/reject → tự chuyển cột Thư mời/Đã đóng + stamp ĐẬU/RỚT trên thẻ (progress n/total SSR + refetch GET /api/applications); đặt lịch từ bước (kind gợi ý) + agenda Lịch mở ngược dialog (ApplyBriefDialog nhận applicationId dùng chung 2 trang) — giờ là TRANG FULL-PAGE /dashboard/board/[id] thay dialog (ADR-096) (US-35, ADR-094→096)
+│   └── 3.10 MCP tool ghi ví hồ sơ (ADR-099) — scope mới `wallet:write` opt-in bằng checkbox riêng ở cả tạo PAT /mcp lẫn consent OAuth /mcp/connect; tool `add_wallet_item` {kind,data} gọi đúng saveWalletItem của service layer (zod walletKindSchemas + ownership + write-through rebuildActiveProfile ADR-041 + seed-vì-từ-profile ADR-054), CHỈ THÊM (không update/delete qua MCP), guard riêng cho kênh AI: basic_info merge trường được gửi (không làm mất trường sẵn có), skill trùng tên không tạo bản sao; rate limit mcp-wallet-write 30/15p/user; tool `get_wallet` (scope profile:read) trả ví đầy đủ kèm id từng mục (US-36, ADR-099)
 ├── 4. Gap Analysis & Roadmap
 │   ├── 4.1 Phân tích kỹ năng thiếu theo job
 │   ├── 4.2 LLM sinh lộ trình học (bước, tài nguyên, thời gian ước tính)
@@ -152,6 +154,7 @@ CV-Match
 | 3.7 | US-33 | F3 — Matching (dialog Chi tiết ứng tuyển trên thẻ Tiến độ: chuẩn bị AI + CV in ngay, ADR-087) |
 | 3.8 | US-34 | F3 — Matching (MCP OAuth 2.1 connector: AS trên app, DCR/PKCE/refresh, ADR-089) |
 | 3.9 | US-35 | F3 — Matching (lộ trình ứng tuyển AI stepper + Đậu/Rớt + link Board↔Lịch; trang full-page ADR-096) |
+| 3.10 | US-36 | F3 — Matching (MCP tool ghi ví: wallet:write chỉ THÊM + get_wallet có id, ADR-099) |
 | 4.1, 4.2 | US-08 | F4 — Gap & Roadmap |
 | 4.3 | US-09 | F4 — Gap & Roadmap |
 | 5.1, 5.2 | US-10 | F5 — Tailored CV & Export |

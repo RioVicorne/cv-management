@@ -1,6 +1,7 @@
 // Token truy cập MCP (ADR-064) — PAT kiểu GitHub: token raw chỉ hiển thị ĐÚNG 1 lần
 // khi tạo, D1 chỉ lưu SHA-256 hash (cùng pattern ADR-036 của session id). Scope tách
-// bậc: mặc định chỉ đọc (jobs/matches/profile), match:run là scope ghi duy nhất.
+// bậc: mặc định chỉ đọc (jobs/matches/profile), scope ghi opt-in từng cái một
+// (match:run ADR-064, wallet:write ADR-099).
 // ADR-089: thêm expires_at/created_via/client_name — token cấp qua OAuth hết hạn
 // 60 phút (client tự refresh); token thủ công giữ vô hạn như cũ.
 
@@ -10,7 +11,8 @@ import { parseStringArray } from '@/lib/json';
 export const MCP_TOKEN_PREFIX = 'cvmpt_'; // nhận diện nhanh, không cho nhầm với session id
 export const READ_SCOPES = ['jobs:read', 'matches:read', 'profile:read'] as const;
 export const RUN_MATCH_SCOPE = 'match:run';
-export const ALL_SCOPES: readonly string[] = [...READ_SCOPES, RUN_MATCH_SCOPE];
+export const WALLET_WRITE_SCOPE = 'wallet:write';
+export const ALL_SCOPES: readonly string[] = [...READ_SCOPES, WALLET_WRITE_SCOPE, RUN_MATCH_SCOPE];
 
 export interface McpTokenInfo {
   id: string;

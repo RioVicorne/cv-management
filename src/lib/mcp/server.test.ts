@@ -110,12 +110,20 @@ describe('MCP server — JSON-RPC (ADR-064)', () => {
     expect(((unknown.error as { code: number })).code).toBe(-32601);
   });
 
-  it('tools/list đủ 5 tool có schema', async () => {
+  it('tools/list đủ 7 tool có schema (5 của ADR-064 + get_wallet/add_wallet_item ADR-099)', async () => {
     const { env, token } = await setup();
     const { result } = (await resultJson(await post(env, rpc('tools/list'), token))) as {
       result: { tools: { name: string; inputSchema: Record<string, unknown> }[] };
     };
-    expect(result.tools.map((t) => t.name).sort()).toEqual(['get_job', 'get_profile', 'list_jobs', 'list_matches', 'run_match']);
+    expect(result.tools.map((t) => t.name).sort()).toEqual([
+      'add_wallet_item',
+      'get_job',
+      'get_profile',
+      'get_wallet',
+      'list_jobs',
+      'list_matches',
+      'run_match',
+    ]);
     for (const tool of result.tools) {
       expect(tool.inputSchema.type).toBe('object');
     }

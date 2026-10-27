@@ -14,7 +14,7 @@ import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
 import { createOAuthCode } from '@/lib/mcp/oauth-store';
 import { validateAuthorizeParams, type AuthorizeRequestFields } from '@/lib/mcp/authorize-params';
-import { READ_SCOPES, RUN_MATCH_SCOPE } from '@/lib/mcp/tokens';
+import { READ_SCOPES, RUN_MATCH_SCOPE, WALLET_WRITE_SCOPE } from '@/lib/mcp/tokens';
 
 // 120/15p/user: mỗi lần bấm Đồng ý/Từ chối trong popup connector tính 1 lần;
 // 30 kiểu cũ quá chặt khi debug kết nối thật (client AI còn tự retry) — ADR-089.
@@ -81,9 +81,14 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     }
   }
 
-  // Scope giữ đúng mô hình ADR-064: mặc định chỉ đọc; match:run chỉ khi user tick.
+  // Scope giữ đúng mô hình ADR-064/099: mặc định chỉ đọc; scope ghi chỉ khi user tick.
   const allowRunMatch = body.allow_run_match === 'on' || body.allow_run_match === 'true';
-  const scopes = allowRunMatch ? [...READ_SCOPES, RUN_MATCH_SCOPE] : [...READ_SCOPES];
+  const allowWalletWrite = body.allow_wallet_write === 'on' || body.allow_wallet_write === 'true';
+  const scopes = [
+    ...READ_SCOPES,
+    ...(allowWalletWrite ? [WALLET_WRITE_SCOPE] : []),
+    ...(allowRunMatch ? [RUN_MATCH_SCOPE] : []),
+  ];
 
   const code = await createOAuthCode(env.DB, {
     clientId: result.client.id,
