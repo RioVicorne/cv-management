@@ -6,6 +6,13 @@ import tailwindcss from '@tailwindcss/vite';
 
 // https://astro.build/config
 export default defineConfig({
+  // Astro 5.18 mặc định bật security.checkOrigin — chặn POST form cross-site
+  // (403 "Cross-site POST form submissions are forbidden") NGAY middleware nội bộ,
+  // trước cả code app: giết chết token endpoint OAuth (client MCP gửi
+  // x-www-form-urlencoded không Origin theo chuẩn RFC 6749 — Claude/Grok/ChatGPT
+  // đều bị). Route dùng session cookie đã có lớp CSRF riêng assertSameOrigin
+  // (ADR-037) nên tắt lớp này an toàn.
+  security: { checkOrigin: false },
   output: 'server',
   adapter: cloudflare({
     // Expose D1/R2 bindings as locals.env during `astro dev`.
