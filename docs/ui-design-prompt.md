@@ -75,7 +75,7 @@ Button (default đen / secondary / outline / ghost / destructive), Badge (neutra
 
 ## 5. Nguyên tắc layout & responsive (BẮT BUỘC)
 
-1. **Chrome khu user**: sidebar trái cố định **252px** (chỉ hiện ≥ 1024px) + topbar mảnh (breadcrumb + toggle theme + avatar menu). Content max-width ~1480px.
+1. **Chrome khu user**: sidebar trái cố định **252px** (chỉ hiện ≥ 1024px) + topbar mảnh (breadcrumb + toggle theme + avatar menu). Content fill toàn bộ khung app, không cap chiều rộng (ADR-101; trang cần hẹp tự cap riêng).
    - Sidebar: nhóm "Điều hướng" → Trang chủ; nhóm "Không gian của tôi" → Ví hồ sơ, Đối chiếu, CV đã lưu; đáy sidebar = thẻ user + menu (Ví hồ sơ / CV đã lưu / Bảo mật / Đăng xuất).
 2. **Mobile (< 1024px)**: ẩn sidebar. Thay bằng: header dính trên (logo + nút menu mở Sheet) + **thanh tab cố định đáy màn hình 3 nút: Ví hồ sơ / Đối chiếu / CV đã lưu**.
 3. ⚠️ **Mobile KHÔNG bọc form trong card** — form nằm flush trên canvas: full-width, không viền bao ngoài, không bo góc khung ngoài; phân tách các trường bằng spacing và `border-b` hairline. Card/panel chỉ dành cho: desktop (`md:` trở lên) và **panel dữ liệu** (stat, table, chart, danh sách). Pattern chuẩn: `border-0 md:border`, `rounded-none md:rounded-lg`.

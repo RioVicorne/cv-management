@@ -1428,3 +1428,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Phương án đã loại:** gộp /mcp thành tab của /settings (đổi IA, sidebar và client OAuth đã anchor /mcp); giữ layout 2 cột cũ chỉ restyle CSS (bố cục chính là thứ bị đập).
 
 - **Hệ quả:** island chỉ tải ở tab tương ứng — trang mặc định nhẹ hơn bản cũ (không còn tải TokenManager ở /mcp trần); badge đếm SSR stale tới khi refresh (cùng tradeoff /security); FDD 3.5 + US-28 cập nhật mô tả UI.
+
+## ADR-101 — 2026-10-28 — accepted — Tháo cap nội dung 1480px của shell Base: main + footer fill toàn khung app (topbar vốn đã full-width) — trang cần hẹp tự cap riêng
+
+- **Bối cảnh:** trên màn 1920px, khung nội dung bên sidebar 252px rộng ~1668px nhưng `main` của Base.astro cap `max-w-[1480px]` (từ shell Studio Velocity) → mọi trang để trống dải ~190px bên phải, trong khi topbar lại full-width — nội dung lệch cột với chrome. Chủ project: "cho cái container ra fill width luôn" (2026-10-28, khi nhìn /mcp ADR-100).
+
+- **Quyết định:** bỏ `max-w-[1480px]` (+ `mx-auto` vô nghĩa) ở `main` và ở wrapper trong `app-footer` của Base.astro — nội dung Base fill hết khung; các trang cần bố cục hẹp đã tự cap sẵn (/security 1200 ADR-062, /wallet 1400, landing tự cap, login dùng AuthLayout riêng không qua Base này).
+
+- **Phương án đã loại:** chỉ breakout riêng /mcp bằng margin âm (không thoát được max-w của cha, hack mong manh, lệch footer); nâng cap lên con số lớn hơn (vẫn còn dải trống trên màn lớn hơn).
+
+- **Hệ quả:** các trang từng dựa vào cap 1480 (/mcp, /overview, /settings, /dashboard/*, /jobs, /profiles) giờ fill width — đúng ý "fill width luôn"; /security giữ 1200 như thiết kế dual-column; docs/ui-design-prompt.md dòng "Content max-width ~1480px" cập nhật theo.
