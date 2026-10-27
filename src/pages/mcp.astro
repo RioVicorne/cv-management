@@ -5,19 +5,7 @@
 // flush không card (Hard constraint #12), card panel chỉ từ md+. Islands chỉ
 // render phần thân — header panel nằm ở trang.
 import Base from '@/layouts/Base.astro';
-import {
-  FileTextIcon,
-  KeyRoundIcon,
-  ListIcon,
-  PenLineIcon,
-  PlayIcon,
-  PlugZapIcon,
-  ShieldCheckIcon,
-  TargetIcon,
-  TerminalIcon,
-  UserIcon,
-  WalletIcon,
-} from 'lucide-react';
+import { KeyRoundIcon, PlugZapIcon, TerminalIcon } from 'lucide-react';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
 import { listMcpTokens, type McpTokenInfo } from '@/lib/mcp/tokens';
@@ -56,19 +44,20 @@ const oauthCount = activeTokens.filter((t) => t.via === 'oauth').length;
 // để hiện chấm xanh "đã kết nối" (không lặp tên, bỏ token không ghi client).
 const oauthClientNames = [...new Set(activeTokens.filter((t) => t.via === 'oauth' && t.clientName).map((t) => t.clientName!))];
 
-type McpTab = 'connect' | 'custom' | 'tokens' | 'scopes';
+type McpTab = 'connect' | 'custom' | 'tokens';
 const rawTab = Astro.url.searchParams.get('tab');
-const tab: McpTab = rawTab === 'custom' || rawTab === 'tokens' || rawTab === 'scopes' ? rawTab : 'connect';
+const tab: McpTab = rawTab === 'custom' || rawTab === 'tokens' ? rawTab : 'connect';
 
 const TAB_ITEMS: Array<{ id: McpTab; href: string; label: string; icon: typeof PlugZapIcon; badge?: string }> = [
   { id: 'connect', href: '/mcp', label: 'Kết nối nhanh', icon: PlugZapIcon, badge: oauthCount > 0 ? String(oauthCount) : undefined },
   { id: 'custom', href: '/mcp?tab=custom', label: 'Custom endpoint', icon: TerminalIcon },
   { id: 'tokens', href: '/mcp?tab=tokens', label: 'Token truy cập', icon: KeyRoundIcon, badge: activeTokens.length > 0 ? String(activeTokens.length) : undefined },
-  { id: 'scopes', href: '/mcp?tab=scopes', label: 'Quyền & phạm vi', icon: ShieldCheckIcon, badge: '7' },
 ];
 
 // ADR-102/105: tab connect là card Trợ lý AI riêng; Custom endpoint tách thành
-// tab riêng — PANEL_META áp cho mọi tab có panel (custom/tokens/scopes).
+// tab riêng — PANEL_META áp cho mọi tab có panel (custom/tokens). Tab
+// "Quyền & phạm vi" đã xóa (ADR-108) — quyền giải thích ngay trong modal tạo
+// token (ADR-107) là đủ, bảng tham chiếu riêng không ai đọc.
 const PANEL_META: Record<Exclude<McpTab, 'connect'>, { icon: typeof PlugZapIcon; title: string; sub: string; stamp?: string; stampClass: string }> = {
   custom: {
     icon: TerminalIcon,
@@ -82,44 +71,9 @@ const PANEL_META: Record<Exclude<McpTab, 'connect'>, { icon: typeof PlugZapIcon;
     stamp: activeTokens.length > 0 ? `${activeTokens.length} hoạt động` : undefined,
     stampClass: 'stamp-neutral',
   },
-  scopes: {
-    icon: ShieldCheckIcon,
-    title: 'Quyền & phạm vi',
-    sub: 'Trợ lý AI được thấy và làm gì với dữ liệu của bạn',
-    stamp: '7 tools',
-    stampClass: 'stamp-neutral',
-  },
 };
 const panel = tab === 'connect' ? null : PANEL_META[tab];
 const PanelIcon = panel?.icon;
-
-// Nội dung tab scopes — THẬT theo src/lib/mcp/tools.ts + tokens.ts (ADR-064/089/099).
-const SCOPE_GROUPS = [
-  {
-    label: 'Đọc dữ liệu — luôn bật',
-    rows: [
-      { icon: ListIcon, name: 'list_jobs', desc: 'Việc làm freelance đang mở, lọc theo từ khóa', scope: 'jobs:read' },
-      { icon: FileTextIcon, name: 'get_job', desc: 'Chi tiết một tin: JD, kỹ năng, ngân sách, link gốc', scope: 'jobs:read' },
-      { icon: TargetIcon, name: 'list_matches', desc: 'Kết quả đối chiếu CV × việc làm đã chạy', scope: 'matches:read' },
-      { icon: UserIcon, name: 'get_profile', desc: 'Hồ sơ đang active: kỹ năng, kinh nghiệm, học vấn', scope: 'profile:read' },
-      { icon: WalletIcon, name: 'get_wallet', desc: 'Ví giấy tờ đầy đủ kèm id từng mục', scope: 'profile:read' },
-    ],
-  },
-  {
-    label: 'Chạy & ghi — chỉ khi cấp quyền',
-    rows: [
-      { icon: PlayIcon, name: 'run_match', desc: 'Chạy đối chiếu mới — tốn quota LLM, 5 lần/15 phút', scope: 'match:run' },
-      { icon: PenLineIcon, name: 'add_wallet_item', desc: 'AI được THÊM mục vào ví, không sửa/xóa — 30 lần/15 phút', scope: 'wallet:write' },
-    ],
-  },
-];
-
-const PRIVACY_ROWS = [
-  'AI chỉ thấy đúng dữ liệu của bạn',
-  'Token lưu băm SHA-256 — không lưu raw',
-  'Thu hồi bất cứ lúc nào, hiệu lực ngay',
-  'Kết nối OAuth hết hạn 60 phút, tự gia hạn',
-];
 
 const statusStamp = endpoint
   ? { class: 'stamp-success', label: 'Đang hoạt động' }
@@ -201,44 +155,6 @@ const statusStamp = endpoint
           )}
 
           {tab === 'tokens' && <TokenManager client:load />}
-
-          {tab === 'scopes' && (
-            <div class="flex flex-col">
-              {SCOPE_GROUPS.map((group) => (
-                <div class="flex flex-col">
-                  <p class="pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.label}</p>
-                  {group.rows.map((row) => {
-                    const RowIcon = row.icon;
-                    return (
-                      <div class="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 py-3 last:border-b-0">
-                        <div class="flex min-w-0 items-start gap-3">
-                          <RowIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-                          <div class="flex min-w-0 flex-col">
-                            <p class="font-mono text-[13px] font-semibold leading-5">{row.name}</p>
-                            <p class="text-[13px] leading-5 text-muted-foreground">{row.desc}</p>
-                          </div>
-                        </div>
-                        <span class="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{row.scope}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-
-              <div class="mt-4 flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-3">
-                <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-foreground">
-                  <ShieldCheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  Luôn được đảm bảo
-                </div>
-                {PRIVACY_ROWS.map((row) => (
-                  <div class="flex items-center justify-between gap-2 rounded bg-emerald-50/60 px-2 py-1.5 text-[11px] dark:bg-emerald-400/5">
-                    <span class="text-foreground">{row}</span>
-                    <span class="folio-stamp stamp-success px-1.5">[✓]</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </section>
       )}
     </div>

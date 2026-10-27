@@ -1494,3 +1494,10 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   4. Thu hồi: menu "…" (DropdownMenu, item destructive "Thu hồi…") → AlertDialog xác nhận (tên token + không hoàn tác, loading "Đang thu hồi…") → DELETE như cũ; token revoked không có menu.
 - **Phương án đã loại:** dropdown menu rỗng cho token revoked (không hành động hợp lệ); thêm pagination (API trả toàn bộ list, số lượng nhỏ).
 - **Hệ quả:** không còn form thường trực; secret chỉ tồn tại trong state màn thành công của modal; verify E2E trên tab thật (mở modal, bung nâng cao, validation disable/enable, Esc đóng); FDD 3.5 + US-28 sync.
+
+## ADR-108 — 2026-10-28 — accepted — Xóa tab "Quyền & phạm vi" khỏi /mcp — supersedes phần tab tĩnh của ADR-100
+
+- **Bối cảnh:** sau ADR-107, modal tạo token đã liệt kê 3 read scope cơ bản (khoá cố định) + 2 quyền nâng cao kèm mô tả quota/tag "Ghi dữ liệu" ĐÚNG LÚC người dùng cần quyết định — tab tham chiếu "Quyền & phạm vi" (7 tool theo nhóm + checklist) thành thông tin trùng lặp. Chủ project: "xóa đi, user có bao giờ để ý mấy cái này đâu" (2026-10-28).
+- **Quyết định:** bỏ tab scopes khỏi nav /mcp (còn 3 mục: Kết nối nhanh / Custom endpoint / Token truy cập), xóa SCOPE_GROUPS + PRIVACY_ROWS + branch render trong mcp.astro; `?tab=scopes` cũ fallback về connect (same pattern ?tab lạ).
+- **Phương án đã loại:** giữ làm trang tra cứu (không ai đọc — đúng phản hồi user); gộp vào tab Token (vẫn là văn giải thích thừa).
+- **Hệ quả:** thông tin quyền sống ở 2 nơi có ngữ cảnh: modal tạo token (ADR-107) và consent OAuth `/mcp/connect` (ADR-089/099); scope thật của từng token vẫn hiện trong list row; FDD 3.5 + US-28 sync.
