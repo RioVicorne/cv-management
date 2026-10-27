@@ -34,7 +34,11 @@ function withSecurityHeaders(response: Response): Response {
       "font-src 'self' data:",
       // ADR-098: beacon Web Analytics POST số liệu RUM về cloudflareinsights.com.
       "connect-src 'self' https://cloudflareinsights.com",
-      "form-action 'self'",
+      // Form consent OAuth POST /api/oauth/authorize — liệt kê tường minh origin
+      // staging: popup connector (claude.ai…) từng bị chặn form-action dù cùng
+      // origin (console "violates form-action 'self'") — thêm URL tuyệt đối
+      // chống biến thể origin của popup; 'self' vẫn lo phần local/dev.
+      "form-action 'self' https://app.khoa.engineer https://mcp.khoa.engineer",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "object-src 'none'",

@@ -61,7 +61,7 @@ export default function PasskeyApprove({ clientId, redirectUri, codeChallenge, s
   }
 
   return (
-    <Button onClick={() => void approve()} disabled={busy} className="h-10 w-full gap-2 sm:w-auto sm:flex-1">
+    <Button type="button" onClick={() => void approve()} disabled={busy} className="h-10 w-full gap-2 sm:w-auto sm:flex-1">
       <FingerprintIcon className="size-4" aria-hidden="true" />
       {busy ? 'Đang chờ passkey…' : 'Đồng ý kết nối'}
     </Button>
