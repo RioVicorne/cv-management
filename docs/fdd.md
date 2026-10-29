@@ -80,7 +80,7 @@ CV-Match
 │   ├── 1.4 Quản lý profile (xem/sửa/xóa)
 │   ├── 1.5 Onboarding wallet-first: /wallet điền Hồ sơ cơ bản, thay wizard 4 bước (ADR-041; US-15 → US-17)
 │   ├── 1.6 /profile redirect sang /wallet (ADR-041; US-16 → US-17)
-│   ├── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041; UI tab theo chức năng ?tab=ho-so|cv|tai-lieu — 1 form 7 khối, ADR-119 supersedes overview ADR-118 & mockup ADR-067; [slug]/cv/documents là redirect shim)
+│   ├── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041; UI tab theo chức năng ?tab=ho-so|cv|tai-lieu ADR-119; tab Hồ sơ = ACCORDION 7 nhóm + cột tiến độ phụ ADR-121, supersedes compact-list ADR-120 & mockup ADR-067; [slug]/cv/documents là redirect shim)
 │   ├── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049; rate limit wallet-import 5/15p/user riêng với cv-upload — ADR-054/056)
 │   ├── 1.9 Ví tài liệu gốc: documents + document_versions + audit_logs — upload MIME-sniff 10MB, versioning, soft-delete/purge kèm xóa R2, tải xuống URL HMAC 5 phút, backfill CV gốc từ profiles.file_key (US-24, ADR-056; UI = tab ?tab=tai-lieu ADR-119)
 │   ├── 1.10 Xác nhận kỹ năng: skill items mở rộng level/years/evidence_refs/source — extracted chờ user xác nhận; cảnh báo chứng chỉ sắp hết hạn 60 ngày (US-25, ADR-056)

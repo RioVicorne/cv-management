@@ -1,20 +1,22 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import {
-  AlertCircleIcon,
-  ArrowRightIcon,
+  AwardIcon,
+  BriefcaseIcon,
   CheckCircle2Icon,
-  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  LightbulbIcon,
+  FolderGit2Icon,
+  GraduationCapIcon,
+  LanguagesIcon,
   PenLineIcon,
   PlusIcon,
-  SearchIcon,
   SparklesIcon,
   TrashIcon,
+  UserRoundIcon,
   XIcon,
-  ZapIcon,
+  AlertCircleIcon,
+  ArrowRightIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -34,6 +36,9 @@ import type { WalletKind } from '@/lib/schemas/wallet';
 // US-17 (ADR-041): editor cho một loại "giấy tờ" trong ví. Trang SSR truyền sẵn
 // items; mọi mutation đi qua /api/wallet/items rồi reload (SSR lại từ D1) —
 // không giữ state server song song phía client.
+// ADR-120 Compact Section List: mỗi lĩnh vực MỘT hàng tiêu đề (icon + tên +
+// số mục + nút Thêm) — KHÔNG empty-state card lớn; form mở inline ngay dưới
+// hàng khi thêm/sửa, lĩnh vực khác giữ nguyên trạng thái thu gọn.
 
 type ListKind = 'experience' | 'education' | 'certification' | 'language' | 'project';
 type Draft = Record<string, string | boolean>;
@@ -59,13 +64,55 @@ interface Props {
   onboarding?: boolean;
   defaults?: BasicInfoDefaults;
   next?: string;
+  /** ADR-121 accordion: WalletAccordion tự render header nhóm — editor chỉ còn
+   * nội dung (items + form + nút thêm cuối list). */
+  hideHeader?: boolean;
 }
 
 // Đồng bộ kiểu input với ChangePasswordForm / AuthScreen cho nhất quán hệ thống
 const inputClass = 'h-10 bg-background px-3';
 const labelClass = 'text-xs font-semibold text-foreground';
 const iconBtnClass =
-  'flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50';
+  'flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50';
+const addBtnClass =
+  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50';
+
+// Header mỗi lĩnh vực — map nội bộ theo kind (props island phải serializable
+// nên icon/label không truyền từ .astro được). WalletAccordion (ADR-121) import
+// lại map này để render header accordion.
+export const SECTION_META: Record<WalletKind, { label: string; unit: string; Icon: typeof BriefcaseIcon }> = {
+  basic_info: { label: 'Hồ sơ cơ bản', unit: 'mục', Icon: UserRoundIcon },
+  experience: { label: 'Kinh nghiệm làm việc', unit: 'vị trí', Icon: BriefcaseIcon },
+  education: { label: 'Học vấn', unit: 'bằng cấp', Icon: GraduationCapIcon },
+  certification: { label: 'Chứng chỉ', unit: 'chứng chỉ', Icon: AwardIcon },
+  skill: { label: 'Kỹ năng', unit: 'kỹ năng', Icon: SparklesIcon },
+  language: { label: 'Ngoại ngữ', unit: 'ngôn ngữ', Icon: LanguagesIcon },
+  project: { label: 'Dự án', unit: 'dự án', Icon: FolderGit2Icon },
+};
+
+function SectionHeader({
+  kind,
+  count,
+  action,
+}: {
+  kind: WalletKind;
+  count: string;
+  action?: React.ReactNode;
+}) {
+  const { label, unit, Icon } = SECTION_META[kind];
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3 py-1.5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="truncate text-sm font-semibold text-foreground">{label}</span>
+        <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">
+          {count} {unit}
+        </span>
+      </div>
+      {action}
+    </div>
+  );
+}
 
 async function callWalletApi<T = { ok: boolean; id?: string }>(url: string, method: string, body?: unknown): Promise<T> {
   const response = await fetch(url, {
@@ -317,7 +364,7 @@ function ItemForm({ fields, draft, onDraftChange, onSave, onCancel, busy, saveLa
   );
 }
 
-function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }) {
+function ListEditor({ kind, items, hideHeader = false }: { kind: ListKind; items: WalletItemProp[]; hideHeader?: boolean }) {
   const meta = LIST_META[kind];
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -386,31 +433,53 @@ function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }
     setEditing((prev) => (prev ? { ...prev, draft: { ...prev.draft, [key]: value } } : prev));
   };
 
+  // Compact Section List (ADR-120) + accordion (ADR-121): header chỉ render khi
+  // đứng độc lập; trong accordion editor chỉ còn items + form inline + nút thêm
+  // cuối list; empty state là MỘT dòng + nút nhỏ (không card lớn).
   return (
-    <div>
-      {items.length === 0 && !editing && (
-        <div className="my-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 p-8 text-center">
-          <div className="mb-3 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <PlusIcon className="size-5" />
-          </div>
-          <p className="text-sm font-semibold text-foreground">Chưa có mục nào</p>
-          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-            Thêm thông tin để hồ sơ của bạn hoàn thiện hơn và tăng điểm phù hợp khi đối chiếu việc làm.
-          </p>
-          <Button size="sm" onClick={startAdd} className="mt-4 gap-1.5 font-semibold">
-            <PlusIcon className="size-3.5" />
-            Thêm mục đầu tiên
-          </Button>
+    <div className="flex flex-col">
+      {!hideHeader && (
+        <SectionHeader
+          kind={kind}
+          count={String(items.length)}
+          action={
+            !editing ? (
+              <button type="button" onClick={startAdd} disabled={busy} className={addBtnClass}>
+                <PlusIcon className="size-3.5" aria-hidden="true" />
+                Thêm mục
+              </button>
+            ) : undefined
+          }
+        />
+      )}
+
+      {editing && editing.id === null && (
+        <div className={hideHeader ? 'pb-4' : 'border-t border-border/60 pb-4 pt-3'}>
+          <ItemForm
+            fields={meta.fields}
+            draft={editing.draft}
+            onDraftChange={setDraftValue}
+            onSave={save}
+            onCancel={() => setEditing(null)}
+            busy={busy}
+            saveLabel="Thêm mục"
+          />
         </div>
       )}
 
-      <div className="border-t border-border">
-        {items.map((item, i) => {
-          const { title, meta: metaText } = meta.summary(item.data);
-          const isEditing = editing?.id === item.id;
-          return (
-            <div key={item.id} className="border-b border-border py-5">
-              {isEditing && editing ? (
+      {items.length === 0 && !editing && (
+        <p className={hideHeader ? 'py-1 text-[13px] text-muted-foreground' : 'hidden'}>
+          Chưa có mục nào trong nhóm này.
+        </p>
+      )}
+
+      {items.map((item, i) => {
+        const { title, meta: metaText } = meta.summary(item.data);
+        const isEditing = editing?.id === item.id;
+        return (
+          <div key={item.id} className="border-t border-border/60">
+            {isEditing && editing ? (
+              <div className="py-3">
                 <ItemForm
                   fields={meta.fields}
                   draft={editing.draft}
@@ -420,90 +489,79 @@ function ListEditor({ kind, items }: { kind: ListKind; items: WalletItemProp[] }
                   busy={busy}
                   saveLabel="Lưu thay đổi"
                 />
-              ) : (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-baseline gap-3 sm:gap-4">
-                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground">{title}</p>
-                      {metaText && <p className="mt-1 truncate text-[11px] text-muted-foreground">{metaText}</p>}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => move(item.id, 'up')}
-                      title="Di chuyển lên"
-                      aria-label={`Di chuyển ${title} lên`}
-                      disabled={busy || i === 0}
-                      className={iconBtnClass}
-                    >
-                      <ChevronUpIcon className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => move(item.id, 'down')}
-                      title="Di chuyển xuống"
-                      aria-label={`Di chuyển ${title} xuống`}
-                      disabled={busy || i === items.length - 1}
-                      className={iconBtnClass}
-                    >
-                      <ChevronDownIcon className="size-3.5" />
-                    </button>
-                    <button type="button" onClick={() => startEdit(item)} title="Sửa mục" disabled={busy} className={iconBtnClass}>
-                      <PenLineIcon className="size-3.5" />
-                    </button>
-                    {armedId === item.id ? (
-                      <button
-                        type="button"
-                        onClick={() => remove(item.id)}
-                        disabled={busy}
-                        className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold uppercase text-destructive transition-colors hover:bg-destructive/10"
-                      >
-                        Xóa?
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setArmedId(item.id)}
-                        title="Xóa mục"
-                        disabled={busy}
-                        className={iconBtnClass}
-                      >
-                        <TrashIcon className="size-3.5" />
-                      </button>
-                    )}
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3 py-2">
+                <div className="flex min-w-0 items-baseline gap-2.5">
+                  <span className="font-mono text-[11px] tabular-nums text-muted-foreground/60">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <span className="truncate text-sm font-medium text-foreground">{title}</span>
+                    {metaText && <span className="truncate text-[13px] text-muted-foreground">{metaText}</span>}
                   </div>
                 </div>
-              )}
-            </div>
-          );
-        })}
-
-        {editing && editing.id === null && (
-          <div className="border-b border-border py-4">
-            <ItemForm
-              fields={meta.fields}
-              draft={editing.draft}
-              onDraftChange={setDraftValue}
-              onSave={save}
-              onCancel={() => setEditing(null)}
-              busy={busy}
-              saveLabel="Thêm mục"
-            />
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => move(item.id, 'up')}
+                    title="Di chuyển lên"
+                    aria-label={`Di chuyển ${title} lên`}
+                    disabled={busy || i === 0}
+                    className={iconBtnClass}
+                  >
+                    <ChevronUpIcon className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => move(item.id, 'down')}
+                    title="Di chuyển xuống"
+                    aria-label={`Di chuyển ${title} xuống`}
+                    disabled={busy || i === items.length - 1}
+                    className={iconBtnClass}
+                  >
+                    <ChevronDownIcon className="size-3.5" />
+                  </button>
+                  <button type="button" onClick={() => startEdit(item)} title="Sửa mục" disabled={busy} className={iconBtnClass}>
+                    <PenLineIcon className="size-3.5" />
+                  </button>
+                  {armedId === item.id ? (
+                    <button
+                      type="button"
+                      onClick={() => remove(item.id)}
+                      disabled={busy}
+                      className="rounded-lg px-2 py-1 text-[11px] font-semibold uppercase text-destructive transition-colors hover:bg-destructive/10"
+                    >
+                      Xóa?
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setArmedId(item.id)}
+                      title="Xóa mục"
+                      disabled={busy}
+                      className={iconBtnClass}
+                    >
+                      <TrashIcon className="size-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        );
+      })}
 
-      {!editing && (
-        <div className="mt-5">
-          <Button size="sm" variant="outline" onClick={startAdd} disabled={busy} className="gap-1.5">
-            <PlusIcon className="size-3.5" />
-            Thêm mục
-          </Button>
-        </div>
+      {!editing && hideHeader && (
+        <button
+          type="button"
+          onClick={startAdd}
+          disabled={busy}
+          className="mt-1 flex w-full items-center gap-1.5 rounded-lg py-2 text-[13px] font-medium text-primary transition-colors hover:text-primary/75 disabled:opacity-50"
+        >
+          <PlusIcon className="size-3.5" aria-hidden="true" />
+          Thêm mục
+        </button>
       )}
     </div>
   );
@@ -525,13 +583,16 @@ function BasicInfoEditor({
   onboarding = false,
   defaults,
   next = '',
+  hideHeader = false,
 }: {
   item: WalletItemProp | null;
   onboarding?: boolean;
   defaults?: BasicInfoDefaults;
   next?: string;
+  hideHeader?: boolean;
 }) {
   const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '';
+  const [open, setOpen] = useState(!item || onboarding);
   const [draft, setDraft] = useState<Draft>(() =>
     item
       ? itemToDraft(item.data)
@@ -601,31 +662,61 @@ function BasicInfoEditor({
     }
   };
 
+  const summaryParts = [
+    draftValue(draft, 'fullName') || (item ? '(Chưa có tên)' : ''),
+    draftValue(draft, 'headline'),
+    draftValue(draft, 'email') || draftValue(draft, 'location'),
+  ].filter(Boolean);
+
   return (
-    <div className="border-t border-border pt-5">
-      <ItemForm
-        fields={BASIC_FIELDS}
-        draft={draft}
-        onDraftChange={setDraftValue}
-        onSave={save}
-        busy={busy}
-        saveLabel={onboarding ? 'Lưu & bắt đầu' : 'Lưu'}
-      />
-      {onboarding && (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button size="sm" variant="ghost" onClick={skip} disabled={busy || skipping}>
-            {skipping ? 'Đang bỏ qua…' : 'Bỏ qua lúc này'}
-          </Button>
-          <p className="text-[11px] leading-4 text-muted-foreground">
-            Chỉ cần họ tên là đủ bắt đầu — các giấy tờ khác bổ sung sau bất cứ lúc nào.
-          </p>
+    <div className="flex flex-col">
+      {!hideHeader && (
+        <SectionHeader
+          kind="basic_info"
+          count={item ? '1' : '0'}
+          action={
+            !open ? (
+              <button type="button" onClick={() => setOpen(true)} className={addBtnClass}>
+                <PenLineIcon className="size-3.5" aria-hidden="true" />
+                Chỉnh sửa
+              </button>
+            ) : undefined
+          }
+        />
+      )}
+      {!hideHeader && !open && summaryParts.length > 0 && (
+        <div className="border-t border-border/60 py-2">
+          <p className="truncate text-sm text-foreground/80">{summaryParts.join(' · ')}</p>
         </div>
       )}
-      {!onboarding && (
-        <p className="mt-4 text-[11px] leading-4 text-muted-foreground">
-          Họ tên và liên hệ ở đây dùng cho CV tối ưu và cách hệ thống gọi tên bạn. Ngày sinh (nếu đã có từ dữ liệu cũ) được
-          giữ nguyên mà không hiển thị.
-        </p>
+      {(open || hideHeader) && (
+        <div className={hideHeader ? '' : 'border-t border-border/60 py-3'}>
+          <ItemForm
+            fields={BASIC_FIELDS}
+            draft={draft}
+            onDraftChange={setDraftValue}
+            onSave={save}
+            onCancel={item && !onboarding ? () => setOpen(false) : undefined}
+            busy={busy}
+            saveLabel={onboarding ? 'Lưu & bắt đầu' : item ? 'Lưu thay đổi' : 'Lưu'}
+          />
+          {onboarding && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Button size="sm" variant="ghost" onClick={skip} disabled={busy || skipping}>
+                {skipping ? 'Đang bỏ qua…' : 'Bỏ qua lúc này'}
+              </Button>
+              <p className="text-[11px] leading-4 text-muted-foreground">
+                Chỉ cần họ tên là đủ bắt đầu — các giấy tờ khác bổ sung sau bất cứ lúc nào.
+              </p>
+            </div>
+          )}
+          {item && !onboarding && (
+            <p className="mt-3 text-[11px] leading-4 text-muted-foreground">
+              Họ tên và liên hệ ở đây dùng cho CV tối ưu và cách hệ thống gọi tên bạn. Ngày sinh (nếu đã có từ dữ liệu cũ)
+              được giữ nguyên mà không hiển thị.
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
@@ -657,7 +748,13 @@ const POPULAR_SKILL_CHIPS = [
   'Git',
 ];
 
-function SkillEditor({ items }: { items: WalletItemProp[] }) {
+const LEVEL_LABELS: Record<string, string> = {
+  beginner: 'Cơ bản',
+  intermediate: 'Trung cấp',
+  advanced: 'Thành thạo',
+};
+
+function SkillEditor({ items, hideHeader = false }: { items: WalletItemProp[]; hideHeader?: boolean }) {
   const [editing, setEditing] = useState<{ id: string | null; draft: SkillDraft } | null>(null);
   const [busy, setBusy] = useState(false);
   const [armedId, setArmedId] = useState<string | null>(null);
@@ -668,7 +765,6 @@ function SkillEditor({ items }: { items: WalletItemProp[] }) {
     setArmedId(null);
     setEditing({ id: null, draft: { ...EMPTY_SKILL_DRAFT } });
   };
-
   const startEdit = (item: WalletItemProp) => {
     setArmedId(null);
     setEditing({
@@ -770,169 +866,117 @@ function SkillEditor({ items }: { items: WalletItemProp[] }) {
   const count = items.length;
   const isReady = count >= 3;
 
-  return (
-    <div>
-      {/* Readiness Strip */}
-      <div className="mb-4">
-        {count === 0 ? (
-          <div className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200">
-            <div className="flex items-center gap-2">
-              <AlertCircleIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>Cần tối thiểu 3 kỹ năng để mở khóa tính năng đối chiếu việc làm.</span>
-            </div>
-          </div>
-        ) : !isReady ? (
-          <div className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200">
-            <div className="flex items-center gap-2">
-              <AlertCircleIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>
-                Cần thêm {3 - count} kỹ năng nữa để đủ điều kiện đối chiếu (hiện có <strong>{count}/3</strong>).
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center justify-between rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-950 dark:text-emerald-200">
-            <div className="flex items-center gap-2">
-              <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>Đã đủ điều kiện đối chiếu việc làm ({count} kỹ năng đã lưu).</span>
-            </div>
-            <a
-              href="/dashboard"
-              className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
-            >
-              Xem việc làm <ArrowRightIcon className="size-3" />
-            </a>
-          </div>
-        )}
-      </div>
+  const editingIndex = editing?.id ? items.findIndex((i) => i.id === editing.id) : -1;
 
-      {/* Empty State */}
-      {items.length === 0 && (
-        <div className="my-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 p-8 text-center">
-          <div className="mb-3 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <SparklesIcon className="size-5" />
-          </div>
-          <p className="text-sm font-semibold text-foreground">Chưa có kỹ năng nào trong ví</p>
-          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-            Nhập các kỹ năng chuyên môn của bạn để hệ thống tính điểm phù hợp với việc làm và may đo CV.
+  // Compact (ADR-120) + accordion (ADR-121): chip kỹ năng — bấm chip sửa (dialog
+  // nhỏ giữ đủ trình độ/năm/đổi thứ tự), × hover xóa (2 bước như trước).
+  return (
+    <div className="flex flex-col">
+      {!hideHeader && (
+        <SectionHeader
+          kind="skill"
+          count={String(count)}
+          action={
+            <button type="button" onClick={startAdd} disabled={busy} className={addBtnClass}>
+              <PlusIcon className="size-3.5" aria-hidden="true" />
+              Thêm kỹ năng
+            </button>
+          }
+        />
+      )}
+
+      {count < 3 && (
+        <div className="border-t border-border/60 py-2">
+          <p className="flex items-center gap-2 text-[13px] text-amber-800 dark:text-amber-300">
+            <AlertCircleIcon className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            Cần tối thiểu 3 kỹ năng để mở khóa đối chiếu việc làm (hiện có {count}/3).
           </p>
-          <Button size="sm" onClick={startAdd} className="mt-4 gap-1.5 font-semibold">
-            <PlusIcon className="size-3.5" />
-            Thêm kỹ năng đầu tiên
-          </Button>
+        </div>
+      )}
+      {count >= 3 && (
+        <div className="border-t border-border/60 py-2">
+          <p className="flex items-center justify-between gap-2 text-[13px] text-emerald-700 dark:text-emerald-300">
+            <span className="flex items-center gap-2">
+              <CheckCircle2Icon className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              Đã đủ điều kiện đối chiếu việc làm ({count} kỹ năng).
+            </span>
+            <a href="/dashboard" className="inline-flex shrink-0 items-center gap-1 font-medium hover:underline">
+              Xem việc làm <ArrowRightIcon className="size-3" aria-hidden="true" />
+            </a>
+          </p>
         </div>
       )}
 
-      {/* Skills List */}
-      {items.length > 0 && (
-        <div className="border-t border-border">
-          {items.map((item, i) => {
+      {count > 0 && (
+        <div className="flex flex-wrap gap-1.5 border-t border-border/60 py-2.5">
+          {items.map((item) => {
             const name = String(item.data.name ?? '');
-            const level = item.data.level ? String(item.data.level) : '';
+            const levelLabel = item.data.level ? (LEVEL_LABELS[String(item.data.level)] ?? null) : null;
             const years = item.data.years != null ? Number(item.data.years) : undefined;
-            const levelLabel =
-              level === 'beginner'
-                ? 'Cơ bản'
-                : level === 'intermediate'
-                  ? 'Trung cấp'
-                  : level === 'advanced'
-                    ? 'Thành thạo'
-                    : null;
-
             return (
-              <div key={item.id} className="border-b border-border py-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-foreground">{name}</p>
-                        {levelLabel && (
-                          <span className="rounded-md border border-border bg-secondary/80 px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">
-                            {levelLabel}
-                          </span>
-                        )}
-                        {years !== undefined && years > 0 && (
-                          <span className="rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground">
-                            {years} năm KN
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => move(item.id, 'up')}
-                      title="Di chuyển lên"
-                      aria-label={`Di chuyển ${name} lên`}
-                      disabled={busy || i === 0}
-                      className={iconBtnClass}
-                    >
-                      <ChevronUpIcon className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => move(item.id, 'down')}
-                      title="Di chuyển xuống"
-                      aria-label={`Di chuyển ${name} xuống`}
-                      disabled={busy || i === items.length - 1}
-                      className={iconBtnClass}
-                    >
-                      <ChevronDownIcon className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => startEdit(item)}
-                      title="Sửa kỹ năng"
-                      aria-label={`Sửa kỹ năng ${name}`}
-                      disabled={busy}
-                      className={iconBtnClass}
-                    >
-                      <PenLineIcon className="size-3.5" />
-                    </button>
-                    {armedId === item.id ? (
-                      <button
-                        type="button"
-                        onClick={() => remove(item.id)}
-                        disabled={busy}
-                        className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold uppercase text-destructive transition-colors hover:bg-destructive/10"
-                      >
-                        Xóa?
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setArmedId(item.id)}
-                        title="Xóa kỹ năng"
-                        aria-label={`Xóa kỹ năng ${name}`}
-                        disabled={busy}
-                        className={iconBtnClass}
-                      >
-                        <TrashIcon className="size-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
+              <span
+                key={item.id}
+                className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/50 py-1 pl-2.5 pr-1.5 text-[13px]"
+              >
+                <button
+                  type="button"
+                  onClick={() => startEdit(item)}
+                  title={`Sửa kỹ năng ${name}`}
+                  aria-label={`Sửa kỹ năng ${name}`}
+                  disabled={busy}
+                  className="truncate font-medium text-foreground transition-colors hover:text-primary"
+                >
+                  {name}
+                </button>
+                {levelLabel && <span className="shrink-0 text-[11px] text-muted-foreground">{levelLabel}</span>}
+                {years !== undefined && years > 0 && (
+                  <span className="shrink-0 text-[11px] text-muted-foreground/70">{years}n</span>
+                )}
+                {armedId === item.id ? (
+                  <button
+                    type="button"
+                    onClick={() => remove(item.id)}
+                    disabled={busy}
+                    className="grid size-4 shrink-0 place-items-center rounded-full text-[10px] font-bold text-destructive transition-colors hover:bg-destructive/10"
+                    title="Xóa kỹ năng"
+                  >
+                    ?
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setArmedId(item.id)}
+                    title="Xóa kỹ năng"
+                    aria-label={`Xóa kỹ năng ${name}`}
+                    disabled={busy}
+                    className="grid size-4 shrink-0 place-items-center rounded-full text-muted-foreground/50 transition-colors hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <XIcon className="size-3" />
+                  </button>
+                )}
+              </span>
             );
           })}
         </div>
       )}
 
-      {/* Button to open popup form */}
-      {items.length > 0 && (
-        <div className="mt-5">
-          <Button size="sm" variant="outline" onClick={startAdd} disabled={busy} className="gap-1.5 font-semibold">
-            <PlusIcon className="size-3.5" />
-            Thêm kỹ năng
-          </Button>
-        </div>
+      {count === 0 && hideHeader && (
+        <p className="border-t border-border/60 py-2 text-[13px] text-muted-foreground">Chưa có kỹ năng nào.</p>
       )}
 
-      {/* Pop-up Dialog for Add / Edit Skill */}
+      {hideHeader && (
+        <button
+          type="button"
+          onClick={startAdd}
+          disabled={busy}
+          className="mt-1 flex w-full items-center gap-1.5 rounded-lg py-2 text-[13px] font-medium text-primary transition-colors hover:text-primary/75 disabled:opacity-50"
+        >
+          <PlusIcon className="size-3.5" aria-hidden="true" />
+          Thêm kỹ năng
+        </button>
+      )}
+
+      {/* Dialog thêm/sửa kỹ năng — nhỏ gọn, giữ gợi ý + thêm nhiều cùng lúc */}
       <Dialog open={isDialogOpen} onOpenChange={(open) => !open && closeDialog()}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -1029,7 +1073,29 @@ function SkillEditor({ items }: { items: WalletItemProp[] }) {
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2">
+          <DialogFooter className="gap-2 pt-2 sm:gap-0">
+            {editing?.id && (
+              <div className="mr-auto flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => move(editing.id!, 'up')}
+                  disabled={busy || editingIndex <= 0}
+                  title="Di chuyển lên (thứ tự trên CV)"
+                  className={iconBtnClass}
+                >
+                  <ChevronUpIcon className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => move(editing.id!, 'down')}
+                  disabled={busy || editingIndex < 0 || editingIndex >= items.length - 1}
+                  title="Di chuyển xuống (thứ tự trên CV)"
+                  className={iconBtnClass}
+                >
+                  <ChevronDownIcon className="size-3.5" />
+                </button>
+              </div>
+            )}
             <Button size="sm" variant="outline" onClick={closeDialog} disabled={busy}>
               Hủy
             </Button>
@@ -1048,9 +1114,11 @@ function SkillEditor({ items }: { items: WalletItemProp[] }) {
   );
 }
 
-export default function WalletSectionEditor({ kind, items, onboarding, defaults, next }: Props) {
+export default function WalletSectionEditor({ kind, items, onboarding, defaults, next, hideHeader }: Props) {
   if (kind === 'basic_info')
-    return <BasicInfoEditor item={items[0] ?? null} onboarding={onboarding} defaults={defaults} next={next} />;
-  if (kind === 'skill') return <SkillEditor items={items} />;
-  return <ListEditor kind={kind} items={items} />;
+    return (
+      <BasicInfoEditor item={items[0] ?? null} onboarding={onboarding} defaults={defaults} next={next} hideHeader={hideHeader} />
+    );
+  if (kind === 'skill') return <SkillEditor items={items} hideHeader={hideHeader} />;
+  return <ListEditor kind={kind} items={items} hideHeader={hideHeader} />;
 }

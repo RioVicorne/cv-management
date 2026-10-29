@@ -1620,3 +1620,28 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   5. **Route cũ thành redirect shim** (không dead-link): `/wallet/[slug]` → `/wallet?tab=ho-so#<slug>` (đúng khối nhờ anchor); `/wallet/cv` → `/wallet?tab=cv`; `/wallet/documents` → `/wallet?tab=tai-lieu` (flag off → `?tab=ho-so`). Link sẵn có (NavUser → /wallet/basic-info, wallet-readiness → /wallet/skill|experience từ /overview + /dashboard) tự land đúng chỗ.
 - **Phương án đã loại:** viết lại mega-form 1 nút Lưu chung (phải đổi service/api — phạm vi nghiệp vụ, island hiện có đã có validate/save riêng từng nhóm); giữ [slug] song song với form (đúng cái user chê: chia topic).
 - **Hệ quả:** index.astro gọn còn 1 trang tab; [slug]/cv/documents chỉ còn shim redirect (vài dòng); số island trên trang Hồ sơ = 7 nhưng client:visible nên hydrate dần; US-17 + FDD 1.7/1.11 sync.
+
+## ADR-120 — 2026-10-29 — accepted — Tab Hồ sơ /wallet chuyển sang Compact Section List: mỗi lĩnh vực MỘT hàng tiêu đề, bỏ empty-state card lớn — tinh chỉnh ADR-119
+
+- **Bối cảnh:** sau ADR-119, chủ project phản hồi tab Hồ sơ "quá thừa không gian": mỗi lĩnh vực chiếm vùng lớn, lĩnh vực chưa có dữ liệu vẫn hiện empty-state card cao (icon + mô tả + nút "Thêm mục đầu tiên") — 7 card trống lặp liên tục, cuộn quá nhiều. Yêu cầu: compact section list — hàng tiêu đề gọn [icon + tên + số mục + nút Thêm], hairline divider, form chỉ mở inline khi cần, KHÔNG card lớn.
+- **Quyết định:**
+  1. `WalletSectionEditor` (giờ chỉ còn 1 nơi dùng: /wallet) tự render header row mỗi lĩnh vực qua map nội bộ `SECTION_META` (icon/label/unit theo kind — props island phải serializable nên không truyền từ .astro). Hàng: icon 16px + tên sm semibold + "n unit" muted + nút "Thêm mục" outline h-8 bên phải.
+  2. **Bỏ empty-state card** ở ListEditor + SkillEditor; **Bỏ header/chip trạng thái/mô tả lặp** từng section khỏi index.astro (anchor chips đầu trang vẫn có chấm trạng thái). Section = anchor wrapper + island, phân cách `border-t hairline`.
+  3. Item rows: py-5 → py-2, title + meta CÙNG dòng (baseline wrap), nút thao tác size-7 (up/down/sửa/xóa 2 bước giữ nguyên).
+  4. Form thêm/sửa: inline ngay dưới header (add) hoặc tại chỗ row (edit) — lĩnh vực khác giữ thu gọn; giữ nguyên ItemForm + toàn bộ validate/save qua /api/wallet/items.
+  5. BasicInfoEditor: đóng theo mặc định khi đã có dữ liệu — hàng summary "tên · headline · email/địa chỉ" + nút "Chỉnh sửa"; user chưa có → mở form như trước (onboarding logic giữ nguyên).
+  6. Kỹ năng: rows → **chips wrap** (tên + level + nămKN); bấm chip mở dialog sửa (dialog nhỏ giữ gợi ý + thêm nhiều bằng dấu phẩy); × hover xóa 2 bước; **nút up/down đổi thứ tự chuyển vào dialog footer** (giữ nguyên endpoint move, không mất chức năng). Readiness strip thu thành 1 dòng text.
+  7. Content tab bỏ cap `max-w-[1000px]` → **full-width** theo yêu cầu chủ project ("Cho full screen chưa") — cùng pattern ADR-101/113 (main Base vốn full-width, trang tự quyết cap).
+- **Phương án đã loại:** giữ rows cho skill (17 mục vẫn cao); ẩn items sau toggle (giấu dữ liệu khỏi tổng quan); bỏ nút reorder skill (mất chức năng).
+- **Hệ quả:** trang Hồ sơ ngắn rõ rệt (7 header rows thay 7 khối lớn; skill 17 mục chiếm ~2-3 dòng chips); mọi CRUD/validate/move/delete giữ nguyên 100%. Sync US-17.
+
+## ADR-121 — 2026-10-29 — accepted — Tab Hồ sơ /wallet nâng cấp Clean Professional Dashboard + Accordion Sections — tinh chỉnh ADR-120 (list phẳng → accordion) và bỏ full-width ADR-120 mục 7
+
+- **Bối cảnh:** sau compact list (ADR-120) + full-width theo yêu cầu tức thời, chủ project ra task redesign đầy đủ: hàng ngang vẫn "khó sử dụng" — muốn trang quản lý hồ sơ có cấu trúc: accordion/expandable groups (một nhóm mở tại một thời điểm), khu tổng quan tiến độ nhỏ đầu trang, cột phụ hợp lý, chiều rộng dễ đọc (lùi từ full-width), empty state NHỎ có hướng dẫn + nút thêm, sau save giữ nguyên nhóm đang mở.
+- **Quyết định:**
+  1. Island mới `WalletAccordion.tsx` (client:load): render header 7 nhóm (icon + tên + n unit + trạng thái check-emerald/circle-amber + chevron xoay) + nội dung nhóm đang mở; `openKind` ĐƠN (không bung đồng loạt); **trạng thái mở ghi vào URL hash `#slug`** — save theo cơ chế hiện có là `location.reload()` nên sau reload island mount đọc hash → nhóm vừa sửa vẫn mở + script cuộn tới; redirect shim `/wallet/[slug]#slug` và cột "Cần bổ sung" mở nhóm qua custom event `wallet:open-section` (link có `data-wallet-open`).
+  2. `WalletSectionEditor` thêm prop `hideHeader` — trong accordion editor chỉ còn nội dung: items + form inline + **nút "+ Thêm mục" cả hàng cuối list** (mờ, màu primary) + empty state MỘT dòng "Chưa có mục nào trong nhóm này."; export `SECTION_META` cho accordion tái dùng; mọi CRUD/validate/toast/move/delete giữ nguyên.
+  3. Bố cục 2 cột `lg:grid-cols-3` cap `max-w-[1200px]` (lùi full-width ADR-120.7): cột chính 2/3 = OnboardingBoard (khi chưa onboarded) + accordion; cột phụ 1/3 (mobile nằm TRÊN via order) = card "Tiến độ hồ sơ" (x/7 nhóm + progress bar + kỹ năng n/3 tối thiểu + ngày cập nhật — toàn bộ số thật từ D1, KHÔNG KPI card lớn) + card "Nhập dữ liệu" (WalletImportCv) + card dashed "Cần bổ sung" (link nhóm chưa có dữ liệu, ẩn khi đủ 7/7).
+  4. Bỏ anchor chips row + hàng meta cũ (thông tin gộp vào cột phụ).
+- **Phương án đã loại:** accordion multi-open (trái yêu cầu "chỉ mở nhóm đó"); đổi save sang client-state không reload (đụng cơ chế SSR-lại-đàng-hoàng hiện có); KPI cards lớn (đã bị chê ở ADR-119).
+- **Hệ quả:** WalletSectionEditor giờ có 2 chế độ (độc lập có header / embedded hideHeader) nhưng chỉ còn /wallet dùng; hash giờ mang nghĩa "nhóm đang mở" trên tab Hồ sơ; US-17 sync.
