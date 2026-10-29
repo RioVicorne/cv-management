@@ -118,8 +118,8 @@ CV-Match
     ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile; rate limit IP mọi luồng + khóa email 5 lần sai + OAuth start/callback — ADR-058; passkey WebAuthn usernameless + quản lý ở Bảo mật — ADR-059)
     ├── 6.6 Design System — Studio Velocity indigo/emerald sáng (Tailwind v4 + shadcn/ui; Be Vietnam Pro + JetBrains Mono; supersedes Zinc ADR-043 & folio-stamp ADR-061 — ADR-066)
     ├── 6.7 Feature flag env-level qua wrangler vars — src/lib/flags.ts, wallet bật mặc định, 4 phase sau tắt (ADR-053)
-    ├── 6.8 Trang Bảo mật riêng /security — tab SSR, dual-column (US-27, ADR-062/063)
-    ├── 6.9 Trang /settings + app-shell navbar/palette ⌘K (US-29, ADR-065; shell navbar — ADR-066; popup Cài đặt 2 cột từ menu user — ADR-071, trang giữ làm deep-link)
+    ├── 6.8 Trang Bảo mật riêng /security — tab SSR, dual-column (US-27, ADR-062/063; panel chi tiết = component dùng chung src/components/security/* với modal Cài đặt + dữ liệu client qua GET /api/security — ADR-115, US-37)
+    ├── 6.9 Trang /settings + app-shell navbar/palette ⌘K (US-29, ADR-065; shell navbar — ADR-066; popup Cài đặt 2 cột từ menu user — ADR-071, trang giữ làm deep-link; modal có điều hướng cấp 2 Bảo mật trong panel phải, không còn link ra trang — ADR-115, US-37)
     └── 6.10 Redesign toàn diện Studio Velocity theo Stitch asset (US-30, ADR-066)
 └── 7. Quản trị
     ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs; đăng nhập quản trị riêng /admin/login, read-only; layout riêng AdminLayout không dùng chung Base, không hiển thị tài khoản user (US-18, ADR-045/046/047/057)
@@ -167,7 +167,7 @@ CV-Match
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |
 | 6.6 | US-14 | Bước 9 — Redesign UI/UX |
 | 6.7 | US-26 | F6 — Nền tảng UI: restyle Stitch design system (ADR-061) |
-| 6.8 | US-27 | F6 — Nền tảng UI: trang Bảo mật riêng /security (ADR-062) |
-| 6.9 | US-29 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065; shell navbar supersede ADR-066) |
+| 6.8 | US-27, US-37 | F6 — Nền tảng UI: trang Bảo mật riêng /security (ADR-062; panel dùng chung với modal — ADR-115) |
+| 6.9 | US-29, US-37 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065; shell navbar supersede ADR-066; modal Cài đặt cấp 2 Bảo mật — ADR-115) |
 | 6.10 | US-30 | F6 — Nền tảng UI: redesign toàn diện Studio Velocity — sidebar toàn chiều cao ADR-065 khôi phục (ADR-066/067/069), Be Vietnam Pro, indigo/emerald; dashboard tách 3 trang Ứng tuyển + badge nav (ADR-080 supersedes layout ADR-074/075, view-switcher ADR-079); /pipeline ĐÃ BỎ (ADR-080) |
 | 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072) |

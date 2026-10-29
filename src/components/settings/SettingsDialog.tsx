@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -6,8 +6,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
+import PasskeyPanel from '@/components/security/PasskeyPanel';
+import PasswordPanel from '@/components/security/PasswordPanel';
+import SessionsPanel from '@/components/security/SessionsPanel';
+import type { SecurityOverview } from '@/components/security/types';
 import { cn, displayName } from '@/lib/utils';
 import {
+  ChevronLeftIcon,
   ChevronRightIcon,
   KeyRoundIcon,
   LaptopIcon,
@@ -23,6 +28,8 @@ import {
 
 type Icon = React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
 type SectionId = 'account' | 'appearance' | 'security' | 'integrations';
+// ADR-115: điều hướng cấp 2 trong mục Bảo mật — mọi thao tác giữ ngữ cảnh modal.
+type SecurityView = 'list' | 'passkey' | 'password' | 'sessions';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -37,8 +44,11 @@ interface SettingsDialogProps {
 
 // Popup Cài đặt (ADR-071): modal 2 cột lớn mở từ menu user (sidebar/drawer)
 // theo pattern mẫu chủ project — nav danh mục trái (tìm kiếm + nhóm) và panel
-// phải tái dùng nội dung thật của trang /settings; mục cần trang riêng vẫn là
-// lối tắt (đóng popup rồi điều hướng). Trang /settings giữ làm deep-link.
+// phải tái dùng nội dung thật của trang /settings. ADR-115: mục Bảo mật có thêm
+// điều hướng cấp 2 (danh sách → Passkey/Mật khẩu/Phiên + nút quay lại) ngay
+// trong panel phải, tải dữ liệu on-demand từ GET /api/security — không còn đóng
+// popup rồi sang trang /security. Các mục còn lại vẫn là lối tắt trang riêng;
+// /settings và /security giữ làm deep-link.
 const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: Icon }[] }[] = [
   {
     label: 'Tài khoản',
@@ -63,10 +73,10 @@ const SECTIONS: Record<SectionId, { title: string; desc: string }> = {
   integrations: { title: 'Kết nối AI', desc: 'Kết nối AI agent với dữ liệu của bạn.' },
 };
 
-const SECURITY_ROWS = [
-  { href: '/security?tab=passkey', label: 'Passkey', desc: 'Khóa đăng nhập sinh trắc học / thiết bị', icon: KeyRoundIcon },
-  { href: '/security?tab=password', label: 'Mật khẩu', desc: 'Đổi mật khẩu đăng nhập email', icon: LockIcon },
-  { href: '/security?tab=sessions', label: 'Phiên đăng nhập', desc: 'Xem và thu hồi các phiên đang hoạt động', icon: LaptopIcon },
+const SECURITY_ITEMS: { view: Exclude<SecurityView, 'list'>; label: string; desc: string; icon: Icon }[] = [
+  { view: 'passkey', label: 'Passkey', desc: 'Khóa đăng nhập sinh trắc học / thiết bị', icon: KeyRoundIcon },
+  { view: 'password', label: 'Mật khẩu', desc: 'Đổi mật khẩu đăng nhập email', icon: LockIcon },
+  { view: 'sessions', label: 'Phiên đăng nhập', desc: 'Xem và thu hồi các phiên đang hoạt động', icon: LaptopIcon },
 ];
 
 function RowLink({
@@ -100,9 +110,90 @@ function RowLink({
   );
 }
 
+// Hàng danh sách Bảo mật dạng nút (điều hướng cấp 2 trong modal — không link ra trang).
+function RowButton({
+  onClick,
+  icon: Icon,
+  label,
+  desc,
+  buttonRef,
+}: {
+  onClick: () => void;
+  icon: Icon;
+  label: string;
+  desc: string;
+  buttonRef?: (el: HTMLButtonElement | null) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      ref={buttonRef}
+      className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-b border-border/70 py-3 text-left transition-colors last:border-b-0 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <span className="flex items-start gap-3">
+        <Icon className="mt-0.5 size-4 text-muted-foreground/70" aria-hidden="true" />
+        <span className="flex flex-col">
+          <span className="text-[14px] font-semibold tracking-[-0.01em]">{label}</span>
+          <span className="text-[13px] text-muted-foreground">{desc}</span>
+        </span>
+      </span>
+      <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+    </button>
+  );
+}
+
 export default function SettingsDialog({ open, onOpenChange, user }: SettingsDialogProps) {
   const [section, setSection] = useState<SectionId>('account');
   const [query, setQuery] = useState('');
+  const [securityView, setSecurityView] = useState<SecurityView>('list');
+  const [secData, setSecData] = useState<SecurityOverview | null>(null);
+  const [secLoading, setSecLoading] = useState(false);
+  const [secError, setSecError] = useState(false);
+
+  const backRef = useRef<HTMLButtonElement | null>(null);
+  const rowRefs = useRef<Partial<Record<SecurityView, HTMLButtonElement | null>>>({});
+
+  const loadSecurity = useCallback(async () => {
+    setSecLoading(true);
+    setSecError(false);
+    try {
+      const res = await fetch('/api/security', { headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error(String(res.status));
+      setSecData((await res.json()) as SecurityOverview);
+    } catch {
+      setSecError(true);
+    } finally {
+      setSecLoading(false);
+    }
+  }, []);
+
+  // Dữ liệu Bảo mật lấy on-demand lần đầu vào mục (không query D1 trên mọi trang).
+  useEffect(() => {
+    if (open && section === 'security' && !secData && !secLoading && !secError) void loadSecurity();
+  }, [open, section, secData, secLoading, secError, loadSecurity]);
+
+  // Focus nút quay lại khi vào màn chi tiết (điều hướng bàn phím).
+  useEffect(() => {
+    if (open && section === 'security' && securityView !== 'list') backRef.current?.focus();
+  }, [open, section, securityView]);
+
+  const handleOpenChange = (next: boolean) => {
+    onOpenChange(next);
+    if (!next) setSecurityView('list');
+  };
+
+  const selectSection = (id: SectionId) => {
+    setSection(id);
+    setSecurityView('list');
+  };
+
+  const backToSecurityList = (from: SecurityView) => {
+    setSecurityView('list');
+    requestAnimationFrame(() => rowRefs.current[from]?.focus());
+  };
+
+  const handleClose = () => handleOpenChange(false);
 
   const name = displayName(user.name, user.email);
   const initials = name
@@ -122,10 +213,10 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
     [q],
   );
 
-  const close = () => onOpenChange(false);
+  const inSecurityDetail = section === 'security' && securityView !== 'list';
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         className="grid h-[min(680px,88vh)] w-[min(1292px,94vw)] max-w-none sm:max-w-none grid-rows-[auto_1fr] gap-0 overflow-hidden rounded-xl p-0 md:grid-cols-[240px_1fr] md:grid-rows-1"
       >
@@ -168,7 +259,7 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setSection(item.id)}
+                      onClick={() => selectSection(item.id)}
                       aria-current={active ? 'true' : undefined}
                       className={cn(
                         'flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium whitespace-nowrap transition-colors',
@@ -188,10 +279,24 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
         </aside>
 
         <section className="min-h-0 overflow-y-auto">
-          <header className="px-5 pt-5 pb-3 md:px-7 md:pt-6">
-            <h2 className="text-xl font-semibold tracking-[-0.01em]">{SECTIONS[section].title}</h2>
-            <p className="pt-1 text-[13px] text-muted-foreground">{SECTIONS[section].desc}</p>
-          </header>
+          {inSecurityDetail ? (
+            <div className="px-5 pt-4 md:px-7 md:pt-5">
+              <button
+                ref={backRef}
+                type="button"
+                onClick={() => backToSecurityList(securityView)}
+                className="-ml-2 inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                Bảo mật
+              </button>
+            </div>
+          ) : (
+            <header className="px-5 pt-5 pb-3 md:px-7 md:pt-6">
+              <h2 className="text-xl font-semibold tracking-[-0.01em]">{SECTIONS[section].title}</h2>
+              <p className="pt-1 text-[13px] text-muted-foreground">{SECTIONS[section].desc}</p>
+            </header>
+          )}
           <div className="px-5 pb-6 md:px-7">
             {section === 'account' && (
               <div className="flex flex-col gap-5">
@@ -221,7 +326,7 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
                 <div className="flex flex-col">
                   <RowLink
                     href="/wallet"
-                    onClose={close}
+                    onClose={handleClose}
                     icon={WalletIcon}
                     label="Hồ sơ & ví giấy tờ"
                     desc="Sửa tên, liên hệ, kỹ năng, kinh nghiệm…"
@@ -250,11 +355,60 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
 
             {section === 'appearance' && <AppearanceSettings />}
 
-            {section === 'security' && (
-              <div className="flex flex-col">
-                {SECURITY_ROWS.map((row) => (
-                  <RowLink key={row.href} onClose={close} {...row} />
+            {section === 'security' && securityView === 'list' && (
+              <div className="flex max-w-[720px] flex-col">
+                {SECURITY_ITEMS.map((row) => (
+                  <RowButton
+                    key={row.view}
+                    onClick={() => setSecurityView(row.view)}
+                    icon={row.icon}
+                    label={row.label}
+                    desc={row.desc}
+                    buttonRef={(el) => {
+                      rowRefs.current[row.view] = el;
+                    }}
+                  />
                 ))}
+              </div>
+            )}
+
+            {inSecurityDetail && (
+              <div className="flex max-w-[720px] flex-col gap-4">
+                {secError && (
+                  <p
+                    role="alert"
+                    className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs leading-5 text-destructive"
+                  >
+                    Không tải được dữ liệu bảo mật.
+                    <button
+                      type="button"
+                      onClick={() => void loadSecurity()}
+                      className="cursor-pointer font-semibold underline underline-offset-2"
+                    >
+                      Thử lại
+                    </button>
+                  </p>
+                )}
+                {!secData && secLoading && !secError && (
+                  <p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>
+                )}
+                {secData && !secError && securityView === 'passkey' && (
+                  <PasskeyPanel passkeys={secData.passkeys} onChange={loadSecurity} />
+                )}
+                {secData && !secError && securityView === 'password' && (
+                  <PasswordPanel
+                    hasPassword={secData.hasPassword}
+                    oauthProviders={secData.oauthProviders}
+                    onSuccess={loadSecurity}
+                  />
+                )}
+                {secData && !secError && securityView === 'sessions' && (
+                  <SessionsPanel
+                    sessions={secData.sessions}
+                    hasPassword={secData.hasPassword}
+                    onManagePassword={() => setSecurityView('password')}
+                  />
+                )}
               </div>
             )}
 
@@ -262,7 +416,7 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
               <div className="flex flex-col">
                 <RowLink
                   href="/mcp"
-                  onClose={close}
+                  onClose={handleClose}
                   icon={PlugZapIcon}
                   label="Máy chủ MCP"
                   desc="Token kết nối AI agent với dữ liệu của bạn (chỉ đọc)"

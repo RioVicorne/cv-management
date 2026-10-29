@@ -17,19 +17,16 @@ import { toast } from 'sonner';
 // ADR-062, restyle theo template Stitch ADR-063): thêm passkey (WebAuthn
 // ceremony qua @simplewebauthn/browser) + liệt kê + xóa. Danh sách khởi tạo từ
 // server (props), cập nhật lại bằng reload sau khi thêm/xóa để ngày tạo/lần
-// dùng cuối luôn do server tính.
-interface PasskeyItem {
-  id: string;
-  name: string | null;
-  createdAt: string;
-  lastUsedAt: string | null;
-}
+// dùng cuối luôn do server tính. ADR-115: prop onChange (modal Cài đặt) — có thì
+// gọi để refetch danh sách tại chỗ thay vì reload (giữ ngữ cảnh modal).
+import type { PasskeyItem } from '@/components/security/types';
 
 interface PasskeyManagerProps {
   passkeys: PasskeyItem[];
+  onChange?: () => void;
 }
 
-export default function PasskeyManager({ passkeys }: PasskeyManagerProps) {
+export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerProps) {
   // Optimistic mặc định TRUE để SSR render đúng giao diện (window chưa có lúc SSR);
   // effect chỉnh lại nếu trình duyệt thật sự không hỗ trợ WebAuthn.
   const [supported, setSupported] = useState(true);
@@ -60,7 +57,8 @@ export default function PasskeyManager({ passkeys }: PasskeyManagerProps) {
       if (!verifyRes.ok) throw new Error(result.message ?? 'Không lưu được passkey.');
       toast.success('Đã thêm passkey — từ giờ bạn có thể đăng nhập bằng vân tay/khuôn mặt/ảnh khóa.');
       setLabel('');
-      window.location.reload();
+      if (onChange) onChange();
+      else window.location.reload();
     } catch (error) {
       // NotAllowedError = người dùng hủy/timeout cửa sổ authenticator — không hiện lỗi đỏ
       if (error instanceof Error && error.name === 'NotAllowedError') {
@@ -81,7 +79,8 @@ export default function PasskeyManager({ passkeys }: PasskeyManagerProps) {
       const result = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(result.message ?? 'Không xóa được passkey.');
       toast.success('Đã xóa passkey.');
-      window.location.reload();
+      if (onChange) onChange();
+      else window.location.reload();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không xóa được passkey.');
     } finally {

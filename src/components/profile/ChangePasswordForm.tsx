@@ -5,7 +5,13 @@ import { CheckIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 // mật khẩu mới 12–128 ký tự; thành công thì các session khác bị thu hồi.
 // Restyle template bảo mật ADR-063: input mono, eye toggle, thanh độ mạnh 4 khe
 // tính client-side (độ dài + thành phần ký tự — thuần UX, không claim entropy).
-export default function ChangePasswordForm() {
+// ADR-115: onSuccess (modal Cài đặt) — gọi sau khi đổi thành công để refetch dữ
+// liệu bảo mật (danh sách phiên vừa bị thu hồi bớt); trang không truyền → như cũ.
+interface ChangePasswordFormProps {
+  onSuccess?: () => void;
+}
+
+export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -47,6 +53,7 @@ export default function ChangePasswordForm() {
       setCurrent('');
       setNext('');
       setConfirm('');
+      onSuccess?.();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Không thể kết nối. Hãy thử lại.');
     } finally {

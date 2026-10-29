@@ -399,3 +399,14 @@ AC:
 - Tool `get_wallet` đọc toàn bộ ví **kèm id từng mục** để AI biết cấu trúc trước khi ghi (scope đọc profile:read, không cần scope ghi).
 - Giới hạn 30 lượt ghi / 15 phút / user (bucket riêng `mcp-wallet-write`); vượt → lỗi `rate_limited` kèm thông điệp rõ ràng.
 - AI **không thể tự phong trạng thái tin cậy**: skill AI thêm luôn là `extracted` (chờ tôi bấm Xác nhận trong app), nội dung mục cap 8KB; AI không có tool nào sửa/xoá dữ liệu, tạo/thu hồi token, hay chạm dữ liệu người khác.
+
+## US-37 — Toàn bộ thao tác Bảo mật nằm trong modal Cài đặt (FDD 6.8/6.9, ADR-115)
+**Là** người dùng đang mở popup Cài đặt, **tôi muốn** bấm Passkey/Mật khẩu/Phiên đăng nhập và thấy màn chi tiết NGAY TRONG panel phải của popup (kèm nút quay lại), **để** tôi không bị nhảy ra trang `/security` layout khác hẳn rồi phải tìm đường về — ngữ cảnh cài đặt không bao giờ bị ngắt.
+
+AC:
+- Sidebar cấp 1 modal giữ nguyên (Tài khoản / Giao diện / Bảo mật / Kết nối AI); mục Bảo mật hiển thị danh sách 3 hàng — bấm hàng nào chuyển vùng nội dung phải sang màn chi tiết hàng đó, KHÔNG điều hướng trang, KHÔNG mở modal thứ hai, KHÔNG đóng modal.
+- Màn chi tiết có nút "← Bảo mật" quay lại đúng danh sách; Mật khẩu và Phiên đăng nhập tuân theo cùng mô hình; link "Thu hồi mọi phiên khác" trong màn Phiên chuyển sang màn Mật khẩu tại chỗ.
+- Đóng modal / chuyển sang mục khác / đóng mở lại → trạng thái về danh sách Bảo mật (không kẹt ở màn chi tiết cũ); Esc đóng cả modal; bàn phím: vào chi tiết focus nút quay lại, quay lại focus hàng vừa mở.
+- Dữ liệu (passkey, phiên, hasPassword, OAuth) tải on-demand từ `GET /api/security` khi vào mục Bảo mật; thêm/xóa passkey cập nhật danh sách TẠI CHỖ (không reload trang); đổi mật khẩu xong refetch (danh sách phiên mới thu hồi bớt); lỗi tải có nút Thử lại, không có dữ liệu giả.
+- Panel chi tiết là CÙNG component với trang `/security` (`src/components/security/*`): UI, chức năng, trạng thái, xử lý nghiệp vụ (WebAuthn, đổi mật khẩu, AlertDialog xóa passkey) giữ nguyên như trước.
+- Trang `/security` vẫn hoạt động như deep-link (vào URL trực tiếp / từ menu user "Bảo mật"), tab `?tab=` SSR như cũ; sau thêm/xóa passkey ở TRANG thì vẫn reload như trước.
