@@ -173,9 +173,9 @@ AC:
 - [ ] Bảng `wallet_items` (migration 0006) lưu từng mục theo `kind`; dữ liệu active profile hiện có được backfill thành các mục ví; `basic_info` là mục đơn (1 row/user).
 - [ ] Sau mỗi thêm/sửa/xóa, service sinh lại `structured_json` + `raw_text` của active profile từ ví (write-through) — matching/roadmap/tailoring không đổi; user chưa có active profile lưu mục đầu tiên → tự tạo "Hồ sơ hiện hành" + `onboarded = 1`.
 - [ ] `POST /api/wallet/items`, `PATCH/DELETE /api/wallet/items/[id]` theo envelope + Origin check của ADR-037; chỉ chủ sở hữu sửa/xóa được mục của mình; `basic_info` không xóa được.
-- [ ] Trang `/wallet` layout một cột "xấp giấy tờ": các loại thông tin full-width phân tách bằng hairline, số thứ tự mono, KHÔNG grid, KHÔNG Card; header hiển thị mức hoàn thiện (n/7 loại đã có thông tin) và thời điểm cập nhật.
-- [ ] Trang `/wallet/[kind]` liệt kê các mục của một loại, thêm/sửa bằng form inline ngay tại chỗ, xóa có xác nhận; kỹ năng thao tác dạng chip.
-- [ ] Khu "Tài liệu" trong ví: danh sách CV tối ưu đã tạo (tên job + điểm match, link `/cv/[id]`) và CV gốc (tên file + ngày, nếu có file R2).
+- [ ] Trang `/wallet` = TAB THEO CHỨC NĂNG `?tab=` (ADR-119, supersedes overview ADR-118): tab **Hồ sơ** (mặc định) = MỘT form 7 khối xếp dọc dùng lại WalletSectionEditor (client:visible) + dải anchor chip 7 nhóm + hàng meta "x/7 nhóm · cập nhật gần nhất" + nút Nhập từ file CV + chip xác thực THẬT (user_emails.verified_at hoặc OAuth); tab **CV tối ưu** (n); tab **Tài liệu gốc** (flag walletEnabled). KHÔNG còn layout dashboard (KPI/"Việc cần làm" sống trên /overview); mockup form ADR-067 đã bỏ từ ADR-118; OnboardingBoard giữ đầu tab Hồ sơ khi chưa onboarded.
+- [ ] Route cũ là redirect shim (ADR-119): `/wallet/[slug]` → `/wallet?tab=ho-so#<slug>` (land đúng khối), `/wallet/cv` → `?tab=cv`, `/wallet/documents` → `?tab=tai-lieu` (flag off → Hồ sơ) — link sẵn có (NavUser, readiness từ /overview + /dashboard) không dead-link.
+- [ ] Tab CV tối ưu: tìm `?q=` + sort `?sort=date|score` SSR, list gọn (tên việc · ngày · chip điểm match), xem & xuất PDF `/cv/[id]`; không xóa (chưa có API).
 - [ ] Nav "CV của tôi" đổi thành "Ví hồ sơ" trỏ `/wallet`; `/profile` redirect sang `/wallet`.
 - [ ] Onboarding (thay US-15): user mới vào `/wallet`, điền thẻ thông tin cơ bản (tối thiểu họ tên; prefill Google/GitHub theo ADR-040), các thẻ khác thêm dần tùy chọn — không còn wizard 4 bước.
 
