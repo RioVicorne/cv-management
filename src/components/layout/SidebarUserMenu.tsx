@@ -114,7 +114,7 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
           <DropdownMenuItem asChild>
             <a href="/mcp" className="flex w-full cursor-pointer items-center gap-2.5">
               <PlugIcon className="size-4 opacity-75" />
-              <span>Kết nối AI</span>
+              <span>MCP</span>
             </a>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
