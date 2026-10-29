@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { startRegistration } from '@simplewebauthn/browser';
-import { KeyRoundIcon, LaptopIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { FingerprintIcon, KeyRoundIcon, PlusIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,14 +11,22 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
 import { toast } from 'sonner';
 
-// Quản lý passkey ở trang Bảo mật /security (ADR-059, tách khỏi /wallet theo
-// ADR-062, restyle theo template Stitch ADR-063): thêm passkey (WebAuthn
-// ceremony qua @simplewebauthn/browser) + liệt kê + xóa. Danh sách khởi tạo từ
-// server (props), cập nhật lại bằng reload sau khi thêm/xóa để ngày tạo/lần
-// dùng cuối luôn do server tính. ADR-115: prop onChange (modal Cài đặt) — có thì
-// gọi để refetch danh sách tại chỗ thay vì reload (giữ ngữ cảnh modal).
+// Quản lý passkey (ADR-059, tách khỏi /wallet theo ADR-062): thêm passkey
+// (WebAuthn ceremony qua @simplewebauthn/browser) + liệt kê + xóa. Danh sách
+// khởi tạo từ server (props), cập nhật lại bằng reload sau khi thêm/xóa để ngày
+// tạo/lần dùng cuối luôn do server tính. ADR-115: prop onChange (modal Cài đặt)
+// — có thì gọi để refetch danh sách tại chỗ thay vì reload (giữ ngữ cảnh).
+// ADR-117: restyle Modern Minimal SaaS — empty state + list item + nhóm thêm.
 import type { PasskeyItem } from '@/components/security/types';
 
 interface PasskeyManagerProps {
@@ -90,99 +98,96 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
 
   if (!supported) {
     return (
-      <p className="rounded-lg border border-dashed border-border p-3 text-[13px] leading-5 text-muted-foreground">
+      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-[13px] leading-5 text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300">
+        <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         Trình duyệt này không hỗ trợ passkey. Hãy dùng Chrome, Safari, Edge hoặc Firefox phiên bản mới.
-      </p>
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-4">
       {passkeys.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-4 text-[13px] leading-5 text-muted-foreground">
-          Chưa có passkey — thêm để đăng nhập bằng vân tay / khuôn mặt / ảnh khóa.
-        </p>
+        <Empty className="rounded-xl bg-muted/40 px-6 py-10">
+          <EmptyHeader>
+            <EmptyMedia className="grid size-12 place-items-center rounded-full bg-primary/10 text-primary">
+              <FingerprintIcon className="size-6" aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle className="text-[15px] font-semibold">Chưa có Passkey</EmptyTitle>
+            <EmptyDescription className="text-[13px]">
+              Tạo Passkey để đăng nhập nhanh và bảo vệ tài khoản tốt hơn.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
-        <ul className="flex flex-col gap-2.5">
+        <ul className="flex flex-col gap-2">
           {passkeys.map((passkey) => (
             <li
               key={passkey.id}
-              className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-muted/50 p-3 transition-colors hover:bg-muted md:flex-row md:items-center"
+              className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-3"
             >
-              <div className="flex min-w-0 items-start gap-2.5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-card text-foreground shadow-sm">
-                  <LaptopIcon className="size-5" aria-hidden="true" />
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <KeyRoundIcon className="size-5" aria-hidden="true" />
                 </span>
-                <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold">{passkey.name ?? 'Passkey'}</span>
+                    <span className="truncate text-[14px] font-medium">{passkey.name ?? 'Passkey'}</span>
                     {passkey.lastUsedAt ? (
-                      <span className="folio-stamp stamp-success px-1.5 py-px">Đang hoạt động</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
+                        <span className="size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
+                        Đang hoạt động
+                      </span>
                     ) : (
-                      <span className="folio-stamp stamp-neutral px-1.5 py-px">Chưa dùng</span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Chưa dùng</span>
                     )}
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                    <span>Tạo ngày: {passkey.createdAt}</span>
-                    <span aria-hidden="true">•</span>
-                    <span className={passkey.lastUsedAt ? 'font-medium text-emerald-700 dark:text-emerald-400' : undefined}>
-                      {passkey.lastUsedAt ? `Đăng nhập: ${passkey.lastUsedAt}` : 'Chưa dùng lần nào'}
-                    </span>
-                  </div>
-                  <span className="mt-0.5 truncate text-[11px] text-muted-foreground/60">
-                    CRED_ID: {passkey.id.slice(0, 16)}…
+                  <span className="truncate text-[12px] text-muted-foreground">
+                    Tạo {passkey.createdAt}
+                    {passkey.lastUsedAt ? ` · Đăng nhập ${passkey.lastUsedAt}` : ''} · ID {passkey.id.slice(0, 8)}
                   </span>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2 self-end md:self-center">
-                <button
-                  type="button"
-                  onClick={() => setPendingDelete(passkey)}
-                  disabled={busy}
-                  className="rounded-lg bg-destructive/10 px-2.5 py-1.5 text-[11px] font-semibold text-destructive transition-opacity hover:opacity-80 disabled:opacity-50"
-                >
-                  Xóa khóa
-                </button>
-              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Xóa passkey ${passkey.name ?? ''}`.trim()}
+                onClick={() => setPendingDelete(passkey)}
+                disabled={busy}
+                className="shrink-0 text-muted-foreground hover:text-destructive"
+              >
+                <Trash2Icon aria-hidden="true" />
+              </Button>
             </li>
           ))}
         </ul>
       )}
 
-      <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-          <input
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-            placeholder="Tên thiết bị (không bắt buộc) — vd: MacBook"
-            maxLength={60}
-            aria-label="Tên passkey"
-            className="h-10 w-full rounded-lg border border-border bg-muted/50 px-3 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/70 focus:bg-card focus:ring-2 focus:ring-foreground sm:max-w-64"
-          />
-          <button
-            type="button"
-            onClick={addPasskey}
-            disabled={busy}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-[13px] font-bold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60 sm:w-auto"
-          >
-            {busy ? (
-              <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
-            ) : (
-              <PlusIcon className="size-4" aria-hidden="true" />
-            )}
-            {busy ? 'Đang khởi tạo…' : '+ Thêm Passkey mới'}
-          </button>
-        </div>
-        <span className="hidden items-center gap-1 text-[11px] text-muted-foreground lg:flex">
-          <KeyRoundIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-          Chống phishing theo chuẩn FIDO2
-        </span>
+      {/* Nhóm thêm Passkey: input (không bắt buộc) + CTA — cùng hàng desktop, xếp dọc mobile */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <input
+          value={label}
+          onChange={(event) => setLabel(event.target.value)}
+          placeholder="Tên thiết bị (không bắt buộc) — vd: MacBook"
+          maxLength={60}
+          aria-label="Tên passkey"
+          className="h-10 w-full flex-1 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+        />
+        <Button
+          type="button"
+          onClick={addPasskey}
+          disabled={busy}
+          className="h-10 w-full sm:w-auto"
+        >
+          {busy ? (
+            <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+          ) : (
+            <PlusIcon aria-hidden="true" />
+          )}
+          {busy ? 'Đang khởi tạo…' : 'Thêm Passkey'}
+        </Button>
       </div>
-
-      <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
-        <LaptopIcon className="size-3.5 shrink-0" aria-hidden="true" />
-        Passkey gắn từng tên miền — không dùng chéo môi trường.
-      </p>
 
       <AlertDialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <AlertDialogContent className="max-w-sm">

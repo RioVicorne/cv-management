@@ -14,19 +14,18 @@ interface PasswordPanelProps {
 export default function PasswordPanel({ hasPassword, oauthProviders, onSuccess }: PasswordPanelProps) {
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded bg-muted text-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
             <KeyIcon className="size-5" aria-hidden="true" />
           </span>
-          <span className="flex flex-col">
-            <h2 id="password-heading" className="text-lg font-semibold leading-6">
+          <div className="flex flex-col">
+            <h2 id="password-heading" className="text-lg leading-tight font-semibold">
               Mật khẩu
             </h2>
-            <span className="text-[11px] text-muted-foreground">{hasPassword ? 'PBKDF2-SHA256' : 'OAuth quản lý'}</span>
-          </span>
+            <p className="text-[13px] text-muted-foreground">{hasPassword ? 'Đổi mật khẩu đăng nhập email (PBKDF2-SHA256).' : 'Mật khẩu do nhà cung cấp OAuth quản lý.'}</p>
+          </div>
         </div>
-        {hasPassword && <span className="folio-stamp stamp-neutral font-bold">PBKDF2</span>}
       </div>
       {hasPassword ? (
         <ChangePasswordForm onSuccess={onSuccess} />

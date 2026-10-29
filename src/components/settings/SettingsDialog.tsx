@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -24,6 +25,7 @@ import {
   ShieldCheckIcon,
   UserIcon,
   WalletIcon,
+  XIcon,
 } from 'lucide-react';
 
 type Icon = React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
@@ -42,12 +44,13 @@ interface SettingsDialogProps {
   };
 }
 
-// Popup Cài đặt (ADR-071): modal 2 cột lớn mở từ menu user (sidebar/drawer)
-// theo pattern mẫu chủ project — nav danh mục trái (tìm kiếm + nhóm) và panel
-// phải tái dùng nội dung thật của trang /settings. ADR-115: mục Bảo mật có thêm
-// điều hướng cấp 2 (danh sách → Passkey/Mật khẩu/Phiên + nút quay lại) ngay
-// trong panel phải, tải dữ liệu on-demand từ GET /api/security — không còn đóng
-// popup rồi sang trang /security. Các mục còn lại vẫn là lối tắt trang riêng;
+// Popup Cài đặt (ADR-071): modal 2 cột lớn mở từ menu user (sidebar/drawer).
+// ADR-115: mục Bảo mật có điều hướng cấp 2 (danh sách → Passkey/Mật khẩu/Phiên
+// + nút quay lại) ngay trong panel phải, tải dữ liệu on-demand từ
+// GET /api/security — không còn đóng popup rồi sang trang /security.
+// ADR-117: MOBILE (< md) = trải nghiệm full-screen (app-bar Cài đặt + nút
+// đóng, nav chip, safe-area, nút quay lại trong app-bar) — KHÔNG còn cửa sổ
+// modal nhỏ + backdrop giữa màn hình; desktop (md+) giữ nguyên modal 2 cột.
 // /settings và /security giữ làm deep-link.
 const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: Icon }[] }[] = [
   {
@@ -152,6 +155,7 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
   const [secError, setSecError] = useState(false);
 
   const backRef = useRef<HTMLButtonElement | null>(null);
+  const backRefMobile = useRef<HTMLButtonElement | null>(null);
   const rowRefs = useRef<Partial<Record<SecurityView, HTMLButtonElement | null>>>({});
 
   const loadSecurity = useCallback(async () => {
@@ -173,9 +177,12 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
     if (open && section === 'security' && !secData && !secLoading && !secError) void loadSecurity();
   }, [open, section, secData, secLoading, secError, loadSecurity]);
 
-  // Focus nút quay lại khi vào màn chi tiết (điều hướng bàn phím).
+  // Focus nút quay lại khi vào màn chi tiết (điều hướng bàn phím) — mobile quay
+  // lại bằng nút trong app-bar, desktop bằng nút đầu nội dung.
   useEffect(() => {
-    if (open && section === 'security' && securityView !== 'list') backRef.current?.focus();
+    if (!open || section !== 'security' || securityView === 'list') return;
+    const desktop = window.matchMedia('(min-width: 768px)').matches;
+    (desktop ? backRef.current : backRefMobile.current)?.focus();
   }, [open, section, securityView]);
 
   const handleOpenChange = (next: boolean) => {
@@ -218,14 +225,48 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="grid h-[min(680px,88vh)] w-[min(1292px,94vw)] max-w-none sm:max-w-none grid-rows-[auto_1fr] gap-0 overflow-hidden rounded-xl p-0 md:grid-cols-[240px_1fr] md:grid-rows-1"
+        showCloseButton={false}
+        className={cn(
+          'top-0 left-0 grid h-dvh w-full max-w-none translate-x-0 translate-y-0',
+          'grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none border-0 p-0 sm:max-w-none',
+          'md:top-1/2 md:left-1/2 md:h-[min(680px,88vh)] md:w-[min(1292px,94vw)] md:max-w-none',
+          'md:-translate-x-1/2 md:-translate-y-1/2 md:grid-cols-[240px_1fr] md:grid-rows-1',
+          'md:rounded-xl md:border md:border-border',
+        )}
       >
-        <DialogTitle className="sr-only">Cài đặt</DialogTitle>
+        {/* App-bar mobile (ADR-117): full-screen, tiêu đề + quay lại đúng cấp + đóng */}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-2 md:hidden">
+          <div className="flex min-w-0 items-center gap-1">
+            {inSecurityDetail && (
+              <button
+                ref={backRefMobile}
+                type="button"
+                onClick={() => backToSecurityList(securityView)}
+                className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <ChevronLeftIcon className="size-5" aria-hidden="true" />
+                Bảo mật
+              </button>
+            )}
+            <DialogTitle className="truncate pl-2 text-[16px] font-semibold md:sr-only">Cài đặt</DialogTitle>
+          </div>
+          <DialogClose className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <XIcon className="size-5" aria-hidden="true" />
+            <span className="sr-only">Đóng</span>
+          </DialogClose>
+        </header>
+
+        {/* Đóng desktop — góc trên phải của modal như trước (ADR-071) */}
+        <DialogClose className="absolute top-4 right-4 z-10 hidden cursor-pointer rounded-lg p-1.5 text-muted-foreground opacity-80 transition-all hover:bg-muted hover:text-foreground hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:grid">
+          <XIcon className="size-4" aria-hidden="true" />
+          <span className="sr-only">Đóng</span>
+        </DialogClose>
+
         <DialogDescription className="sr-only">
           Cài đặt tài khoản, giao diện, bảo mật và kết nối AI.
         </DialogDescription>
 
-        <aside className="flex flex-col gap-2 border-b border-border bg-muted/30 md:border-b-0 md:border-r md:p-3">
+        <aside className="flex shrink-0 flex-col gap-2 border-b border-border bg-muted/30 md:border-b-0 md:border-r md:p-3">
           <div className="relative hidden md:block">
             <SearchIcon
               className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/60"
@@ -278,9 +319,10 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
           </nav>
         </aside>
 
-        <section className="min-h-0 overflow-y-auto">
+        <section className="min-h-0 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+          {/* Nút quay lại desktop (mobile dùng nút trong app-bar) */}
           {inSecurityDetail ? (
-            <div className="px-5 pt-4 md:px-7 md:pt-5">
+            <div className="hidden px-5 pt-4 md:block md:px-7 md:pt-5">
               <button
                 ref={backRef}
                 type="button"
@@ -356,7 +398,7 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
             {section === 'appearance' && <AppearanceSettings />}
 
             {section === 'security' && securityView === 'list' && (
-              <div className="flex max-w-[720px] flex-col">
+              <div className="flex max-w-[880px] flex-col">
                 {SECURITY_ITEMS.map((row) => (
                   <RowButton
                     key={row.view}
@@ -373,7 +415,7 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
             )}
 
             {inSecurityDetail && (
-              <div className="flex max-w-[720px] flex-col gap-4">
+              <div className="flex max-w-[880px] flex-col gap-4">
                 {secError && (
                   <p
                     role="alert"

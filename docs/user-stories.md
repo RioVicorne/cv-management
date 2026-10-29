@@ -410,3 +410,16 @@ AC:
 - Dữ liệu (passkey, phiên, hasPassword, OAuth) tải on-demand từ `GET /api/security` khi vào mục Bảo mật; thêm/xóa passkey cập nhật danh sách TẠI CHỖ (không reload trang); đổi mật khẩu xong refetch (danh sách phiên mới thu hồi bớt); lỗi tải có nút Thử lại, không có dữ liệu giả.
 - Panel chi tiết là CÙNG component với trang `/security` (`src/components/security/*`): UI, chức năng, trạng thái, xử lý nghiệp vụ (WebAuthn, đổi mật khẩu, AlertDialog xóa passkey) giữ nguyên như trước.
 - Trang `/security` vẫn hoạt động như deep-link (vào URL trực tiếp / từ menu user "Bảo mật"), tab `?tab=` SSR như cũ; sau thêm/xóa passkey ở TRANG thì vẫn reload như trước.
+
+## US-38 — Redesign Passkey Modern Minimal SaaS + Cài đặt mobile full-screen (FDD 6.8/6.9, ADR-117)
+**Là** người dùng, **tôi muốn** màn Passkey có phân cấp thị giác rõ (empty state hiện đại, CTA nổi bật, thông tin bảo mật gọn một nơi) và trên mobile Cài đặt chiếm toàn màn hình thay vì modal nhỏ giữa màn hình, **để** quản lý bảo mật trên điện thoại thoải mái như một trang cài đặt thật và không phải zoom/viền chật.
+
+AC:
+- Desktop (md+): modal Cài đặt 2 cột giữ nguyên như ADR-071/115; mở Bảo mật → Passkey hiển thị header gọn (icon + mô tả + badge "Khuyến nghị"), bố cục 2 vùng: chính (trạng thái/danh sách + nhóm thêm) và phụ ("Thiết bị hỗ trợ" chips + dòng "Tùy thiết bị và trình duyệt bạn đang dùng." + block FIDO2/WebAuthn gộp, không lặp thông tin ở 2 nơi).
+- Chưa có Passkey → empty state có icon fingerprint tint, tiêu đề "Chưa có Passkey", mô tả "Tạo Passkey để đăng nhập nhanh và bảo vệ tài khoản tốt hơn."; CTA "Thêm Passkey" (indigo) là nút chính duy nhất.
+- Đã có Passkey → list item: tên, badge trạng thái (Đang hoạt động dot xanh / Chưa dùng), meta một dòng (tạo · đăng nhập gần nhất · ID rút gọn), nút xóa ghost; xóa có AlertDialog xác nhận (giữ nguyên).
+- Nhóm thêm: input tên thiết bị không bắt buộc + CTA; mobile input full-width và CTA nằm dưới; desktop cùng hàng; loading "Đang khởi tạo…"/toast thành công/lỗi giữ theo luồng WebAuthn hiện có; KHÔNG reload trang sau thao tác (refetch).
+- Mobile (< md): Cài đặt full-screen (h-dvh, chiếm toàn viewport, không viền/bo góc/backdrop ô cửa sổ); app-bar "Cài đặt" + nút đóng; nav dạng chip; nội dung cuộn 1 vùng, có safe-area; vào chi tiết Passkey thì app-bar có nút "← Bảo mật" quay lại đúng cấp; không modal lồng modal.
+- Trang `/security` render CÙNG panel (SSR) — truy cập trực tiếp vẫn hoạt động, tab ?tab= như cũ; sau thêm/xóa ở trang vẫn reload như trước.
+- Nghiệp vụ WebAuthn, API, backend, session không đổi; dữ liệu/thời gian luôn thật, không hardcode.
+- Hoạt động ở 1440 / 1024 / 768 / 390: không cuộn ngang do UI Cài đặt, không lỗi console do thay đổi này.

@@ -23,19 +23,19 @@ function fmtTime(value: string): string {
 export default function SessionsPanel({ sessions, hasPassword, onManagePassword }: SessionsPanelProps) {
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded bg-muted text-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
             <MonitorSmartphoneIcon className="size-5" aria-hidden="true" />
           </span>
-          <span className="flex flex-col">
-            <h2 id="sessions-heading" className="text-lg font-semibold leading-6">
+          <div className="flex flex-col">
+            <h2 id="sessions-heading" className="text-lg leading-tight font-semibold">
               Phiên đăng nhập
             </h2>
-            <span className="text-[11px] text-muted-foreground">Tự hết hạn sau 30 ngày</span>
-          </span>
+            <p className="text-[13px] text-muted-foreground">Tự hết hạn sau 30 ngày.</p>
+          </div>
         </div>
-        <span className="folio-stamp stamp-neutral font-bold">{String(sessions.length).padStart(2, '0')} phiên</span>
+        <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">{sessions.length} phiên</span>
       </div>
 
       <ul className="flex flex-col gap-2">
