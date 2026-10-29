@@ -1,7 +1,8 @@
 ---
 // Khung trang user-space (layout sidebar ADR-065 khôi phục theo ảnh mẫu chủ
-// project 2026-10-24, ADR-069 — trên nền token Studio Velocity ADR-066):
-// sidebar 252px toàn chiều cao + topbar h-14 + tab bar đáy mobile.
+// project 2026-10-24, ADR-069 — trên nền token Studio Velocity ADR-066;
+// ADR-116 tinh chỉnh shell Modern Minimal SaaS: sidebar 240px + topbar h-12):
+// sidebar 240px toàn chiều cao + topbar h-12 + tab bar đáy mobile.
 // Console quản trị từ ADR-057 dùng AdminLayout riêng.
 import '../styles/global.css';
 import { getEnv } from '@/lib/env';
@@ -169,11 +170,11 @@ const pageLabel =
       Bỏ qua đến nội dung
     </a>
 
-    <div class="app-frame min-h-svh lg:pl-[252px]">
-      <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
+    <div class="app-frame min-h-svh lg:pl-[240px]">
+      <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[240px] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
         <!-- Hàng đầu sidebar: brand + nút thu gọn (expanded: nút bên phải;
              collapsed: chuyển cột — logo căn giữa, nút nằm ngay dưới logo) -->
-        <div class="sidebar-header flex h-14 shrink-0 items-center gap-1 border-b border-sidebar-border px-2">
+        <div class="sidebar-header flex h-12 shrink-0 items-center gap-1 border-b border-sidebar-border px-2">
           <a href="/" class="sidebar-brand flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring" title="RESUFORGE — Trang chủ">
             <LogoMark class="brand-logo size-8 shrink-0" />
             <span class="sidebar-hide flex min-w-0 flex-col gap-0.5 leading-tight">
@@ -229,7 +230,7 @@ const pageLabel =
                   const Icon = item.icon;
                   const active = isActive(item.href);
                   return (
-                  <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} title={item.label} style={`--ico:${item.color}`} class:list={['nav-link relative flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm', active ? 'bg-primary font-medium text-primary-foreground' : 'text-sidebar-foreground/70 hover:text-sidebar-accent-foreground']}>
+                  <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} title={item.label} style={`--ico:${item.color}`} class:list={['nav-link relative flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm', active ? 'bg-primary/10 font-medium text-primary' : 'text-sidebar-foreground/70 hover:text-sidebar-accent-foreground']}>
                     <Icon className="nav-ico size-[18px] shrink-0" aria-hidden="true" />
                     <span class="sidebar-hide truncate">{item.label}</span>
                     {item.badge && (
@@ -345,12 +346,11 @@ const pageLabel =
           </div>
         </header>
 
-        <div class="app-topbar sticky top-0 z-30 hidden h-14 items-center justify-between border-b border-border bg-background px-4 lg:flex xl:px-6">
+        <div class="app-topbar sticky top-0 z-30 hidden h-12 items-center justify-between border-b border-border bg-background px-4 lg:flex xl:px-6">
           <div class="flex items-center gap-2 text-[13px] text-muted-foreground">
             <span>Không gian nghề nghiệp</span>
             <span aria-hidden="true" class="text-border">/</span>
-            <span class="font-semibold text-foreground">RESUFORGE</span>
-            <span class="folio-stamp stamp-outline ml-2">Workspace</span>
+            <span class="font-medium text-foreground">RESUFORGE</span>
           </div>
           <div class="flex items-center gap-3">
             <ThemeToggle client:load />
@@ -361,7 +361,7 @@ const pageLabel =
           <slot />
         </main>
 
-        <footer class="app-footer mt-auto border-t border-border bg-card/55 px-4 py-6 sm:px-6 lg:px-6 xl:px-8">
+        <footer class="app-footer mt-auto border-t border-border px-4 py-6 sm:px-6 lg:px-6 xl:px-8">
           <div class="flex w-full flex-col gap-3 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
             <p class="text-xs text-muted-foreground"><span class="font-extrabold tracking-tight text-foreground">RESUFORGE</span><span class="mx-2 text-border">·</span>Hồ sơ nghề nghiệp, sẵn sàng cho cơ hội tiếp theo.</p>
             <div class="flex items-center justify-center gap-4 text-xs text-muted-foreground sm:justify-end">

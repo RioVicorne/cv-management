@@ -82,26 +82,27 @@
   --color-aura-on-error-container: var(--aura-on-error-container);
 }
 
-/* Studio Velocity light (ADR-066): canvas #f8f9ff, card trắng viền hairline,
-   primary indigo #4f46e5, emerald = trạng thái tích cực, tertiary slate. */
+/* Modern Minimal SaaS light (ADR-116): canvas #f5f7fb lạnh, card trắng viền
+   slate #e2e8f0, primary indigo #4f46e5, secondary text #64748b — tiết chế,
+   nền PHẲNG (bỏ lưới ADR-073/114). */
 :root {
-  --background: #f8f9ff;
-  --foreground: #0b1c30;
+  --background: #f5f7fb;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #0b1c30;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #0b1c30;
+  --popover-foreground: #0f172a;
   --primary: #4f46e5;
   --primary-foreground: #ffffff;
-  --secondary: #e5eeff;
-  --secondary-foreground: #3525cd;
-  --muted: #eff4ff;
-  --muted-foreground: #464555;
-  --accent: #e5eeff;
-  --accent-foreground: #0b1c30;
+  --secondary: #eef2ff;
+  --secondary-foreground: #4338ca;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
   --destructive: #ba1a1a;
-  --border: #dedceb;
-  --input: #c7c4d8;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
   --ring: #4f46e5;
   --chart-1: #4f46e5;
   --chart-2: #006c49;
@@ -110,12 +111,12 @@
   --chart-5: #c3c0ff;
   --radius: 0.5rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #0b1c30;
+  --sidebar-foreground: #0f172a;
   --sidebar-primary: #4f46e5;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e5eeff;
-  --sidebar-accent-foreground: #0b1c30;
-  --sidebar-border: #dedceb;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
   --sidebar-ring: #4f46e5;
   /* Aura Calendar light — hex lấy thẳng từ asset (Material 3). */
   --aura-surface-lowest: #ffffff;
@@ -209,14 +210,9 @@
     @apply border-border outline-ring/50;
   }
   body {
+    /* Nền phẳng — ADR-116 bỏ lưới hairline (ADR-073 đặt, 111 bỏ, 114 đặt lại,
+       116 bỏ lần 3 theo lệnh văn bản của chủ project, không thay bằng họa tiết). */
     @apply bg-background text-foreground;
-    /* Nền lưới hairline — ADR-114 PHỤC HỒI lần 2 theo yêu cầu chủ project
-       (ADR-073 đặt, ADR-111 bỏ theo task polish, nay muốn lại); kẻ bằng
-       --border pha 60% nên tự theo light/dark, ô 32px. */
-    background-image:
-      linear-gradient(to right, color-mix(in oklab, var(--border) 60%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklab, var(--border) 60%, transparent) 1px, transparent 1px);
-    background-size: 32px 32px;
   }
   html {
     @apply font-sans;

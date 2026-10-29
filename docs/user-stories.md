@@ -331,7 +331,7 @@ AC:
 - [ ] "/" là landing standalone (không sidebar): header riêng có Đăng nhập + CTA tạo ví, hero lớn + scanner minh hoạ (có stamp "Minh hoạ"), 4 trụ cột tính năng, 3 bước quy trình, CTA band, footer; giữ hiển thị lỗi `?auth_error=`.
 - [ ] User đã đăng nhập truy cập "/" → redirect "/overview".
 - [ ] "/overview" riêng tư, không ép onboarding; chưa có hồ sơ active → Empty-state CTA "Mở Ví hồ sơ".
-- [ ] Tổng quan gồm: 4 stat tile bấm được (Giấy tờ ví x/7, lượt đối chiếu, Fit cao nhất, CV đã tạo); top 5 đối chiếu theo điểm (score tile + tick bar 10 khe + company · budget · ngày); checklist readiness Ví (3 mục ADR-044) có link tới trang ví tương ứng; 3 nút việc cần làm tiếp.
+- [ ] Tổng quan gồm: 4 stat tile bấm được (Giấy tờ ví x/7, lượt đối chiếu, Fit cao nhất, CV đã tạo); top 5 đối chiếu theo điểm (score chip tint + thanh progress mảnh + company · budget · ngày) trong 1 card chính chiếm ~60% bề ngang; checklist readiness Ví (3 mục ADR-044) có link tới trang ví tương ứng + chip trạng thái Sẵn sàng/Chưa đủ; 3 nút việc cần làm tiếp (1 primary + 2 outline). UI Modern Minimal SaaS theo ADR-116 (nền phẳng không lưới, cap 1200px).
 - [ ] Nav mọi bề mặt (sidebar desktop, drawer mobile, tab bar đáy) đổi "Trang chủ" → "Tổng quan" → /overview, icon lưới, active nền đen.
 - [ ] Landing responsive mobile (flush, không card bao hero copy), dark mode đúng.
 
