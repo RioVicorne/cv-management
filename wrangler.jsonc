@@ -66,6 +66,13 @@
         "LLM_ROADMAP_15M_LIMIT": "5",
         "LLM_TAILOR_MONTHLY_LIMIT": "5",
         "LLM_MONTHLY_BUDGET_USD": "50",
+        // Gateway routing (llm.khoa.engineer): tác vụ bulk JSON dùng auto/chat (135 tok/out,
+        // schema sạch — bằng chứng llm_usage 2026-10-31); codex (gpt-5.6-luna reasoning)
+        // giữ cho BULK_LLM_MODEL mặc định = tailor viết CV dài. Đổi = sửa 4 dòng này.
+        "LLM_MODEL_MATCH": "auto/chat",
+        "LLM_MODEL_EXTRACT": "auto/chat",
+        "LLM_MODEL_ROADMAP": "auto/chat",
+        "LLM_MODEL_PLAN": "auto/chat",
         // ADR-089 — endpoint worker MCP qua custom domain mcp.khoa.engineer
         "MCP_PUBLIC_URL": "https://mcp.khoa.engineer"
       },
@@ -100,7 +107,14 @@
         "LLM_MATCH_15M_LIMIT": "3",
         "LLM_ROADMAP_15M_LIMIT": "5",
         "LLM_TAILOR_MONTHLY_LIMIT": "5",
-        "LLM_MONTHLY_BUDGET_USD": "50"
+        "LLM_MONTHLY_BUDGET_USD": "50",
+        // Gateway routing (llm.khoa.engineer): tác vụ bulk JSON dùng auto/chat (135 tok/out,
+        // schema sạch — bằng chứng llm_usage 2026-10-31); codex (gpt-5.6-luna reasoning)
+        // giữ cho BULK_LLM_MODEL mặc định = tailor viết CV dài. Đổi = sửa 4 dòng này.
+        "LLM_MODEL_MATCH": "auto/chat",
+        "LLM_MODEL_EXTRACT": "auto/chat",
+        "LLM_MODEL_ROADMAP": "auto/chat",
+        "LLM_MODEL_PLAN": "auto/chat"
       },
       "d1_databases": [
         {
