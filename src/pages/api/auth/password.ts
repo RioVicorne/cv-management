@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
-import { apiError, apiUnauthorized } from '@/lib/api';
+import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { deleteOtherSessionsStmt, requireUser, SESSION_COOKIE } from '@/lib/auth/session';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
@@ -10,7 +10,7 @@ import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 export const POST: APIRoute = async ({ cookies, locals, request, url }) => {
   const user = requireUser(locals);
   if (!user) return apiUnauthorized();
-  if (request.headers.get('origin') !== url.origin) {
+  if (!assertSameOrigin(request, url)) {
     return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   }
   if (!request.headers.get('content-type')?.includes('application/json')) {

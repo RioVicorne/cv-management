@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
-import { apiError } from '@/lib/api';
+import { apiError, assertSameOrigin } from '@/lib/api';
 import { handleEmailAction, type EmailAction } from '@/lib/auth/email-flow';
 
 const ACTIONS = new Set<EmailAction>(['register', 'login', 'forgot', 'reset']);
@@ -8,7 +8,7 @@ const ACTIONS = new Set<EmailAction>(['register', 'login', 'forgot', 'reset']);
 export const POST: APIRoute = async ({ params, request, locals, cookies, url }) => {
   const action = params.action as EmailAction;
   if (!ACTIONS.has(action)) return apiError(404, 'unknown_action', 'Không tìm thấy thao tác.');
-  if (request.headers.get('origin') !== url.origin) {
+  if (!assertSameOrigin(request, url)) {
     return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   }
   if (!request.headers.get('content-type')?.includes('application/json')) {

@@ -19,9 +19,21 @@ export function apiUnauthorized(): Response {
   return apiError(401, 'unauthorized');
 }
 
+/** Origin như app thấy được, tính cả reverse proxy dev (cloudflared quick tunnel
+ *  ADR-123): TLS kết thúc ở edge nên url luôn http:// dù trình duyệt ở https://
+ *  và Origin header khai https:// — nếu so thẳng là toàn POST bị 403 oan.
+ *  Dựa X-Forwarded-Proto do cloudflared gắn; DEV-only vì prod (Workers) nhận
+ *  URL đúng scheme sẵn, còn header này client tự gắn được nên không tin ở prod. */
+export function effectiveOrigin(request: Request, url: URL): string {
+  if (import.meta.env.DEV && url.protocol === 'http:' && request.headers.get('x-forwarded-proto') === 'https') {
+    return `https://${url.host}`;
+  }
+  return url.origin;
+}
+
 /** Chặn POST/PATCH/DELETE cross-site (CSRF lớp 2, cạnh SameSite=Lax của cookie session). */
 export function assertSameOrigin(request: Request, url: URL): boolean {
-  return request.headers.get('origin') === url.origin;
+  return request.headers.get('origin') === effectiveOrigin(request, url);
 }
 
 export type JsonParseResult<T> = { ok: true; body: T } | { ok: false; response: Response };

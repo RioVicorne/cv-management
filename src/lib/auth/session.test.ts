@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createSession, deleteOtherSessionsStmt, deleteSession, getSessionUser, newSessionId, sessionCookieOptions, SESSION_COOKIE } from '@/lib/auth/session';
 import { sha256Hex } from '@/lib/auth/codec';
 import { createAuthDb, testEnv } from '@/testing/d1';
@@ -108,12 +108,23 @@ describe('session D1 (ADR-006/008)', () => {
     await deleteSession(db, 'khong-ton-tai');
   });
 
-  it('cookie options: httpOnly + lax, chỉ bật secure khi không phải local', () => {
+  it('cookie options: httpOnly + lax; secure tắt hẳn khi dev (localhost/tunnel http), bật khi build thật + không local', () => {
     const local = sessionCookieOptions(testEnv({ ENVIRONMENT: 'local' }));
     expect(local).toMatchObject({ path: '/', httpOnly: true, sameSite: 'lax', secure: false });
 
-    const prod = sessionCookieOptions(testEnv({ ENVIRONMENT: 'production' }));
-    expect(prod.secure).toBe(true);
+    // Dev chạy platformProxy env staging (ADR-123): tunnel cloudflared là http
+    // thường — cookie Secure bị browser từ chối ngoài localhost → phải tắt.
+    const devStaging = sessionCookieOptions(testEnv({ ENVIRONMENT: 'staging' }));
+    expect(devStaging.secure).toBe(false);
     expect(SESSION_COOKIE).toBe('cvm_session');
+
+    // Build thật (DEV=false) + production → Secure bật như cũ.
+    vi.stubEnv('DEV', false);
+    try {
+      const prod = sessionCookieOptions(testEnv({ ENVIRONMENT: 'production' }));
+      expect(prod.secure).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

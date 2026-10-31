@@ -20,6 +20,7 @@ export type StepUpAssertion = AuthenticationResponseJSON;
  */
 export async function verifyStepUp(
   db: D1Database,
+  request: Request,
   url: URL,
   userId: string,
   assertion: unknown
@@ -31,7 +32,7 @@ export async function verifyStepUp(
   const stored = await getPasskeyCredential(db, a.id);
   if (!stored || stored.userId !== userId) return false;
 
-  const { rpID, origin } = passkeyRp(url);
+  const { rpID, origin } = passkeyRp(request, url);
   try {
     const verification = await verifyAuthenticationResponse({
       response: a,

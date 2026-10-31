@@ -30,7 +30,7 @@ export const POST: APIRoute = async ({ locals, request, url, cookies }) => {
   const stored = await getPasskeyCredential(env.DB, assertion.id);
   if (!stored) return apiError(401, 'passkey_unknown', 'Passkey không còn hiệu lực. Hãy dùng cách đăng nhập khác.');
 
-  const { rpID, origin } = passkeyRp(url);
+  const { rpID, origin } = passkeyRp(request, url);
   let verified = false;
   let newCounter = stored.counter;
   try {

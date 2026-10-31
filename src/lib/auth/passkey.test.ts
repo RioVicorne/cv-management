@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { generateRegistrationOptions } from '@simplewebauthn/server';
 import {
   consumePasskeyChallenge,
   createPasskeyChallenge,
@@ -6,25 +7,50 @@ import {
   getPasskeyCredential,
   listPasskeyCredentialIds,
   listPasskeys,
+  passkeyChallengeInput,
   passkeyRp,
   savePasskeyCredential,
   touchPasskey,
 } from '@/lib/auth/passkey';
 import { createAuthDb } from '@/testing/d1';
 
-describe('passkey — rp suy từ request URL (ADR-059)', () => {
+describe('passkey — rp suy từ request URL (ADR-059, origin qua effectiveOrigin ADR-123)', () => {
+  const req = (headers: Record<string, string> = {}) => new Request('http://x/', { headers });
+
   it('localhost giữ nguyên port ở origin, rpID chỉ hostname', () => {
-    expect(passkeyRp(new URL('http://localhost:4321/api/auth/passkey/auth/options'))).toEqual({
+    expect(passkeyRp(req(), new URL('http://localhost:4321/api/auth/passkey/auth/options'))).toEqual({
       rpID: 'localhost',
       origin: 'http://localhost:4321',
     });
   });
 
   it('staging/production https chuẩn', () => {
-    expect(passkeyRp(new URL('https://staging.resuforge.vn/'))).toEqual({
+    expect(passkeyRp(req(), new URL('https://staging.resuforge.vn/'))).toEqual({
       rpID: 'staging.resuforge.vn',
       origin: 'https://staging.resuforge.vn',
     });
+  });
+
+  it('qua tunnel (http + x-forwarded-proto https) origin nâng lên https, rpID giữ hostname', () => {
+    expect(passkeyRp(req({ 'x-forwarded-proto': 'https' }), new URL('http://localhost.khoa.engineer/security'))).toEqual({
+      rpID: 'localhost.khoa.engineer',
+      origin: 'https://localhost.khoa.engineer',
+    });
+  });
+
+  it('passkeyChallengeInput: lib encode ĐÚNG MỘT lần — options.challenge === chuỗi đã lưu DB (chống regression encode kép)', async () => {
+    const db = createAuthDb();
+    const challenge = await createPasskeyChallenge(db, 'register', 'user-1');
+    const options = await generateRegistrationOptions({
+      rpName: 'RESUFORGE',
+      rpID: 'localhost',
+      userID: new TextEncoder().encode('user-1'),
+      userName: 'a@example.com',
+      challenge: passkeyChallengeInput(challenge),
+    });
+    // Trước fix: truyền string → lib coi là UTF-8 rồi encode lại (58 ký tự) → browser
+    // echo không tra ra trong passkey_challenges. Sau fix: trùng khớp từng ký tự.
+    expect(options.challenge).toBe(challenge);
   });
 });
 

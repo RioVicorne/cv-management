@@ -5,6 +5,7 @@
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { assertSameOrigin, effectiveOrigin } from '@/lib/api';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 import {
   ADMIN_SESSION_COOKIE,
@@ -15,15 +16,17 @@ import {
 
 const LOGIN_RATE_LIMIT = 5;
 
-function loginRedirect(url: URL, params: Record<string, string>): Response {
+function loginRedirect(base: string, params: Record<string, string>): Response {
   const sp = new URLSearchParams(params);
-  return Response.redirect(new URL(`/admin/login?${sp.toString()}`, url.origin), 303);
+  return Response.redirect(new URL(`/admin/login?${sp.toString()}`, base), 303);
 }
 
 export const POST: APIRoute = async ({ request, url, cookies, locals }) => {
+  // base dựng redirect theo origin hiệu dụng (ADR-123) — sau tunnel url là http://
+  const base = effectiveOrigin(request, url);
   // CSRF: form luôn submit cùng origin; chặn cross-site login CSRF
-  if (request.headers.get('origin') !== url.origin) {
-    return loginRedirect(url, { error: 'origin' });
+  if (!assertSameOrigin(request, url)) {
+    return loginRedirect(base, { error: 'origin' });
   }
 
   const env = getEnv(locals);
@@ -36,12 +39,12 @@ export const POST: APIRoute = async ({ request, url, cookies, locals }) => {
 
   const allowed = await allowAuthAttempt(env.DB, 'admin-login', request, LOGIN_RATE_LIMIT);
   if (!allowed) {
-    return loginRedirect(url, { error: 'rate', next });
+    return loginRedirect(base, { error: 'rate', next });
   }
 
   const ok = username && password ? await verifyAdminCredentials(env, username, password) : false;
   if (!ok || !env.AUTH_SECRET) {
-    return loginRedirect(url, { error: 'invalid', next });
+    return loginRedirect(base, { error: 'invalid', next });
   }
 
   const token = await createAdminSession(env.AUTH_SECRET);
@@ -52,5 +55,5 @@ export const POST: APIRoute = async ({ request, url, cookies, locals }) => {
     secure: true, // localhost được trình duyệt coi là trustworthy nên dev vẫn chạy
     maxAge: Math.floor(ADMIN_SESSION_TTL_MS / 1000),
   });
-  return Response.redirect(new URL(next, url.origin), 303);
+  return Response.redirect(new URL(next, base), 303);
 };

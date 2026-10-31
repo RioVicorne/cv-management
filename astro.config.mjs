@@ -24,5 +24,11 @@ export default defineConfig({
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
+    server: {
+      // Vite (post-CVE) chặn mọi Host không phải localhost → 403 khi truy cập
+      // dev server qua tunnel (quick tunnel *.trycloudflare.com và named tunnel
+      // dev.khoa.engineer — ADR-123). Dev-only, không ảnh hưởng build.
+      allowedHosts: ['.trycloudflare.com', 'dev.khoa.engineer', 'localhost.khoa.engineer'],
+    },
   },
 });

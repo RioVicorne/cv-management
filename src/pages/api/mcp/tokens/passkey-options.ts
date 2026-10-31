@@ -4,12 +4,12 @@
 import type { APIRoute } from 'astro';
 import { generateAuthenticationOptions } from '@simplewebauthn/server';
 import { apiError, apiUnauthorized } from '@/lib/api';
-import { createPasskeyChallenge, listPasskeyCredentialIds, passkeyRp } from '@/lib/auth/passkey';
+import { createPasskeyChallenge, listPasskeyCredentialIds, passkeyChallengeInput, passkeyRp } from '@/lib/auth/passkey';
 import { requireUser } from '@/lib/auth/session';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
 
-export const GET: APIRoute = async ({ locals, url }) => {
+export const GET: APIRoute = async ({ locals, request, url }) => {
   const user = requireUser(locals);
   if (!user) return apiUnauthorized();
   const env = getEnv(locals);
@@ -20,8 +20,8 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
   const challenge = await createPasskeyChallenge(env.DB, 'stepup', user.id);
   const options = await generateAuthenticationOptions({
-    rpID: passkeyRp(url).rpID,
-    challenge,
+    rpID: passkeyRp(request, url).rpID,
+    challenge: passkeyChallengeInput(challenge),
     userVerification: 'preferred',
     allowCredentials: credentials,
   });

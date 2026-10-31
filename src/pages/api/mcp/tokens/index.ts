@@ -49,7 +49,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   // ADR-097: user có passkey → bắt buộc xác thực presence trước khi cấp token
   if (await userHasPasskey(env.DB, user.id)) {
-    if (!(await verifyStepUp(env.DB, url, user.id, parsed.body.passkey))) {
+    if (!(await verifyStepUp(env.DB, request, url, user.id, parsed.body.passkey))) {
       return apiError(403, 'passkey_required', 'Xác nhận bằng passkey để tạo token.');
     }
   }

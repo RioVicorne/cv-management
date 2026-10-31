@@ -4,6 +4,7 @@ import { buildAuthUrl } from '@/lib/auth/google';
 import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '@/lib/auth/index';
 import { createStateToken } from '@/lib/auth/state';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
+import { effectiveOrigin } from '@/lib/api';
 
 export const GET: APIRoute = async ({ cookies, url, locals, redirect, request }) => {
   const env = getEnv(locals);
@@ -30,6 +31,8 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect, request })
     maxAge: 600,
   });
 
-  const callbackUri = `${url.origin}/api/auth/callback`;
+  // effectiveOrigin (ADR-123): sau reverse proxy tunnel app thấy http:// — URI phải
+  // là https:// thì Google mới chịu (http bị cấm trên domain công khai).
+  const callbackUri = `${effectiveOrigin(request, url)}/api/auth/callback`;
   return redirect(buildAuthUrl({ clientId: config.clientId, redirectUri: callbackUri, state }), 302);
 };

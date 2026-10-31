@@ -7,6 +7,7 @@ import { timingSafeEqualString } from '@/lib/auth/codec';
 import { resolveOAuthUser } from '@/lib/auth/identity';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
+import { effectiveOrigin } from '@/lib/api';
 
 const GITHUB_STATE_COOKIE = 'cvm_github_state';
 
@@ -44,7 +45,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect, request })
       clientId: config.clientId,
       clientSecret: config.clientSecret,
       code,
-      redirectUri: `${url.origin}/api/auth/github/callback`,
+      redirectUri: `${effectiveOrigin(request, url)}/api/auth/github/callback`,
     });
     const user = await resolveOAuthUser(env.DB, {
       provider: 'github',

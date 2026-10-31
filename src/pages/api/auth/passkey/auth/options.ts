@@ -3,7 +3,7 @@ import { generateAuthenticationOptions } from '@simplewebauthn/server';
 import { apiError, assertSameOrigin } from '@/lib/api';
 import { getEnv } from '@/lib/env';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
-import { createPasskeyChallenge, passkeyRp } from '@/lib/auth/passkey';
+import { createPasskeyChallenge, passkeyChallengeInput, passkeyRp } from '@/lib/auth/passkey';
 
 // Bước 1 đăng nhập passkey (ADR-059): sinh auth options USERNAMELESS — không truyền
 // allowCredentials để authenticator tự đề xuất passkey đã lưu cho rpID này; server
@@ -17,8 +17,8 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
 
   const challenge = await createPasskeyChallenge(env.DB, 'auth', null);
   const options = await generateAuthenticationOptions({
-    rpID: passkeyRp(url).rpID,
-    challenge,
+    rpID: passkeyRp(request, url).rpID,
+    challenge: passkeyChallengeInput(challenge),
     userVerification: 'preferred',
   });
   return Response.json(options);

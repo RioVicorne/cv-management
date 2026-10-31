@@ -29,7 +29,7 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
   }
   const label = typeof name === 'string' && name.trim() ? name.trim().slice(0, 60) : null;
 
-  const { rpID, origin } = passkeyRp(url);
+  const { rpID, origin } = passkeyRp(request, url);
   try {
     const verification = await verifyRegistrationResponse({
       response: response as RegistrationResponseJSON,

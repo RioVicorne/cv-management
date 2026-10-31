@@ -4,6 +4,7 @@ import { buildGithubAuthUrl } from '@/lib/auth/github';
 import { requireGithubConfig, sanitizeRedirect } from '@/lib/auth/index';
 import { createStateToken } from '@/lib/auth/state';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
+import { effectiveOrigin } from '@/lib/api';
 
 const GITHUB_STATE_COOKIE = 'cvm_github_state';
 
@@ -32,7 +33,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect, request })
   return redirect(
     buildGithubAuthUrl({
       clientId: config.clientId,
-      redirectUri: `${url.origin}/api/auth/github/callback`,
+      redirectUri: `${effectiveOrigin(request, url)}/api/auth/github/callback`,
       state,
     }),
     302

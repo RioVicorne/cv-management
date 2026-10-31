@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
+import { assertSameOrigin } from '@/lib/api';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 import { verifyEmailToken } from '@/lib/auth/email-flow';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
@@ -16,7 +17,7 @@ export const GET: APIRoute = async ({ url }) => {
 };
 
 export const POST: APIRoute = async ({ request, url, locals, cookies, redirect }) => {
-  if (request.headers.get('origin') !== url.origin) return new Response('Yêu cầu không hợp lệ.', { status: 403 });
+  if (!assertSameOrigin(request, url)) return new Response('Yêu cầu không hợp lệ.', { status: 403 });
   if (!(await allowAuthAttempt(getEnv(locals).DB, 'verify', request, 10))) {
     return new Response('Bạn thử quá nhiều lần. Hãy đợi 15 phút rồi thử lại.', { status: 429 });
   }

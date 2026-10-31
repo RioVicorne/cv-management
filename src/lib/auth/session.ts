@@ -83,8 +83,12 @@ export function sessionCookieOptions(env: CloudflareEnv) {
   return {
     path: '/',
     httpOnly: true,
-    // localhost chạy http nên không bật secure; staging/production luôn https
-    secure: (env.ENVIRONMENT ?? 'local') !== 'local',
+    // secure chỉ khi build thật + môi trường https. Không thể dựa ENVIRONMENT
+    // một mình: npm run dev chạy platformProxy env staging → ENVIRONMENT='staging'
+    // làm cookie Secure trong khi dev là http thường (localhost lẫn tunnel
+    // cloudflared ADR-123) — browser TỪ CHỐI cookie Secure trên http ngoài
+    // localhost → đăng nhập xong mất phiên, vòng lặp redirect /login.
+    secure: !import.meta.env.DEV && (env.ENVIRONMENT ?? 'local') !== 'local',
     sameSite: 'lax' as const,
     maxAge: SESSION_TTL_DAYS * 24 * 60 * 60,
   };

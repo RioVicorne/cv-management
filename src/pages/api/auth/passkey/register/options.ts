@@ -4,7 +4,7 @@ import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { getEnv } from '@/lib/env';
 import { requireUser } from '@/lib/auth/session';
 import { allowUserAction } from '@/lib/auth/rate-limit';
-import { createPasskeyChallenge, listPasskeyCredentialIds, passkeyRp } from '@/lib/auth/passkey';
+import { createPasskeyChallenge, listPasskeyCredentialIds, passkeyChallengeInput, passkeyRp } from '@/lib/auth/passkey';
 
 // Bước 1 đăng ký passkey (ADR-059): sinh registration options cho user đang đăng nhập.
 // residentKey 'required' → passkey discovery được (đăng nhập không cần gõ email).
@@ -20,11 +20,11 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
   const challenge = await createPasskeyChallenge(env.DB, 'register', user.id);
   const options = await generateRegistrationOptions({
     rpName: 'RESUFORGE',
-    rpID: passkeyRp(url).rpID,
+    rpID: passkeyRp(request, url).rpID,
     userID: new TextEncoder().encode(user.id),
     userName: user.email,
     userDisplayName: user.name ?? user.email,
-    challenge,
+    challenge: passkeyChallengeInput(challenge),
     excludeCredentials: await listPasskeyCredentialIds(env.DB, user.id),
     authenticatorSelection: {
       residentKey: 'required',

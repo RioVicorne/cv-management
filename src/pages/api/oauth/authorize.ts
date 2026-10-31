@@ -76,7 +76,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   // ADR-097: cấp token qua consent cũng là cấp credential — có passkey thì phải
   // chứng minh presence, không khác tạo token tay.
   if (await userHasPasskey(env.DB, user.id)) {
-    if (!(await verifyStepUp(env.DB, url, user.id, body.passkey))) {
+    if (!(await verifyStepUp(env.DB, request, url, user.id, body.passkey))) {
       return apiError(403, 'passkey_required', 'Xác nhận bằng passkey để kết nối.');
     }
   }

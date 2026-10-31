@@ -7,6 +7,7 @@ import { verifyStateToken } from '@/lib/auth/state';
 import { resolveOAuthUser } from '@/lib/auth/identity';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
+import { effectiveOrigin } from '@/lib/api';
 
 export const GET: APIRoute = async ({ cookies, url, locals, redirect, request }) => {
   const env = getEnv(locals);
@@ -51,7 +52,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect, request })
       clientId: config.clientId,
       clientSecret: config.clientSecret,
       code,
-      redirectUri: `${url.origin}/api/auth/callback`,
+      redirectUri: `${effectiveOrigin(request, url)}/api/auth/callback`,
     });
   } catch (err) {
     console.error('[auth] token exchange failed:', err);

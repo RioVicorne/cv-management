@@ -8,13 +8,26 @@
 // Thư viện @simplewebauthn/server v14 chỉ dùng WebCrypto → chạy được trên Workers.
 
 import { toBase64Url, fromBase64Url } from './codec';
+import { effectiveOrigin } from '@/lib/api';
 
 const CHALLENGE_TTL_MODIFIER = '+5 minutes';
 
 export type PasskeyChallengePurpose = 'register' | 'auth' | 'stepup';
 
-export function passkeyRp(url: URL): { rpID: string; origin: string } {
-  return { rpID: url.hostname, origin: url.origin };
+export function passkeyRp(request: Request, url: URL): { rpID: string; origin: string } {
+  // origin qua effectiveOrigin (ADR-123): sau reverse proxy tunnel (cloudflared)
+  // app thấy http:// trong khi browser thực hiện ceremony ở https:// — expectedOrigin
+  // phải khớp phía browser. rpID là hostname nên không phụ thuộc scheme.
+  return { rpID: url.hostname, origin: effectiveOrigin(request, url) };
+}
+
+/** Bytes challenge cho generate{Registration,Authentication}Options: @simplewebauthn
+ *  v14 nhận challenge KIỂU STRING sẽ coi đó là văn bản UTF-8 rồi base64url THÊM một
+ *  lần (encode kép) — browser echo bản kép, không tra ra trong passkey_challenges
+ *  → "Custom challenge verifier returned false" mọi lượt. Truyền Uint8Array thì lib
+ *  encode đúng một lần, trùng đúng chuỗi đã lưu DB. */
+export function passkeyChallengeInput(challenge: string): Uint8Array<ArrayBuffer> {
+  return fromBase64Url(challenge) as Uint8Array<ArrayBuffer>;
 }
 
 export async function createPasskeyChallenge(
