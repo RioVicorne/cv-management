@@ -97,13 +97,24 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
               <DropdownMenuSeparator />
             </>
           )}
-          <DropdownMenuItem
-            onSelect={() => setSettingsOpen(true)}
-            className="cursor-pointer gap-2.5"
-          >
-            <SettingsIcon className="size-4 opacity-75" />
-            <span>Cài đặt</span>
-          </DropdownMenuItem>
+          {/* ADR-127: mobile KHÔNG mở modal — điều hướng sang route /settings
+              (danh sách dọc + trang con có back); desktop giữ modal 2 cột. */}
+          {mobile ? (
+            <DropdownMenuItem asChild>
+              <a href="/settings" className="flex w-full cursor-pointer items-center gap-2.5">
+                <SettingsIcon className="size-4 opacity-75" />
+                <span>Cài đặt</span>
+              </a>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              onSelect={() => setSettingsOpen(true)}
+              className="cursor-pointer gap-2.5"
+            >
+              <SettingsIcon className="size-4 opacity-75" />
+              <span>Cài đặt</span>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem asChild>
             <a href="/mcp" className="flex w-full cursor-pointer items-center gap-2.5">
               <PlugIcon className="size-4 opacity-75" />

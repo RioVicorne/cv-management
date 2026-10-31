@@ -1695,3 +1695,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Bối cảnh:** chủ project phản hồi nav "Danh mục cài đặt" trong modal Cài đặt (ADR-115/117) khó nhận thấy, hỏi nên sidebar hay navbar.
 - **Quyết định:** cả hai theo ngữ cảnh — desktop GIỮ sidebar cột (chuẩn GitHub/Linear settings, đã đúng); mobile đổi dải chip bệt thành TAB-BAR NGANG STICKY (`sticky top-0` + `bg-card/95 backdrop-blur-md`, tĩnh lại `md:static`) để mục đang chọn luôn nhìn thấy khi cuộn nội dung; aside mobile đổi nền `bg-card` (đDesktop giữ `md:bg-muted/30`). Mọi item có ô icon `size-7 rounded-md` (active: nền primary-foreground/15, idle: bg-muted) — quét nhanh bằng icon thay vì chỉ text.
 - **Hệ quả:** không đổi logic section/panel (ADR-115 giữ nguyên); FDD 6.9 sync. Lưu ý verify: dev server chạy lâu không nhận module mới (phải restart npm run dev) — bản build có đủ class mới.
+
+## ADR-127 — 2026-10-31 — accepted — Settings mobile-first: bỏ modal + nav chip trên mobile — /settings thành danh sách dọc 4 mục + trang con có back; /security và /mcp có back mobile; desktop giữ nguyên
+
+- **Bối cảnh:** task redesign mobile Settings: modal 4 mục chia 2 hàng gây chật, Passkey/con-settings thiếu luồng mobile; yêu cầu mobile-first clean SaaS, touch ≥44px, không modal trung tâm.
+- **Quyết định:**
+  1. Mobile (<lg): menu user "Cài đặt" (SidebarUserMenu mobile) chuyển từ mở modal sang **route /settings** — landing là DANH SÁCH DỌC đúng 4 mục (Tài khoản / Bảo mật / Giao diện / Kết nối AI): icon ô size-10 nền muted + tên + mô tả thật + chevron, row min-h-14 (56px), hairline divider, flush không card (HC#12).
+  2. Trang con nội bộ ?tab=account|appearance: header back (nút ← + tiêu đề mục) về /settings; browser back hoạt động tự nhiên (SSR navigation thêm history). Bảo mật → /security, Kết nối AI → /mcp (route riêng sẵn có, toàn màn hình, Passkey là panel inline không popup — ADR-115/117/125).
+  3. /security + /mcp: thêm link back mobile (lg:hidden) về /settings — khép vòng điều hướng; deep-link/refresh /security không đổi.
+  4. Desktop (lg+): GIỮ NGUYÊN nav trái + panel (và modal SettingsDialog từ menu user desktop — ADR-115/117/126 không đổi); nav chip mobile bị loại bỏ (chỉ là cột desktop).
+- **Phương án đã loại:** modal full-screen tiếp (ADR-117) — vẫn là portal không phải route, back browser không tự nhiên; viết trang con riêng cho Bảo mật (trùng /security).
+- **Hệ quả:** mobile không còn modal/popup Settings; Passkey mobile = full page; verify 474px: list 4 mục + back + /security back; desktop smoke SETTINGS header + panel như cũ; FDD 6.9 + US-29 sync.

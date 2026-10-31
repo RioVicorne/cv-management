@@ -301,7 +301,7 @@ AC:
 - [ ] `run_match` chạy đúng chuỗi app (prefilter 25 → LLM bulk → chống bịa ADR-005 → TTL ADR-054 → upsert), rate limit riêng 5 lần/15 phút/user; token chỉ đọc gọi run_match → `insufficient_scope`.
 - [ ] `get_profile` chỉ trả dữ liệu nghề nghiệp rút gọn (headline, skills, ≤5 kinh nghiệm, học vấn, ngôn ngữ) — không fullName/email/phone.
 - [ ] Không bao giờ trả file gốc (worker không binding R2); mọi truy vấn matches/profile ràng buộc user của token.
-## US-29 — Cài đặt tài khoản & giao diện ở trang /settings; sidebar có nhóm, tìm nhanh, phím tắt (FDD 6.9, ADR-065)
+## US-29 — Cài đặt tài khoản & giao diện ở trang /settings (FDD 6.9, ADR-065; mobile-first ADR-127: danh sách dọc 4 mục + trang con ?tab= có back, bỏ modal/nav chip trên mobile — /security & /mcp có back mobile về /settings; desktop giữ nav cột + modal)
 **Là** người dùng, **tôi muốn** một trang Cài đặt gom tài khoản, giao diện và lối tắt bảo mật/tích hợp, cùng sidebar tổ chức theo nhóm có thể gập/mở và tìm nhanh, **để** tôi tìm chức năng nhanh hơn và cá nhân hóa giao diện (theme, trạng thái sidebar) một chỗ.
 
 AC:

@@ -14,6 +14,7 @@ import PasskeyPanel from '@/components/security/PasskeyPanel';
 import PasswordPanel from '@/components/security/PasswordPanel';
 import SessionsPanel from '@/components/security/SessionsPanel';
 import {
+  ArrowLeftIcon,
   FingerprintIcon,
   KeyIcon,
   MonitorSmartphoneIcon,
@@ -81,6 +82,11 @@ const section = SECTION_META[tab];
 
 <Base title="Bảo mật — RESUFORGE">
   <div class="flex w-full flex-col py-2 lg:py-6">
+    <!-- ADR-127: back mobile về Cài đặt (desktop dùng nav/sidebar) -->
+    <a href="/settings" class="mb-2 inline-flex items-center gap-1.5 self-start text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:hidden">
+      <ArrowLeftIcon className="size-4" aria-hidden="true" />
+      Cài đặt
+    </a>
     <div class="flex flex-col rounded-none border-0 bg-card p-4 sm:p-6 md:rounded-3xl md:border md:border-border md:p-8 lg:p-10">
       <!-- Header card: icon badge + tiêu đề + pill phương thức (khuôn /mcp ADR-112) -->
       <header class="flex flex-wrap items-start justify-between gap-3">

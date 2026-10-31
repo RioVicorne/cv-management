@@ -1,13 +1,15 @@
 ---
-// Trang Cài đặt đầy đủ (2026-10-24): nav danh mục trái dạng pill + panel phải
-// chuyển bằng ?tab= (SSR như /security, ADR-063). Chỉ chứa tính năng THẬT:
-// tài khoản (view), giao diện (droplist theme — ADR-066 bỏ droplist sidebar
-// theo shell navbar), lối tắt Bảo mật (trang riêng ADR-062) và Kết nối AI
-// (/mcp, ADR-064). Mobile: flush không card (Hard constraint #12), card chỉ từ md+.
+// Trang Cài đặt (2026-10-24: nav trái + panel ?tab= SSR như /security).
+// ADR-127 — mobile-first: mobile KHÔNG còn nav chip ngang — mở Settings (từ
+// menu user mobile) land ở ĐÂY dạng danh sách dọc 4 mục (icon ô + tên + mô tả
+// + chevron, touch ≥44px); mục nội bộ (?tab=account|appearance) render trang
+// con với header back; mục Bảo mật/Kết nối AI là route riêng (/security, /mcp
+// — có nút back mobile về đây). Desktop (lg+) giữ nguyên nav trái + panel.
 import Base from '@/layouts/Base.astro';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
 import { displayName } from '@/lib/utils';
 import {
+  ArrowLeftIcon,
   ChevronRightIcon,
   KeyRoundIcon,
   LaptopIcon,
@@ -30,6 +32,8 @@ type TabId = (typeof TABS)[number]['id'];
 
 const rawTab = Astro.url.searchParams.get('tab');
 const tab: TabId = TABS.some((t) => t.id === rawTab) ? (rawTab as TabId) : 'account';
+// Mobile: có ?tab= → trang con; không → danh sách mục (ADR-127)
+const hasTabParam = !!rawTab;
 
 const user = Astro.locals.user!;
 const name = displayName(user.name, user.email);
@@ -42,25 +46,78 @@ const initials = name
 const userRef = `#RF-${user.id.slice(0, 4).toUpperCase()}`;
 
 const securityRows = [
-  { href: '/security?tab=passkey', label: 'Passkey', desc: 'Khóa đăng nhập sinh trắc học / thiết bị', icon: KeyRoundIcon },
+  { href: '/security', label: 'Passkey', desc: 'Khóa đăng nhập sinh trắc học / thiết bị', icon: KeyRoundIcon },
   { href: '/security?tab=password', label: 'Mật khẩu', desc: 'Đổi mật khẩu đăng nhập email', icon: LockIcon },
   { href: '/security?tab=sessions', label: 'Phiên đăng nhập', desc: 'Xem và thu hồi các phiên đang hoạt động', icon: LaptopIcon },
 ];
+
+// Danh sách mục mobile — đúng 4 mục theo spec ADR-127 (desc ngắn, thật)
+const MOBILE_ITEMS: Array<{ href: string; label: string; desc: string; icon: typeof UserIcon }> = [
+  { href: '/settings?tab=account', label: 'Tài khoản', desc: 'Tên, ảnh, hồ sơ & ví', icon: UserIcon },
+  { href: '/security', label: 'Bảo mật', desc: 'Passkey, mật khẩu, phiên đăng nhập', icon: ShieldCheckIcon },
+  { href: '/settings?tab=appearance', label: 'Giao diện', desc: 'Chủ đề màu, thanh bên', icon: PaletteIcon },
+  { href: '/mcp', label: 'Kết nối AI', desc: 'Claude, ChatGPT, token truy cập', icon: PlugZapIcon },
+];
+const MOBILE_TAB_TITLE: Partial<Record<TabId, string>> = { account: 'Tài khoản', appearance: 'Giao diện' };
 ---
 
 <Base title="Cài đặt — RESUFORGE">
   <div class="flex flex-col gap-5">
-    <header class="flex flex-wrap items-center justify-between gap-2">
+    <!-- ============ MOBILE (ADR-127): danh sách mục / trang con ============ -->
+    {!hasTabParam && (
+      <div class="flex flex-col gap-4 lg:hidden">
+        <header class="flex items-center justify-between gap-2">
+          <h1 class="text-[20px] font-bold leading-7 tracking-[-0.02em]">Cài đặt</h1>
+          <span class="font-mono text-[11px] text-muted-foreground">{userRef}</span>
+        </header>
+        <div class="flex flex-col">
+          {MOBILE_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <a
+                href={item.href}
+                class="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 py-3 last:border-b-0 transition-colors hover:text-foreground"
+              >
+                <span class="flex min-w-0 items-center gap-3">
+                  <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span class="flex min-w-0 flex-col">
+                    <span class="text-[15px] font-semibold tracking-[-0.01em]">{item.label}</span>
+                    <span class="truncate text-[13px] text-muted-foreground">{item.desc}</span>
+                  </span>
+                </span>
+                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    )}
+
+    {hasTabParam && (
+      <div class="flex flex-col gap-4 lg:hidden">
+        <header class="flex items-center gap-2.5">
+          <a href="/settings" aria-label="Quay lại Cài đặt" class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted">
+            <ArrowLeftIcon className="size-4" aria-hidden="true" />
+          </a>
+          <h1 class="text-[18px] font-semibold tracking-[-0.02em]">{MOBILE_TAB_TITLE[tab] ?? 'Cài đặt'}</h1>
+        </header>
+      </div>
+    )}
+
+    <!-- ============ DESKTOP (lg+): nav trái + panel — giữ nguyên ADR cũ ============ -->
+    <header class="hidden flex-wrap items-center justify-between gap-2 lg:flex">
       <div class="flex flex-wrap items-center gap-2.5">
-        <h1 class="text-[22px] font-semibold leading-7 tracking-[-.02em] lg:text-[26px]">Cài đặt</h1>
+        <h1 class="text-[22px] font-semibold leading-7 tracking-[-0.02em] lg:text-[26px]">Cài đặt</h1>
         <span class="folio-stamp stamp-outline">SETTINGS</span>
       </div>
       <span class="text-[11px] text-muted-foreground">{userRef}</span>
     </header>
 
-    <div class="grid gap-6 lg:grid-cols-[210px_1fr] lg:gap-8">
-      <!-- Nav danh mục: mobile = dải chip cuộn ngang, desktop = cột pill -->
-      <nav aria-label="Danh mục cài đặt" class="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
+    <div class:list={['grid gap-6 lg:grid-cols-[210px_1fr] lg:gap-8', !hasTabParam && 'hidden lg:grid']}>
+      <!-- Nav danh mục: desktop = cột pill (mobile dùng danh sách ở trên) -->
+      <nav aria-label="Danh mục cài đặt" class="hidden gap-1 lg:flex lg:flex-col">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = t.id === tab;
@@ -91,7 +148,7 @@ const securityRows = [
               </span>
               <div class="flex min-w-0 flex-col leading-tight">
                 <div class="flex flex-wrap items-center gap-2">
-                  <p class="truncate text-[17px] font-semibold tracking-[-.01em]">{name}</p>
+                  <p class="truncate text-[17px] font-semibold tracking-[-0.01em]">{name}</p>
                   <span class="folio-stamp stamp-success">Đã xác thực</span>
                 </div>
                 <p class="truncate pt-0.5 font-mono text-[12px] text-muted-foreground">{user.email}</p>
@@ -102,7 +159,7 @@ const securityRows = [
                 <span class="flex items-start gap-3">
                   <WalletIcon className="mt-0.5 size-4 text-muted-foreground/70" aria-hidden="true" />
                   <span class="flex flex-col">
-                    <span class="text-[14px] font-semibold tracking-[-.01em]">Hồ sơ & ví giấy tờ</span>
+                    <span class="text-[14px] font-semibold tracking-[-0.01em]">Hồ sơ & ví giấy tờ</span>
                     <span class="text-[13px] text-muted-foreground">Sửa tên, liên hệ, kỹ năng, kinh nghiệm…</span>
                   </span>
                 </span>
@@ -112,7 +169,7 @@ const securityRows = [
                 <span class="flex items-start gap-3">
                   <SettingsIcon className="mt-0.5 size-4 text-muted-foreground/70" aria-hidden="true" />
                   <span class="flex flex-col">
-                    <span class="text-[14px] font-semibold tracking-[-.01em]">Mã tài khoản</span>
+                    <span class="text-[14px] font-semibold tracking-[-0.01em]">Mã tài khoản</span>
                     <span class="font-mono text-[12px] text-muted-foreground">{user.id.slice(0, 8).toUpperCase()}…</span>
                   </span>
                 </span>
@@ -132,7 +189,7 @@ const securityRows = [
                   <span class="flex items-start gap-3">
                     <Icon className="mt-0.5 size-4 text-muted-foreground/70" aria-hidden="true" />
                     <span class="flex flex-col">
-                      <span class="text-[14px] font-semibold tracking-[-.01em]">{row.label}</span>
+                      <span class="text-[14px] font-semibold tracking-[-0.01em]">{row.label}</span>
                       <span class="text-[13px] text-muted-foreground">{row.desc}</span>
                     </span>
                   </span>
@@ -149,8 +206,8 @@ const securityRows = [
               <span class="flex items-start gap-3">
                 <PlugZapIcon className="mt-0.5 size-4 text-muted-foreground/70" aria-hidden="true" />
                 <span class="flex flex-col">
-                  <span class="text-[14px] font-semibold tracking-[-.01em]">Máy chủ MCP</span>
-                        <span class="text-[13px] text-muted-foreground">Kết nối nhanh từng client AI + token truy cập (mặc định chỉ đọc)</span>
+                  <span class="text-[14px] font-semibold tracking-[-0.01em]">Máy chủ MCP</span>
+                  <span class="text-[13px] text-muted-foreground">Kết nối nhanh từng client AI + token truy cập (mặc định chỉ đọc)</span>
                 </span>
               </span>
               <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
