@@ -74,7 +74,9 @@
         "LLM_MODEL_ROADMAP": "auto/chat",
         "LLM_MODEL_PLAN": "auto/chat",
         // ADR-089 — endpoint worker MCP qua custom domain mcp.khoa.engineer
-        "MCP_PUBLIC_URL": "https://mcp.khoa.engineer"
+        "MCP_PUBLIC_URL": "https://mcp.khoa.engineer",
+        // ADR-039: origin dùng trong link xác thực email (đủ cùng 2 secrets Resend mới gửi thật được)
+        "AUTH_BASE_URL": "https://app.khoa.engineer"
       },
       "d1_databases": [
         {
@@ -114,7 +116,9 @@
         "LLM_MODEL_MATCH": "auto/chat",
         "LLM_MODEL_EXTRACT": "auto/chat",
         "LLM_MODEL_ROADMAP": "auto/chat",
-        "LLM_MODEL_PLAN": "auto/chat"
+        "LLM_MODEL_PLAN": "auto/chat",
+        // ADR-039: origin dùng trong link xác thực email
+        "AUTH_BASE_URL": "https://cv-match-production.cv-match.workers.dev"
       },
       "d1_databases": [
         {
