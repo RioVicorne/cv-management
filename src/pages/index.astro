@@ -1,10 +1,9 @@
 ---
-// Trang landing "/" (ADR-071, redesign ADR-152 — Colorful AI SaaS): standalone
-// marketing page — KHÔNG dùng Base/sidebar. User đã đăng nhập (và không có
-// auth_error) redirect sang /overview. Copy pitch giữ từ ADR-060/044 (hero
-// scanner + 4 trụ + 3 bước); ngôn ngữ thị giác mới: brand indigo/violet +
-// cyan (AI) + emerald (khớp) + amber (thiếu), blobs pastel, gradient CTA —
-// không đụng tokens app (app giữ Modern Minimal SaaS ADR-116).
+// Trang landing "/" (ADR-071; redesign ADR-152 rev 2 theo MOCKUP user gửi:
+// hero composition đa lớp kiểu dashboard SaaS — nền trắng sạch, chữ đen, nút
+// đen đặc, MÀU nằm trong card/widget chứ không nhuộm nền trang; cột phải là
+// mock dashboard RESUFORGE thu nhỏ + card Match Score nổi + card Chúc mừng).
+// Standalone — KHÔNG dùng Base/sidebar. Copy giữ từ ADR-060/044, KHÔNG bịa.
 import '../styles/global.css';
 import LogoMark from '@/components/LogoMark.astro';
 import {
@@ -14,11 +13,14 @@ import {
   FolderIcon,
   GaugeIcon,
   GlobeIcon,
+  LayoutDashboardIcon,
   ListChecksIcon,
   LogInIcon,
+  SettingsIcon,
   ShieldCheckIcon,
   SparklesIcon,
   TriangleAlertIcon,
+  TrophyIcon,
   WalletCardsIcon,
 } from 'lucide-react';
 
@@ -40,22 +42,18 @@ const ACCENTS = {
   cyan: {
     chip: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
     cardHover: 'hover:border-cyan-300 hover:shadow-cyan-500/10 dark:hover:border-cyan-500/40',
-    cardFrom: 'from-cyan-50/80 dark:from-cyan-500/[0.06]',
   },
   indigo: {
     chip: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
     cardHover: 'hover:border-indigo-300 hover:shadow-indigo-500/10 dark:hover:border-indigo-500/40',
-    cardFrom: 'from-indigo-50/80 dark:from-indigo-500/[0.06]',
   },
   amber: {
     chip: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
     cardHover: 'hover:border-amber-300 hover:shadow-amber-500/10 dark:hover:border-amber-500/40',
-    cardFrom: 'from-amber-50/80 dark:from-amber-500/[0.06]',
   },
   emerald: {
     chip: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
     cardHover: 'hover:border-emerald-300 hover:shadow-emerald-500/10 dark:hover:border-emerald-500/40',
-    cardFrom: 'from-emerald-50/80 dark:from-emerald-500/[0.06]',
   },
 } as const;
 
@@ -99,19 +97,27 @@ const steps = [
   },
 ];
 
-// ---- Scanner mock (ADR-060): minh hoạ thuần trang trí, KHÔNG phải dữ liệu
-// thật — vòng Fit Score vẽ SVG gradient, precompute số học ở đây (#13). ----
+// ---- Hero composition (mockup ADR-152 rev 2): minh hoạ DEMO, không phải dữ
+// // liệu thật. Vòng Match Score vẽ SVG gradient — precompute số học (#13). ----
 const FIT_SCORE = 94;
 const RING_R = 42;
 const RING_CIRC = 2 * Math.PI * RING_R;
 const ringOffset = RING_CIRC * (1 - FIT_SCORE / 100);
 const ringOffsetCss = ringOffset.toFixed(1);
-const scanRows = [
-  { ok: true, text: 'TypeScript & Next.js 14 Server Actions', note: '100% khớp' },
-  { ok: true, text: 'PostgreSQL + Prisma Migration', note: '100% khớp' },
-  { ok: false, text: 'CI/CD GitHub Actions to AWS ECS', note: 'Lệch nhẹ (có Docker)' },
+// Mock bảng việc trong "dashboard": tên việc + điểm + màu pill
+const mockJobs = [
+  { name: 'Senior Fullstack (React + Node)', score: 94, pill: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', av: 'SF', avClass: 'bg-indigo-600' },
+  { name: 'Data Analyst — BI Dashboard', score: 81, pill: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300', av: 'DA', avClass: 'bg-cyan-600' },
+  { name: 'DevOps Engineer (CI/CD)', score: 67, pill: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', av: 'DV', avClass: 'bg-violet-600' },
 ];
-const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
+// Cột chart minh hoạ (teal cao / indigo vừa / xám thấp — như mockup)
+const mockBars = [
+  { h: 'h-24', label: '24', bar: 'bg-teal-500' },
+  { h: 'h-16', label: '18', bar: 'bg-indigo-500' },
+  { h: 'h-10', label: '9', bar: 'bg-slate-300 dark:bg-slate-600' },
+];
+const navDots = ['bg-indigo-500', 'bg-teal-500', 'bg-amber-400', 'bg-slate-300 dark:bg-slate-600'];
+const sourceLogos = ['Freelancer.com', 'vLance.vn', 'RemoteOK', 'Remotive'];
 ---
 
 <!doctype html>
@@ -120,7 +126,7 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="description" content="RESUFORGE — Ví hồ sơ nghề nghiệp: đối chiếu CV với việc freelance bằng AI, lộ trình bù kỹ năng và CV riêng cho từng vị trí." />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f7fb" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>RESUFORGE — Ví hồ sơ nghề nghiệp của bạn</title>
@@ -134,8 +140,8 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
       })();
     </script>
   </head>
-  <body class="min-h-svh bg-background font-sans text-foreground antialiased selection:bg-indigo-600 selection:text-white">
-    <!-- Header landing (ADR-152): trắng mờ blur, CTA gradient brand -->
+  <body class="min-h-svh bg-card font-sans text-foreground antialiased selection:bg-indigo-600 selection:text-white">
+    <!-- Header landing (mockup ADR-152): trắng mờ, CTA đen đặc bo tròn -->
     <header class="sticky top-0 z-40 border-b border-border/70 bg-card/85 backdrop-blur-md">
       <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <a href="/" class="flex items-center gap-2.5" aria-label="RESUFORGE — Trang chủ">
@@ -146,11 +152,11 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
           </span>
         </a>
         <div class="flex items-center gap-2">
-          <a href="/login" class="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+          <a href="/login" class="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
             <LogInIcon className="size-4" aria-hidden="true" />
             <span class="hidden sm:inline">Đăng nhập</span>
           </a>
-          <a href="/login" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 transition-all hover:shadow-lg hover:shadow-indigo-600/35 hover:brightness-110 active:scale-[0.98]">
+          <a href="/login" class="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-card transition-all hover:opacity-85 active:scale-[0.98]">
             <span>Tạo Ví hồ sơ</span>
             <ArrowRightIcon className="size-3.5" aria-hidden="true" />
           </a>
@@ -171,164 +177,156 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
         </div>
       )}
 
-      <!-- ============ HERO — blobs pastel + pitch trái + scanner composition phải ============ -->
+      <!-- ============ HERO mockup: trái chữ đen + phải composition dashboard ============ -->
       <section class="relative overflow-hidden" aria-labelledby="home-title">
+        <!-- Màu duy nhất của nền: một vòng gradient pastel lớn sau composition -->
         <div class="pointer-events-none absolute inset-0" aria-hidden="true">
-          <div class="absolute -top-32 right-[-10%] size-[520px] rounded-full bg-indigo-400/20 blur-3xl dark:bg-indigo-500/10"></div>
-          <div class="absolute top-24 left-[-12%] size-[420px] rounded-full bg-cyan-400/15 blur-3xl dark:bg-cyan-500/10"></div>
-          <div class="absolute bottom-[-20%] right-[22%] size-[380px] rounded-full bg-violet-400/15 blur-3xl dark:bg-violet-500/10"></div>
+          <div class="lp-halo absolute top-1/2 right-[-12%] size-[560px] -translate-y-1/2 rounded-full"></div>
         </div>
 
-        <div class="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-20">
-          <div class="flex flex-col justify-center lg:col-span-7" data-reveal>
-            <div class="mb-5 flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[12px] font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
-                <SparklesIcon className="size-3.5 text-cyan-500" aria-hidden="true" />
-                Hệ thống đối chiếu &amp; tôi luyện CV // v1.0
+        <div class="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-20">
+          <!-- Cột trái: badge + headline đen + 2 nút + nguồn việc làm -->
+          <div class="flex min-w-0 flex-col justify-center lg:col-span-5" data-reveal>
+            <span class="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-border bg-card py-1 pl-1 pr-3 shadow-sm">
+              <span class="grid size-6 place-items-center rounded-full bg-indigo-600 text-white">
+                <SparklesIcon className="size-3.5" aria-hidden="true" />
               </span>
-            </div>
-            <h1 id="home-title" class="mb-4 text-[36px] font-bold leading-[1.12] tracking-[-0.035em] sm:text-[48px] lg:text-[56px]">
+              <span class="text-[12.5px] font-medium text-muted-foreground">Đối chiếu CV bằng AI</span>
+            </span>
+            <h1 id="home-title" class="mb-4 text-[38px] font-bold leading-[1.08] tracking-[-0.035em] sm:text-[46px] lg:text-[52px]">
               Năng lực của bạn,<br class="hidden sm:block" />
-              <span class="lp-gradient-text">đặt đúng chỗ.</span>
+              <span class="font-extrabold">đặt đúng chỗ.</span>
             </h1>
-            <p class="mb-7 max-w-xl text-[15px] leading-7 text-muted-foreground sm:text-base">
+            <p class="mb-7 max-w-md text-[15px] leading-7 text-muted-foreground sm:text-base">
               Không rải CV đại trà. Xây dựng <strong class="font-semibold text-foreground">Ví hồ sơ chuẩn xác</strong>, để AI đối chiếu trực tiếp với yêu cầu thực tế từ 4 nguồn việc freelance và sinh CV trúng đích 100% dữ liệu thật.
             </p>
-            <div class="mb-8 flex flex-wrap items-center gap-3">
-              <a href="/login" class="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 bg-[length:200%_100%] bg-left px-7 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 transition-all hover:bg-right hover:shadow-xl hover:shadow-indigo-600/40 active:scale-[0.98]">
+            <div class="mb-9 flex flex-wrap items-center gap-3">
+              <a href="/login" class="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-foreground px-7 text-sm font-semibold text-card shadow-lg transition-all hover:opacity-85 active:scale-[0.98]">
                 <span>Tạo Ví hồ sơ miễn phí</span>
                 <ArrowRightIcon className="size-4" aria-hidden="true" />
               </a>
-              <a href="#quy-trinh" class="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card px-6 text-sm font-medium text-foreground shadow-sm transition-all hover:border-indigo-300 hover:text-indigo-700 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300">
+              <a href="#quy-trinh" class="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-input bg-card px-6 text-sm font-medium text-foreground transition-colors hover:bg-muted">
                 <GlobeIcon className="size-4" aria-hidden="true" />
                 <span>Cách hoạt động</span>
               </a>
             </div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span class="flex items-center gap-1.5">
-                <span class="relative flex size-2" aria-hidden="true">
-                  <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60"></span>
-                  <span class="relative inline-flex size-2 rounded-full bg-emerald-600"></span>
-                </span>
-                <span class="font-mono text-[11px] uppercase tracking-[.06em] text-muted-foreground">Hệ thống trực tuyến</span>
-              </span>
-              <span class="text-[11px] text-border" aria-hidden="true">|</span>
-              <span class="font-mono text-[11px] text-muted-foreground">Freelancer.com · vLance · RemoteOK · Remotive</span>
+            <div class="flex flex-col gap-2.5">
+              <span class="font-mono text-[10px] uppercase tracking-[.1em] text-muted-foreground/70">Đồng bộ nguồn việc làm</span>
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                {sourceLogos.map((s) => (
+                  <span class="text-[13px] font-semibold tracking-tight text-muted-foreground/50">{s}</span>
+                ))}
+              </div>
             </div>
           </div>
 
-          <!-- Scanner composition (ADR-060/151): minh hoạ DEMO, không phải dữ liệu thật -->
-          <div class="relative flex flex-col justify-center lg:col-span-5" data-reveal aria-hidden="true">
-            <div class="pointer-events-none absolute inset-0 -z-10" data-blobs>
-              <div class="absolute right-[-6%] top-[-4%] size-64 rounded-full bg-gradient-to-br from-indigo-400/30 to-cyan-400/30 blur-2xl"></div>
-            </div>
-
-            <!-- Card chính -->
-            <div class="relative rounded-2xl border border-border bg-card shadow-2xl shadow-indigo-950/10 dark:shadow-black/40">
-              <div class="flex items-center justify-between rounded-t-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-500 px-4 py-2.5">
-                <span class="font-mono text-[10px] font-semibold uppercase tracking-[.08em] text-white/90">Máy quét đối chiếu</span>
-                <span class="flex items-center gap-1.5 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white">
-                  <span class="size-1.5 animate-pulse rounded-full bg-emerald-300"></span>
-                  Live
-                </span>
-              </div>
-
-              <div class="flex flex-col gap-4 p-4 sm:p-5">
-                <!-- Fit Score + job -->
-                <div class="flex items-center gap-4 rounded-xl bg-muted/50 p-3.5">
-                  <div class="relative grid shrink-0 place-items-center">
-                    <svg viewBox="0 0 96 96" class="size-[84px]" role="img" style={`--lp-ring-offset: ${ringOffsetCss}`}>
-                      <circle cx="48" cy="48" r="42" fill="none" stroke-width="9" class="stroke-border"></circle>
-                      <circle
-                        cx="48"
-                        cy="48"
-                        r="42"
-                        fill="none"
-                        stroke-width="9"
-                        stroke-linecap="round"
-                        stroke="url(#lpFitGrad)"
-                        stroke-dasharray={RING_CIRC.toFixed(1)}
-                        stroke-dashoffset={ringOffset.toFixed(1)}
-                        transform="rotate(-90 48 48)"
-                        class="lp-fit-ring"></circle>
-                      <defs>
-                        <linearGradient id="lpFitGrad" x1="0" y1="0" x2="1" y2="1">
-                          <stop offset="0%" stop-color="#4f46e5"></stop>
-                          <stop offset="55%" stop-color="#06b6d4"></stop>
-                          <stop offset="100%" stop-color="#10b981"></stop>
-                        </linearGradient>
-                      </defs>
-                    </svg>
-                    <span class="absolute flex flex-col items-center leading-none">
-                      <span class="text-[22px] font-bold tracking-tight">{FIT_SCORE}</span>
-                      <span class="mt-0.5 font-mono text-[8px] uppercase tracking-[.1em] text-muted-foreground">fit</span>
-                    </span>
-                  </div>
-                  <div class="flex min-w-0 flex-col gap-1.5">
-                    <p class="truncate text-[15px] font-semibold leading-6">Việc làm freelance · Remote</p>
-                    <p class="truncate text-[11px] text-muted-foreground">Vị trí: Senior Fullstack (React + Node)</p>
-                    <span class="w-fit rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Đủ điều kiện ứng tuyển · ≥ 70</span>
-                  </div>
+          <!-- Cột phải: composition dashboard đa lớp (DEMO, aria-hidden) -->
+          <div class="relative flex min-w-0 items-center justify-center lg:col-span-7" data-reveal aria-hidden="true">
+            <!-- Card dashboard chính -->
+            <div class="relative z-10 w-full max-w-[560px] rounded-2xl border border-border bg-card p-3 shadow-2xl shadow-slate-900/10 dark:shadow-black/50">
+              <div class="flex overflow-hidden rounded-xl border border-border/70">
+                <!-- Sidebar mini -->
+                <div class="hidden flex-col items-center gap-4 border-r border-border/70 bg-muted/40 px-2.5 py-4 sm:flex">
+                  <span class="grid size-8 place-items-center rounded-lg bg-indigo-600 text-white"><LayoutDashboardIcon className="size-4" /></span>
+                  <span class="grid size-8 place-items-center rounded-lg text-muted-foreground/70"><FolderIcon className="size-4" /></span>
+                  <span class="grid size-8 place-items-center rounded-lg text-muted-foreground/70"><GaugeIcon className="size-4" /></span>
+                  <span class="grid size-8 place-items-center rounded-lg text-muted-foreground/70"><SettingsIcon className="size-4" /></span>
                 </div>
-
-                <!-- Progress 10 ô -->
-                <div class="flex flex-col gap-1.5">
-                  <div class="flex items-center gap-1">
-                    {barCells.map((on) => (
-                      <span class:list={['h-2 flex-1 rounded-full lp-shimmer', on ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' : 'bg-border']}></span>
-                    ))}
+                <!-- Content -->
+                <div class="flex-1 bg-card p-4">
+                  <!-- Topbar: 3 chấm + tiêu đề -->
+                  <div class="mb-4 flex items-center gap-1.5">
+                    <span class="size-2 rounded-full bg-red-400"></span>
+                    <span class="size-2 rounded-full bg-amber-400"></span>
+                    <span class="size-2 rounded-full bg-teal-400"></span>
+                    <span class="ml-2 font-mono text-[10px] uppercase tracking-[.08em] text-muted-foreground">resuforge / đối chiếu</span>
                   </div>
-                  <div class="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>Trùng khớp: 9/10 tiêu chí kỹ thuật</span>
-                    <span class="font-mono uppercase tracking-wide">match</span>
-                  </div>
-                </div>
-
-                <!-- Skill rows: khớp = emerald, thiếu = amber -->
-                <div class="flex flex-col gap-1.5">
-                  {scanRows.map((row) => (
-                    <div class="flex items-center justify-between rounded-lg border border-border/70 bg-background px-2.5 py-1.5 transition-colors hover:bg-muted/50">
-                      <div class="flex min-w-0 items-center gap-2">
-                        <span class:list={['grid size-5 shrink-0 place-items-center rounded-md font-mono text-[10px] font-bold', row.ok ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300']}>{row.ok ? '✓' : '!'}</span>
-                        <span class="truncate text-[13px] text-foreground">{row.text}</span>
-                      </div>
-                      <span class:list={['shrink-0 text-[11px]', row.ok ? 'text-muted-foreground' : 'font-medium text-amber-700 dark:text-amber-400']}>{row.note}</span>
+                  <!-- Chart cột + hàng việc -->
+                  <div class="flex items-end gap-5 sm:gap-8">
+                    <div class="flex items-end gap-2.5">
+                      {mockBars.map((b) => (
+                        <span class="flex flex-col items-center gap-1">
+                          <span class="font-mono text-[10px] font-semibold text-muted-foreground">{b.label}</span>
+                          <span class:list={['w-6 rounded-md sm:w-7', b.h, b.bar]}></span>
+                        </span>
+                      ))}
                     </div>
-                  ))}
-                </div>
-
-                <div class="flex items-center justify-between px-1 pt-0.5">
-                  <span class="font-mono text-[10px] text-muted-foreground">Căn cước nghề 07 mục · #RF-07/07</span>
-                  <span class="folio-stamp stamp-neutral">Dữ liệu demo</span>
+                    <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+                      {mockJobs.map((j) => (
+                        <span class="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2 py-1.5">
+                          <span class="flex min-w-0 items-center gap-2">
+                            <span class:list={['grid size-6 shrink-0 place-items-center rounded-full font-mono text-[9px] font-bold text-white', j.avClass]}>{j.av}</span>
+                            <span class="truncate text-[11.5px] font-medium text-foreground">{j.name}</span>
+                          </span>
+                          <span class:list={['shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold', j.pill]}>{j.score}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Badge nổi quanh card — chiều sâu, ẩn mobile hẹp -->
-            <div class="lp-floaty absolute -left-4 top-24 hidden items-center gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xl shadow-cyan-900/10 md:flex xl:-left-10">
-              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300">
-                <FolderIcon className="size-4.5" />
-              </span>
+            <!-- Card Match Score nổi trên-phải -->
+            <div class="lp-floaty absolute -top-4 right-2 z-20 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 pr-5 shadow-xl sm:-right-4 md:right-4 lg:-right-6">
+              <div class="relative grid shrink-0 place-items-center">
+                <svg viewBox="0 0 96 96" class="size-[74px]" style={`--lp-ring-offset: ${ringOffsetCss}`}>
+                  <circle cx="48" cy="48" r="42" fill="none" stroke-width="9" class="stroke-muted"></circle>
+                  <circle
+                    cx="48"
+                    cy="48"
+                    r="42"
+                    fill="none"
+                    stroke-width="9"
+                    stroke-linecap="round"
+                    stroke="url(#lpFitGrad)"
+                    stroke-dasharray={RING_CIRC.toFixed(1)}
+                    stroke-dashoffset={ringOffset.toFixed(1)}
+                    transform="rotate(-90 48 48)"
+                    class="lp-fit-ring"></circle>
+                  <defs>
+                    <linearGradient id="lpFitGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#14b8a6"></stop>
+                      <stop offset="100%" stop-color="#7c3aed"></stop>
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <span class="absolute text-[15px] font-bold tracking-tight">{FIT_SCORE}%</span>
+              </div>
               <span class="flex flex-col leading-tight">
-                <span class="text-[12px] font-semibold">7 nhóm giấy tờ</span>
-                <span class="text-[11px] text-muted-foreground">Ví hồ sơ số · đã số hoá</span>
+                <span class="text-[12px] font-semibold">Match Score</span>
+                <span class="text-[11px] text-muted-foreground">Senior Fullstack</span>
               </span>
             </div>
-            <div class="lp-floaty-delayed absolute -right-3 bottom-14 hidden items-center gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xl shadow-amber-900/10 md:flex xl:-right-8">
-              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                <ListChecksIcon className="size-4.5" />
+
+            <!-- Card Chúc mừng nổi dưới-trái (tím nhạt mockup đổi vàng amber) -->
+            <div class="lp-floaty-delayed absolute -bottom-5 left-2 z-20 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 shadow-xl dark:border-amber-500/20 dark:bg-amber-500/10 sm:-left-4 lg:-left-8">
+              <span class="grid size-9 shrink-0 place-items-center rounded-full bg-amber-400/30 text-amber-600 dark:text-amber-300">
+                <TrophyIcon className="size-4.5" />
               </span>
               <span class="flex flex-col leading-tight">
-                <span class="text-[12px] font-semibold">Lộ trình bù 3 kỹ năng</span>
-                <span class="text-[11px] text-muted-foreground">Checklist tự học sinh sẵn</span>
+                <span class="text-[12px] font-semibold">Chúc mừng!</span>
+                <span class="text-[11px] text-muted-foreground">Fit 94 — đủ điều kiện ứng tuyển</span>
               </span>
+              <span class="ml-1 rounded-full bg-foreground px-3 py-1 text-[11px] font-semibold text-card">Xem</span>
+            </div>
+
+            <!-- Navigation dots dọc phải -->
+            <div class="absolute top-1/2 -right-3 z-20 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex xl:-right-8">
+              {navDots.map((d) => (
+                <span class:list={['size-2.5 rounded-full', d]}></span>
+              ))}
             </div>
           </div>
         </div>
+        <!-- Con số demo ghi chú chân hero -->
+        <p class="relative mx-auto w-full max-w-6xl px-4 pb-6 font-mono text-[10px] text-muted-foreground/60 sm:px-6" aria-hidden="true">
+          * Minh hoạ dữ liệu demo — không phải dữ liệu thật.
+        </p>
       </section>
 
-      <!-- ============ 4 TRỤ CỘT — mỗi card một màu nhận diện ============ -->
-      <section aria-label="Điểm chính của RESUFORGE" class="relative border-y border-border/60 bg-gradient-to-b from-indigo-50/60 via-white to-cyan-50/50 dark:from-indigo-950/20 dark:via-transparent dark:to-cyan-950/20">
+      <!-- ============ 4 TRỤ CỘT — nền trắng sạch, màu trong card ============ -->
+      <section aria-label="Điểm chính của RESUFORGE" class="border-y border-border/60 bg-muted/30 dark:bg-transparent">
         <div class="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
           <div class="mb-7 flex flex-wrap items-center justify-between gap-2" data-reveal>
             <div class="flex items-center gap-2.5">
@@ -341,7 +339,7 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
             {highlights.map((h) => {
               const Icon = h.icon;
               return (
-                <div class:list={['group flex flex-col justify-between rounded-2xl border border-border bg-gradient-to-b to-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg', h.accent.cardHover, h.accent.cardFrom]} data-reveal>
+                <div class:list={['group flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg', h.accent.cardHover]} data-reveal>
                   <div class="flex flex-col">
                     <div class="mb-3 flex items-center justify-between">
                       <span class:list={['grid size-10 place-items-center rounded-xl transition-transform duration-300 group-hover:scale-110', h.accent.chip]}>
@@ -365,12 +363,9 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
       </section>
 
       <!-- ============ QUY TRÌNH 3 BƯỚC — timeline connector gradient ============ -->
-      <section id="quy-trinh" class="relative overflow-hidden" aria-labelledby="flow-title">
-        <div class="pointer-events-none absolute inset-0" aria-hidden="true">
-          <div class="absolute top-1/3 left-[-8%] size-[360px] rounded-full bg-violet-400/10 blur-3xl dark:bg-violet-500/10"></div>
-        </div>
-        <div class="relative mx-auto grid w-full max-w-6xl items-start gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
-          <div class="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-sm lg:sticky lg:top-24 lg:col-span-4" data-reveal>
+      <section id="quy-trinh" class="relative" aria-labelledby="flow-title">
+        <div class="mx-auto grid w-full max-w-6xl items-start gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
+          <div class="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-6 shadow-sm lg:sticky lg:top-24 lg:col-span-4" data-reveal>
             <div class="mb-2 flex items-center gap-2">
               <span class="folio-stamp stamp-neutral">Quy trình tinh gọn</span>
             </div>
@@ -379,7 +374,7 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
             <div class="mb-5 flex flex-col gap-1.5 rounded-xl bg-muted/50 p-3">
               <span class="font-mono text-[10px] uppercase tracking-[.08em] text-muted-foreground">Nguồn dữ liệu đồng bộ</span>
               <div class="flex flex-wrap gap-1.5">
-                {['Freelancer.com', 'vLance.vn', 'RemoteOK', 'Remotive'].map((s) => (
+                {sourceLogos.map((s) => (
                   <span class="rounded-md border border-border/70 bg-card px-2 py-0.5 text-[11px] text-foreground">{s}</span>
                 ))}
               </div>
@@ -390,16 +385,16 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
             </div>
           </div>
 
-          <ol class="relative flex flex-col gap-6 lg:col-span-8">
+          <ol class="relative flex min-w-0 flex-col gap-6 lg:col-span-8">
             <span class="lp-steps-line" aria-hidden="true"></span>
             {steps.map((step) => {
               const Icon = step.icon;
               return (
                 <li class="relative flex gap-4" data-reveal>
-                  <span class:list={['relative z-10 grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br text-white shadow-lg ring-4 ring-background', step.ringClass]}>
+                  <span class:list={['relative z-10 grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br text-white shadow-lg ring-4 ring-card', step.ringClass]}>
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
-                  <div class="flex-1 rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
+                  <div class="min-w-0 flex-1 rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <div class="flex items-center gap-2.5">
                         <span class="font-mono text-[11px] font-bold uppercase tracking-[.08em] text-muted-foreground">Bước {step.n}</span>
@@ -443,23 +438,21 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
         </div>
       </section>
 
-      <!-- ============ CTA CUỐI — panel gradient brand ============ -->
+      <!-- ============ CTA CUỐI — panel đen + vòng gradient (khớp hero mockup) ============ -->
       <section class="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
-        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-cyan-600 p-7 shadow-2xl shadow-indigo-600/25 sm:p-10 lg:p-12" data-reveal>
+        <div class="relative overflow-hidden rounded-3xl bg-foreground p-7 shadow-2xl sm:p-10 lg:p-12" data-reveal>
           <div class="pointer-events-none absolute inset-0" aria-hidden="true">
-            <div class="absolute -top-20 right-[-5%] size-72 rounded-full bg-white/10 blur-2xl"></div>
-            <div class="absolute bottom-[-30%] left-[15%] size-80 rounded-full bg-cyan-300/20 blur-3xl"></div>
-            <div class="absolute top-8 left-[-4%] size-48 rounded-full bg-pink-400/20 blur-2xl"></div>
+            <div class="lp-halo absolute -top-1/3 right-[-10%] size-[420px] rounded-full opacity-70"></div>
           </div>
           <div class="relative flex flex-col items-start justify-between gap-7 lg:flex-row lg:items-center">
             <div class="flex max-w-2xl flex-col">
               <div class="mb-3 flex items-center gap-2">
-                <span class="rounded-full bg-white/15 px-3 py-1 text-[12px] font-medium text-white">Sẵn sàng nâng tầm freelance</span>
+                <span class="rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium text-white/90">Sẵn sàng nâng tầm freelance</span>
               </div>
-              <h2 class="mb-2.5 text-[28px] font-bold leading-9 tracking-[-0.025em] text-white lg:text-[34px]">Bắt đầu định hình căn cước nghề nghiệp của bạn ngay hôm nay.</h2>
-              <p class="text-sm leading-6 text-white/80">Khởi tạo Ví hồ sơ hoàn toàn miễn phí. Đối chiếu trực tiếp với các dự án thực tế đang mở thầu toàn cầu.</p>
+              <h2 class="mb-2.5 text-[28px] font-bold leading-9 tracking-[-0.025em] text-card lg:text-[34px]">Bắt đầu định hình căn cước nghề nghiệp của bạn ngay hôm nay.</h2>
+              <p class="text-sm leading-6 text-card/70">Khởi tạo Ví hồ sơ hoàn toàn miễn phí. Đối chiếu trực tiếp với các dự án thực tế đang mở thầu toàn cầu.</p>
             </div>
-            <a href="/login" class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-7 text-sm font-semibold text-indigo-700 shadow-lg transition-all hover:bg-indigo-50 hover:shadow-xl active:scale-[0.98]">
+            <a href="/login" class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-card px-7 text-sm font-semibold text-foreground shadow-lg transition-all hover:bg-white active:scale-[0.98]">
               <WalletCardsIcon className="size-4" aria-hidden="true" />
               <span>Tạo Ví hồ sơ</span>
               <ArrowRightIcon className="size-4" aria-hidden="true" />
@@ -508,17 +501,13 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
     </script>
 
     <style>
-      /* ==== Landing effects (ADR-152) — scoped trang này thôi ==== */
+      /* ==== Landing effects (ADR-152 rev 2 — mockup) — scoped trang này ==== */
 
-      /* Headline gradient indigo → cyan */
-      .lp-gradient-text {
-        background-image: linear-gradient(100deg, #4f46e5 0%, #7c3aed 45%, #0891b2 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-      }
-      :global(.dark) .lp-gradient-text {
-        background-image: linear-gradient(100deg, #a5b4fc 0%, #c4b5fd 45%, #67e8f9 100%);
+      /* Vòng gradient pastel duy nhất sau composition (violet→teal như mockup) */
+      .lp-halo {
+        background:
+          radial-gradient(closest-side, rgb(124 58 237 / 0.22), rgb(20 184 166 / 0.16) 55%, transparent 75%);
+        filter: blur(8px);
       }
 
       /* Reveal: mặc định ẩn nhẹ, .is-in hiện — fallback no-JS/reduced thêm class ngay */
@@ -537,7 +526,7 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
         }
       }
 
-      /* Vòng Fit Score: chạy từ 0 → giá trị thật khi card reveal */
+      /* Vòng Match Score: chạy từ 0 → giá trị thật khi card reveal */
       .lp-fit-ring {
         animation: lp-ring-grow 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
       }
@@ -555,36 +544,7 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
         }
       }
 
-      /* Thanh match: shimmer quét nhẹ (chỉ các ô đã khớp) */
-      .lp-shimmer {
-        position: relative;
-        overflow: hidden;
-      }
-      .lp-shimmer::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        transform: translateX(-100%);
-        background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
-        animation: lp-sweep 2.8s ease-in-out infinite;
-      }
-      @keyframes lp-sweep {
-        0%,
-        55% {
-          transform: translateX(-100%);
-        }
-        85%,
-        100% {
-          transform: translateX(100%);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .lp-shimmer::after {
-          animation: none;
-        }
-      }
-
-      /* Badge nổi quanh scanner — trôi rất chậm, lệch pha */
+      /* Card nổi quanh dashboard — trôi rất chậm, lệch pha */
       .lp-floaty {
         animation: lp-float 7s ease-in-out infinite;
       }
@@ -617,11 +577,6 @@ const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
         border-radius: 9999px;
         background: linear-gradient(180deg, #6366f1 0%, #06b6d4 50%, #10b981 100%);
         opacity: 0.55;
-      }
-      @media (max-width: 1023px) {
-        .lp-steps-line {
-          left: 21px;
-        }
       }
     </style>
   </body>

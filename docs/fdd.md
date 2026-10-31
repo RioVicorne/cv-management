@@ -171,7 +171,7 @@ CV-Match
 | 6.8 | US-27, US-37, US-38 | F6 — Nền tảng UI: trang Bảo mật riêng /security (ADR-062; panel dùng chung với modal — ADR-115; Passkey redesign — ADR-117; vỏ mockup /mcp + bỏ mục menu user — ADR-125) |
 | 6.9 | US-29, US-37, US-38 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065; shell navbar supersede ADR-066; modal Cài đặt cấp 2 Bảo mật — ADR-115; mobile full-screen — ADR-117) |
 | 6.10 | US-30 | F6 — Nền tảng UI: redesign toàn diện Studio Velocity — sidebar toàn chiều cao ADR-065 khôi phục (ADR-066/067/069), Be Vietnam Pro, indigo/emerald; dashboard tách 3 trang Ứng tuyển + badge nav (ADR-080 supersedes layout ADR-074/075, view-switcher ADR-079); /pipeline ĐÃ BỎ (ADR-080) |
-| 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072; UI dựng lại Modern Minimal SaaS 2 cột 60/40 + bỏ nền lưới toàn trang — ADR-116; landing redesign Colorful AI SaaS: gradient brand + blobs pastel + scanner Fit Score SVG + 4 màu tính năng + timeline gradient — ADR-152) |
+| 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072; UI dựng lại Modern Minimal SaaS 2 cột 60/40 + bỏ nền lưới toàn trang — ADR-116; landing redesign Colorful AI SaaS theo mockup: nền trắng sạch + nút đen + composition dashboard đa lớp (chart + vòng Match Score SVG + card Chúc mừng) + 4 màu tính năng + timeline gradient — ADR-152) |
 
 ## F8 — Career Intelligence & Compensation (ADR-134→148)
 
