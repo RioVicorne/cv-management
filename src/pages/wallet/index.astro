@@ -12,6 +12,8 @@ import { getFeatureFlags } from '@/lib/flags';
 import { getWalletBundle, listWalletDocuments } from '@/lib/wallet';
 import { listCareerTracks, listUserContexts } from '@/lib/careers';
 import CareerContexts from '@/components/wallet/CareerContexts';
+import AssessmentPanel from '@/components/wallet/AssessmentPanel';
+import { getCurrentRun } from '@/lib/assessment/runs';
 import { WALLET_SECTIONS, walletFilledCount, walletSectionFilled } from '@/lib/wallet-ui';
 import { listDocuments, certificatesExpiringSoon } from '@/lib/documents';
 import { daysUntil } from '@/lib/documents-ui';
@@ -37,6 +39,12 @@ const flags = getFeatureFlags(env);
 // ADR-134 Phase 1 — ngữ cảnh nghề nghiệp (flag careerIntelEnabled, mặc định OFF)
 const careerContexts = flags.careerIntelEnabled ? await listUserContexts(env.DB, user.id) : [];
 const careerTracks = flags.careerIntelEnabled ? await listCareerTracks(env.DB) : [];
+// ADR-138 Phase 2 — assessment hiện hành của ngữ cảnh chính
+const primaryContext = careerContexts.find((c) => c.isPrimary) ?? careerContexts[0] ?? null;
+const primaryRun =
+  flags.careerIntelEnabled && primaryContext
+    ? await getCurrentRun(env.DB, user.id, primaryContext.occupationId, primaryContext.trackId)
+    : null;
 const TABS: { id: string; label: string }[] = [
   { id: 'ho-so', label: 'Hồ sơ' },
   { id: 'cv', label: 'CV tối ưu' },
@@ -265,6 +273,21 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
                 <p class="text-xs text-muted-foreground">Đối chiếu và đánh giá theo từng nghề — một người có thể có nhiều hướng.</p>
               </div>
               <CareerContexts client:load contexts={careerContexts} tracks={careerTracks} />
+            </section>
+          )}
+          {flags.careerIntelEnabled && primaryContext && (
+            <section aria-labelledby="career-level-heading">
+              <div class="mb-3 flex flex-wrap items-center gap-3">
+                <h2 id="career-level-heading" class="text-base font-semibold">Trình độ</h2>
+                <p class="text-xs text-muted-foreground">{primaryContext.occupationNameVi ?? primaryContext.occupationName}</p>
+              </div>
+              <AssessmentPanel
+                client:load
+                occupationId={primaryContext.occupationId}
+                occupationLabel={primaryContext.occupationNameVi ?? primaryContext.occupationName}
+                trackId={primaryContext.trackId}
+                initialRun={primaryRun}
+              />
             </section>
           )}
           <WalletAccordion client:load sections={accordionSections} />

@@ -442,3 +442,14 @@ AC:
 - [ ] skillLevelGaps chỉ chứa kỹ năng JD nhắc tới (fabrication check — vi phạm → rotate provider).
 - [ ] Prefilter boost job overlap kỹ năng của nghề (khi có ngữ cảnh, flag bật).
 - [ ] matches.details_json ADD COLUMN default '{}' — match cũ/UI không ngữ cảnh render như cũ; rollback = tắt flag (details không ghi).
+
+## US-26 — Đánh giá trình độ nghề nghiệp (FDD 8.5, ADR-138/139)
+**Là** người dùng đã gắn ngữ cảnh nghề, **tôi muốn** hệ thống chấm Trình độ (Career Level) theo khung năng lực có phiên bản dựa trên bằng chứng, **để** biết mình đang ở đâu và cần bổ sung gì — thay vì tự khai "Senior".
+
+AC:
+- [ ] Level qua gates (minDimensions/threshold/minCoverage/gateDimensions) đọc từ rule_set v1 (calibration: initial-heuristic); SỐ NĂM không nằm trong công thức level.
+- [ ] Skill assessment: tự khai bị trần (provisional, cap proficiency) khi không evidence; thiếu hoàn toàn → insufficient_evidence; confidence tách khỏi proficiency (self-only ≤ 0.4).
+- [ ] Run idempotent theo wallet_fingerprint (ví chưa đổi → reused); run mới invalidate run cũ, lịch sử giữ nguyên.
+- [ ] Nghề chưa có framework → từ chối `no_framework` (không chấm mù).
+- [ ] Scenario tests 1/2/6 master task xanh (8 năm không tự Senior; 20 skill tự khai không tự Advanced).
+- [ ] UI Trình độ trong ví sau flag careerIntelEnabled — rollback = tắt flag.

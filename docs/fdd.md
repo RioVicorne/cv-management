@@ -181,7 +181,7 @@ F8 Career Intelligence & Compensation Engine
 ├── 8.2 Evidence links + verification (ADR-137 — Phase 1 ✅)
 ├── 8.3 User occupation contexts (ADR-134 — Phase 1 ✅)
 ├── 8.4 Level-aware matching thin slice (ADR-148 — Phase 1.5 ✅)
-├── 8.5 Assessment engine: runs + calculators (ADR-138/139 — Phase 2)
+├── 8.5 Assessment engine: runs + calculators (ADR-138/139 — Phase 2 ✅)
 ├── 8.6 Market intelligence: sources→observations→snapshots (ADR-140/141 — Phase 3)
 └── 8.7 Compensation: employee + freelance (ADR-142/143 — Phase 4/5)
 ```
