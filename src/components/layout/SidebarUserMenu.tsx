@@ -15,7 +15,6 @@ import {
   LogOutIcon,
   PlugIcon,
   SettingsIcon,
-  ShieldIcon,
 } from 'lucide-react';
 
 interface SidebarUserMenuProps {
@@ -104,12 +103,6 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
           >
             <SettingsIcon className="size-4 opacity-75" />
             <span>Cài đặt</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <a href="/security" className="flex w-full cursor-pointer items-center gap-2.5">
-              <ShieldIcon className="size-4 opacity-75" />
-              <span>Bảo mật</span>
-            </a>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <a href="/mcp" className="flex w-full cursor-pointer items-center gap-2.5">
