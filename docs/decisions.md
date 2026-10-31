@@ -1732,3 +1732,19 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   2. 3 khu vực chuyển bằng SEGMENTED TABS (grid-cols-3 trong khung bg-muted, active nền card + shadow, label Passkey/Mật khẩu/Phiên đăng nhập — không nowrap nên 320px xuống dòng thay vì cắt chữ); SSR ?tab= + deep-link giữ nguyên; dòng note mảnh dưới tabs thay header panel (đếm khóa/loại mật khẩu/số phiên — dữ liệu thật).
   3. Panels ADR-115 thêm prop `showHeader` (mặc định true): /security truyền false để không lặp tiêu đề — modal Cài đặt không đổi. PasskeyPanel: aside "Thiết bị hỗ trợ + FIDO2" gom vào <details> thu gọn thay 2 cột; PasskeyManager empty state gọn (py-10→py-6, icon size-12→size-9).
 - **Hệ quả:** giảm ~50% chiều dọc đầu trang; verify 320/375/390/430/768/1024/1280: 1 h1 duy nhất + visible, 0 h2 lặp, tab đủ 3 label không cắt (320 wrap), không tràn ngang; deep-link ?tab=password|sessions sống; API/WebAuthn/session không đổi; FDD 6.8 + US-27 sync.
+
+## ADR-131 — 2026-10-31 — accepted — Thẻ kanban board: bỏ link tiêu đề sang trang chi tiết việc làm /jobs/[id] (renumber từ 126 — session song song đã lấy 126–130)
+
+- **Bối cảnh:** chủ project yêu cầu thẻ trên /dashboard/board không click sang trang JD nữa — "JD sẽ xem trong phần dashboard" (khu đối chiếu /dashboard), còn click thẻ phải dẫn đến nơi xem lộ trình. Trước đây tiêu đề thẻ là link `/jobs/[id]` (trang JD + khối Độ phù hợp/roadmap CHỈ render khi có match — không match thì chỉ thấy JD, gây hiểu lầm "không có lộ trình").
+- **Quyết định:** tiêu đề thẻ đổi từ `<a href="/jobs/[id]>` sang `<span>` thuần — click tiêu đề nay theo click thân thẻ (ADR-096) vào trang **Lộ trình ứng tuyển** `/dashboard/board/[id]`. Đường vào trang JD vẫn còn từ danh sách đối chiếu `/dashboard` (và "Xem tin gốc" trên thẻ vẫn mở tin gốc bên ngoài).
+- **Hệ quả:** không route/query nào đổi; US-32 (board) mô tả hành vi thẻ cập nhật ngầm theo ADR-096.
+
+## ADR-132 — 2026-10-31 — accepted — Menu user đáy sidebar fit kích thước sidebar và chuẩn hóa UI/UX SaaS (header định danh, boxed icon, shortcut ⌘,)
+
+- **Bối cảnh:** Chủ project gửi ảnh menu user đáy sidebar (`SidebarUserMenu.tsx`) và yêu cầu: "Cho cái menu này fit với size của sidebar đi và design lại UIUX sao cho giống với SaaS". Trước đó, menu mở ra với độ rộng `w-64` (256px) tràn mép sidebar 240px, thẻ user bị bọc 2 lớp viền lồng nhau, menu thiếu header tài khoản khi expanded, chỉ có 3 mục text trần thiếu phong thái SaaS.
+- **Quyết định:**
+  1. **Fit kích thước sidebar:** Bỏ bọc viền/padding lồng nhau ở `.sidebar-user-card` trong `Base.astro` và `MobileNav.tsx`; button trigger tự làm card full-width `min-h-12 w-full rounded-xl border border-sidebar-border bg-sidebar p-2` có `ChevronsUpDownIcon` chuẩn SaaS và dot xanh online. Menu popup sử dụng `w-[var(--radix-dropdown-menu-trigger-width,224px)] min-w-[220px]` (khi collapsed rail 64px giữ `w-64`), căn `align="start"` trên trigger — khớp khít chính xác độ rộng 224px của footer sidebar, hai mép trái/phải thẳng hàng tuyệt đối.
+  2. **UI/UX chuẩn SaaS:** Thêm Header định danh tài khoản ở đầu menu (avatar + chấm xanh trực tuyến + tên in đậm + email + badge `#RF-xxxx`/`FREE`), các mục menu (Cài đặt, Kết nối MCP, Đăng xuất) có ô icon `size-7 rounded-md bg-muted/60` (đồng bộ visual language ADR-126), shortcut hint `⌘,` / `Ctrl+,` (và phím tắt hoạt động thật trên desktop), badge `AI`, phân cách hairline mờ và hiệu ứng glassmorphism popover (`backdrop-blur-md shadow-xl`).
+  3. **Tương thích mobile & collapsed:** Drawer mobile tự fit chiều rộng trigger của drawer; collapsed rail 64px avatar căn giữa hoàn hảo và popover mở sang phải `side="right"`. ADR-127 (mobile mở route `/settings`, desktop mở modal) giữ nguyên 100%.
+- **Hệ quả:** Thẻ và menu user đáy sidebar đồng bộ ngôn ngữ SaaS cao cấp; không còn tình trạng menu tràn ra ngoài thanh sidebar; `npm run build` vượt qua gọn gàng.
+

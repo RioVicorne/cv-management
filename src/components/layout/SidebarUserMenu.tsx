@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import LogoutConfirmDialog from '@/components/layout/LogoutConfirmDialog';
 import SettingsDialog from '@/components/settings/SettingsDialog';
-import { displayName } from '@/lib/utils';
+import { cn, displayName } from '@/lib/utils';
 import {
-  ChevronRightIcon,
+  ChevronsUpDownIcon,
   LogOutIcon,
   PlugIcon,
   SettingsIcon,
@@ -24,14 +25,14 @@ interface SidebarUserMenuProps {
     email: string;
     avatarUrl?: string | null;
   };
-  /** Trong drawer mobile: menu rộng gần bằng drawer (w-[85vw] max-w-xs) */
+  /** Trong drawer mobile: menu rộng gần bằng drawer */
   mobile?: boolean;
 }
 
-// Thẻ user đáy sidebar (ADR-070): bấm mở menu nhiều lựa chọn thay vì link
-// thẳng /settings. Đồng bộ dùng chung cho drawer mobile; khi sidebar thu gọn
-// (rail 64px, html[data-sidebar=collapsed] — theo dõi bằng MutationObserver)
-// menu bật sang PHẢI avatar và có thêm header tên/email vì card chỉ còn avatar.
+// Thẻ user đáy sidebar kiểu SaaS (ADR-070, ADR-130):
+// - Fit khít chiều rộng sidebar (224px trong expanded, w-[--radix-dropdown-menu-trigger-width])
+// - UI/UX chuẩn SaaS: Header định danh có avatar + badge trạng thái + ID/gói, icon boxed size-7, phím tắt ⌘,
+// - Drawer mobile và rail thu gọn 64px tự động thích ứng mượt mà.
 export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMenuProps) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -46,6 +47,19 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
     return () => obs.disconnect();
   }, []);
 
+  // Phím tắt ⌘, / Ctrl+, mở modal cài đặt trên desktop
+  useEffect(() => {
+    if (mobile) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+        e.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobile]);
+
   const name = displayName(user.name, user.email);
   const initials = name
     .split(' ')
@@ -54,80 +68,129 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
     .map((s) => s[0].toUpperCase())
     .join('');
 
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent);
+
   return (
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
-          className="group flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors outline-none hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring data-open:bg-sidebar-accent"
+          className="group flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar p-2 text-left transition-all hover:bg-sidebar-accent/80 hover:border-sidebar-border/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-open:bg-sidebar-accent data-open:border-sidebar-ring/40 data-[state=open]:bg-sidebar-accent data-[state=open]:border-sidebar-ring/40 shadow-xs"
           aria-label={`Tài khoản ${user.email}`}
         >
-          <span
-            className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-primary text-[13px] font-bold text-primary-foreground ring-1 ring-sidebar-border"
-            title={name}
-          >
-            {user.avatarUrl ? (
-              <img src={user.avatarUrl} alt={name} referrerPolicy="no-referrer" className="size-full object-cover" />
-            ) : (
-              initials || 'U'
-            )}
-          </span>
-          <span className="sidebar-hide flex min-w-0 flex-1 flex-col leading-tight">
+          <div className="relative size-8.5 shrink-0">
+            <span
+              className="grid size-8.5 place-items-center overflow-hidden rounded-full bg-primary text-[12px] font-bold text-primary-foreground ring-1 ring-sidebar-border"
+              title={name}
+            >
+              {user.avatarUrl ? (
+                <img src={user.avatarUrl} alt={name} referrerPolicy="no-referrer" className="size-full object-cover" />
+              ) : (
+                initials || 'U'
+              )}
+            </span>
+            <span
+              className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-sidebar"
+              title="Đang hoạt động"
+            />
+          </div>
+          <div className="sidebar-hide flex min-w-0 flex-1 flex-col leading-tight">
             <span className="truncate text-[13px] font-semibold text-sidebar-foreground">{name}</span>
-            <span className="truncate text-[11px] text-sidebar-foreground/55">{user.email}</span>
-          </span>
-          <ChevronRightIcon
-            className="sidebar-hide size-4 shrink-0 text-sidebar-foreground/35 transition-transform duration-200 group-hover:translate-x-0.5 group-data-open:rotate-90"
+            <span className="truncate text-[11px] text-sidebar-foreground/60">{user.email}</span>
+          </div>
+          <ChevronsUpDownIcon
+            className="sidebar-hide size-3.5 shrink-0 text-sidebar-foreground/40 transition-transform duration-200 group-hover:text-sidebar-foreground/70 group-data-open:rotate-180 group-data-[state=open]:rotate-180"
             aria-hidden="true"
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align={collapsed ? 'end' : 'start'}
           side={collapsed ? 'right' : 'top'}
-          sideOffset={collapsed ? 8 : 6}
-          className={mobile ? 'w-[calc(85vw-2rem)] max-w-[288px] p-2' : 'w-64 p-1.5'}
-        >
-          {collapsed && (
-            <>
-              <DropdownMenuLabel className="px-2.5 py-2 font-normal">
-                <div className="flex flex-col space-y-0.5">
-                  <p className="truncate text-sm font-semibold text-foreground">{name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-            </>
+          sideOffset={8}
+          className={cn(
+            "rounded-xl border border-border/80 bg-popover/95 backdrop-blur-md shadow-xl shadow-black/8 dark:shadow-black/50 p-1.5 duration-150 ring-1 ring-black/5 dark:ring-white/10",
+            collapsed
+              ? "w-64"
+              : "w-[var(--radix-dropdown-menu-trigger-width,224px)] min-w-[220px]"
           )}
-          {/* ADR-127: mobile KHÔNG mở modal — điều hướng sang route /settings
-              (danh sách dọc + trang con có back); desktop giữ modal 2 cột. */}
-          {mobile ? (
+        >
+          {/* Header tài khoản kiểu SaaS */}
+          <div className="flex items-center gap-2.5 rounded-lg bg-muted/40 p-2 border border-border/40 mb-1">
+            <div className="relative size-8 shrink-0">
+              <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-primary text-[11px] font-bold text-primary-foreground ring-1 ring-border">
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt={name} referrerPolicy="no-referrer" className="size-full object-cover" />
+                ) : (
+                  initials || 'U'
+                )}
+              </span>
+              <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-popover" />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate text-[13px] font-semibold text-foreground leading-tight">{name}</span>
+                <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-mono font-medium text-primary">
+                  {user.id ? `#${user.id.slice(0, 4).toUpperCase()}` : 'FREE'}
+                </span>
+              </div>
+              <span className="truncate text-[11px] text-muted-foreground leading-tight mt-0.5">{user.email}</span>
+            </div>
+          </div>
+
+          <DropdownMenuGroup className="flex flex-col gap-0.5">
+            {/* ADR-127: mobile KHÔNG mở modal — điều hướng sang route /settings; desktop mở modal 2 cột. */}
+            {mobile ? (
+              <DropdownMenuItem asChild>
+                <a
+                  href="/settings"
+                  className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
+                  <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                    <SettingsIcon className="size-3.5" />
+                  </div>
+                  <span>Cài đặt</span>
+                </a>
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                onSelect={() => setSettingsOpen(true)}
+                className="group cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-foreground transition-colors"
+              >
+                <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                  <SettingsIcon className="size-3.5" />
+                </div>
+                <span className="flex-1">Cài đặt</span>
+                <DropdownMenuShortcut className="font-mono text-[10px] text-muted-foreground/70 bg-muted/50 px-1.5 py-0.5 rounded border border-border/40">
+                  {isMac ? '⌘,' : 'Ctrl+,'}
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+            )}
+
             <DropdownMenuItem asChild>
-              <a href="/settings" className="flex w-full cursor-pointer items-center gap-2.5">
-                <SettingsIcon className="size-4 opacity-75" />
-                <span>Cài đặt</span>
+              <a
+                href="/mcp"
+                className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                  <PlugIcon className="size-3.5" />
+                </div>
+                <span className="flex-1">Kết nối MCP</span>
+                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-mono font-semibold text-primary">
+                  AI
+                </span>
               </a>
             </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem
-              onSelect={() => setSettingsOpen(true)}
-              className="cursor-pointer gap-2.5"
-            >
-              <SettingsIcon className="size-4 opacity-75" />
-              <span>Cài đặt</span>
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem asChild>
-            <a href="/mcp" className="flex w-full cursor-pointer items-center gap-2.5">
-              <PlugIcon className="size-4 opacity-75" />
-              <span>MCP</span>
-            </a>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
+          </DropdownMenuGroup>
+
+          <DropdownMenuSeparator className="-mx-1 my-1 bg-border/60" />
+
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => setLogoutOpen(true)}
-            className="cursor-pointer gap-2.5"
+            className="group cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-destructive transition-colors hover:bg-destructive/10 hover:text-destructive"
           >
-            <LogOutIcon className="size-4" />
+            <div className="grid size-7 shrink-0 place-items-center rounded-md bg-destructive/10 text-destructive transition-colors group-hover:bg-destructive/20">
+              <LogOutIcon className="size-3.5" />
+            </div>
             <span>Đăng xuất</span>
           </DropdownMenuItem>
         </DropdownMenuContent>

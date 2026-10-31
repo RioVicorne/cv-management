@@ -161,7 +161,7 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
 
           <div className="border-t border-border/70 p-2">
             {user ? (
-              <div className="rounded-xl border border-border bg-card p-1.5">
+              <div className="sidebar-user-card w-full">
                 <SidebarUserMenu mobile user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
               </div>
             ) : (
