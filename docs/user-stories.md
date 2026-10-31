@@ -324,11 +324,11 @@ AC:
 - [ ] Các trang chính dựng lại markup đúng hệt 3 màn asset; shell = sidebar toàn chiều cao kiểu ADR-065 khôi phục theo ảnh mẫu (ADR-069): nhóm gập có label, tìm nhanh `/`, rail 64px + Ctrl+B, thẻ user đáy, V1.0.0, không navbar trên; khối chưa có backend vẫn dựng đầy đủ như UI shell client-side đúng behavior mockup, không ghi DB; dữ liệu thật (ví, matches, tài liệu, trạng thái) chiếm các slot tương ứng.
 - [ ] `/settings` droplist "Thanh bên mặc định" được bỏ (sidebar không còn); build + vitest + tsc pass.
 - [x] ~~`/pipeline` canvas tương tác~~ — ĐÃ BỎ TRANG (ADR-080): trang /pipeline và mục nav "Phân tích" bị xóa vì chưa mang lại giá trị cho người dùng cuối.
-## US-31 — Landing page tại "/" + Tổng quan dashboard tại /overview (FDD 6.11, ADR-072)
+## US-31 — Landing page tại "/" + Tổng quan dashboard tại /overview (FDD 6.11, ADR-072; landing redesign ADR-152)
 **Là** khách chưa đăng nhập, **tôi muốn** thấy trang landing giới thiệu RESUFORGE làm được gì, **để** tôi hiểu giá trị sản phẩm trước khi tạo tài khoản; còn khi đã đăng nhập, "/" đưa tôi thẳng tới Tổng quan dạng dashboard tóm tắt trạng thái hồ sơ của mình.
 
 AC:
-- [ ] "/" là landing standalone (không sidebar): header riêng có Đăng nhập + CTA tạo ví, hero lớn + scanner minh hoạ (có stamp "Minh hoạ"), 4 trụ cột tính năng, 3 bước quy trình, CTA band, footer; giữ hiển thị lỗi `?auth_error=`.
+- [ ] "/" là landing standalone (không sidebar): header riêng có Đăng nhập + CTA tạo ví (gradient brand), hero lớn 2 cột + scanner minh hoạ composition (vòng Fit Score SVG gradient + chip khớp emerald/thiếu amber + 2 badge nổi, stamp "Dữ liệu demo"), 4 trụ cột tính năng (mỗi card 1 màu cyan/indigo/amber/emerald, ADR-152), 3 bước quy trình dạng timeline gradient, CTA band gradient; giữ hiển thị lỗi `?auth_error=`.
 - [ ] User đã đăng nhập truy cập "/" → redirect "/overview".
 - [ ] "/overview" riêng tư, không ép onboarding; chưa có hồ sơ active → Empty-state CTA "Mở Ví hồ sơ".
 - [ ] Tổng quan gồm: 4 stat tile bấm được (Giấy tờ ví x/7, lượt đối chiếu, Fit cao nhất, CV đã tạo); top 5 đối chiếu theo điểm (score chip tint + thanh progress mảnh + company · budget · ngày) trong 1 card chính chiếm ~60% bề ngang; checklist readiness Ví (3 mục ADR-044) có link tới trang ví tương ứng + chip trạng thái Sẵn sàng/Chưa đủ; 3 nút việc cần làm tiếp (1 primary + 2 outline). UI Modern Minimal SaaS theo ADR-116 (nền phẳng không lưới, cap 1200px).

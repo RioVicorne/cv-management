@@ -1,20 +1,23 @@
 ---
-// Trang landing "/" (ADR-071): standalone marketing page — KHÔNG dùng Base/sidebar.
-// User đã đăng nhập (và không có auth_error) redirect sang /overview (Tổng quan).
-// Nội dung pitch giữ từ ADR-060/044 (hero scanner + 4 trụ + 3 bước), làm lại chrome:
-// header sticky riêng, footer riêng, layout full-width.
+// Trang landing "/" (ADR-071, redesign ADR-152 — Colorful AI SaaS): standalone
+// marketing page — KHÔNG dùng Base/sidebar. User đã đăng nhập (và không có
+// auth_error) redirect sang /overview. Copy pitch giữ từ ADR-060/044 (hero
+// scanner + 4 trụ + 3 bước); ngôn ngữ thị giác mới: brand indigo/violet +
+// cyan (AI) + emerald (khớp) + amber (thiếu), blobs pastel, gradient CTA —
+// không đụng tokens app (app giữ Modern Minimal SaaS ADR-116).
 import '../styles/global.css';
 import LogoMark from '@/components/LogoMark.astro';
 import {
   ArrowRightIcon,
+  CheckIcon,
   FileTextIcon,
-  FileUpIcon,
   FolderIcon,
   GaugeIcon,
   GlobeIcon,
   ListChecksIcon,
   LogInIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   TriangleAlertIcon,
   WalletCardsIcon,
 } from 'lucide-react';
@@ -23,7 +26,7 @@ const authError = Astro.url.searchParams.get('auth_error');
 const errorMessages: Record<string, string> = {
   access_denied: 'Bạn đã từ chối cấp quyền Google. Hãy thử đăng nhập lại.',
   state_mismatch: 'Phiên đăng nhập không hợp lệ (state không khớp). Hãy thử lại.',
-  state_invalid: 'Phiên đăng nhập đã hết hạn. Hãy thử lại.',
+  state_invalid: 'Phiên đăng nhập đã hết hạn. Hãy thử lại sau.',
   exchange_failed: 'Không lấy được token từ Google. Hãy thử lại sau.',
   user_upsert_failed: 'Không lưu được tài khoản. Hãy thử lại sau.',
 };
@@ -31,38 +34,84 @@ const errorMessage = authError ? (errorMessages[authError] ?? 'Không thể đă
 const user = !errorMessage ? Astro.locals.user : null;
 if (user) return Astro.redirect('/overview');
 
+// ---- Palette landing (ADR-152): mỗi khối một màu nhận diện, precompute chuỗi
+// class ở frontmatter — template chỉ map thuần (Hard constraint #13). ----
+const ACCENTS = {
+  cyan: {
+    chip: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
+    cardHover: 'hover:border-cyan-300 hover:shadow-cyan-500/10 dark:hover:border-cyan-500/40',
+    cardFrom: 'from-cyan-50/80 dark:from-cyan-500/[0.06]',
+  },
+  indigo: {
+    chip: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+    cardHover: 'hover:border-indigo-300 hover:shadow-indigo-500/10 dark:hover:border-indigo-500/40',
+    cardFrom: 'from-indigo-50/80 dark:from-indigo-500/[0.06]',
+  },
+  amber: {
+    chip: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+    cardHover: 'hover:border-amber-300 hover:shadow-amber-500/10 dark:hover:border-amber-500/40',
+    cardFrom: 'from-amber-50/80 dark:from-amber-500/[0.06]',
+  },
+  emerald: {
+    chip: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+    cardHover: 'hover:border-emerald-300 hover:shadow-emerald-500/10 dark:hover:border-emerald-500/40',
+    cardFrom: 'from-emerald-50/80 dark:from-emerald-500/[0.06]',
+  },
+} as const;
+
 const highlights = [
-  { n: '01', tag: 'Dữ liệu gốc', tagClass: 'stamp-outline', title: '7 nhóm thông tin', body: 'Căn cước nghề nghiệp toàn diện: kinh nghiệm, học vấn, chứng chỉ, kỹ năng, ngoại ngữ và dự án thực chiến.', icon: FolderIcon, foot: 'Index ref: #RF-01', footClass: 'text-muted-foreground' },
-  { n: '02', tag: 'Đối chiếu', tagClass: 'stamp-success', title: 'Điểm đối chiếu 0–100', body: 'Chấm điểm fit khách quan qua phân tích ngữ nghĩa AI, vạch rõ tỉ lệ khớp giữa kỹ năng hiện có và yêu cầu thực tế.', icon: GaugeIcon, foot: 'Chính xác theo từng JD', footClass: 'text-emerald-700 dark:text-emerald-400' },
-  { n: '03', tag: 'Bù năng lực', tagClass: 'stamp-warning', title: 'Lộ trình bù kỹ năng', body: 'Nhận diện tức thì khoảng cách năng lực và sinh checklist tự học tùy biến để đạt điểm apply tối ưu.', icon: ListChecksIcon, foot: 'Checklist tự động', footClass: 'text-muted-foreground' },
-  { n: '04', tag: 'Xuất bản', tagClass: 'stamp-outline', title: 'CV ứng tuyển chuẩn A4', body: 'Xuất CV độc bản theo vị trí trong vài giây, chuẩn ATS, cam kết 100% dữ liệu thật — không bịa đặt.', icon: FileTextIcon, foot: 'ATS optimized A4', footClass: 'text-foreground' },
+  { n: '01', tag: 'Dữ liệu gốc', tagClass: 'stamp-outline', accent: ACCENTS.cyan, title: '7 nhóm thông tin', body: 'Căn cước nghề nghiệp toàn diện: kinh nghiệm, học vấn, chứng chỉ, kỹ năng, ngoại ngữ và dự án thực chiến.', icon: FolderIcon, foot: 'Index ref: #RF-01', footClass: 'text-muted-foreground' },
+  { n: '02', tag: 'Đối chiếu', tagClass: 'stamp-success', accent: ACCENTS.indigo, title: 'Điểm đối chiếu 0–100', body: 'Chấm điểm fit khách quan qua phân tích ngữ nghĩa AI, vạch rõ tỉ lệ khớp giữa kỹ năng hiện có và yêu cầu thực tế.', icon: GaugeIcon, foot: 'Chính xác theo từng JD', footClass: 'text-emerald-700 dark:text-emerald-400' },
+  { n: '03', tag: 'Bù năng lực', tagClass: 'stamp-warning', accent: ACCENTS.amber, title: 'Lộ trình bù kỹ năng', body: 'Nhận diện tức thì khoảng cách năng lực và sinh checklist tự học tùy biến để đạt điểm apply tối ưu.', icon: ListChecksIcon, foot: 'Checklist tự động', footClass: 'text-muted-foreground' },
+  { n: '04', tag: 'Xuất bản', tagClass: 'stamp-outline', accent: ACCENTS.emerald, title: 'CV ứng tuyển chuẩn A4', body: 'Xuất CV độc bản theo vị trí trong vài giây, chuẩn ATS, cam kết 100% dữ liệu thật — không bịa đặt.', icon: FileTextIcon, foot: 'ATS optimized A4', footClass: 'text-foreground' },
 ];
+
 const steps = [
   {
-    n: 'BƯỚC 01',
+    n: '01',
     title: 'Nạp Ví hồ sơ',
     tag: 'Khởi động cơ sở dữ liệu',
     tagClass: 'stamp-outline',
+    icon: WalletCardsIcon,
+    ringClass: 'from-indigo-500 to-violet-600',
     body: 'Nhập tay từng mục hoặc tải trực tiếp file CV sẵn có (PDF, DOCX). Hệ thống trích xuất và phân loại thành 7 loại giấy tờ số hoá — không làm rơi rớt dữ liệu gốc.',
     info: { title: 'Parser Engine đa định dạng', sub: 'Tự động bóc tách thành 7 loại giấy tờ', stamp: 'Tự động bóc tách' },
   },
   {
-    n: 'BƯỚC 02',
+    n: '02',
     title: 'Xem vị trí phù hợp',
     tag: 'Fit score ≥ 70',
     tagClass: 'stamp-success',
+    icon: GaugeIcon,
+    ringClass: 'from-cyan-500 to-blue-600',
     body: 'Thuật toán ngữ nghĩa đối chiếu từng yêu cầu trong JD với 7 loại giấy tờ trong Ví, sàng lọc danh sách việc đạt Fit Score ≥ 70 và cảnh báo kỹ năng còn thiếu.',
     info: null,
   },
   {
-    n: 'BƯỚC 03',
+    n: '03',
     title: 'Gửi CV đúng việc',
     tag: 'Chuẩn hoá ATS',
     tagClass: 'stamp-outline',
+    icon: ShieldCheckIcon,
+    ringClass: 'from-emerald-500 to-teal-600',
     body: 'Chỉ với 1 click, AI sinh bản CV riêng chuẩn A4 nhấn mạnh chính xác thế mạnh mà khách hàng yêu cầu — dựa trên dữ liệu thật trong Ví, không bịa thêm.',
     info: { title: 'Cam kết độ tin cậy 100% dữ liệu thực', sub: 'Xuất PDF trong vài giây', stamp: '100% dữ liệu thật' },
   },
 ];
+
+// ---- Scanner mock (ADR-060): minh hoạ thuần trang trí, KHÔNG phải dữ liệu
+// thật — vòng Fit Score vẽ SVG gradient, precompute số học ở đây (#13). ----
+const FIT_SCORE = 94;
+const RING_R = 42;
+const RING_CIRC = 2 * Math.PI * RING_R;
+const ringOffset = RING_CIRC * (1 - FIT_SCORE / 100);
+const ringOffsetCss = ringOffset.toFixed(1);
+const scanRows = [
+  { ok: true, text: 'TypeScript & Next.js 14 Server Actions', note: '100% khớp' },
+  { ok: true, text: 'PostgreSQL + Prisma Migration', note: '100% khớp' },
+  { ok: false, text: 'CI/CD GitHub Actions to AWS ECS', note: 'Lệch nhẹ (có Docker)' },
+];
+const barCells = Array.from({ length: 10 }, (_, i) => i < 9);
 ---
 
 <!doctype html>
@@ -71,7 +120,7 @@ const steps = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="description" content="RESUFORGE — Ví hồ sơ nghề nghiệp: đối chiếu CV với việc freelance bằng AI, lộ trình bù kỹ năng và CV riêng cho từng vị trí." />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f7fb" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>RESUFORGE — Ví hồ sơ nghề nghiệp của bạn</title>
@@ -85,10 +134,10 @@ const steps = [
       })();
     </script>
   </head>
-  <body class="min-h-svh bg-background font-sans text-foreground antialiased selection:bg-accent selection:text-accent-foreground">
-    <!-- Header landing: sticky, hairline, backdrop blur -->
-    <header class="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
-      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+  <body class="min-h-svh bg-background font-sans text-foreground antialiased selection:bg-indigo-600 selection:text-white">
+    <!-- Header landing (ADR-152): trắng mờ blur, CTA gradient brand -->
+    <header class="sticky top-0 z-40 border-b border-border/70 bg-card/85 backdrop-blur-md">
+      <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <a href="/" class="flex items-center gap-2.5" aria-label="RESUFORGE — Trang chủ">
           <LogoMark class="size-8" />
           <span class="flex flex-col leading-tight">
@@ -101,7 +150,7 @@ const steps = [
             <LogInIcon className="size-4" aria-hidden="true" />
             <span class="hidden sm:inline">Đăng nhập</span>
           </a>
-          <a href="/login" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.99]">
+          <a href="/login" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 transition-all hover:shadow-lg hover:shadow-indigo-600/35 hover:brightness-110 active:scale-[0.98]">
             <span>Tạo Ví hồ sơ</span>
             <ArrowRightIcon className="size-3.5" aria-hidden="true" />
           </a>
@@ -109,208 +158,320 @@ const steps = [
       </div>
     </header>
 
-    <main class="mx-auto w-full max-w-6xl px-4 sm:px-6">
+    <main class="w-full">
       {errorMessage && (
-        <div class="mt-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3" role="alert">
-          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
-          <div class="flex flex-col gap-0.5">
-            <span class="font-mono text-[11px] font-bold uppercase tracking-wide text-destructive">Không thể đăng nhập</span>
-            <span class="text-[13px] text-foreground/80">{errorMessage}</span>
+        <div class="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6">
+          <div class="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3" role="alert">
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+            <div class="flex flex-col gap-0.5">
+              <span class="font-mono text-[11px] font-bold uppercase tracking-wide text-destructive">Không thể đăng nhập</span>
+              <span class="text-[13px] text-foreground/80">{errorMessage}</span>
+            </div>
           </div>
         </div>
       )}
 
-      <!-- Hero: pitch trái + scanner phải -->
-      <section class="grid items-stretch gap-6 py-10 lg:grid-cols-12 lg:py-16" aria-labelledby="home-title">
-        <div class="flex flex-col justify-center lg:col-span-7">
-          <div class="mb-5 flex flex-wrap items-center gap-2">
-            <span class="folio-stamp stamp-neutral px-2 py-1">Hệ thống đối chiếu &amp; tôi luyện CV // v1.0</span>
+      <!-- ============ HERO — blobs pastel + pitch trái + scanner composition phải ============ -->
+      <section class="relative overflow-hidden" aria-labelledby="home-title">
+        <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+          <div class="absolute -top-32 right-[-10%] size-[520px] rounded-full bg-indigo-400/20 blur-3xl dark:bg-indigo-500/10"></div>
+          <div class="absolute top-24 left-[-12%] size-[420px] rounded-full bg-cyan-400/15 blur-3xl dark:bg-cyan-500/10"></div>
+          <div class="absolute bottom-[-20%] right-[22%] size-[380px] rounded-full bg-violet-400/15 blur-3xl dark:bg-violet-500/10"></div>
+        </div>
+
+        <div class="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-20">
+          <div class="flex flex-col justify-center lg:col-span-7" data-reveal>
+            <div class="mb-5 flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[12px] font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+                <SparklesIcon className="size-3.5 text-cyan-500" aria-hidden="true" />
+                Hệ thống đối chiếu &amp; tôi luyện CV // v1.0
+              </span>
+            </div>
+            <h1 id="home-title" class="mb-4 text-[36px] font-bold leading-[1.12] tracking-[-0.035em] sm:text-[48px] lg:text-[56px]">
+              Năng lực của bạn,<br class="hidden sm:block" />
+              <span class="lp-gradient-text">đặt đúng chỗ.</span>
+            </h1>
+            <p class="mb-7 max-w-xl text-[15px] leading-7 text-muted-foreground sm:text-base">
+              Không rải CV đại trà. Xây dựng <strong class="font-semibold text-foreground">Ví hồ sơ chuẩn xác</strong>, để AI đối chiếu trực tiếp với yêu cầu thực tế từ 4 nguồn việc freelance và sinh CV trúng đích 100% dữ liệu thật.
+            </p>
+            <div class="mb-8 flex flex-wrap items-center gap-3">
+              <a href="/login" class="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 bg-[length:200%_100%] bg-left px-7 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 transition-all hover:bg-right hover:shadow-xl hover:shadow-indigo-600/40 active:scale-[0.98]">
+                <span>Tạo Ví hồ sơ miễn phí</span>
+                <ArrowRightIcon className="size-4" aria-hidden="true" />
+              </a>
+              <a href="#quy-trinh" class="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card px-6 text-sm font-medium text-foreground shadow-sm transition-all hover:border-indigo-300 hover:text-indigo-700 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300">
+                <GlobeIcon className="size-4" aria-hidden="true" />
+                <span>Cách hoạt động</span>
+              </a>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span class="flex items-center gap-1.5">
+                <span class="relative flex size-2" aria-hidden="true">
+                  <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60"></span>
+                  <span class="relative inline-flex size-2 rounded-full bg-emerald-600"></span>
+                </span>
+                <span class="font-mono text-[11px] uppercase tracking-[.06em] text-muted-foreground">Hệ thống trực tuyến</span>
+              </span>
+              <span class="text-[11px] text-border" aria-hidden="true">|</span>
+              <span class="font-mono text-[11px] text-muted-foreground">Freelancer.com · vLance · RemoteOK · Remotive</span>
+            </div>
           </div>
-          <h1 id="home-title" class="mb-4 text-[34px] font-semibold leading-[1.15] tracking-[-0.03em] sm:text-[44px] lg:text-[52px]">
-            Năng lực của bạn,<br class="hidden sm:block" />
-            <span class="rounded-lg bg-muted px-2 py-0.5">đặt đúng chỗ.</span>
-          </h1>
-          <p class="mb-7 max-w-xl text-[15px] leading-7 text-muted-foreground sm:text-base">
-            Không rải CV đại trà. Xây dựng <strong class="font-semibold text-foreground">Ví hồ sơ chuẩn xác</strong>, để AI đối chiếu trực tiếp với yêu cầu thực tế từ 4 nguồn việc freelance và sinh CV trúng đích 100% dữ liệu thật.
-          </p>
-          <div class="mb-7 flex flex-wrap items-center gap-2.5">
-            <a href="/login" class="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-[0.99]">
-              <span>Tạo Ví hồ sơ miễn phí</span>
+
+          <!-- Scanner composition (ADR-060/151): minh hoạ DEMO, không phải dữ liệu thật -->
+          <div class="relative flex flex-col justify-center lg:col-span-5" data-reveal aria-hidden="true">
+            <div class="pointer-events-none absolute inset-0 -z-10" data-blobs>
+              <div class="absolute right-[-6%] top-[-4%] size-64 rounded-full bg-gradient-to-br from-indigo-400/30 to-cyan-400/30 blur-2xl"></div>
+            </div>
+
+            <!-- Card chính -->
+            <div class="relative rounded-2xl border border-border bg-card shadow-2xl shadow-indigo-950/10 dark:shadow-black/40">
+              <div class="flex items-center justify-between rounded-t-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-500 px-4 py-2.5">
+                <span class="font-mono text-[10px] font-semibold uppercase tracking-[.08em] text-white/90">Máy quét đối chiếu</span>
+                <span class="flex items-center gap-1.5 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white">
+                  <span class="size-1.5 animate-pulse rounded-full bg-emerald-300"></span>
+                  Live
+                </span>
+              </div>
+
+              <div class="flex flex-col gap-4 p-4 sm:p-5">
+                <!-- Fit Score + job -->
+                <div class="flex items-center gap-4 rounded-xl bg-muted/50 p-3.5">
+                  <div class="relative grid shrink-0 place-items-center">
+                    <svg viewBox="0 0 96 96" class="size-[84px]" role="img" style={`--lp-ring-offset: ${ringOffsetCss}`}>
+                      <circle cx="48" cy="48" r="42" fill="none" stroke-width="9" class="stroke-border"></circle>
+                      <circle
+                        cx="48"
+                        cy="48"
+                        r="42"
+                        fill="none"
+                        stroke-width="9"
+                        stroke-linecap="round"
+                        stroke="url(#lpFitGrad)"
+                        stroke-dasharray={RING_CIRC.toFixed(1)}
+                        stroke-dashoffset={ringOffset.toFixed(1)}
+                        transform="rotate(-90 48 48)"
+                        class="lp-fit-ring"></circle>
+                      <defs>
+                        <linearGradient id="lpFitGrad" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#4f46e5"></stop>
+                          <stop offset="55%" stop-color="#06b6d4"></stop>
+                          <stop offset="100%" stop-color="#10b981"></stop>
+                        </linearGradient>
+                      </defs>
+                    </svg>
+                    <span class="absolute flex flex-col items-center leading-none">
+                      <span class="text-[22px] font-bold tracking-tight">{FIT_SCORE}</span>
+                      <span class="mt-0.5 font-mono text-[8px] uppercase tracking-[.1em] text-muted-foreground">fit</span>
+                    </span>
+                  </div>
+                  <div class="flex min-w-0 flex-col gap-1.5">
+                    <p class="truncate text-[15px] font-semibold leading-6">Việc làm freelance · Remote</p>
+                    <p class="truncate text-[11px] text-muted-foreground">Vị trí: Senior Fullstack (React + Node)</p>
+                    <span class="w-fit rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Đủ điều kiện ứng tuyển · ≥ 70</span>
+                  </div>
+                </div>
+
+                <!-- Progress 10 ô -->
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center gap-1">
+                    {barCells.map((on) => (
+                      <span class:list={['h-2 flex-1 rounded-full lp-shimmer', on ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' : 'bg-border']}></span>
+                    ))}
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>Trùng khớp: 9/10 tiêu chí kỹ thuật</span>
+                    <span class="font-mono uppercase tracking-wide">match</span>
+                  </div>
+                </div>
+
+                <!-- Skill rows: khớp = emerald, thiếu = amber -->
+                <div class="flex flex-col gap-1.5">
+                  {scanRows.map((row) => (
+                    <div class="flex items-center justify-between rounded-lg border border-border/70 bg-background px-2.5 py-1.5 transition-colors hover:bg-muted/50">
+                      <div class="flex min-w-0 items-center gap-2">
+                        <span class:list={['grid size-5 shrink-0 place-items-center rounded-md font-mono text-[10px] font-bold', row.ok ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300']}>{row.ok ? '✓' : '!'}</span>
+                        <span class="truncate text-[13px] text-foreground">{row.text}</span>
+                      </div>
+                      <span class:list={['shrink-0 text-[11px]', row.ok ? 'text-muted-foreground' : 'font-medium text-amber-700 dark:text-amber-400']}>{row.note}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div class="flex items-center justify-between px-1 pt-0.5">
+                  <span class="font-mono text-[10px] text-muted-foreground">Căn cước nghề 07 mục · #RF-07/07</span>
+                  <span class="folio-stamp stamp-neutral">Dữ liệu demo</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Badge nổi quanh card — chiều sâu, ẩn mobile hẹp -->
+            <div class="lp-floaty absolute -left-4 top-24 hidden items-center gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xl shadow-cyan-900/10 md:flex xl:-left-10">
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300">
+                <FolderIcon className="size-4.5" />
+              </span>
+              <span class="flex flex-col leading-tight">
+                <span class="text-[12px] font-semibold">7 nhóm giấy tờ</span>
+                <span class="text-[11px] text-muted-foreground">Ví hồ sơ số · đã số hoá</span>
+              </span>
+            </div>
+            <div class="lp-floaty-delayed absolute -right-3 bottom-14 hidden items-center gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xl shadow-amber-900/10 md:flex xl:-right-8">
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                <ListChecksIcon className="size-4.5" />
+              </span>
+              <span class="flex flex-col leading-tight">
+                <span class="text-[12px] font-semibold">Lộ trình bù 3 kỹ năng</span>
+                <span class="text-[11px] text-muted-foreground">Checklist tự học sinh sẵn</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 4 TRỤ CỘT — mỗi card một màu nhận diện ============ -->
+      <section aria-label="Điểm chính của RESUFORGE" class="relative border-y border-border/60 bg-gradient-to-b from-indigo-50/60 via-white to-cyan-50/50 dark:from-indigo-950/20 dark:via-transparent dark:to-cyan-950/20">
+        <div class="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
+          <div class="mb-7 flex flex-wrap items-center justify-between gap-2" data-reveal>
+            <div class="flex items-center gap-2.5">
+              <span class="folio-stamp stamp-solid">Tính năng nền tảng</span>
+              <span class="font-mono text-[11px] uppercase tracking-[.08em] text-muted-foreground">04 trụ cột</span>
+            </div>
+            <span class="font-mono text-[11px] text-muted-foreground">Bản đồ khảo sát</span>
+          </div>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {highlights.map((h) => {
+              const Icon = h.icon;
+              return (
+                <div class:list={['group flex flex-col justify-between rounded-2xl border border-border bg-gradient-to-b to-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg', h.accent.cardHover, h.accent.cardFrom]} data-reveal>
+                  <div class="flex flex-col">
+                    <div class="mb-3 flex items-center justify-between">
+                      <span class:list={['grid size-10 place-items-center rounded-xl transition-transform duration-300 group-hover:scale-110', h.accent.chip]}>
+                        <Icon className="size-5" aria-hidden="true" />
+                      </span>
+                      <span class="font-mono text-[13px] font-bold text-foreground/25">{h.n} //</span>
+                    </div>
+                    <h3 class="mb-1.5 text-lg font-semibold leading-6">{h.title}</h3>
+                    <p class="text-[13px] leading-5 text-muted-foreground">{h.body}</p>
+                    <span class:list={['folio-stamp mt-3 w-fit', h.tagClass]}>{h.tag}</span>
+                  </div>
+                  <div class="mt-4 flex items-center gap-1.5 border-t border-border/60 pt-3.5">
+                    <CheckIcon className="size-3.5 text-muted-foreground/70" aria-hidden="true" />
+                    <span class:list={['text-[11px]', h.footClass]}>{h.foot}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ QUY TRÌNH 3 BƯỚC — timeline connector gradient ============ -->
+      <section id="quy-trinh" class="relative overflow-hidden" aria-labelledby="flow-title">
+        <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+          <div class="absolute top-1/3 left-[-8%] size-[360px] rounded-full bg-violet-400/10 blur-3xl dark:bg-violet-500/10"></div>
+        </div>
+        <div class="relative mx-auto grid w-full max-w-6xl items-start gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
+          <div class="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-sm lg:sticky lg:top-24 lg:col-span-4" data-reveal>
+            <div class="mb-2 flex items-center gap-2">
+              <span class="folio-stamp stamp-neutral">Quy trình tinh gọn</span>
+            </div>
+            <h2 id="flow-title" class="mb-2 text-[24px] font-bold leading-8 tracking-[-0.02em]">3 bước từ hồ sơ đến hợp đồng freelance</h2>
+            <p class="mb-5 text-sm leading-6 text-muted-foreground">Chấm dứt copy-paste đơn điệu và chỉnh file Word thủ công xuyên đêm. RESUFORGE chuẩn hoá hành trình tiếp cận cơ hội bằng phương pháp luận kỹ thuật.</p>
+            <div class="mb-5 flex flex-col gap-1.5 rounded-xl bg-muted/50 p-3">
+              <span class="font-mono text-[10px] uppercase tracking-[.08em] text-muted-foreground">Nguồn dữ liệu đồng bộ</span>
+              <div class="flex flex-wrap gap-1.5">
+                {['Freelancer.com', 'vLance.vn', 'RemoteOK', 'Remotive'].map((s) => (
+                  <span class="rounded-md border border-border/70 bg-card px-2 py-0.5 text-[11px] text-foreground">{s}</span>
+                ))}
+              </div>
+            </div>
+            <div class="flex items-center justify-between border-t border-border/60 pt-4">
+              <span class="text-[11px] text-muted-foreground">Bắt đầu chỉ cần họ tên</span>
+              <span class="folio-stamp stamp-success">Miễn phí</span>
+            </div>
+          </div>
+
+          <ol class="relative flex flex-col gap-6 lg:col-span-8">
+            <span class="lp-steps-line" aria-hidden="true"></span>
+            {steps.map((step) => {
+              const Icon = step.icon;
+              return (
+                <li class="relative flex gap-4" data-reveal>
+                  <span class:list={['relative z-10 grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br text-white shadow-lg ring-4 ring-background', step.ringClass]}>
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <div class="flex-1 rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2.5">
+                        <span class="font-mono text-[11px] font-bold uppercase tracking-[.08em] text-muted-foreground">Bước {step.n}</span>
+                        <span class="text-[17px] font-semibold leading-6">{step.title}</span>
+                      </div>
+                      <span class:list={['folio-stamp', step.tagClass]}>{step.tag}</span>
+                    </div>
+                    <p class="mb-4 text-sm leading-6 text-muted-foreground">{step.body}</p>
+                    {step.info ? (
+                      <div class="flex items-center justify-between gap-3 rounded-xl bg-muted/50 p-3">
+                        <div class="flex min-w-0 items-center gap-2.5">
+                          <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                            <FileTextIcon className="size-4" aria-hidden="true" />
+                          </span>
+                          <div class="flex min-w-0 flex-col">
+                            <span class="truncate text-[13px] font-semibold text-foreground">{step.info.title}</span>
+                            <span class="truncate text-[11px] text-muted-foreground">{step.info.sub}</span>
+                          </div>
+                        </div>
+                        <span class="folio-stamp stamp-neutral shrink-0">{step.info.stamp}</span>
+                      </div>
+                    ) : (
+                      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div class="flex flex-col rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 dark:border-emerald-500/20 dark:bg-emerald-500/10">
+                          <span class="folio-stamp stamp-success mb-1">[Đủ điều kiện ứng tuyển]</span>
+                          <span class="text-[13px] font-medium">Khớp kinh nghiệm thực chiến</span>
+                          <span class="mt-0.5 text-[11px] text-muted-foreground">Tự tin trước câu hỏi của client</span>
+                        </div>
+                        <div class="flex flex-col rounded-xl border border-amber-200/70 bg-amber-50/60 p-3 dark:border-amber-500/20 dark:bg-amber-500/10">
+                          <span class="folio-stamp stamp-warning mb-1">[Khoảng cách cần bù]</span>
+                          <span class="text-[13px] font-medium">Checklist bổ khuyết</span>
+                          <span class="mt-0.5 text-[11px] text-muted-foreground">Đề xuất tài nguyên để hoàn thiện</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </section>
+
+      <!-- ============ CTA CUỐI — panel gradient brand ============ -->
+      <section class="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
+        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-cyan-600 p-7 shadow-2xl shadow-indigo-600/25 sm:p-10 lg:p-12" data-reveal>
+          <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+            <div class="absolute -top-20 right-[-5%] size-72 rounded-full bg-white/10 blur-2xl"></div>
+            <div class="absolute bottom-[-30%] left-[15%] size-80 rounded-full bg-cyan-300/20 blur-3xl"></div>
+            <div class="absolute top-8 left-[-4%] size-48 rounded-full bg-pink-400/20 blur-2xl"></div>
+          </div>
+          <div class="relative flex flex-col items-start justify-between gap-7 lg:flex-row lg:items-center">
+            <div class="flex max-w-2xl flex-col">
+              <div class="mb-3 flex items-center gap-2">
+                <span class="rounded-full bg-white/15 px-3 py-1 text-[12px] font-medium text-white">Sẵn sàng nâng tầm freelance</span>
+              </div>
+              <h2 class="mb-2.5 text-[28px] font-bold leading-9 tracking-[-0.025em] text-white lg:text-[34px]">Bắt đầu định hình căn cước nghề nghiệp của bạn ngay hôm nay.</h2>
+              <p class="text-sm leading-6 text-white/80">Khởi tạo Ví hồ sơ hoàn toàn miễn phí. Đối chiếu trực tiếp với các dự án thực tế đang mở thầu toàn cầu.</p>
+            </div>
+            <a href="/login" class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-7 text-sm font-semibold text-indigo-700 shadow-lg transition-all hover:bg-indigo-50 hover:shadow-xl active:scale-[0.98]">
+              <WalletCardsIcon className="size-4" aria-hidden="true" />
+              <span>Tạo Ví hồ sơ</span>
               <ArrowRightIcon className="size-4" aria-hidden="true" />
             </a>
-            <a href="#quy-trinh" class="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-border bg-card px-6 text-sm font-medium text-foreground transition-colors hover:bg-muted">
-              <GlobeIcon className="size-4" aria-hidden="true" />
-              <span>Cách hoạt động</span>
-            </a>
-          </div>
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span class="flex items-center gap-1.5">
-              <span class="size-2 animate-pulse rounded-full bg-emerald-600" aria-hidden="true"></span>
-              <span class="font-mono text-[11px] uppercase tracking-[.06em] text-muted-foreground">Hệ thống trực tuyến</span>
-            </span>
-            <span class="text-[11px] text-border" aria-hidden="true">|</span>
-            <span class="font-mono text-[11px] text-muted-foreground">Freelancer.com · vLance · RemoteOK · Remotive</span>
           </div>
         </div>
-
-        <!-- Scanner mock (ADR-060): minh hoạ thuần trang trí, không phải dữ liệu thật -->
-        <div class="flex flex-col justify-center gap-3 rounded-xl border border-border bg-card p-5 shadow-sm lg:col-span-5 lg:p-6" aria-hidden="true">
-          <div class="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-1.5">
-            <span class="font-mono text-[10px] uppercase tracking-[.08em] text-muted-foreground">Máy quét đối chiếu</span>
-            <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Live</span>
-          </div>
-          <div class="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="truncate text-[11px] text-muted-foreground">Vị trí: Senior Fullstack (React + Node)</span>
-              <span class="folio-stamp stamp-success">[Fit: 94/100]</span>
-            </div>
-            <p class="truncate text-[15px] font-semibold leading-6">Việc làm freelance · Remote</p>
-            <div class="flex items-center gap-1 py-1">
-              {Array.from({ length: 10 }, (_, i) => (
-                <span class:list={['h-2 flex-1 rounded-sm', i < 9 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-border']}></span>
-              ))}
-            </div>
-            <div class="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>Trùng khớp: 9/10 tiêu chí kỹ thuật</span>
-              <span>≥ 70: đủ apply</span>
-            </div>
-          </div>
-          <div class="flex flex-col gap-1.5">
-            {[
-              { mark: '[X]', ok: true, text: 'TypeScript & Next.js 14 Server Actions', note: '100% khớp' },
-              { mark: '[X]', ok: true, text: 'PostgreSQL + Prisma Migration', note: '100% khớp' },
-              { mark: '[!]', ok: false, text: 'CI/CD GitHub Actions to AWS ECS', note: 'Lệch nhẹ (có Docker)' },
-            ].map((row) => (
-              <div class="flex items-center justify-between rounded-lg border border-border/70 bg-background px-2.5 py-1.5">
-                <div class="flex min-w-0 items-center gap-2">
-                  <span class:list={['text-[11px] font-semibold', row.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400']}>{row.mark}</span>
-                  <span class="truncate text-[13px] text-foreground">{row.text}</span>
-                </div>
-                <span class:list={['shrink-0 text-[11px]', row.ok ? 'text-muted-foreground' : 'text-amber-700 dark:text-amber-400']}>{row.note}</span>
-              </div>
-            ))}
-          </div>
-          <div class="flex items-center justify-between px-1 pt-1">
-            <span class="font-mono text-[10px] text-muted-foreground">Căn cước nghề 07 mục · #RF-07/07</span>
-            <span class="folio-stamp stamp-neutral">Minh hoạ</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4 trụ cột -->
-      <section aria-label="Điểm chính của RESUFORGE" class="py-10 lg:py-14">
-        <div class="mb-5 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5">
-            <span class="folio-stamp stamp-solid">Tính năng nền tảng</span>
-            <span class="font-mono text-[11px] uppercase tracking-[.08em] text-muted-foreground">04 trụ cột</span>
-          </div>
-          <span class="font-mono text-[11px] text-muted-foreground">Bản đồ khảo sát</span>
-        </div>
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {highlights.map((h) => {
-            const Icon = h.icon;
-            return (
-              <div class="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted/40 sm:p-5">
-                <div class="flex flex-col">
-                  <div class="mb-3 flex items-center justify-between rounded-lg bg-muted/50 px-2.5 py-1">
-                    <span class="font-mono text-[13px] font-bold text-foreground">{h.n} //</span>
-                    <span class:list={['folio-stamp', h.tagClass]}>{h.tag}</span>
-                  </div>
-                  <h3 class="mb-1 text-lg font-semibold leading-6">{h.title}</h3>
-                  <p class="text-[13px] leading-5 text-muted-foreground">{h.body}</p>
-                </div>
-                <div class="flex items-center gap-1.5 pt-4">
-                  <Icon className="size-4" aria-hidden="true" />
-                  <span class:list={['text-[11px]', h.footClass]}>{h.foot}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <!-- Quy trình 3 bước -->
-      <section id="quy-trinh" class="grid items-start gap-6 py-10 lg:grid-cols-12 lg:py-14" aria-labelledby="flow-title">
-        <div class="flex flex-col rounded-xl border border-border bg-card p-6 lg:sticky lg:top-24 lg:col-span-4">
-          <div class="mb-2 flex items-center gap-2">
-            <span class="folio-stamp stamp-neutral">Quy trình tinh gọn</span>
-          </div>
-          <h2 id="flow-title" class="mb-2 text-[22px] font-semibold leading-7 tracking-[-.02em]">3 bước từ hồ sơ đến hợp đồng freelance</h2>
-          <p class="mb-4 text-sm leading-6 text-muted-foreground">Chấm dứt copy-paste đơn điệu và chỉnh file Word thủ công xuyên đêm. RESUFORGE chuẩn hoá hành trình tiếp cận cơ hội bằng phương pháp luận kỹ thuật.</p>
-          <div class="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-3">
-            <span class="font-mono text-[10px] uppercase tracking-[.08em] text-muted-foreground">Nguồn dữ liệu đồng bộ</span>
-            <div class="flex flex-wrap gap-1.5">
-              {['Freelancer.com', 'vLance.vn', 'RemoteOK', 'Remotive'].map((s) => (
-                <span class="rounded bg-card px-2 py-0.5 text-[11px] text-foreground">{s}</span>
-              ))}
-            </div>
-          </div>
-          <div class="flex items-center justify-between pt-4">
-            <span class="text-[11px] text-muted-foreground">Bắt đầu chỉ cần họ tên</span>
-            <span class="folio-stamp stamp-success">Miễn phí</span>
-          </div>
-        </div>
-
-        <ol class="flex flex-col gap-4 lg:col-span-8">
-          {steps.map((step) => (
-            <li class="flex flex-col rounded-xl border border-border bg-card p-6">
-              <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-1.5">
-                <div class="flex items-center gap-2.5">
-                  <span class="rounded bg-card px-1.5 py-0.5 font-mono text-[13px] font-bold text-foreground">{step.n}</span>
-                  <span class="text-lg font-semibold leading-6">{step.title}</span>
-                </div>
-                <span class:list={['folio-stamp', step.tagClass]}>{step.tag}</span>
-              </div>
-              <p class="mb-4 text-sm leading-6 text-muted-foreground">{step.body}</p>
-              {step.info ? (
-                <div class="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
-                  <div class="flex min-w-0 items-center gap-2.5">
-                    <FileUpIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <div class="flex min-w-0 flex-col">
-                      <span class="truncate text-[13px] font-semibold text-foreground">{step.info.title}</span>
-                      <span class="truncate text-[11px] text-muted-foreground">{step.info.sub}</span>
-                    </div>
-                  </div>
-                  <span class="folio-stamp stamp-neutral shrink-0">{step.info.stamp}</span>
-                </div>
-              ) : (
-                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div class="flex flex-col rounded-lg bg-muted/50 p-3">
-                    <span class="folio-stamp stamp-success mb-1">[Đủ điều kiện ứng tuyển]</span>
-                    <span class="text-[13px] font-medium">Khớp kinh nghiệm thực chiến</span>
-                    <span class="mt-0.5 text-[11px] text-muted-foreground">Tự tin trước câu hỏi của client</span>
-                  </div>
-                  <div class="flex flex-col rounded-lg bg-muted/50 p-3">
-                    <span class="folio-stamp stamp-warning mb-1">[Khoảng cách cần bù]</span>
-                    <span class="text-[13px] font-medium">Checklist bổ khuyết</span>
-                    <span class="mt-0.5 text-[11px] text-muted-foreground">Đề xuất tài nguyên để hoàn thiện</span>
-                  </div>
-                </div>
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <!-- CTA cuối -->
-      <section class="my-10 flex flex-col items-start justify-between gap-6 rounded-xl bg-primary p-6 text-primary-foreground lg:my-14 lg:flex-row lg:items-center lg:p-10">
-        <div class="flex max-w-2xl flex-col">
-          <div class="mb-2 flex items-center gap-2">
-            <span class="folio-stamp bg-primary-foreground/15 text-primary-foreground">Sẵn sàng nâng tầm freelance</span>
-          </div>
-          <h2 class="mb-2 text-[28px] font-semibold leading-9 tracking-[-.025em] lg:text-[32px]">Bắt đầu định hình căn cước nghề nghiệp của bạn ngay hôm nay.</h2>
-          <p class="text-sm text-primary-foreground/75">Khởi tạo Ví hồ sơ hoàn toàn miễn phí. Đối chiếu trực tiếp với các dự án thực tế đang mở thầu toàn cầu.</p>
-        </div>
-        <a href="/login" class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary-foreground px-7 text-sm font-semibold text-primary transition-all hover:opacity-90 active:scale-[0.99]">
-          <WalletCardsIcon className="size-4" aria-hidden="true" />
-          <span>Tạo Ví hồ sơ</span>
-        </a>
       </section>
     </main>
 
     <!-- Footer landing -->
     <footer class="border-t border-border">
-      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div class="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="flex items-center gap-2">
           <LogoMark class="size-6" />
           <span class="text-[13px] font-semibold tracking-[-.01em]">RESUFORGE</span>
@@ -322,5 +483,146 @@ const steps = [
         </div>
       </div>
     </footer>
+
+    <script>
+      // Reveal on scroll (ADR-152) — tự viết, không thư viện; tôn trọng
+      // prefers-reduced-motion (thêm is-in ngay, không animate).
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const els = document.querySelectorAll('[data-reveal]');
+      if (reduced || !('IntersectionObserver' in window)) {
+        els.forEach((el) => el.classList.add('is-in'));
+      } else {
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-in');
+                io.unobserve(entry.target);
+              }
+            }
+          },
+          { threshold: 0.12, rootMargin: '0px 0px -32px 0px' }
+        );
+        els.forEach((el) => io.observe(el));
+      }
+    </script>
+
+    <style>
+      /* ==== Landing effects (ADR-152) — scoped trang này thôi ==== */
+
+      /* Headline gradient indigo → cyan */
+      .lp-gradient-text {
+        background-image: linear-gradient(100deg, #4f46e5 0%, #7c3aed 45%, #0891b2 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      :global(.dark) .lp-gradient-text {
+        background-image: linear-gradient(100deg, #a5b4fc 0%, #c4b5fd 45%, #67e8f9 100%);
+      }
+
+      /* Reveal: mặc định ẩn nhẹ, .is-in hiện — fallback no-JS/reduced thêm class ngay */
+      [data-reveal] {
+        opacity: 0;
+        transform: translateY(16px);
+        transition: opacity 0.55s ease-out, transform 0.55s ease-out;
+      }
+      [data-reveal].is-in {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        [data-reveal] {
+          transition: none;
+        }
+      }
+
+      /* Vòng Fit Score: chạy từ 0 → giá trị thật khi card reveal */
+      .lp-fit-ring {
+        animation: lp-ring-grow 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes lp-ring-grow {
+        from {
+          stroke-dashoffset: 263.9;
+        }
+        to {
+          stroke-dashoffset: var(--lp-ring-offset, 15.8);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lp-fit-ring {
+          animation: none;
+        }
+      }
+
+      /* Thanh match: shimmer quét nhẹ (chỉ các ô đã khớp) */
+      .lp-shimmer {
+        position: relative;
+        overflow: hidden;
+      }
+      .lp-shimmer::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        transform: translateX(-100%);
+        background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+        animation: lp-sweep 2.8s ease-in-out infinite;
+      }
+      @keyframes lp-sweep {
+        0%,
+        55% {
+          transform: translateX(-100%);
+        }
+        85%,
+        100% {
+          transform: translateX(100%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lp-shimmer::after {
+          animation: none;
+        }
+      }
+
+      /* Badge nổi quanh scanner — trôi rất chậm, lệch pha */
+      .lp-floaty {
+        animation: lp-float 7s ease-in-out infinite;
+      }
+      .lp-floaty-delayed {
+        animation: lp-float 7s ease-in-out 3.2s infinite;
+      }
+      @keyframes lp-float {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-7px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lp-floaty,
+        .lp-floaty-delayed {
+          animation: none;
+        }
+      }
+
+      /* Timeline connector: đường gradient indigo → cyan → emerald xuyên các bước */
+      .lp-steps-line {
+        position: absolute;
+        left: 21px;
+        top: 12px;
+        bottom: 12px;
+        width: 2px;
+        border-radius: 9999px;
+        background: linear-gradient(180deg, #6366f1 0%, #06b6d4 50%, #10b981 100%);
+        opacity: 0.55;
+      }
+      @media (max-width: 1023px) {
+        .lp-steps-line {
+          left: 21px;
+        }
+      }
+    </style>
   </body>
 </html>
