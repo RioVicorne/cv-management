@@ -112,13 +112,20 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
 
           <div className="flex-1 overflow-y-auto p-2">
             {NAV_SECTIONS.map((section, sIdx) => (
-              <div key={section.label ?? `sec-${sIdx}`} className="mb-4 flex flex-col gap-1">
+              <div
+                key={section.label ?? `sec-${sIdx}`}
+                className={
+                  section.label
+                    ? 'mb-4 mt-1 flex flex-col gap-1 border-t border-border/60 pt-3'
+                    : 'mb-4 flex flex-col gap-1'
+                }
+              >
                 {section.label && (
-                  <p className="px-2.5 py-1 text-[12px] font-semibold tracking-tight text-muted-foreground/70">
+                  <p className="px-2.5 py-1 text-[12px] font-semibold tracking-tight text-muted-foreground/60">
                     {section.label}
                   </p>
                 )}
-                {section.items.map(({ href, label, icon: Icon, color, badge, badgeClass }) => {
+                {section.items.map(({ href, label, icon: Icon, badge, badgeClass }) => {
                   const active = isActive(href);
                   const dyn = dynBadges[href];
                   const shownBadge = dyn?.badge ?? badge;
@@ -127,17 +134,15 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
                     <a
                       href={href}
                       aria-current={active ? 'page' : undefined}
-                      className={`flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm transition-colors ${
+                      className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors ${
                         active
                           ? 'bg-primary font-medium text-primary-foreground'
-                          : 'font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       }`}
                     >
-                      <Icon
-                        className="size-[18px] shrink-0"
-                        style={active ? undefined : { color }}
-                        aria-hidden="true"
-                      />
+                      {/* Icon đồng bộ sidebar: idle không tô màu brand — màu chỉ
+                          là hiệu ứng hover của sidebar, drawer giữ trung tính */}
+                      <Icon className="size-[18px] shrink-0" aria-hidden="true" />
                       <span>{label}</span>
                       {shownBadge && (
                         <span className={`folio-stamp ml-auto ${shownBadgeClass ?? 'stamp-outline'}`}>{shownBadge}</span>
