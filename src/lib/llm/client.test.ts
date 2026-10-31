@@ -75,6 +75,48 @@ describe('chatJson rotation (ADR-007)', () => {
     expect(provider).toContain('groq');
   });
 
+  it('2 lỗi chất lượng (schema) liên tiếp → cắt ngắn request, không đốt nốt chuỗi provider', async () => {
+    const z = (await import('zod')).z;
+    // 3 provider khả dụng (gemini/groq/mistral) — nếu không cắt ngắn sẽ gọi cả 3.
+    // (gotcha: mock phải trả Response MỚI mỗi call — body stream đọc được 1 lần)
+    const env3 = { ...ENV_WITH_PROVIDERS, MISTRAL_API_KEY: 'mistral-key' } as CloudflareEnv;
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(jsonResponse({ choices: [{ message: { content: '{"wrong":"shape"}' } }] }))
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      chatJson(env3, {
+        tier: 'bulk',
+        system: 's',
+        user: 'u',
+        schema: z.object({ ok: z.number() }),
+      })
+    ).rejects.toThrow(LlmError);
+    // Cut-off: đúng 2 call (gemini + groq) — mistral không bị đốt (audit #5)
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('1 lỗi schema rồi provider sau thành công → KHÔNG cut-off (chỉ cắt khi 2 liên tiếp)', async () => {
+    const z = (await import('zod')).z;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ choices: [{ message: { content: '{"wrong":"shape"}' } }] }))
+      .mockResolvedValueOnce(jsonResponse({ choices: [{ message: { content: '{"ok":9}' } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { data, attempts } = await chatJson(ENV_WITH_PROVIDERS, {
+      tier: 'bulk',
+      system: 's',
+      user: 'u',
+      schema: z.object({ ok: z.number() }),
+    });
+    expect(data).toEqual({ ok: 9 });
+    expect(attempts.map((a) => a.status)).toEqual(['schema_error', 'ok']);
+  });
+
   it('không có provider nào → LlmError với thông báo cấu hình', async () => {
     await expect(
       chatJson({} as CloudflareEnv, {

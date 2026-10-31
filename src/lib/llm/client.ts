@@ -154,6 +154,10 @@ export async function chatJson<T>(
   }
 
   const attempts: AttemptInfo[] = [];
+  // 2 lỗi CHẤT LƯỢNG (schema/fabrication) liên tiếp trong cùng request = prompt
+  // này model nào cũng trả rác — cắt ngắn cả request thay vì đốt nốt chuỗi
+  // provider (mỗi call là tiền thật; audit LLM hiệu chỉnh #5).
+  let qualityFails = 0;
   // Bỏ qua provider đang cooldown; tất cả đang cooldown thì thử lại theo thứ tự cũ
   // (thà tốn một call còn hơn fail cả request).
   const now = Date.now();
@@ -186,6 +190,8 @@ export async function chatJson<T>(
         });
         cooldownUntil.set(provider.id, Date.now() + QUALITY_COOLDOWN_MS);
         console.warn(`[llm] provider ${provider.id} thất bại (schema_error): schema mismatch: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
+        qualityFails += 1;
+        if (qualityFails >= 2) break;
         continue;
       }
 
@@ -202,6 +208,8 @@ export async function chatJson<T>(
         });
         cooldownUntil.set(provider.id, Date.now() + QUALITY_COOLDOWN_MS);
         console.warn(`[llm] provider ${provider.id} thất bại (fabrication): ${violations[0]}`);
+        qualityFails += 1;
+        if (qualityFails >= 2) break;
         continue;
       }
 
