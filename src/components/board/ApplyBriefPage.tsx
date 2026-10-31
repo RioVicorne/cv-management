@@ -427,7 +427,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         <div className="flex min-w-0 items-start gap-3">
           <Button variant="outline" size="sm" href="/dashboard/board" className="mt-0.5 h-8 shrink-0 gap-1.5 text-xs">
             <ArrowLeftIcon className="size-3.5" />
-            <span className="hidden sm:inline">Bảng Tiến độ</span>
+            <span className="hidden sm:inline">Bảng Theo dõi</span>
           </Button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">

@@ -60,8 +60,8 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
   {
     label: 'Ứng tuyển',
     items: [
-      { href: '/dashboard', label: 'Quyết định', icon: TiArrowShuffle, color: '#0ea5e9' },
-      { href: '/dashboard/board', label: 'Tiến độ', icon: TiFlowSwitch, color: '#6366f1' },
+      { href: '/dashboard', label: 'Việc làm', icon: TiArrowShuffle, color: '#0ea5e9' },
+      { href: '/dashboard/board', label: 'Theo dõi', icon: TiFlowSwitch, color: '#6366f1' },
       { href: '/dashboard/calendar', label: 'Lịch', icon: TiCalendar, color: '#14b8a6' },
     ],
   },
