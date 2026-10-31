@@ -1762,3 +1762,26 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Xóa menu ⋮ "Việc cần làm" trên thẻ (cùng ngày, chủ project "xóa"):** bỏ DropdownMenu (Tạo CV riêng / Thêm hạn / Ghi chú / Bỏ khỏi bảng / Chuyển sang…) khỏi footer thẻ — các thao tác vẫn reachable: Tạo CV + hạn + ghi chú ở trang Lộ trình đầy đủ /dashboard/board/[id]; "Bỏ khỏi bảng" chuyển vào overlay phóng to thẻ (nút ghost đỏ); chuyển cột = kéo thả touch hoặc nút Chuyển (mobile). Menu ⋮ header cột (đổi tên/xóa cột) giữ nguyên.
 - **Phương án đã loại:** long-press mở dialog chọn cột (chủ project bác — muốn kéo thả thật); pointer-events polyfill dnd-kit (~20KB, đụng layout zoom); giữ pill làm quick-jump song song kanban ngang.
 - **Hệ quả:** mobile thấy kanban ngang cuộn ngang như desktop (thấy trọn ~1 cột + lề cột kế bên, vuốt sang); mọi CRUD/DnD desktop/optimistic update giữ nguyên; FDD 3.6 + US-32/33 sync.
+
+## ADR-134 — 2026-10-31 — accepted — Career Intelligence theo modular monolith (không microservices, không queue) — bộ ADR 134→148 duyệt triển khai toàn bộ theo roadmap `docs/architecture/career-intelligence/` (rev 2)
+
+**Bối cảnh:** Master task "Career Intelligence & Compensation Engine" (đã duyệt 2026-10-31): 6 module mới trên Workers + D1 hiện có. Toàn bộ thiết kế, ERD, methodology, roadmap, 26 câu hỏi nghiệm thu nằm trong `docs/architecture/career-intelligence/` (14 file) — đây là bản ghi tóm quyết định để decisions.md dẫn chiếu.
+
+**Quyết định (134→148, mỗi ADR chi tiết trong file 12-adrs-proposed.md):**
+- **134** Modular monolith: bounded contexts là module `src/lib/careers|evidence|assessment|market|compensation`; domain events = gọi hàm cùng request; việc trễ qua staleness flag + cron; KHÔNG Cloudflare Queues.
+- **135** Taxonomy MỘT bảng `occupations` tự tham chiếu (`parent_id` + `kind`); seed duy nhất Software Engineering + mapping ESCO (verify license trước seed); nghề sau = import admin, không code.
+- **136** Skill Catalog bảng `skills` hai chiều (job ↔ wallet), khởi nguồn từ từ điển ADR-051.
+- **137** Evidence: tái dùng documents (ADR-056) + `evidence_links`/`verification_records`; 6 tier; AI extraction mãi ≠ verified; user API không gán tier > document_extracted.
+- **138** Career Level = gates + 7 dimension có phiên bản; SỐ NĂM KHÔNG nằm trong công thức level (chỉ confidence); rubric khởi điểm 1 nghề (SWE), dogfood chủ dự án, nghề chưa có rubric → insufficient_data.
+- **139** Assessment runs idempotent theo wallet_fingerprint; invalidate chọn lọc theo nhóm dữ liệu ví (Flow D).
+- **140/141** Market 3 tầng sources→observations→snapshots; provenance + min-sample gate versioned; thiếu → 200 `insufficient_market_data`, KHÔNG sinh range giả.
+- **142/143** Compensation: 1 bảng scenarios (kind employee|freelance), 2 calculator riêng; recommendation immutable theo calculator_version; freelance 3 lớp cost/market/value có nhãn, value cần evidence từng nhân tố.
+- **144** Phân quyền 4 lớp (public catalog / user / ops token / cvm_admin); DTO tách nội bộ — rules/weights/trace KHÔNG ra user; CI grep guard.
+- **145** Fairness by design: không attribut nhạy cảm, không phạt gap nghề, không dùng thu nhập quá khứ; fairness tests bắt buộc CI từ Phase 2.
+- **146** Không /v2 URL — ổn định qua DTO + calculator_version + rule version.
+- **147** Rollout bằng feature flags tái dùng ADR-053 (`careerIntelEnabled`, `marketEnabled`, `compensationEnabled` — mặc định OFF) + **kill-switch metric mỗi phase** (11-roadmap): dưới ngưỡng thì không build phase sau.
+- **148** Phase 1.5 level-aware matching thin slice: occupation context + skill levels vào match prompt cùng 1 call LLM → `matches.details_json` (level_compat + skill_level_gaps) TRƯỚC assessment engine.
+
+**Phương án đã loại:** microservices/queue sớm; 4 bảng taxonomy tách; regression theo năm kinh nghiệm; range giả khi thiếu benchmark.
+
+**Hệ quả:** migrations 0013+ append-only, bảng hiện có chỉ ADD COLUMN — rollback = flag OFF + `wrangler rollback` deploy; thứ tự triển khai: Phase −1 (dọn WIP + production deploy) → 1 → 1.5 → 2 → … theo 11-roadmap; mọi phase build+tsc+vitest xanh mới commit.
