@@ -10,6 +10,8 @@ import { getEnv } from '@/lib/env';
 import { displayName } from '@/lib/utils';
 import { getFeatureFlags } from '@/lib/flags';
 import { getWalletBundle, listWalletDocuments } from '@/lib/wallet';
+import { listCareerTracks, listUserContexts } from '@/lib/careers';
+import CareerContexts from '@/components/wallet/CareerContexts';
 import { WALLET_SECTIONS, walletFilledCount, walletSectionFilled } from '@/lib/wallet-ui';
 import { listDocuments, certificatesExpiringSoon } from '@/lib/documents';
 import { daysUntil } from '@/lib/documents-ui';
@@ -32,6 +34,9 @@ const userRef = `#RF-${user.id.slice(0, 4).toUpperCase()}`;
 const nextParam = Astro.url.searchParams.get('next') ?? '';
 
 const flags = getFeatureFlags(env);
+// ADR-134 Phase 1 — ngữ cảnh nghề nghiệp (flag careerIntelEnabled, mặc định OFF)
+const careerContexts = flags.careerIntelEnabled ? await listUserContexts(env.DB, user.id) : [];
+const careerTracks = flags.careerIntelEnabled ? await listCareerTracks(env.DB) : [];
 const TABS: { id: string; label: string }[] = [
   { id: 'ho-so', label: 'Hồ sơ' },
   { id: 'cv', label: 'CV tối ưu' },
@@ -251,6 +256,15 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
                 <h2 id="onboarding-heading" class="text-base font-semibold">Khởi tạo Ví — một màn là đủ điều kiện đối chiếu</h2>
               </div>
               <OnboardingBoard client:load defaults={basicDefaults!} next={nextParam} />
+            </section>
+          )}
+          {flags.careerIntelEnabled && (
+            <section aria-labelledby="career-ctx-heading">
+              <div class="mb-3 flex flex-wrap items-center gap-3">
+                <h2 id="career-ctx-heading" class="text-base font-semibold">Ngữ cảnh nghề nghiệp</h2>
+                <p class="text-xs text-muted-foreground">Đối chiếu và đánh giá theo từng nghề — một người có thể có nhiều hướng.</p>
+              </div>
+              <CareerContexts client:load contexts={careerContexts} tracks={careerTracks} />
             </section>
           )}
           <WalletAccordion client:load sections={accordionSections} />

@@ -52,6 +52,11 @@ interface CloudflareEnv {
   MCP_ENABLED?: string;
   MULTI_APPLY_ENABLED?: string;
 
+  // ADR-134→148 (Career Intelligence) — flag rollout theo phase, mặc định tắt.
+  CAREER_INTEL_ENABLED?: string; // Phase 1: contexts + evidence trong ví
+  MARKET_ENABLED?: string; // Phase 3: market benchmarks
+  COMPENSATION_ENABLED?: string; // Phase 4/5: kịch bản lương + báo giá
+
   // ADR-064 — URL public của worker MCP (cv-match-mcp) hiển thị cho user trên /mcp;
   // điền sau khi deploy worker ở từng môi trường.
   MCP_PUBLIC_URL?: string;

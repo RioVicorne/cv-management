@@ -3,7 +3,7 @@ import { getFeatureFlags } from './flags';
 import { testEnv } from '@/testing/d1';
 
 describe('getFeatureFlags — env-level (ADR-053 mục 8)', () => {
-  it('mặc định: wallet bật (đã ship), 4 phase sau tắt', () => {
+  it('mặc định: wallet bật (đã ship), 4 phase sau tắt + Career Intelligence tắt (ADR-147)', () => {
     const flags = getFeatureFlags(testEnv());
     expect(flags).toEqual({
       walletEnabled: true,
@@ -11,6 +11,9 @@ describe('getFeatureFlags — env-level (ADR-053 mục 8)', () => {
       gapRoadmapEnabled: false,
       mcpEnabled: false,
       multiApplyEnabled: false,
+      careerIntelEnabled: false,
+      marketEnabled: false,
+      compensationEnabled: false,
     });
   });
 
@@ -22,6 +25,8 @@ describe('getFeatureFlags — env-level (ADR-053 mục 8)', () => {
         GAP_ROADMAP_ENABLED: '1',
         MCP_ENABLED: 'rác',
         MULTI_APPLY_ENABLED: '0',
+        CAREER_INTEL_ENABLED: 'true',
+        MARKET_ENABLED: 'junk',
       })
     );
     expect(flags).toEqual({
@@ -30,6 +35,9 @@ describe('getFeatureFlags — env-level (ADR-053 mục 8)', () => {
       gapRoadmapEnabled: true,
       mcpEnabled: false, // rác → mặc định false
       multiApplyEnabled: false,
+      careerIntelEnabled: true,
+      marketEnabled: false, // rác → mặc định false
+      compensationEnabled: false,
     });
   });
 });

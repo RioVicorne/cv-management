@@ -57,6 +57,10 @@
         "GAP_ROADMAP_ENABLED": "false",
         "MCP_ENABLED": "true",
         "MULTI_APPLY_ENABLED": "false",
+        // ADR-134→148 — flag Career Intelligence, mặc định tắt (rollback = 'false' + redeploy)
+        "CAREER_INTEL_ENABLED": "false",
+        "MARKET_ENABLED": "false",
+        "COMPENSATION_ENABLED": "false",
         // ADR-089 — endpoint worker MCP qua custom domain mcp.khoa.engineer
         "MCP_PUBLIC_URL": "https://mcp.khoa.engineer"
       },
@@ -82,7 +86,11 @@
         "ROLE_MATCH_ENABLED": "false",
         "GAP_ROADMAP_ENABLED": "false",
         "MCP_ENABLED": "false",
-        "MULTI_APPLY_ENABLED": "false"
+        "MULTI_APPLY_ENABLED": "false",
+        // ADR-134→148 — flag Career Intelligence, mặc định tắt (rollback = 'false' + redeploy)
+        "CAREER_INTEL_ENABLED": "false",
+        "MARKET_ENABLED": "false",
+        "COMPENSATION_ENABLED": "false"
       },
       "d1_databases": [
         {

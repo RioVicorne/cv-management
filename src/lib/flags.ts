@@ -10,6 +10,9 @@ export interface FeatureFlags {
   gapRoadmapEnabled: boolean;
   mcpEnabled: boolean;
   multiApplyEnabled: boolean;
+  careerIntelEnabled: boolean; // ADR-147 — Phase 1 Career Intelligence (contexts + evidence)
+  marketEnabled: boolean; // ADR-147 — Phase 3
+  compensationEnabled: boolean; // ADR-147 — Phase 4/5
 }
 
 function boolVar(value: string | undefined, fallback: boolean): boolean {
@@ -27,5 +30,10 @@ export function getFeatureFlags(env: CloudflareEnv): FeatureFlags {
     gapRoadmapEnabled: boolVar(env.GAP_ROADMAP_ENABLED, false),
     mcpEnabled: boolVar(env.MCP_ENABLED, false),
     multiApplyEnabled: boolVar(env.MULTI_APPLY_ENABLED, false),
+    // ADR-134→148: mặc định OFF mọi env — lật từng env sau khi phase nghiệm thu
+    // (rollback = set 'false' + redeploy, không cần revert code).
+    careerIntelEnabled: boolVar(env.CAREER_INTEL_ENABLED, false),
+    marketEnabled: boolVar(env.MARKET_ENABLED, false),
+    compensationEnabled: boolVar(env.COMPENSATION_ENABLED, false),
   };
 }
