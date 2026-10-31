@@ -6,6 +6,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import AccountPanel from '@/components/settings/AccountPanel';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
 import PasskeyPanel from '@/components/security/PasskeyPanel';
 import PasswordPanel from '@/components/security/PasswordPanel';
@@ -351,58 +352,14 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
           )}
           <div className="px-5 pb-6 md:px-7">
             {section === 'account' && (
-              <div className="flex flex-col gap-5">
-                <div className="flex items-center gap-4">
-                  <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-mono text-lg font-bold text-primary-foreground ring-1 ring-border">
-                    {user.avatarUrl ? (
-                      <img
-                        src={user.avatarUrl}
-                        alt={name}
-                        referrerPolicy="no-referrer"
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      initials || 'U'
-                    )}
-                  </span>
-                  <div className="flex min-w-0 flex-col leading-tight">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-[17px] font-semibold tracking-[-0.01em]">{name}</p>
-                      <span className="folio-stamp stamp-success">Đã xác thực</span>
-                    </div>
-                    <p className="truncate pt-0.5 font-mono text-[12px] text-muted-foreground">
-                      {user.email}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-col">
-                  <RowLink
-                    href="/wallet"
-                    onClose={handleClose}
-                    icon={WalletIcon}
-                    label="Hồ sơ & ví giấy tờ"
-                    desc="Sửa tên, liên hệ, kỹ năng, kinh nghiệm…"
-                  />
-                  {user.id && (
-                    <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 py-3 last:border-b-0">
-                      <span className="flex items-start gap-3">
-                        <SettingsIcon
-                          className="mt-0.5 size-4 text-muted-foreground/70"
-                          aria-hidden="true"
-                        />
-                        <span className="flex flex-col">
-                          <span className="text-[14px] font-semibold tracking-[-0.01em]">
-                            Mã tài khoản
-                          </span>
-                          <span className="font-mono text-[12px] text-muted-foreground">
-                            {user.id.slice(0, 8).toUpperCase()}…
-                          </span>
-                        </span>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
+              <AccountPanel
+                name={name}
+                email={user.email}
+                avatarUrl={user.avatarUrl}
+                initials={initials || 'U'}
+                userId={user.id ?? ''}
+                onNavigate={handleClose}
+              />
             )}
 
             {section === 'appearance' && <AppearanceSettings />}

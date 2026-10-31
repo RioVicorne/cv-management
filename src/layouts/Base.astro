@@ -33,6 +33,8 @@ import {
 type NavItem = {
   href: string;
   label: string;
+  /** Label riêng cho tab bar mobile (vd '/dashboard' đại diện nhóm Ứng tuyển). */
+  mobileLabel?: string;
   icon: IconType;
   /** Màu riêng của icon — hiện khi hover mục nav (CSS var --ico) */
   color?: string;
@@ -85,12 +87,6 @@ const upcomingBadge = appBadges && appBadges.upcoming > 0 ? String(appBadges.upc
 
 // ADR-044: menu chính 3 mục — /jobs rời UI người dùng, việc làm là database ngầm.
 // Tab bar đáy mobile giữ 1 mục đại diện nhóm Ứng tuyển (kéo dài quá nếu bung 3).
-const MOBILE_NAV_ITEMS: NavItem[] = [
-  { href: '/overview', label: 'Tổng quan', icon: TiThLarge, color: '#10b981' },
-  { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b' },
-  { href: '/dashboard', label: 'Ứng tuyển', icon: TiArrowShuffle, color: '#0ea5e9', badge: pendingBadge, badgeClass: 'stamp-warning' },
-  { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
-];
 const PRIVATE_HREFS = new Set(['/dashboard', '/dashboard/board', '/dashboard/calendar', '/profiles', '/wallet', '/security', '/mcp']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
@@ -112,7 +108,7 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
     id: 'match',
     label: 'Ứng tuyển',
     items: [
-      { href: '/dashboard', label: 'Quyết định', icon: TiArrowShuffle, color: '#0ea5e9', badge: pendingBadge, badgeClass: 'stamp-warning' },
+      { href: '/dashboard', label: 'Quyết định', mobileLabel: 'Ứng tuyển', icon: TiArrowShuffle, color: '#0ea5e9', badge: pendingBadge, badgeClass: 'stamp-warning' },
       { href: '/dashboard/board', label: 'Tiến độ', icon: TiFlowSwitch, color: '#6366f1', badge: trackingBadge, badgeClass: 'stamp-outline' },
       { href: '/dashboard/calendar', label: 'Lịch', icon: TiCalendar, color: '#14b8a6', badge: upcomingBadge, badgeClass: 'stamp-warning' },
     ],
@@ -125,6 +121,18 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
     ],
   },
 ];
+
+// ADR-129 (audit F-03): tab bar mobile DERIVE từ NAV_SECTIONS — một nguồn
+// định nghĩa nav duy nhất; thêm route chỉ sửa 1 chỗ (label mobile qua
+// mobileLabel, thứ tự qua MOBILE_NAV_HREFS).
+const MOBILE_NAV_HREFS = ['/overview', '/wallet', '/dashboard', '/profiles'] as const;
+const MOBILE_NAV_ITEMS: NavItem[] = MOBILE_NAV_HREFS.map(
+  (href) =>
+    ({
+      ...NAV_SECTIONS.flatMap((sec) => sec.items).find((i) => i.href === href)!,
+      label: NAV_SECTIONS.flatMap((sec) => sec.items).find((i) => i.href === href)!.mobileLabel ?? NAV_SECTIONS.flatMap((sec) => sec.items).find((i) => i.href === href)!.label,
+    }) as NavItem
+);
 
 // Active khi chính xác khớp HOẶC là tiền tố đường dẫn — nhưng nếu có mục nav
 // khác dài hơn cũng khớp thì mục dài hơn thắng (ADR-080: /dashboard và

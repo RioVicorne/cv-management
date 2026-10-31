@@ -1715,3 +1715,11 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   2. /security + /mcp mobile: BỎ card trắng toàn trang (nền trong suốt theo nền trang, flush — "chỉ dùng card để nhóm nội dung"); header icon-badge trong card chuyển desktop-only (hidden lg:flex); các nhóm nội dung bên trong (tile, provider cards, bảng token, panel) giữ nguyên.
   3. Desktop: không đổi gì (shell ẩn hoàn toàn; card lớn + header icon-badge vẫn md+ như ADR-112/125).
 - **Hệ quả:** 4 trang cùng vị trí/cấu trúc/khoảng cách header (đã verify 375/390/430px: back + đúng h1 + không overflow; desktop 1280: shell display:none); xóa markup back nhân bản ở từng trang; FDD 6.9 + US-29 sync.
+
+## ADR-129 — 2026-10-31 — accepted — Audit mobile/desktop G3: AccountPanel dùng chung (trang /settings SSR + modal SettingsDialog) và tab bar mobile DERIVE từ NAV_SECTIONS — một nguồn định nghĩa nav
+
+- **Bối cảnh:** xử lý tiếp báo cáo audit (F-02 account markup nhân đôi, F-03 hai mảng nav riêng dễ lệch khi thêm route).
+- **Quyết định:**
+  1. `AccountPanel.tsx` (React) dùng chung: /settings render SSR không hydrate; SettingsDialog truyền `onNavigate=handleClose` để đóng modal khi bấm link — xóa 2 bản markup avatar + rows.
+  2. Base.astro: MOBILE_NAV_ITEMS giờ DERIVE từ NAV_SECTIONS theo MOBILE_NAV_HREFS; label tab bar khác label sidebar giữ qua field `mobileLabel` ('/dashboard' → "Ứng tuyển", ADR-080) — thêm route chỉ sửa 1 chỗ.
+- **Hệ quả:** hành vi/deep-link không đổi (verify 'Ứng tuyển' vẫn render, build + 430 test xanh); audit G4 sweep 9 route × 375/768/1280 = 27/27 không tràn ngang, không thiếu tiêu đề.

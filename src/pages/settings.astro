@@ -7,6 +7,7 @@
 // — có nút back mobile về đây). Desktop (lg+) giữ nguyên nav trái + panel.
 import Base from '@/layouts/Base.astro';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
+import AccountPanel from '@/components/settings/AccountPanel';
 import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
 import { displayName } from '@/lib/utils';
 import {
@@ -139,41 +140,7 @@ const MOBILE_TAB_META: Record<'account' | 'appearance', { title: string; subtitl
 
       <section class="min-w-0 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-5">
         {tab === 'account' && (
-          <div class="flex flex-col gap-5">
-            <div class="flex items-center gap-4">
-              <span class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-mono text-lg font-bold text-primary-foreground ring-1 ring-border">
-                {user.avatarUrl ? <img src={user.avatarUrl} alt={name} referrerpolicy="no-referrer" class="size-full object-cover" /> : (initials || 'U')}
-              </span>
-              <div class="flex min-w-0 flex-col leading-tight">
-                <div class="flex flex-wrap items-center gap-2">
-                  <p class="truncate text-[17px] font-semibold tracking-[-0.01em]">{name}</p>
-                  <span class="folio-stamp stamp-success">Đã xác thực</span>
-                </div>
-                <p class="truncate pt-0.5 font-mono text-[12px] text-muted-foreground">{user.email}</p>
-              </div>
-            </div>
-            <div class="flex flex-col">
-              <a href="/wallet" class="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 py-3 transition-colors hover:text-foreground">
-                <span class="flex items-start gap-3">
-                  <WalletIcon className="mt-0.5 size-4 text-muted-foreground/70" aria-hidden="true" />
-                  <span class="flex flex-col">
-                    <span class="text-[14px] font-semibold tracking-[-0.01em]">Hồ sơ & ví giấy tờ</span>
-                    <span class="text-[13px] text-muted-foreground">Sửa tên, liên hệ, kỹ năng, kinh nghiệm…</span>
-                  </span>
-                </span>
-                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
-              </a>
-              <p class="flex min-h-14 items-center justify-between gap-3 py-3">
-                <span class="flex items-start gap-3">
-                  <SettingsIcon className="mt-0.5 size-4 text-muted-foreground/70" aria-hidden="true" />
-                  <span class="flex flex-col">
-                    <span class="text-[14px] font-semibold tracking-[-0.01em]">Mã tài khoản</span>
-                    <span class="font-mono text-[12px] text-muted-foreground">{user.id.slice(0, 8).toUpperCase()}…</span>
-                  </span>
-                </span>
-              </p>
-            </div>
-          </div>
+          <AccountPanel name={name} email={user.email} avatarUrl={user.avatarUrl} initials={initials || 'U'} userId={user.id} />
         )}
 
         {tab === 'appearance' && <AppearanceSettings client:load />}
