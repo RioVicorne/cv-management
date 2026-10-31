@@ -93,7 +93,18 @@ export async function handleMcpRequest(env: McpEnv, request: Request): Promise<R
   // Authorization Server qua protected resource metadata (ADR-089). Không cần
   // token vì chính client chưa có token lúc discovery.
   const url = new URL(request.url);
-  if (request.method === 'GET' && url.pathname.replace(/\/+$/, '') === '/.well-known/oauth-protected-resource') {
+  // Hỗ trợ CẢ HAI variant (ADR-150): root /.well-known/oauth-protected-resource
+  // (client cũ — Claude/Grok) lẫn path-suffixed .../oauth-protected-resource/mcp
+  // mà spec MCP Authorization 2025-06-18 yêu cầu khi resource có path (client
+  // theo SDK mới — OpenAI/ChatGPT). Trước đây path-variant rơi vào nhánh
+  // method !== POST → 405 text/plain, ChatGPT reject "app settings" khi tạo
+  // connector vì metadata parse fail.
+  const WK_PREFIX = '/.well-known/oauth-protected-resource';
+  const pathname = url.pathname.replace(/\/+$/, '');
+  const isResourceMetadata =
+    pathname === WK_PREFIX ||
+    (pathname.startsWith(`${WK_PREFIX}/`) && pathname.slice(WK_PREFIX.length + 1).startsWith('mcp'));
+  if (request.method === 'GET' && isResourceMetadata) {
     const appUrl = (env.MCP_APP_URL ?? '').trim().replace(/\/+$/, '');
     if (!appUrl) {
       return Response.json({ error: 'not_found', message: 'Worker chưa cấu hình MCP_APP_URL.' }, { status: 404 });

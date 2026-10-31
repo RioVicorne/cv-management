@@ -210,4 +210,17 @@ describe('MCP server — OAuth discovery (ADR-089)', () => {
       'Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource"'
     );
   });
+
+  it('GET path-suffixed /.well-known/oauth-protected-resource/mcp → 200 metadata như root variant (ADR-150)', async () => {
+    const db = createAuthDb();
+    const env = mcpEnv(db, { MCP_APP_URL: 'https://app.example.com' });
+    const res = await handleMcpRequest(env, new Request('https://mcp.example.com/.well-known/oauth-protected-resource/mcp'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { resource: string; authorization_servers: string[] };
+    expect(body.resource).toBe('https://mcp.example.com');
+    expect(body.authorization_servers).toEqual(['https://app.example.com']);
+    // Suffix khác path MCP (không phải /mcp...) không match — không mở prefix tự do
+    const other = await handleMcpRequest(env, new Request('https://mcp.example.com/.well-known/oauth-protected-resource/other'));
+    expect(other.status).toBe(405);
+  });
 });
