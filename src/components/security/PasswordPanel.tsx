@@ -9,11 +9,14 @@ interface PasswordPanelProps {
   hasPassword: boolean;
   oauthProviders: string[];
   onSuccess?: () => void;
+  /** false = trang /security tự có header (ADR-130); modal giữ true. */
+  showHeader?: boolean;
 }
 
-export default function PasswordPanel({ hasPassword, oauthProviders, onSuccess }: PasswordPanelProps) {
+export default function PasswordPanel({ hasPassword, oauthProviders, onSuccess, showHeader = true }: PasswordPanelProps) {
   return (
     <>
+      {showHeader && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -27,6 +30,7 @@ export default function PasswordPanel({ hasPassword, oauthProviders, onSuccess }
           </div>
         </div>
       </div>
+      )}
       {hasPassword ? (
         <ChangePasswordForm onSuccess={onSuccess} />
       ) : (

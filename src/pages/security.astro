@@ -1,25 +1,19 @@
 ---
-// Bảo mật (ADR-062 tách trang riêng). ADR-115: 3 panel chi tiết là component
-// dùng chung src/components/security/* (cùng nguồn với modal Cài đặt) — trang
-// giữ làm deep-link. ADR-117: thay vỏ template cũ (ADR-063: dual-column +
-// stat + checklist) bằng khuôn mockup /mcp (ADR-112/113) — 1 card lớn: header
-// icon-badge + pill phương thức + 3 tile lựa chọn (SSR ?tab=) + divider +
-// section nội dung. Queries + panels + props giữ nguyên ADR-115.
+// Bảo mật (ADR-062 tách trang riêng; panels dùng chung ADR-115). ADR-130:
+// redesign minimal — 1 header duy nhất MỌI viewport (SettingsSubpageShell
+// everyViewport: back + Bảo mật + pill n phương thức, không lặp tiêu đề),
+// segmented tabs thay 3 tile card, nội dung flush nền trang không card lớn
+// (desktop max-w-3xl), dòng note mảnh thay header panel (panels truyền
+// showHeader=false — modal Cài đặt giữ header riêng). Deep-link ?tab= giữ.
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { listPasskeys } from '@/lib/auth/passkey';
 import { SESSION_COOKIE } from '@/lib/auth/session';
 import { sha256Hex } from '@/lib/auth/codec';
 import PasskeyPanel from '@/components/security/PasskeyPanel';
-import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
 import PasswordPanel from '@/components/security/PasswordPanel';
 import SessionsPanel from '@/components/security/SessionsPanel';
-import {
-  FingerprintIcon,
-  KeyIcon,
-  MonitorSmartphoneIcon,
-  ShieldCheckIcon,
-} from 'lucide-react';
+import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
 
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
@@ -62,86 +56,54 @@ const tab: SecTab = tabParam === 'password' || tabParam === 'sessions' ? tabPara
 const methodCount = oauthProviders.length + (hasPassword ? 1 : 0) + (passkeys.length > 0 ? 1 : 0);
 
 // Precompute mọi biến hiển thị (Hard constraint #13 — template thuần)
-const TILES: Array<{ id: SecTab; href: string; label: string; desc: string; icon: typeof FingerprintIcon }> = [
-  { id: 'passkey', href: '/security', label: 'Passkey', desc: `${passkeys.length} khóa`, icon: FingerprintIcon },
-  { id: 'password', href: '/security?tab=password', label: 'Mật khẩu', desc: hasPassword ? 'Email & mật khẩu' : 'OAuth quản lý', icon: KeyIcon },
-  { id: 'sessions', href: '/security?tab=sessions', label: 'Phiên đăng nhập', desc: `${sessionItems.length} phiên`, icon: MonitorSmartphoneIcon },
+const TABS: Array<{ id: SecTab; href: string; label: string }> = [
+  { id: 'passkey', href: '/security', label: 'Passkey' },
+  { id: 'password', href: '/security?tab=password', label: 'Mật khẩu' },
+  { id: 'sessions', href: '/security?tab=sessions', label: 'Phiên đăng nhập' },
 ];
-
-const SECTION_META: Record<SecTab, { title: string; sub: string; note: string }> = {
-  passkey: { title: 'Passkey', sub: 'Vân tay, khuôn mặt hoặc phím bảo mật — thay mật khẩu, chống phishing.', note: passkeys.length > 0 ? `${passkeys.length} khóa đang dùng` : 'Chưa có khóa' },
-  password: {
-    title: 'Mật khẩu',
-    sub: hasPassword ? 'Đổi mật khẩu đăng nhập email (PBKDF2-SHA256).' : 'Đăng nhập bằng OAuth — mật khẩu do nhà cung cấp quản lý.',
-    note: hasPassword ? 'PBKDF2' : 'OAuth',
-  },
-  sessions: { title: 'Phiên đăng nhập', sub: 'Các phiên còn hiệu lực — tự hết hạn sau 30 ngày.', note: `${sessionItems.length} phiên` },
+const TAB_NOTE: Record<SecTab, string> = {
+  passkey: passkeys.length > 0 ? `${passkeys.length} khóa đang dùng` : 'Chưa có Passkey — thêm ngay bên dưới',
+  password: hasPassword ? 'Đăng nhập bằng email & mật khẩu (PBKDF2-SHA256)' : `Đăng nhập bằng OAuth — mật khẩu do ${oauthProviders.map((p) => (p === 'github' ? 'GitHub' : 'Google')).join(', ') || 'nhà cung cấp'} quản lý`,
+  sessions: `${sessionItems.length} phiên đang hoạt động — tự hết hạn sau 30 ngày`,
 };
-const section = SECTION_META[tab];
+const tabNote = TAB_NOTE[tab];
 ---
 
 <Base title="Bảo mật — RESUFORGE">
-  <div class="flex w-full flex-col py-2 lg:py-6">
-    <SettingsSubpageShell title="Bảo mật" subtitle="Khóa đăng nhập, mật khẩu và phiên hoạt động của bạn." pill={`${methodCount} phương thức`} />
-    <div class="flex flex-col lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:p-8 lg:p-10">
-      <!-- Header card: icon badge + tiêu đề + pill phương thức (khuôn /mcp ADR-112) -->
-      <header class="hidden flex-wrap items-start justify-between gap-3 lg:flex">
-        <div class="flex min-w-0 items-center gap-3.5">
-          <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
-            <ShieldCheckIcon className="size-5" aria-hidden="true" />
-          </span>
-          <div class="flex min-w-0 flex-col">
-            <h1 class="text-[20px] font-bold leading-7 tracking-[-0.02em] sm:text-[22px]">Bảo mật</h1>
-            <p class="text-sm text-muted-foreground">Khóa đăng nhập, mật khẩu và phiên hoạt động của bạn.</p>
-          </div>
-        </div>
-        <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-[12px] font-semibold text-muted-foreground">
-          <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
-          {methodCount} phương thức đăng nhập
-        </span>
-      </header>
+  <div class="mx-auto w-full max-w-3xl">
+    <!-- 1 header duy nhất mọi viewport (ADR-130) -->
+    <SettingsSubpageShell
+      everyViewport
+      title="Bảo mật"
+      subtitle="Quản lý phương thức đăng nhập và các phiên hoạt động."
+      pill={`${methodCount} phương thức`}
+    />
 
-      <!-- 3 tile lựa chọn — thay nav dual-column cũ -->
-      <div class="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
-        {TILES.map((t) => {
-          const Icon = t.icon;
-          const active = t.id === tab;
-          return (
-            <a
-              href={t.href}
-              aria-current={active ? 'page' : undefined}
-              class:list={[
-                'flex min-h-[104px] flex-col justify-between gap-4 rounded-xl border p-3.5 transition-colors sm:p-4',
-                active ? 'border-border bg-muted' : 'border-border bg-card hover:border-foreground/20',
-              ]}
-            >
-              <Icon className="size-5 shrink-0 text-foreground" aria-hidden="true" />
-              <span class="flex min-w-0 flex-col">
-                <span class="truncate text-[14px] font-semibold sm:text-[15px]">{t.label}</span>
-                <span class="truncate text-[12px] text-muted-foreground sm:text-[13px]">{t.desc}</span>
-              </span>
-            </a>
-          );
-        })}
-      </div>
+    <!-- Segmented tabs — thay 3 tile card, không cắt chữ trên mobile -->
+    <div role="tablist" aria-label="Chọn khu vực Bảo mật" class="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+      {TABS.map((t) => {
+        const active = t.id === tab;
+        return (
+          <a
+            href={t.href}
+            role="tab"
+            aria-selected={active ? 'true' : undefined}
+            class:list={[
+              'flex min-w-0 items-center justify-center rounded-md px-1.5 py-2 text-center text-[12px] leading-tight font-medium transition-colors sm:px-3 sm:text-[13px]',
+              active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            ]}
+          >
+            {t.label}
+          </a>
+        );
+      })}
+    </div>
+    <p class="mt-2 px-1 text-[12px] text-muted-foreground">{tabNote}</p>
 
-      <div class="my-6 border-t border-border"></div>
-
-      <!-- Header section nội dung -->
-      <div class="flex flex-wrap items-end justify-between gap-2">
-        <div class="flex min-w-0 flex-col">
-          <h2 class="text-[16px] font-bold tracking-[-0.01em] sm:text-[18px]">{section.title}</h2>
-          <p class="text-[13px] text-muted-foreground sm:text-sm">{section.sub}</p>
-        </div>
-        <span class="shrink-0 text-[12px] text-muted-foreground">{section.note}</span>
-      </div>
-
-      <!-- Panel dùng chung với modal Cài đặt (ADR-115) — props giữ nguyên -->
-      <div class="mt-2">
-        {tab === 'passkey' && <PasskeyPanel client:visible passkeys={passkeys} />}
-        {tab === 'password' && <PasswordPanel client:visible hasPassword={hasPassword} oauthProviders={oauthProviders} />}
-        {tab === 'sessions' && <SessionsPanel client:visible sessions={sessionItems} hasPassword={hasPassword} />}
-      </div>
+    <div class="mt-5">
+      {tab === 'passkey' && <PasskeyPanel client:visible passkeys={passkeys} showHeader={false} />}
+      {tab === 'password' && <PasswordPanel client:visible hasPassword={hasPassword} oauthProviders={oauthProviders} showHeader={false} />}
+      {tab === 'sessions' && <SessionsPanel client:visible sessions={sessionItems} hasPassword={hasPassword} showHeader={false} />}
     </div>
   </div>
 </Base>

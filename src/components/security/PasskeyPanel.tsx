@@ -18,6 +18,9 @@ import type { PasskeyItem } from '@/components/security/types';
 interface PasskeyPanelProps {
   passkeys: PasskeyItem[];
   onChange?: () => void;
+  /** false = trang /security tự có header + tabs, ẩn header panel (ADR-130);
+   *  modal Cài đặt giữ mặc định true. */
+  showHeader?: boolean;
 }
 
 // Nhãn trình bày phương thức xác thực phổ biến — CHỈ là thông tin tham khảo
@@ -30,10 +33,11 @@ const SUPPORTED_METHODS = [
   { label: 'Mã PIN / Ảnh khóa', icon: KeyRoundIcon },
 ];
 
-export default function PasskeyPanel({ passkeys, onChange }: PasskeyPanelProps) {
+export default function PasskeyPanel({ passkeys, onChange, showHeader = true }: PasskeyPanelProps) {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {/* Header — không chiếm nhiều chiều cao: 1 hàng icon + tiêu đề + mô tả, badge phải */}
+      {showHeader && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -51,14 +55,15 @@ export default function PasskeyPanel({ passkeys, onChange }: PasskeyPanelProps) 
           Khuyến nghị
         </span>
       </div>
+      )}
 
-      {/* Vùng chính (trạng thái + danh sách + thêm) và vùng phụ (hướng dẫn) */}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_240px]">
+      {/* Vùng chính + phụ chú thu gọn (ADR-130: details thay aside 2 cột) */}
+      <div className="flex min-w-0 flex-col gap-4">
         <PasskeyManager passkeys={passkeys} onChange={onChange} />
 
-        <aside className="flex min-w-0 flex-col gap-5 lg:border-l lg:border-border lg:pl-5">
-          <div className="flex flex-col gap-2">
-            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Thiết bị hỗ trợ</p>
+        <details className="rounded-lg border border-border bg-muted/30 px-3.5 py-2.5">
+          <summary className="cursor-pointer text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">Passkey hoạt động với đâu? (FIDO2 / WebAuthn)</summary>
+          <div className="mt-2.5 flex flex-col gap-2">
             <div className="flex flex-wrap gap-1.5">
               {SUPPORTED_METHODS.map((method) => {
                 const Icon = method.icon;
@@ -85,7 +90,7 @@ export default function PasskeyPanel({ passkeys, onChange }: PasskeyPanelProps) 
               </p>
             </div>
           </div>
-        </aside>
+        </details>
       </div>
     </div>
   );

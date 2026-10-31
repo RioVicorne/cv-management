@@ -1723,3 +1723,12 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   1. `AccountPanel.tsx` (React) dùng chung: /settings render SSR không hydrate; SettingsDialog truyền `onNavigate=handleClose` để đóng modal khi bấm link — xóa 2 bản markup avatar + rows.
   2. Base.astro: MOBILE_NAV_ITEMS giờ DERIVE từ NAV_SECTIONS theo MOBILE_NAV_HREFS; label tab bar khác label sidebar giữ qua field `mobileLabel` ('/dashboard' → "Ứng tuyển", ADR-080) — thêm route chỉ sửa 1 chỗ.
 - **Hệ quả:** hành vi/deep-link không đổi (verify 'Ứng tuyển' vẫn render, build + 430 test xanh); audit G4 sweep 9 route × 375/768/1280 = 27/27 không tràn ngang, không thiếu tiêu đề.
+
+## ADR-130 — 2026-10-31 — accepted — Redesign /security minimal security-settings: 1 header mọi viewport, segmented tabs thay 3 tile card, panels ẩn header riêng (showHeader), phụ chú Passkey gom vào details thu gọn
+
+- **Bối cảnh:** chủ project thấy trang Bảo mật dài, lặp thành phần (header shell + header card + header từng panel), 3 tile card to chỉ để chuyển tab, empty state Passkey cao — yêu cầu minimal SaaS, mobile-first, đồng bộ desktop.
+- **Quyết định:**
+  1. Bỏ card lớn + header icon-badge + 3 tile + section header của ADR-125: trang = 1 header duy nhất MỌI viewport (SettingsSubpageShell nâng cấp prop `everyViewport` — bỏ lg:hidden; back + "Bảo mật" + mô tả + pill "n phương thức"), nội dung flush nền trang, desktop max-w-3xl.
+  2. 3 khu vực chuyển bằng SEGMENTED TABS (grid-cols-3 trong khung bg-muted, active nền card + shadow, label Passkey/Mật khẩu/Phiên đăng nhập — không nowrap nên 320px xuống dòng thay vì cắt chữ); SSR ?tab= + deep-link giữ nguyên; dòng note mảnh dưới tabs thay header panel (đếm khóa/loại mật khẩu/số phiên — dữ liệu thật).
+  3. Panels ADR-115 thêm prop `showHeader` (mặc định true): /security truyền false để không lặp tiêu đề — modal Cài đặt không đổi. PasskeyPanel: aside "Thiết bị hỗ trợ + FIDO2" gom vào <details> thu gọn thay 2 cột; PasskeyManager empty state gọn (py-10→py-6, icon size-12→size-9).
+- **Hệ quả:** giảm ~50% chiều dọc đầu trang; verify 320/375/390/430/768/1024/1280: 1 h1 duy nhất + visible, 0 h2 lặp, tab đủ 3 label không cắt (320 wrap), không tràn ngang; deep-link ?tab=password|sessions sống; API/WebAuthn/session không đổi; FDD 6.8 + US-27 sync.

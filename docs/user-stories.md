@@ -277,7 +277,7 @@ AC:
 - [ ] Landing: status bar nguồn + hero telemetry widget + 4 trụ cột đánh số + workflow 3 bước sticky + CTA banner đen.
 - [ ] Không thêm tính năng bịa từ mockup (LATENCY/HASH, 2FA TOTP, session ledger, category kỹ năng, share/bookmark); mọi stamp bind dữ liệu thật.
 
-## US-27 — Bảo mật tách trang riêng /security (FDD 6.8, ADR-062; vỏ UI theo khuôn mockup /mcp — 1 card lớn + 3 tile, menu user không còn mục Bảo mật — ADR-125)
+## US-27 — Bảo mật tách trang riêng /security (FDD 6.8, ADR-062; vỏ minimal 1-header + segmented tabs mọi viewport — ADR-130, menu user không còn mục Bảo mật — ADR-125)
 **Là** người dùng, **tôi muốn** cài đặt bảo mật tài khoản (passkey, mật khẩu, phiên đăng nhập) nằm ở trang riêng theo layout "Danh mục xác thực + panel chi tiết", **để** /wallet giữ đúng chủ đề "Ví hồ sơ nghề nghiệp" và tôi quản lý tài khoản ở một nơi rõ ràng.
 
 AC:

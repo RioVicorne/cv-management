@@ -9,15 +9,18 @@ import { ArrowLeftIcon } from 'lucide-react';
 
 interface Props {
   title: string;
+  /** Hiện shell ở MỌI viewport (bỏ lg:hidden) — dùng khi trang không có header desktop riêng (ADR-130 /security). */
+  everyViewport?: boolean;
   subtitle?: string;
   /** Chip trạng thái nhỏ bên phải tiêu đề (text thật, vd "1 đang hoạt động"). */
   pill?: string;
 }
 
-const { title, subtitle, pill } = Astro.props;
+const { title, everyViewport = false, subtitle, pill } = Astro.props;
+const visibility = everyViewport ? '' : 'lg:hidden';
 ---
 
-<div class="mb-4 flex flex-col gap-2 lg:hidden">
+<div class:list={["mb-4 flex flex-col gap-2", visibility]}>
   <header class="flex items-center justify-between gap-2.5">
     <div class="flex min-w-0 items-center gap-2.5">
       <a

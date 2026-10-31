@@ -108,10 +108,10 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {passkeys.length === 0 ? (
-        <Empty className="rounded-xl bg-muted/40 px-6 py-10">
-          <EmptyHeader>
-            <EmptyMedia className="grid size-12 place-items-center rounded-full bg-primary/10 text-primary">
-              <FingerprintIcon className="size-6" aria-hidden="true" />
+        <Empty className="gap-2 rounded-xl bg-muted/40 px-4 py-6">
+          <EmptyHeader className="gap-1.5">
+            <EmptyMedia className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
+              <FingerprintIcon className="size-4.5" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle className="text-[15px] font-semibold">Chưa có Passkey</EmptyTitle>
             <EmptyDescription className="text-[13px]">

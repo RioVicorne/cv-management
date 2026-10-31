@@ -10,6 +10,8 @@ interface SessionsPanelProps {
   sessions: SessionItem[];
   hasPassword: boolean;
   onManagePassword?: () => void;
+  /** false = trang /security tự có header + đếm ở dòng phụ (ADR-130); modal giữ true. */
+  showHeader?: boolean;
 }
 
 function fmtDay(value: string): string {
@@ -20,9 +22,10 @@ function fmtTime(value: string): string {
   return value.slice(11, 16) || '';
 }
 
-export default function SessionsPanel({ sessions, hasPassword, onManagePassword }: SessionsPanelProps) {
+export default function SessionsPanel({ sessions, hasPassword, onManagePassword, showHeader = true }: SessionsPanelProps) {
   return (
     <>
+      {showHeader && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -36,7 +39,8 @@ export default function SessionsPanel({ sessions, hasPassword, onManagePassword 
           </div>
         </div>
         <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">{sessions.length} phiên</span>
-      </div>
+      </div>      )}
+
 
       <ul className="flex flex-col gap-2">
         {sessions.map((s) => (
