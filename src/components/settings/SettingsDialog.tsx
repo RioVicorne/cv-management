@@ -266,7 +266,9 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
           Cài đặt tài khoản, giao diện, bảo mật và kết nối AI.
         </DialogDescription>
 
-        <aside className="flex shrink-0 flex-col gap-2 border-b border-border bg-muted/30 md:border-b-0 md:border-r md:p-3">
+        {/* ADR-126: mobile = tab-bar ngang STICKY (dễ nhận biết mục đang chọn khi
+            cuộn), desktop = sidebar cột chuẩn settings; item có ô icon để quét nhanh */}
+        <aside className="flex shrink-0 flex-col gap-2 border-b border-border bg-card md:border-b-0 md:border-r md:bg-muted/30 md:p-3">
           <div className="relative hidden md:block">
             <SearchIcon
               className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/60"
@@ -281,7 +283,7 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
           </div>
           <nav
             aria-label="Danh mục cài đặt"
-            className="flex gap-1 overflow-x-auto p-2 md:flex-col md:overflow-visible md:p-0"
+            className="sticky top-0 z-10 flex gap-1 overflow-x-auto bg-card/95 p-2 backdrop-blur-md md:static md:flex-col md:overflow-visible md:bg-transparent md:p-0 md:backdrop-blur-none"
           >
             {groups.length === 0 && (
               <p className="hidden px-3 py-2 text-[13px] text-muted-foreground md:block">
@@ -303,13 +305,21 @@ export default function SettingsDialog({ open, onOpenChange, user }: SettingsDia
                       onClick={() => selectSection(item.id)}
                       aria-current={active ? 'true' : undefined}
                       className={cn(
-                        'flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium whitespace-nowrap transition-colors',
+                        'flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors md:px-3',
                         active
-                          ? 'bg-primary text-primary-foreground'
+                          ? 'bg-primary text-primary-foreground shadow-sm'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                       )}
                     >
-                      <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      <span
+                        className={cn(
+                          'grid size-7 shrink-0 place-items-center rounded-md transition-colors',
+                          active ? 'bg-primary-foreground/15 text-primary-foreground' : 'bg-muted text-muted-foreground',
+                        )}
+                        aria-hidden="true"
+                      >
+                        <Icon className="size-4" />
+                      </span>
                       <span>{item.label}</span>
                     </button>
                   );
