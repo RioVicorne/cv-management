@@ -212,7 +212,8 @@
   body {
     /* Nền phẳng — ADR-116 bỏ lưới hairline (ADR-073 đặt, 111 bỏ, 114 đặt lại,
        116 bỏ lần 3 theo lệnh văn bản của chủ project, không thay bằng họa tiết). */
-    @apply bg-background text-foreground;
+    /* touch-manipulation — bỏ double-tap zoom (ADR kèm user-scalable=no ở meta viewport) */
+    @apply bg-background text-foreground touch-manipulation;
   }
   html {
     @apply font-sans;
