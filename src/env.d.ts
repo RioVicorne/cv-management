@@ -57,6 +57,17 @@ interface CloudflareEnv {
   MARKET_ENABLED?: string; // Phase 3: market benchmarks
   COMPENSATION_ENABLED?: string; // Phase 4/5: kịch bản lương + báo giá
 
+  // Audit LLM 2026-10-31 — quota/budget backend (mặc định trong code, env override)
+  LLM_MATCH_15M_LIMIT?: string; // mặc định 3 lượt/15p
+  LLM_ROADMAP_15M_LIMIT?: string; // mặc định 5 lượt/15p
+  LLM_TAILOR_MONTHLY_LIMIT?: string; // mặc định 5 lượt/tháng
+  LLM_MONTHLY_BUDGET_USD?: string; // mặc định 50 USD/tháng; '0' = tắt guard
+  LLM_MODEL_MATCH?: string; // định tuyến model per-feature qua Gateway
+  LLM_MODEL_EXTRACT?: string;
+  LLM_MODEL_ROADMAP?: string;
+  LLM_MODEL_PLAN?: string;
+  LLM_MODEL_TAILOR?: string;
+
   // ADR-064 — URL public của worker MCP (cv-match-mcp) hiển thị cho user trên /mcp;
   // điền sau khi deploy worker ở từng môi trường.
   MCP_PUBLIC_URL?: string;

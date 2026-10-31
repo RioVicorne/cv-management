@@ -100,12 +100,12 @@ describe('run_match (ADR-064)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1); // đúng 1 call LLM cho cả 2 lần chạy
   });
 
-  it('đúng 5 lần/15 phút — lần thứ 6 báo rate_limited', async () => {
+  it('đúng 3 lần/15 phút (bucket chung llm-match với web) — lần thứ 4 báo rate_limited', async () => {
     const env = await setup();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(llmMatchResponse()));
 
-    for (let i = 0; i < 5; i++) {
-      await runMatchTool(env); // lần 2–5 tái dùng TTL, nhưng vẫn đếm bucket rate limit
+    for (let i = 0; i < 3; i++) {
+      await runMatchTool(env); // lần 2–3 tái dùng TTL, nhưng vẫn đếm bucket rate limit
     }
     await expect(runMatchTool(env)).rejects.toMatchObject({ code: 'rate_limited' });
   });

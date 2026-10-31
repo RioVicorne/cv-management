@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/auth/session';
 import { allowUserAction } from '@/lib/auth/rate-limit';
 import { normalizeText, parseCvFile } from '@/lib/parsers';
 import { extractProfile } from '@/lib/llm/extract-profile';
+import { recordUsage } from '@/lib/llm/usage';
 import { getWalletBundle, planWalletImport, saveWalletImportBatch } from '@/lib/wallet';
 
 // POST /api/wallet/import (ADR-049) — nhập CV file (pdf/docx/txt) rồi TÁCH thành
@@ -65,7 +66,8 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   let profile;
   let provider: string;
   try {
-    const extracted = await extractProfile(rawText, env);
+    const extracted = await extractProfile(rawText, env, user.id);
+    await recordUsage(env.DB, user.id, extracted.usage);
     profile = extracted.profile;
     provider = extracted.provider;
   } catch (err) {

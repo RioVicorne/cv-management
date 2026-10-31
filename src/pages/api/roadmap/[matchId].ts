@@ -11,6 +11,10 @@ import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { parseCVProfile } from '@/lib/schemas/profile';
 import { generateRoadmap } from '@/lib/llm/generate-roadmap';
+import { allowUserAction } from '@/lib/auth/rate-limit';
+import { recordUsage, toUsageAttempts } from '@/lib/llm/usage';
+import { guardLlmBudget, llmLimits } from '@/lib/llm/quota';
+import { LlmError } from '@/lib/llm/client';
 import type { Roadmap } from '@/lib/schemas/roadmap';
 import { getOwnedMatch } from '@/lib/matches';
 import { getFreshRoadmap, getOwnedLatestRoadmap, saveRoadmap } from '@/lib/roadmaps';
@@ -25,6 +29,14 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
   // Xác minh quyền sở hữu: match phải thuộc profile của user này
   const match = await getOwnedMatch(env.DB, user.id, matchId);
   if (!match) return apiError(404, 'not_found', 'Không tìm thấy match.');
+
+  // Audit LLM: burst theo user + ngân sách tháng — ĐẶT TRƯỚC cache check để
+  // spam route bị chặn cả khi chỉ nhận lại bản cache (cache vẫn 0 call LLM).
+  if (!(await allowUserAction(env.DB, 'llm-roadmap', user.id, llmLimits(env).roadmap15m))) {
+    return apiError(429, 'rate_limited', 'Bạn đã tạo quá nhiều lộ trình trong thời gian ngắn — thử lại sau ít phút.');
+  }
+  const budget = await guardLlmBudget(env.DB, env);
+  if (!budget.ok) return apiError(429, budget.code, budget.message);
 
   // Roadmap còn "mới" (≤ TTL) → trả lại cái mới nhất, không tốn tiền LLM
   const cached = await getFreshRoadmap(env.DB, matchId);
@@ -48,11 +60,16 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
       requiredSkills: match.jobSkills,
       profileSummary: profile?.summary ?? '',
       profileSkills: profile?.skills ?? [],
+      userId: user.id,
     });
     roadmap = generated.roadmap;
     provider = generated.provider;
+    await recordUsage(env.DB, user.id, generated.usage);
   } catch (err) {
     console.error('[roadmap] generate failed:', err);
+    if (err instanceof LlmError) {
+      await recordUsage(env.DB, user.id, toUsageAttempts('roadmap', err.attempts));
+    }
     return apiError(502, 'llm_failed', 'Không sinh được lộ trình lúc này — AI provider gặp lỗi. Vui lòng thử lại.', {
       detail: (err as Error).message,
     });

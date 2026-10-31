@@ -61,6 +61,11 @@
         "CAREER_INTEL_ENABLED": "false",
         "MARKET_ENABLED": "false",
         "COMPENSATION_ENABLED": "false",
+        // Audit LLM 2026-10-31 — quota/budget backend (đổi số tại đây không cần code)
+        "LLM_MATCH_15M_LIMIT": "3",
+        "LLM_ROADMAP_15M_LIMIT": "5",
+        "LLM_TAILOR_MONTHLY_LIMIT": "5",
+        "LLM_MONTHLY_BUDGET_USD": "50",
         // ADR-089 — endpoint worker MCP qua custom domain mcp.khoa.engineer
         "MCP_PUBLIC_URL": "https://mcp.khoa.engineer"
       },
@@ -90,7 +95,12 @@
         // ADR-134→148 — flag Career Intelligence, mặc định tắt (rollback = 'false' + redeploy)
         "CAREER_INTEL_ENABLED": "false",
         "MARKET_ENABLED": "false",
-        "COMPENSATION_ENABLED": "false"
+        "COMPENSATION_ENABLED": "false",
+        // Audit LLM 2026-10-31 — quota/budget backend (đổi số tại đây không cần code)
+        "LLM_MATCH_15M_LIMIT": "3",
+        "LLM_ROADMAP_15M_LIMIT": "5",
+        "LLM_TAILOR_MONTHLY_LIMIT": "5",
+        "LLM_MONTHLY_BUDGET_USD": "50"
       },
       "d1_databases": [
         {

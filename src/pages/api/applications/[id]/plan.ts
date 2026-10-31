@@ -13,6 +13,7 @@ import {
 } from '@/lib/applications';
 import { parseStringArray } from '@/lib/json';
 import { generateInterviewPlan } from '@/lib/llm/generate-interview-plan';
+import { recordUsage, toUsageAttempts } from '@/lib/llm/usage';
 import { generatePlanSchema } from '@/lib/schemas/application';
 import { LlmError } from '@/lib/llm/client';
 
@@ -83,12 +84,15 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
   } catch (err) {
     if (err instanceof LlmError) {
       console.error('[plan] LLM thất bại:', err.attempts);
+      await recordUsage(env.DB, user.id, toUsageAttempts('plan', err.attempts));
       return apiError(502, 'llm_failed', 'Không tạo được lộ trình lúc này — AI provider gặp lỗi. Vui lòng thử lại.', {
         detail: err.message,
       });
     }
     throw err;
   }
+
+  await recordUsage(env.DB, user.id, generated.usage);
 
   if (existing.length > 0) await clearSteps(env.DB, user.id, app.id);
   await seedSteps(env.DB, app.id, generated.plan.stages);

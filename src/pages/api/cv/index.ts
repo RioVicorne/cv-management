@@ -6,6 +6,7 @@ import { allowUserAction } from '@/lib/auth/rate-limit';
 import { normalizeText, parseCvFile } from '@/lib/parsers';
 import { parseCVProfile, type CVProfile } from '@/lib/schemas/profile';
 import { extractProfile } from '@/lib/llm/extract-profile';
+import { recordUsage } from '@/lib/llm/usage';
 import { cvFileKey, putCvFile } from '@/lib/r2';
 
 // ADR-048: cap kích thước đầu vào — chống đốt R2/quota LLM bằng file/text khổng lồ
@@ -67,7 +68,8 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   let profile: CVProfile;
   let provider: string;
   try {
-    const extracted = await extractProfile(rawText, env);
+    const extracted = await extractProfile(rawText, env, user.id);
+    await recordUsage(env.DB, user.id, extracted.usage);
     profile = extracted.profile;
     provider = extracted.provider;
   } catch (err) {

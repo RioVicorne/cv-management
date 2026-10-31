@@ -8,17 +8,37 @@ export async function saveTailoredCv(
   profileId: string,
   jobId: string,
   cv: TailoredCV,
-  provider: string
+  provider: string,
+  inputHash?: string
 ): Promise<string> {
   const id = crypto.randomUUID();
   await db
     .prepare(
-      `INSERT INTO tailored_cvs (id, profile_id, job_id, content_json, template, created_at)
-       VALUES (?, ?, ?, ?, 'classic', datetime('now'))`
+      `INSERT INTO tailored_cvs (id, profile_id, job_id, content_json, template, input_hash, created_at)
+       VALUES (?, ?, ?, ?, 'classic', ?, datetime('now'))`
     )
-    .bind(id, profileId, jobId, JSON.stringify({ cv, provider }))
+    .bind(id, profileId, jobId, JSON.stringify({ cv, provider }), inputHash ?? null)
     .run();
   return id;
+}
+
+/**
+ * Bản tailor tái sử dụng được: cùng input_hash (CV + JD + template + cache
+ * version) tạo trong 24h qua — trả envelope {id, content_json} để route unwrap.
+ */
+export async function findReusableTailoredCv(
+  db: D1Database,
+  profileId: string,
+  inputHash: string
+): Promise<{ id: string; content_json: string } | null> {
+  return db
+    .prepare(
+      `SELECT id, content_json FROM tailored_cvs
+       WHERE profile_id = ? AND input_hash = ? AND created_at > datetime('now', '-24 hours')
+       ORDER BY created_at DESC LIMIT 1`
+    )
+    .bind(profileId, inputHash)
+    .first<{ id: string; content_json: string }>();
 }
 
 /**

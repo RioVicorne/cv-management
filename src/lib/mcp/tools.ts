@@ -11,6 +11,8 @@ import { getOwnedParsedProfile } from '@/lib/profiles';
 import { filterRecentlyMatched, upsertMatches } from '@/lib/matches';
 import { selectCandidateJobs } from '@/lib/matching/prefilter';
 import { matchProfileToJobs } from '@/lib/llm/match-jobs';
+import { recordUsage } from '@/lib/llm/usage';
+import { guardLlmBudget, llmLimits } from '@/lib/llm/quota';
 import { parseStringArray } from '@/lib/json';
 import { isSafeHttpUrl } from '@/lib/url';
 import { ensureWalletSeededFromProfile, getWalletBundle, saveWalletItem } from '@/lib/wallet';
@@ -358,7 +360,6 @@ const addWalletItem: McpTool = {
 // 10 việc/lần: gói Free Workers cap 50 subrequest/invocation — mỗi việc 1 lượt LLM
 // (kèm rotate provider khi fail) nên 25 việc chắc chắn vỡ trần ("Too many subrequests").
 const MAX_JOBS_PER_RUN = 10;
-const MCP_RUN_MATCH_LIMIT = 5; // lần / 15 phút — riêng cho kênh MCP (ADR-064)
 
 const runMatch: McpTool = {
   name: 'run_match',
@@ -367,12 +368,17 @@ const runMatch: McpTool = {
   scope: RUN_MATCH_SCOPE,
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   run: async ({ env, auth }) => {
-    if (!(await allowUserAction(env.DB, 'mcp-run-match', auth.userId, MCP_RUN_MATCH_LIMIT))) {
+    // Audit LLM: DÙNG CHUNG bucket 'llm-match' với web — user không thể nhân đôi
+    // quota bằng cách gọi song song 2 kênh (một user một pool).
+    const matchLimit = llmLimits(env as unknown as CloudflareEnv).match15m;
+    if (!(await allowUserAction(env.DB, 'llm-match', auth.userId, matchLimit))) {
       throw new McpToolError(
         'rate_limited',
-        `Đã chạy quá ${MCP_RUN_MATCH_LIMIT} lần trong 15 phút — thử lại sau hoặc dùng /match trong app.`
+        `Đã chạy quá ${matchLimit} lần trong 15 phút — thử lại sau hoặc dùng /match trong app.`
       );
     }
+    const budget = await guardLlmBudget(env.DB, env as unknown as CloudflareEnv);
+    if (!budget.ok) throw new McpToolError(budget.code, budget.message);
     const owned = await getOwnedParsedProfile(env.DB, auth.userId, null);
     if (!owned.ok) throw new McpToolError(owned.code, owned.message ?? 'Chưa có hồ sơ hợp lệ.');
     const { profileId, profile } = owned;
@@ -384,7 +390,8 @@ const runMatch: McpTool = {
       candidates.map((c) => c.id)
     );
     const toMatch = candidates.filter((c) => !recentJobIds.has(c.id));
-    const { matches, failed } = await matchProfileToJobs(env, profile, toMatch);
+    const { matches, failed, usage } = await matchProfileToJobs(env, profile, toMatch, undefined, auth.userId);
+    await recordUsage(env.DB, auth.userId, usage);
     await upsertMatches(
       env.DB,
       profileId,
