@@ -59,8 +59,10 @@ const boardApplicationsProp = boardApps.map((a) => ({
             <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--mac-ink-2)]">Ứng tuyển</span>
             <span class="size-1 rounded-full bg-[var(--mac-hairline)]" aria-hidden="true" />
             <span class="flex items-center gap-1.5 text-[11px] font-medium text-[var(--mac-ink-2)]">
-              <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
-              Cột tùy chỉnh, kéo thả tự do
+              <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
+              <!-- ADR-122: mobile chuyển thẻ bằng nút Chuyển (không có kéo thả touch) -->
+              <span class="md:hidden">Cột tùy chỉnh, chuyển thẻ tự do</span>
+              <span class="hidden md:inline">Cột tùy chỉnh, kéo thả tự do</span>
             </span>
           </div>
           <h1 class="text-[22px] font-bold leading-8 tracking-[-0.015em] text-[var(--mac-ink)]">Tiến độ ứng tuyển</h1>
@@ -71,7 +73,10 @@ const boardApplicationsProp = boardApps.map((a) => ({
           <KanbanIcon className="size-4" aria-hidden="true" />
           {boardApps.length} vị trí đang theo dõi
         </span>
-        <p class="text-right text-[11px] text-[var(--mac-ink-2)]">Kéo thẻ giữa các cột, thêm cột tùy ý</p>
+        <p class="text-right text-[11px] text-[var(--mac-ink-2)]">
+          <span class="md:hidden">Chuyển thẻ bằng nút “Chuyển”, thêm cột tùy ý</span>
+          <span class="hidden md:inline">Kéo thẻ giữa các cột, thêm cột tùy ý</span>
+        </p>
       </div>
     </section>
 

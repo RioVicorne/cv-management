@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  ArrowLeftRightIcon,
   CalendarPlusIcon,
   FileTextIcon,
   Loader2Icon,
@@ -43,6 +44,10 @@ import { cn } from '@/lib/utils';
 // ADR-091: mỗi cột 1 màu — header cột = pill pastel đầy màu theo hash column.id
 // (bền khi kéo cột/đổi tên; pastel tự chứa tương phản nên dùng cố định cả light/dark,
 // kiểu tag màu Apple Notes/Reminders).
+// ADR-122 (mobile <md): HTML5 DnD không có dragstart trên touch nên mobile KHÔNG
+// dùng kanban ngang co hẹp — board thu về MỘT cột full-width + hàng pill chuyển
+// cột (snap + tự căn giữa cột active); chuyển thẻ qua nút "Chuyển" first-class
+// trên thẻ mở dialog chọn cột đích. Desktop (≥md) giữ nguyên kanban ngang + DnD.
 
 export interface BoardColumnData {
   id: string;
@@ -93,18 +98,20 @@ async function api(path: string, method: string, body?: unknown): Promise<Record
 }
 
 /** Palette pastel header cột (ADR-091) — 6 màu xoay vòng theo hash id; ink
-    đậm riêng mỗi màu để đạt tương phản trên nền pastel (cả dark mode). */
+    đậm riêng mỗi màu để đạt tương phản trên nền pastel (cả dark mode).
+    Trả về cặp {bg, ink} để dùng cả làm class lẫn inline style cho dot màu
+    (pill chuyển cột / dialog Chuyển — ADR-122). */
 const COLUMN_ACCENTS = [
-  'bg-[#F7DE5A] text-[#57430A]',
-  'bg-[#8CE7BE] text-[#0A4A32]',
-  'bg-[#FBD3A2] text-[#5F3710]',
-  'bg-[#D9D6FE] text-[#34289F]',
-  'bg-[#BEE3F8] text-[#0E3C5A]',
-  'bg-[#FBCFE0] text-[#7C2148]',
+  { bg: '#F7DE5A', ink: '#57430A' },
+  { bg: '#8CE7BE', ink: '#0A4A32' },
+  { bg: '#FBD3A2', ink: '#5F3710' },
+  { bg: '#D9D6FE', ink: '#34289F' },
+  { bg: '#BEE3F8', ink: '#0E3C5A' },
+  { bg: '#FBCFE0', ink: '#7C2148' },
 ] as const;
 
 /** Màu accent cố định theo id cột — không nhảy khi kéo sắp xếp hay đổi tên. */
-function columnAccent(id: string): string {
+function columnAccent(id: string): { bg: string; ink: string } {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return COLUMN_ACCENTS[h % COLUMN_ACCENTS.length];
@@ -137,6 +144,9 @@ export default function ApplicationBoard({ columns, applications, className }: A
   const [newColumnLabel, setNewColumnLabel] = useState('');
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [editingLabel, setEditingLabel] = useState('');
+  // ADR-122 mobile: cột đang mở trong pill switcher + thẻ đang mở dialog "Chuyển".
+  const [activeColumnId, setActiveColumnId] = useState(columns[0]?.id ?? '');
+  const [movingApp, setMovingApp] = useState<BoardApplicationData | null>(null);
   // Dialog "Thêm hạn vào lịch" / "Ghi chú" cho 1 thẻ.
   const [deadlineApp, setDeadlineApp] = useState<BoardApplicationData | null>(null);
   const [deadlineKind, setDeadlineKind] = useState<EventKind>('deadline');
@@ -149,6 +159,22 @@ export default function ApplicationBoard({ columns, applications, className }: A
   // Sau HTML5 DnD vài browser vẫn bắn click — chặn một nhịp để không mở dialog khi vừa kéo thẻ.
   const clickSuppressed = useRef(false);
   const reduceMotion = useReducedMotion();
+  // ADR-122: cột active hợp lệ — cột bị xóa thì rơi về cột đầu.
+  const activeColumnSafe = columnState.some((c) => c.id === activeColumnId)
+    ? activeColumnId
+    : columnState[0]?.id ?? '';
+  const pillRefs = useRef(new Map<string, HTMLButtonElement>());
+
+  // Pill của cột đang mở tự căn giữa hàng pill (mobile) — scrollIntoView chỉ
+  // chạy trong effect, không đọc window lúc render.
+  useEffect(() => {
+    const el = pillRefs.current.get(activeColumnSafe);
+    el?.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [activeColumnSafe, reduceMotion]);
 
   const cardsByColumn = useMemo(() => {
     const map = new Map<string, BoardApplicationData[]>();
@@ -282,6 +308,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
       const data = await api('/api/board/columns', 'POST', { label });
       const id = data.id as string;
       setColumnState((prev) => [...prev, { id, label, position: prev.length }]);
+      // ADR-122: mobile tự mở cột vừa thêm để thấy kết quả ngay.
+      setActiveColumnId(id);
       setNewColumnLabel('');
       setAddingColumn(false);
     } catch (err) {
@@ -344,13 +372,105 @@ export default function ApplicationBoard({ columns, applications, className }: A
     setDeadlineAt(defaultDeadlineValue());
   }
 
+  // Form thêm cột dùng chung cho 2 vị trí (block mobile trên đầu / ghost cột
+  // desktop) — là element JSX tái sử dụng chứ không phải component con định
+  // nghĩa trong render (tránh remount mất focus input theo từng keystroke).
+  const addColumnForm = (
+    <div className="flex flex-col gap-2 rounded-xl border border-[#091E421F] bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+      <input
+        autoFocus
+        value={newColumnLabel}
+        onChange={(e) => setNewColumnLabel(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void addColumn();
+          if (e.key === 'Escape') setAddingColumn(false);
+        }}
+        placeholder="Tên cột mới"
+        maxLength={40}
+        className="h-9 w-full min-w-0 rounded-lg border border-[#091E4233] bg-white px-3 text-sm text-[#1D1D1F] outline-none placeholder:text-[#8C98A8] focus-visible:border-[#0071E3] focus-visible:ring-2 focus-visible:ring-[#0071E333]"
+        aria-label="Tên cột mới"
+      />
+      <div className="flex items-center gap-2">
+        <Button size="sm" className="h-8 flex-1" onClick={() => void addColumn()} disabled={saving || !newColumnLabel.trim()}>
+          {saving ? <Loader2Icon className="size-3.5 animate-spin" /> : <PlusIcon className="size-3.5" />}
+          Thêm cột
+        </Button>
+        <Button size="sm" variant="ghost" className="h-8" onClick={() => setAddingColumn(false)}>
+          Hủy
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col gap-3', className)}>
-      <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2" role="list" aria-label="Bảng tiến độ ứng tuyển">
+      {/* ADR-122: hàng pill chuyển cột (chỉ mobile <md) — cột active nền pastel
+          của chính cột đó (ADR-091), inactive trắng hairline; snap + auto-center. */}
+      <div
+        className="-mx-1 flex snap-x snap-proximity gap-2 overflow-x-auto px-1 pb-2 md:hidden"
+        role="tablist"
+        aria-label="Chọn cột tiến độ"
+      >
+        {columnState.map((column) => {
+          const isActive = column.id === activeColumnSafe;
+          const accent = columnAccent(column.id);
+          const count = cardsByColumn.get(column.id)?.length ?? 0;
+          return (
+            <button
+              key={column.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              ref={(el) => {
+                if (el) pillRefs.current.set(column.id, el);
+                else pillRefs.current.delete(column.id);
+              }}
+              onClick={() => setActiveColumnId(column.id)}
+              className={cn(
+                'flex shrink-0 snap-center items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors',
+                isActive
+                  ? 'border-transparent shadow-[0_1px_2px_rgba(0,0,0,0.10)]'
+                  : 'border-[#091E421F] bg-white text-[#1D1D1F]'
+              )}
+              style={isActive ? { backgroundColor: accent.bg, color: accent.ink } : undefined}
+            >
+              <span
+                className="size-1.5 rounded-full"
+                style={{ backgroundColor: isActive ? accent.ink : accent.bg }}
+                aria-hidden="true"
+              />
+              {column.label}
+              <span className="rounded-full bg-[#0000001A] px-1.5 font-mono text-[11px] font-semibold tabular-nums">
+                {count}
+              </span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setAddingColumn(true)}
+          className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-[#091E4233] px-3 py-1.5 text-[13px] font-medium text-[#6E6E73] transition-colors hover:bg-white hover:text-[#1D1D1F]"
+        >
+          <PlusIcon className="size-3.5" aria-hidden="true" />
+          Thêm cột
+        </button>
+      </div>
+
+      {/* Form thêm cột trên mobile — ngay dưới pill row, không phải cuộn tìm */}
+      {addingColumn && <div className="md:hidden">{addColumnForm}</div>}
+
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2 md:flex-row md:overflow-x-auto md:overflow-y-hidden"
+        role="list"
+        aria-label="Bảng tiến độ ứng tuyển"
+      >
         {columnState.map((column) => {
           const cards = cardsByColumn.get(column.id) ?? [];
           const isDropTarget = drag?.type === 'card' && dragOverColumnId === column.id;
           const accent = columnAccent(column.id);
+          // ADR-122: mobile chỉ hiển thị cột đang mở (cột khác ẩn, đổi cột qua
+          // pill switcher); desktop hiện đủ hàng ngang như cũ.
+          const isActiveMobile = column.id === activeColumnSafe;
           return (
             <section
               key={column.id}
@@ -361,7 +481,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 // cột dài cuộn ngầm bên trong — đúng kiểu Trello thật.
                 // ADR-095: cột LUÔN trắng (cả dark mode) đồng bộ với thẻ —
                 // trước cột theo theme nên ở dark trùng nền, không phân tầng.
-                'flex max-h-full w-[280px] shrink-0 flex-col self-start rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors',
+                isActiveMobile ? 'flex' : 'hidden md:flex',
+                'max-h-full w-full flex-col self-stretch rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors md:w-[280px] md:shrink-0 md:self-start',
                 isDropTarget ? 'ring-2 ring-[#0071E3]' : undefined
               )}
               onDragOver={(e) => {
@@ -386,7 +507,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
               }}
             >
               <div
-                className={cn('m-2 mb-1 flex items-center gap-2 rounded-lg px-2.5 py-2 select-none', accent)}
+                className="m-2 mb-1 flex items-center gap-2 rounded-lg px-2.5 py-2 select-none"
+                style={{ backgroundColor: accent.bg, color: accent.ink }}
                 draggable
                 onDragStart={(e) => {
                   setDrag({ type: 'column', id: column.id });
@@ -455,7 +577,9 @@ export default function ApplicationBoard({ columns, applications, className }: A
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
                 {cards.length === 0 && (
                   <div className="rounded-lg border border-dashed border-[#091E421F] bg-[#F7F8FA] p-4 text-center text-xs text-[#6E6E73]">
-                    Kéo thẻ vào đây
+                    {/* ADR-122: mobile không kéo được — empty state phải chỉ đường khác */}
+                    <span className="md:hidden">Chưa có thẻ nào — bấm “Chuyển” trên thẻ ở cột khác để đưa vào đây</span>
+                    <span className="hidden md:inline">Kéo thẻ vào đây</span>
                   </div>
                 )}
                 {cards.map((app, i) => {
@@ -571,17 +695,18 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           </p>
                         )}
                         <div className="mt-2 flex items-center justify-between">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F]"
-                                aria-label={`Tùy chọn ${app.jobTitle}`}
-                              >
-                                <MoreVerticalIcon className="size-3.5" />
-                                Việc cần làm
-                              </button>
-                            </DropdownMenuTrigger>
+                          <div className="flex items-center gap-0.5">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F]"
+                                  aria-label={`Tùy chọn ${app.jobTitle}`}
+                                >
+                                  <MoreVerticalIcon className="size-3.5" />
+                                  Việc cần làm
+                                </button>
+                              </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" className="w-52">
                               <DropdownMenuItem onClick={() => void createCv(app.jobId)} disabled={tailoringId !== null}>
                                 {tailoringId === app.jobId ? (
@@ -623,6 +748,18 @@ export default function ApplicationBoard({ columns, applications, className }: A
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>
+                          {/* ADR-122: mobile không có DnD touch — chuyển cột là
+                              action first-class cạnh menu, mở dialog chọn cột đích. */}
+                          <button
+                            type="button"
+                            onClick={() => setMovingApp(app)}
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F] md:hidden"
+                            aria-label={`Chuyển ${app.jobTitle} sang cột khác`}
+                          >
+                            <ArrowLeftRightIcon className="size-3.5" aria-hidden="true" />
+                            Chuyển
+                          </button>
+                          </div>
                           {app.jobUrl && (
                             <a
                               href={app.jobUrl}
@@ -647,33 +784,11 @@ export default function ApplicationBoard({ columns, applications, className }: A
           );
         })}
 
-        {/* Cột ghost "Thêm cột" — panel trắng dashed hairline (ADR-090) */}
-        <div className="w-[280px] shrink-0">
+        {/* Cột ghost "Thêm cột" — panel trắng dashed hairline (ADR-090);
+            mobile thêm cột qua pill "+" + form riêng ở trên (ADR-122) */}
+        <div className="hidden w-[280px] shrink-0 md:block">
           {addingColumn ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-[#091E421F] bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
-              <input
-                autoFocus
-                value={newColumnLabel}
-                onChange={(e) => setNewColumnLabel(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void addColumn();
-                  if (e.key === 'Escape') setAddingColumn(false);
-                }}
-                placeholder="Tên cột mới"
-                maxLength={40}
-                className="h-9 w-full min-w-0 rounded-lg border border-[#091E4233] bg-white px-3 text-sm text-[#1D1D1F] outline-none placeholder:text-[#8C98A8] focus-visible:border-[#0071E3] focus-visible:ring-2 focus-visible:ring-[#0071E333]"
-                aria-label="Tên cột mới"
-              />
-              <div className="flex items-center gap-2">
-                <Button size="sm" className="h-8 flex-1" onClick={() => void addColumn()} disabled={saving || !newColumnLabel.trim()}>
-                  {saving ? <Loader2Icon className="size-3.5 animate-spin" /> : <PlusIcon className="size-3.5" />}
-                  Thêm cột
-                </Button>
-                <Button size="sm" variant="ghost" className="h-8" onClick={() => setAddingColumn(false)}>
-                  Hủy
-                </Button>
-              </div>
-            </div>
+            addColumnForm
           ) : (
             <button
               type="button"
@@ -779,6 +894,46 @@ export default function ApplicationBoard({ columns, applications, className }: A
               Lưu ghi chú
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Chuyển thẻ sang cột khác (ADR-122 mobile — thay kéo thả) */}
+      <Dialog open={movingApp !== null} onOpenChange={(open) => !open && setMovingApp(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Chuyển sang cột</DialogTitle>
+            <DialogDescription>
+              {movingApp ? `${movingApp.jobTitle} tại ${movingApp.jobCompany}` : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-1">
+            {movingApp &&
+              columnState
+                .filter((c) => c.id !== movingApp.columnId)
+                .map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      void moveCard(movingApp.id, c.id, 0);
+                      // Mở luôn cột đích để user thấy thẻ rơi vào chỗ mới.
+                      setActiveColumnId(c.id);
+                      setMovingApp(null);
+                    }}
+                    className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent"
+                  >
+                    <span
+                      className="size-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: columnAccent(c.id).bg }}
+                      aria-hidden="true"
+                    />
+                    <span className="flex-1">{c.label}</span>
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {cardsByColumn.get(c.id)?.length ?? 0}
+                    </span>
+                  </button>
+                ))}
+          </div>
         </DialogContent>
       </Dialog>
     </div>
