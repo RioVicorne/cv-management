@@ -1,0 +1,39 @@
+---
+// ADR-128: shell dùng chung cho MỌI trang con Settings trên mobile (<lg):
+// header ngoài card — nút Back (boxed, về /settings) + tiêu đề cùng hàng +
+// pill tùy chọn + subtitle dưới; slot nội dung bắt đầu sau header cùng một
+// khoảng cách ở mọi trang (Tài khoản/Giao diện = ?tab= của /settings, Bảo mật
+// = /security, Kết nối AI = /mcp). Desktop không dùng shell (lg:hidden) —
+// mỗi trang giữ layout riêng. Không nhân bản markup header ở từng trang.
+import { ArrowLeftIcon } from 'lucide-react';
+
+interface Props {
+  title: string;
+  subtitle?: string;
+  /** Chip trạng thái nhỏ bên phải tiêu đề (text thật, vd "1 đang hoạt động"). */
+  pill?: string;
+}
+
+const { title, subtitle, pill } = Astro.props;
+---
+
+<div class="mb-4 flex flex-col gap-2 lg:hidden">
+  <header class="flex items-center justify-between gap-2.5">
+    <div class="flex min-w-0 items-center gap-2.5">
+      <a
+        href="/settings"
+        aria-label="Quay lại Cài đặt"
+        class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <ArrowLeftIcon className="size-4" aria-hidden="true" />
+      </a>
+      <h1 class="truncate text-[18px] font-semibold tracking-[-0.02em]">{title}</h1>
+    </div>
+    {pill && (
+      <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-[12px] font-semibold text-muted-foreground">
+        {pill}
+      </span>
+    )}
+  </header>
+  {subtitle && <p class="text-[13px] leading-5 text-muted-foreground">{subtitle}</p>}
+</div>

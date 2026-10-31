@@ -1706,3 +1706,12 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
   4. Desktop (lg+): GIỮ NGUYÊN nav trái + panel (và modal SettingsDialog từ menu user desktop — ADR-115/117/126 không đổi); nav chip mobile bị loại bỏ (chỉ là cột desktop).
 - **Phương án đã loại:** modal full-screen tiếp (ADR-117) — vẫn là portal không phải route, back browser không tự nhiên; viết trang con riêng cho Bảo mật (trùng /security).
 - **Hệ quả:** mobile không còn modal/popup Settings; Passkey mobile = full page; verify 474px: list 4 mục + back + /security back; desktop smoke SETTINGS header + panel như cũ; FDD 6.9 + US-29 sync.
+
+## ADR-128 — 2026-10-31 — accepted — Chuẩn hóa shell các trang con Settings mobile: component dùng chung SettingsSubpageShell (back + tiêu đề + pill + subtitle ngoài card); mobile bỏ card-trắng-toàn-trang của /security & /mcp
+
+- **Bối cảnh:** sau ADR-125/127, 4 trang con Settings mobile có 3 kiểu header: ?tab= có back+title ngoài card, /security + /mcp có back đứng một mình còn tiêu đề nằm trong card trắng lớn — chủ project yêu cầu chuẩn hóa bằng component chung, cấm nhân bản markup.
+- **Quyết định:**
+  1. Component `src/components/settings/SettingsSubpageShell.astro` (mobile-only lg:hidden): hàng [boxed back → /settings 36px] + [tiêu đề 18px] + [pill tùy chọn dữ liệu thật], subtitle 13px dưới, mb-4 nhất quán. Dùng chung cả 4 trang: Tài khoản/Giao diện (?tab= /settings), Bảo mật (/security, pill "n phương thức"), Kết nối AI (/mcp, pill "n đang hoạt động").
+  2. /security + /mcp mobile: BỎ card trắng toàn trang (nền trong suốt theo nền trang, flush — "chỉ dùng card để nhóm nội dung"); header icon-badge trong card chuyển desktop-only (hidden lg:flex); các nhóm nội dung bên trong (tile, provider cards, bảng token, panel) giữ nguyên.
+  3. Desktop: không đổi gì (shell ẩn hoàn toàn; card lớn + header icon-badge vẫn md+ như ADR-112/125).
+- **Hệ quả:** 4 trang cùng vị trí/cấu trúc/khoảng cách header (đã verify 375/390/430px: back + đúng h1 + không overflow; desktop 1280: shell display:none); xóa markup back nhân bản ở từng trang; FDD 6.9 + US-29 sync.

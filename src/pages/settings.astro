@@ -7,9 +7,9 @@
 // — có nút back mobile về đây). Desktop (lg+) giữ nguyên nav trái + panel.
 import Base from '@/layouts/Base.astro';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
+import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
 import { displayName } from '@/lib/utils';
 import {
-  ArrowLeftIcon,
   ChevronRightIcon,
   KeyRoundIcon,
   LaptopIcon,
@@ -58,7 +58,12 @@ const MOBILE_ITEMS: Array<{ href: string; label: string; desc: string; icon: typ
   { href: '/settings?tab=appearance', label: 'Giao diện', desc: 'Chủ đề màu, thanh bên', icon: PaletteIcon },
   { href: '/mcp', label: 'Kết nối AI', desc: 'Claude, ChatGPT, token truy cập', icon: PlugZapIcon },
 ];
-const MOBILE_TAB_TITLE: Partial<Record<TabId, string>> = { account: 'Tài khoản', appearance: 'Giao diện' };
+// Trang con mobile (ADR-128): header dùng chung SettingsSubpageShell —
+// back + tiêu đề cùng hàng ngoài card, subtitle dưới, panel dùng chung desktop
+const MOBILE_TAB_META: Record<'account' | 'appearance', { title: string; subtitle: string }> = {
+  account: { title: 'Tài khoản', subtitle: 'Tên, ảnh đại diện và thông tin cơ bản.' },
+  appearance: { title: 'Giao diện', subtitle: 'Chủ đề màu và trạng thái thanh bên.' },
+};
 ---
 
 <Base title="Cài đặt — RESUFORGE">
@@ -95,15 +100,8 @@ const MOBILE_TAB_TITLE: Partial<Record<TabId, string>> = { account: 'Tài khoả
       </div>
     )}
 
-    {hasTabParam && (
-      <div class="flex flex-col gap-4 lg:hidden">
-        <header class="flex items-center gap-2.5">
-          <a href="/settings" aria-label="Quay lại Cài đặt" class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted">
-            <ArrowLeftIcon className="size-4" aria-hidden="true" />
-          </a>
-          <h1 class="text-[18px] font-semibold tracking-[-0.02em]">{MOBILE_TAB_TITLE[tab] ?? 'Cài đặt'}</h1>
-        </header>
-      </div>
+    {(tab === 'account' || tab === 'appearance') && hasTabParam && (
+      <SettingsSubpageShell title={MOBILE_TAB_META[tab].title} subtitle={MOBILE_TAB_META[tab].subtitle} />
     )}
 
     <!-- ============ DESKTOP (lg+): nav trái + panel — giữ nguyên ADR cũ ============ -->

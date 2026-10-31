@@ -11,10 +11,10 @@ import { listPasskeys } from '@/lib/auth/passkey';
 import { SESSION_COOKIE } from '@/lib/auth/session';
 import { sha256Hex } from '@/lib/auth/codec';
 import PasskeyPanel from '@/components/security/PasskeyPanel';
+import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
 import PasswordPanel from '@/components/security/PasswordPanel';
 import SessionsPanel from '@/components/security/SessionsPanel';
 import {
-  ArrowLeftIcon,
   FingerprintIcon,
   KeyIcon,
   MonitorSmartphoneIcon,
@@ -82,12 +82,10 @@ const section = SECTION_META[tab];
 
 <Base title="Bảo mật — RESUFORGE">
   <div class="flex w-full flex-col py-2 lg:py-6">
-    <!-- ADR-127: back mobile về Cài đặt —dùng chung  boxed button như /settings?tab= -->
-    <a href="/settings" aria-label="Quay lại Cài đặt" class="mb-2 grid size-9 shrink-0 cursor-pointer place-items-center self-start rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted lg:hidden">
-      <ArrowLeftIcon className="size-4" aria-hidden="true" />
-    </a>    <div class="flex flex-col rounded-none border-0 bg-card p-4 sm:p-6 md:rounded-3xl md:border md:border-border md:p-8 lg:p-10">
+    <SettingsSubpageShell title="Bảo mật" subtitle="Khóa đăng nhập, mật khẩu và phiên hoạt động của bạn." pill={`${methodCount} phương thức`} />
+    <div class="flex flex-col rounded-none border-0 bg-card p-4 sm:p-6 md:rounded-3xl md:border md:border-border md:p-8 lg:p-10">
       <!-- Header card: icon badge + tiêu đề + pill phương thức (khuôn /mcp ADR-112) -->
-      <header class="flex flex-wrap items-start justify-between gap-3">
+      <header class="hidden flex-wrap items-start justify-between gap-3 lg:flex">
         <div class="flex min-w-0 items-center gap-3.5">
           <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
             <ShieldCheckIcon className="size-5" aria-hidden="true" />
