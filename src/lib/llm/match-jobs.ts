@@ -2,6 +2,7 @@
 // Job nào lỗi (LlmError sau khi hết provider để rotate) thì bỏ qua, không làm sập batch.
 
 import { chatJson, LlmError } from './client';
+import { toUsageAttempts, type UsageAttempt, type LlmTask } from './usage';
 import type { LlmEnv } from './providers';
 import { matchResultViolationsWithJob } from './fabrication';
 import type { CVProfile } from '@/lib/schemas/profile';
@@ -111,16 +112,22 @@ Mô tả: ${job.description.slice(0, MAX_JOB_DESCRIPTION_CHARS)}
 Chấm độ phù hợp và trả về JSON đúng schema.`;
 }
 
-/** Match 1 job; trả null nếu mọi provider đều thất bại cho job này (bỏ qua, không sập batch). */
+/** Kết quả 1 job: hoặc match thành công, hoặc mọi provider fail kèm attempts (tiền thật — ghi telemetry). */
+type OneJobResult = { ok: true; match: JobMatch } | { ok: false; usage: UsageAttempt[] };
+
+/** Match 1 job; fail → trả attempts của mọi provider đã thử (bỏ qua job, không sập batch). */
 async function matchOneJob(
   env: LlmEnv,
   profile: CVProfile,
   job: CandidateJob,
-  context?: CareerPromptContext
-): Promise<JobMatch | null> {
+  context?: CareerPromptContext,
+  userId?: string
+): Promise<OneJobResult> {
   try {
-    const { data, provider } = await chatJson(env, {
+    const { data, provider, attempts } = await chatJson(env, {
       tier: 'bulk',
+      task: 'match',
+      userId,
       temperature: 0,
       maxTokens: 1024,
       system: context ? SYSTEM_PROMPT + LEVEL_RULES : SYSTEM_PROMPT,
@@ -135,14 +142,14 @@ async function matchOneJob(
           description: job.description.slice(0, MAX_JOB_DESCRIPTION_CHARS),
         }),
     });
-    return { jobId: job.id, result: data, provider };
+    return { ok: true, match: { jobId: job.id, result: data, provider } };
   } catch (err) {
     if (err instanceof LlmError) {
       console.warn(`[match] bỏ qua job ${job.id} — LLM lỗi: ${err.message}`);
-    } else {
-      console.warn(`[match] bỏ qua job ${job.id} — lỗi không ngờ:`, err);
+      return { ok: false, usage: toUsageAttempts('match', err.attempts) };
     }
-    return null;
+    console.warn(`[match] bỏ qua job ${job.id} — lỗi không ngờ:`, err);
+    return { ok: false, usage: [] };
   }
 }
 
@@ -150,6 +157,8 @@ export interface MatchRun {
   matches: JobMatch[];
   /** Số job bị bỏ qua do LLM lỗi — để API/UI phân biệt "hết việc" với "chạy hỏng". */
   failed: number;
+  /** Attempts của mọi provider đã thử (kể cả job fail) — route ghi llm_usage. */
+  usage: UsageAttempt[];
 }
 
 /**
@@ -161,16 +170,19 @@ export async function matchProfileToJobs(
   env: LlmEnv,
   profile: CVProfile,
   jobs: CandidateJob[],
-  careerContext?: CareerPromptContext
+  careerContext?: CareerPromptContext,
+  userId?: string
 ): Promise<MatchRun> {
   const results: JobMatch[] = [];
+  const usage: UsageAttempt[] = [];
   const CHUNK = 4;
   for (let i = 0; i < jobs.length; i += CHUNK) {
     const chunk = jobs.slice(i, i + CHUNK);
-    const matched = await Promise.all(chunk.map((job) => matchOneJob(env, profile, job, careerContext)));
+    const matched = await Promise.all(chunk.map((job) => matchOneJob(env, profile, job, careerContext, userId)));
     for (const m of matched) {
-      if (m) results.push(m);
+      if (m.ok) results.push(m.match);
+      else usage.push(...m.usage);
     }
   }
-  return { matches: results, failed: jobs.length - results.length };
+  return { matches: results, failed: jobs.length - results.length, usage };
 }

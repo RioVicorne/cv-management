@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { chatJson } from './client';
 import { extractedProfileViolations } from './fabrication';
 import { cvProfileSchema, type CVProfile } from '@/lib/schemas/profile';
+import { toUsageAttempts, type UsageAttempt } from './usage';
 
 export const SYSTEM_PROMPT = `Bạn là bộ trích xuất dữ liệu CV. Nhiệm vụ: đọc nội dung CV (tiếng Việt hoặc tiếng Anh) và trả về JSON đúng schema.
 
@@ -57,14 +58,18 @@ SCHEMA JSON BẮT BUỘC — dùng ĐÚng tên trường và kiểu dữ liệu,
 // cvProfileSchema có .default() trên mọi trường nên LLM bỏ qua trường nào cũng hợp lệ
 const llmOutputSchema = cvProfileSchema;
 
-export async function extractProfile(rawText: string, env: CloudflareEnv): Promise<{ profile: CVProfile; provider: string }> {
+export async function extractProfile(
+  rawText: string,
+  env: CloudflareEnv,
+  userId?: string
+): Promise<{ profile: CVProfile; provider: string; usage: UsageAttempt[] }> {
   if (rawText.length < 50) {
     throw new Error('Nội dung CV quá ngắn để trích xuất');
   }
   // giới hạn đầu vào để giữ chi phí + context ở mức an toàn
   const text = rawText.slice(0, 60_000);
 
-  const { data, provider } = await chatJson(env, {
+  const { data, provider, attempts } = await chatJson(env, {
     tier: 'bulk',
     system: SYSTEM_PROMPT,
     user: `Nội dung CV:\n\n<cv>\n${text}\n</cv>\n\nTrả về JSON theo schema profile.`,
@@ -75,5 +80,5 @@ export async function extractProfile(rawText: string, env: CloudflareEnv): Promi
     maxTokens: 4096,
     temperature: 0,
   });
-  return { profile: data, provider };
+  return { profile: data, provider, usage: toUsageAttempts('extract', attempts) };
 }

@@ -20,6 +20,13 @@ export interface LlmEnv {
   PREMIUM_LLM_BASE_URL?: string;
   PREMIUM_LLM_API_KEY?: string;
   PREMIUM_LLM_MODEL?: string;
+  // Audit LLM: định tuyến model theo feature qua Gateway (LLM_MODEL_<TASK>) —
+  // thiếu thì dùng defaultModel của provider.
+  LLM_MODEL_MATCH?: string;
+  LLM_MODEL_EXTRACT?: string;
+  LLM_MODEL_ROADMAP?: string;
+  LLM_MODEL_PLAN?: string;
+  LLM_MODEL_TAILOR?: string;
 }
 
 export interface LlmProvider {

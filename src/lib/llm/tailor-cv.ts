@@ -5,6 +5,10 @@
 
 import { z } from 'zod';
 import { chatJson } from './client';
+import { toUsageAttempts, type UsageAttempt } from './usage';
+
+/** Bump khi prompt/model mặc định đổi — làm invalid mọi cache 24h cũ (key có version). */
+export const TAILOR_CACHE_VERSION = 'v1';
 import { tailoredCvViolations } from './fabrication';
 import { tailoredCvSchema, type TailoredCV } from '@/lib/schemas/tailored';
 import type { CVProfile } from '@/lib/schemas/profile';
@@ -70,9 +74,11 @@ export function buildTailorPrompt(profile: CVProfile, job: TailorJobInput): stri
 /** Viết lại CV theo một job — trả CV đã tối ưu + provider phục vụ (ADR-007: log để debug). */
 export async function tailorCvForJob(
   env: CloudflareEnv,
-  input: { profile: CVProfile; job: TailorJobInput }
-): Promise<{ cv: TailoredCV; provider: string }> {
-  const { data, provider } = await chatJson(env, {
+  input: { profile: CVProfile; job: TailorJobInput; userId?: string }
+): Promise<{ cv: TailoredCV; provider: string; usage: UsageAttempt[] }> {
+  const { data, provider, attempts } = await chatJson(env, {
+    task: 'tailor',
+    userId: input.userId,
     tier: 'premium', // ADR-007: viết CV là tác vụ premium; thiếu key → fallback bulk
     system: TAILOR_SYSTEM_PROMPT,
     user: buildTailorPrompt(input.profile, input.job),
@@ -85,5 +91,5 @@ export async function tailorCvForJob(
     // completion, 4096 cũ khiến JSON bị cắt giữa dòng ("Unterminated string").
     maxTokens: 8192,
   });
-  return { cv: data, provider };
+  return { cv: data, provider, usage: toUsageAttempts('tailor', attempts) };
 }

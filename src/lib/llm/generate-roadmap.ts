@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import { chatJson } from './client';
+import { toUsageAttempts, type UsageAttempt } from './usage';
 import { roadmapViolations } from './fabrication';
 import { roadmapSchema, type Roadmap } from '@/lib/schemas/roadmap';
 
@@ -15,6 +16,8 @@ export interface RoadmapInput {
   requiredSkills: string[];
   profileSummary: string;
   profileSkills: string[];
+  /** Audit LLM: gửi trong trường `user` của request — đối soát usage phía Gateway. */
+  userId?: string;
 }
 
 export const SYSTEM_PROMPT = `Bạn là cố vấn học tập lập lộ trình cho người tìm việc freelance. Nhiệm vụ: từ danh sách kỹ năng ứng viên còn thiếu so với một vị trí, trả về JSON lộ trình học đúng schema.
@@ -68,7 +71,7 @@ export function buildRoadmapPrompt(input: RoadmapInput): string {
 export async function generateRoadmap(
   env: CloudflareEnv,
   input: RoadmapInput
-): Promise<{ roadmap: Roadmap; provider: string }> {
+): Promise<{ roadmap: Roadmap; provider: string; usage: UsageAttempt[] }> {
   if (input.missingSkills.length === 0) {
     return {
       roadmap: {
@@ -77,10 +80,13 @@ export async function generateRoadmap(
         steps: [],
       },
       provider: 'no-gap',
+      usage: [],
     };
   }
 
-  const { data, provider } = await chatJson(env, {
+  const { data, provider, attempts } = await chatJson(env, {
+    task: 'roadmap',
+    userId: input.userId,
     tier: 'bulk',
     system: SYSTEM_PROMPT,
     user: buildRoadmapPrompt(input),
@@ -99,5 +105,5 @@ export async function generateRoadmap(
     .map((step, i) => ({ ...step, order: i + 1 }));
   const totalHours = steps.reduce((sum, step) => sum + step.estimatedHours, 0);
 
-  return { roadmap: { summary: data.summary, totalHours, steps }, provider };
+  return { roadmap: { summary: data.summary, totalHours, steps }, provider, usage: toUsageAttempts('roadmap', attempts) };
 }

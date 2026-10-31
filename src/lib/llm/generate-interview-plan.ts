@@ -8,6 +8,7 @@
 
 import { z } from 'zod';
 import { chatJson } from './client';
+import { toUsageAttempts, type UsageAttempt } from './usage';
 import { interviewPlanViolations } from './fabrication';
 import { interviewPlanSchema, type InterviewPlan } from '@/lib/schemas/application';
 
@@ -21,6 +22,8 @@ export interface InterviewPlanInput {
   score: number | null;
   profileHeadline: string;
   profileSkills: string[];
+  /** Audit LLM: gửi trong trường `user` — đối soát usage phía Gateway. */
+  userId?: string;
 }
 
 export const SYSTEM_PROMPT = `Bạn là cố vấn sự nghiệp giúp ứng viên chuẩn bị hành trình ứng tuyển một vị trí cụ thể. Nhiệm vụ: trả về JSON kế hoạch các vòng tuyển dụng theo schema.
@@ -70,8 +73,10 @@ export function buildInterviewPlanPrompt(input: InterviewPlanInput): string {
 export async function generateInterviewPlan(
   env: CloudflareEnv,
   input: InterviewPlanInput
-): Promise<{ plan: InterviewPlan; provider: string }> {
-  const { data, provider } = await chatJson(env, {
+): Promise<{ plan: InterviewPlan; provider: string; usage: UsageAttempt[] }> {
+  const { data, provider, attempts } = await chatJson(env, {
+    task: 'plan',
+    userId: input.userId,
     tier: 'bulk',
     system: SYSTEM_PROMPT,
     user: buildInterviewPlanPrompt(input),
@@ -80,5 +85,5 @@ export async function generateInterviewPlan(
     maxTokens: 3000,
     temperature: 0.3,
   });
-  return { plan: data, provider };
+  return { plan: data, provider, usage: toUsageAttempts('plan', attempts) };
 }
