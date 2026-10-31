@@ -381,3 +381,15 @@ export async function getPrimaryContext(db: D1Database, userId: string): Promise
     .first<ContextRow>();
   return row ? toContext(row) : null;
 }
+
+/** Tên kỹ năng chuẩn của một occupation (prefilter Phase 1.5 dùng làm token boost — ADR-148). */
+export async function getOccupationSkillNames(db: D1Database, occupationId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT s.name FROM occupation_skills os JOIN skills s ON s.id = os.skill_id
+       WHERE os.occupation_id = ? AND os.specialization_id IS NULL`
+    )
+    .bind(occupationId)
+    .all<{ name: string }>();
+  return (results ?? []).map((r) => r.name);
+}

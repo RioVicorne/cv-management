@@ -14,6 +14,7 @@ import { isSafeHttpUrl } from '@/lib/url';
 import { getMatchByJob } from '@/lib/matches';
 import Roadmap from '@/components/roadmap/Roadmap';
 import {
+  ArrowUpRightIcon,
   BrainCircuitIcon,
   CalendarDaysIcon,
   CheckIcon,
@@ -100,6 +101,7 @@ const match = matchBrief
       matched: matchBrief.matchedSkills,
       missing: matchBrief.missingSkills,
       reasons: matchBrief.reasons,
+      details: matchBrief.details,
     }
   : null;
 
@@ -281,6 +283,31 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
                 ))}
               </div>
             </div>
+
+            <!-- Phù hợp trình độ (ADR-148 — chỉ hiện khi match chạy có ngữ cảnh nghề) -->
+            {match.details && (match.details.levelCompat !== undefined || match.details.skillLevelGaps.length > 0) && (
+              <div class="flex flex-col gap-2 pt-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold uppercase text-foreground">Phù hợp trình độ</span>
+                  {match.details.levelCompat !== undefined && (
+                    <span class="font-semibold tabular-nums text-foreground">{match.details.levelCompat}/100</span>
+                  )}
+                </div>
+                {match.details.skillLevelGaps.length > 0 ? (
+                  <div class="flex flex-wrap gap-1.5">
+                    {match.details.skillLevelGaps.map((gap) => (
+                      <span class="inline-flex items-center gap-1 rounded border border-border bg-muted/40 px-2 py-1 text-[11px] text-foreground">
+                        <ArrowUpRightIcon className="size-3 text-muted-foreground" aria-hidden="true" />
+                        <span>{gap.skill}</span>
+                        <span class="font-mono text-[10px] text-muted-foreground">{gap.currentLevel} → {gap.requiredLevel}</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p class="text-[13px] italic text-muted-foreground">Không có khoảng cách trình độ nổi bật.</p>
+                )}
+              </div>
+            )}
 
             <!-- Kỹ năng khớp -->
             <div class="flex flex-col gap-2 pt-1">

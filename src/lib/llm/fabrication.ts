@@ -105,6 +105,11 @@ export function matchResultViolationsWithJob(
   if (fabricated.length > 0) {
     violations.push(`missingSkills chứa kỹ năng không thấy trong JD: ${fabricated.join(', ')}`);
   }
+  // ADR-148: gap trình độ chỉ được nêu kỹ năng JD thực sự nhắc tới (chặn bịa gap)
+  const gapFabricated = (result.skillLevelGaps ?? []).filter((gap) => !skillSeenInText(gap.skill, jdText));
+  if (gapFabricated.length > 0) {
+    violations.push(`skillLevelGaps chứa kỹ năng không thấy trong JD: ${gapFabricated.map((g) => g.skill).join(', ')}`);
+  }
   return violations;
 }
 

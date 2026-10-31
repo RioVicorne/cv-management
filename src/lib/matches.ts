@@ -4,6 +4,7 @@
 
 import { MATCH_TTL_DAYS } from '@/lib/matching/constants';
 import { parseStringArray } from '@/lib/json';
+import { parseMatchDetails, type MatchDetails } from '@/lib/schemas/match';
 
 export interface OwnedMatchInfo {
   missingSkills: string[];
@@ -48,6 +49,8 @@ export interface MatchUpsert {
   missingSkills: string[];
   reasons: string;
   provider: string | null;
+  /** ADR-148: level_compat + skill_level_gaps (trống = match thường). */
+  details?: MatchDetails | null;
 }
 
 /** Upsert cả loạt match trong MỘT batch (UNIQUE(profile_id, job_id) → refresh score/created_at). */
@@ -56,14 +59,15 @@ export async function upsertMatches(db: D1Database, profileId: string, matches: 
   const statements = matches.map((m) =>
     db
       .prepare(
-        `INSERT INTO matches (id, profile_id, job_id, score, matched_skills_json, missing_skills_json, reasons, llm_provider, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        `INSERT INTO matches (id, profile_id, job_id, score, matched_skills_json, missing_skills_json, reasons, llm_provider, details_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
          ON CONFLICT(profile_id, job_id) DO UPDATE SET
            score = excluded.score,
            matched_skills_json = excluded.matched_skills_json,
            missing_skills_json = excluded.missing_skills_json,
            reasons = excluded.reasons,
            llm_provider = excluded.llm_provider,
+           details_json = excluded.details_json,
            created_at = datetime('now')`
       )
       .bind(
@@ -74,7 +78,8 @@ export async function upsertMatches(db: D1Database, profileId: string, matches: 
         JSON.stringify(m.matchedSkills),
         JSON.stringify(m.missingSkills),
         m.reasons,
-        m.provider
+        m.provider,
+        JSON.stringify(m.details ?? {})
       )
   );
   await db.batch(statements);
@@ -110,6 +115,7 @@ export interface JobMatchBrief {
   matchedSkills: string[];
   missingSkills: string[];
   reasons: string;
+  details: MatchDetails | null;
 }
 
 /**
@@ -119,7 +125,7 @@ export interface JobMatchBrief {
 export async function getMatchByJob(db: D1Database, userId: string, jobId: string): Promise<JobMatchBrief | null> {
   const row = await db
     .prepare(
-      `SELECT m.id, m.score, m.matched_skills_json, m.missing_skills_json, m.reasons
+      `SELECT m.id, m.score, m.matched_skills_json, m.missing_skills_json, m.reasons, m.details_json
        FROM matches m
        JOIN profiles p ON p.id = m.profile_id
        JOIN users u ON u.active_profile_id = p.id
@@ -127,7 +133,7 @@ export async function getMatchByJob(db: D1Database, userId: string, jobId: strin
        ORDER BY m.created_at DESC LIMIT 1`
     )
     .bind(jobId, userId)
-    .first<{ id: string; score: number; matched_skills_json: string; missing_skills_json: string; reasons: string }>();
+    .first<{ id: string; score: number; matched_skills_json: string; missing_skills_json: string; reasons: string; details_json: string }>();
   if (!row) return null;
   return {
     id: row.id,
@@ -135,5 +141,6 @@ export async function getMatchByJob(db: D1Database, userId: string, jobId: strin
     matchedSkills: parseStringArray(row.matched_skills_json),
     missingSkills: parseStringArray(row.missing_skills_json),
     reasons: row.reasons,
+    details: parseMatchDetails(row.details_json),
   };
 }

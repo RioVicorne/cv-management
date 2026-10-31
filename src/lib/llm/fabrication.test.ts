@@ -231,3 +231,26 @@ describe('interviewPlanViolations', () => {
     expect(interviewPlanViolations(plan).some((v) => v.includes('trùng'))).toBe(true);
   });
 });
+
+describe('skillLevelGaps (ADR-148) — skill trong gap phải thấy trong JD', () => {
+  const gapProfile: CVProfile = { ...profile, skills: ['TypeScript'] };
+  const job = { title: 'Senior Frontend', skills: ['typescript', 'react'], description: 'Cần React nâng cao và TypeScript thành thạo.' };
+
+  it('gap hợp lệ (JD nhắc tới skill) → không vi phạm', () => {
+    const result: MatchResult = {
+      ...baseMatch,
+      levelCompat: 55,
+      skillLevelGaps: [{ skill: 'React', requiredLevel: 'advanced', currentLevel: 'intermediate' }],
+    };
+    expect(matchResultViolationsWithJob(result, gapProfile, job)).toEqual([]);
+  });
+
+  it('gap bịa kỹ năng JD không nhắc → vi phạm', () => {
+    const result: MatchResult = {
+      ...baseMatch,
+      skillLevelGaps: [{ skill: 'Kubernetes', requiredLevel: 'advanced', currentLevel: 'beginner' }],
+    };
+    const violations = matchResultViolationsWithJob(result, gapProfile, job);
+    expect(violations.some((v) => v.includes('skillLevelGaps') && v.includes('Kubernetes'))).toBe(true);
+  });
+});

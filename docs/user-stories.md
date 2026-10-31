@@ -432,3 +432,13 @@ AC:
 - [ ] Một user có nhiều ngữ cảnh, 1 bản primary; API chặn trùng (user, occupation, track) và chặn specialization không thuộc occupation.
 - [ ] Evidence link gắn wallet_item ↔ document; user chỉ gán được tier `self_reported`/`document_extracted`; tier cao hơn bị từ chối với `tier_not_user_assignable`; không nhận document/item của user khác.
 - [ ] Toàn bộ Phase 1 sau flag `CAREER_INTEL_ENABLED` (mặc định OFF) — rollback = tắt flag.
+
+## US-25 — Level-aware matching (FDD 8.4, ADR-148)
+**Là** người dùng đã gắn ngữ cảnh nghề, **tôi muốn** kết quả đối chiếu cho biết độ phù hợp TRÌNH ĐỘ và những kỹ năng tôi có nhưng còn ở mức thấp hơn JD yêu cầu, **để** ưu tiên đúng chỗ thay vì chỉ đếm kỹ năng trùng tên.
+
+AC:
+- [ ] LLM trả `levelCompat` 0–100 + `skillLevelGaps` ({skill, requiredLevel, currentLevel} 3 mức) trong CÙNG call match — không tăng số call LLM.
+- [ ] Prompt gắn thẻ <nghe_nghiep> với occupation/track + mức tự khai kèm nhãn tin cậy (đã xác nhận > tự khai/trích CV); fencing ADR-048 áp cho thẻ mới.
+- [ ] skillLevelGaps chỉ chứa kỹ năng JD nhắc tới (fabrication check — vi phạm → rotate provider).
+- [ ] Prefilter boost job overlap kỹ năng của nghề (khi có ngữ cảnh, flag bật).
+- [ ] matches.details_json ADD COLUMN default '{}' — match cũ/UI không ngữ cảnh render như cũ; rollback = tắt flag (details không ghi).
