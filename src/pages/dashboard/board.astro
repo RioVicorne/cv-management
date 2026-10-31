@@ -48,36 +48,20 @@ const boardApplicationsProp = boardApps.map((a) => ({
   </script>
   {/* ADR-090: board macOS sáng thuần kiểu System Settings — panel nền desktop
       #f5f5f7, cột/panel trắng hairline, accent system blue (thay gradient ADR-088). */}
-  <div class="board-page flex min-h-0 flex-1 flex-col gap-4 overflow-hidden rounded-2xl border border-[var(--mac-hairline)] bg-[var(--mac-bg)] p-4 sm:gap-5 sm:p-5">
-    <section class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between" data-reveal>
-      <div class="flex min-w-0 items-center gap-3.5">
-        <div class="grid size-10 shrink-0 place-items-center rounded-lg border border-[var(--mac-hairline)] bg-[var(--mac-panel)] text-[var(--mac-ink-2)]">
-          <KanbanIcon className="size-5" aria-hidden="true" />
-        </div>
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--mac-ink-2)]">Ứng tuyển</span>
-            <span class="size-1 rounded-full bg-[var(--mac-hairline)]" aria-hidden="true" />
-            <span class="flex items-center gap-1.5 text-[11px] font-medium text-[var(--mac-ink-2)]">
-              <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
-              <!-- ADR-122: mobile chuyển thẻ bằng nút Chuyển (không có kéo thả touch) -->
-              <span class="md:hidden">Cột tùy chỉnh, chuyển thẻ tự do</span>
-              <span class="hidden md:inline">Cột tùy chỉnh, kéo thả tự do</span>
-            </span>
-          </div>
-          <h1 class="text-[22px] font-bold leading-8 tracking-[-0.015em] text-[var(--mac-ink)]">Tiến độ ứng tuyển</h1>
-        </div>
-      </div>
-      <div class="flex shrink-0 flex-col gap-2.5">
-        <span class="inline-flex items-center gap-1.5 self-end rounded-lg bg-[var(--mac-fill)] px-3 py-1.5 text-[13px] font-semibold text-[var(--mac-ink)]">
+  <div class="board-page flex min-h-0 flex-1 flex-col gap-3 overflow-hidden rounded-2xl border border-[var(--mac-hairline)] bg-[var(--mac-bg)] p-3 max-md:rounded-none max-md:border-0 max-md:p-2 sm:gap-5 sm:p-5">
+    {/* ADR-133: header tối giản MỘT hàng — user làm việc chính trên kanban nên
+        bỏ eyebrow "Ứng tuyển", dòng status và chú thích hướng dẫn (mobile trước
+        đây board bị đẩy khỏi màn hình đầu vì 5 dòng văn bản phụ). */}
+    <section class="flex items-center justify-between gap-3" data-reveal>
+      <div class="flex min-w-0 items-center gap-3">
+        <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--mac-hairline)] bg-[var(--mac-panel)] text-[var(--mac-ink-2)]">
           <KanbanIcon className="size-4" aria-hidden="true" />
-          {boardApps.length} vị trí đang theo dõi
         </span>
-        <p class="text-right text-[11px] text-[var(--mac-ink-2)]">
-          <span class="md:hidden">Chuyển thẻ bằng nút “Chuyển”, thêm cột tùy ý</span>
-          <span class="hidden md:inline">Kéo thẻ giữa các cột, thêm cột tùy ý</span>
-        </p>
+        <h1 class="truncate text-[17px] font-bold leading-tight tracking-[-0.015em] text-[var(--mac-ink)] sm:text-[22px] sm:leading-8">Tiến độ ứng tuyển</h1>
       </div>
+      <span class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--mac-fill)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--mac-ink)]">
+        {boardApps.length} vị trí
+      </span>
     </section>
 
     {boardApps.length === 0 && (
@@ -140,4 +124,50 @@ const boardApplicationsProp = boardApps.map((a) => ({
   main#main-content:has(> .board-page) {
     max-height: calc(100dvh - 3.5rem);
   }
+
+  /* ADR-133: mobile board FULL-BLEED — main bỏ padding ngang (px-4) để board
+     chạm 2 mép screen, padding đáy đúng bằng mobile nav (65px) để board áp
+     sát tab bar thay vì hụt 1 dải trống (trước đây pb 5.5rem + nav = 2 lần
+     chừa). Chỉ áp cho trang có .board-page, mọi trang khác giữ nguyên. */
+  @media (max-width: 767px) {
+    main#main-content:has(> .board-page) {
+      padding-left: 0;
+      padding-right: 0;
+      padding-top: 0.5rem;
+      /* Tab bar đã ẩn riêng cho trang này — board tràn tới đáy, chỉ chừa
+         safe-area iPhone cho nội dung không nằm dưới home indicator. */
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    /* Footer chiếm ~106px dưới main — board cần trọn chiều cao còn lại.
+       Và tab bar đáy ẩn hẳn (chủ project yêu cầu "Bỏ") — board full-screen. */
+    body:has(main#main-content > .board-page) .app-footer,
+    body:has(main#main-content > .board-page) .app-mobile-nav {
+      display: none;
+    }
+  }
+
+  /* ADR-133: in/lưu PDF RIÊNG board (nút In chỉ mobile). Ẩn toàn bộ shell,
+     chỉ .board-page hiện — cột xếp wrap ngang giấy, màu pastel giữ nguyên.
+     Reset zoom toàn cảnh về 100% khi in. */
+  @media print {
+    body * { visibility: hidden; }
+    .board-page, .board-page * { visibility: visible; }
+    .board-page {
+      position: absolute !important;
+      inset: 0 !important;
+      margin: 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: #fff !important;
+      overflow: visible !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .board-page [role='list'] { overflow: visible !important; }
+    .board-page [role='list'] > div {
+      zoom: 1 !important;
+      flex-wrap: wrap !important;
+    }
+  }
+  @page { size: A4 landscape; margin: 8mm; }
 </style>

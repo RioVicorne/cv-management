@@ -44,10 +44,10 @@ import { cn } from '@/lib/utils';
 // ADR-091: mỗi cột 1 màu — header cột = pill pastel đầy màu theo hash column.id
 // (bền khi kéo cột/đổi tên; pastel tự chứa tương phản nên dùng cố định cả light/dark,
 // kiểu tag màu Apple Notes/Reminders).
-// ADR-122 (mobile <md): HTML5 DnD không có dragstart trên touch nên mobile KHÔNG
-// dùng kanban ngang co hẹp — board thu về MỘT cột full-width + hàng pill chuyển
-// cột (snap + tự căn giữa cột active); chuyển thẻ qua nút "Chuyển" first-class
-// trên thẻ mở dialog chọn cột đích. Desktop (≥md) giữ nguyên kanban ngang + DnD.
+// ADR-132 (supersedes ADR-122 phần mobile): HTML5 DnD không có dragstart trên touch
+// nhưng mobile vẫn dùng CHUNG layout kanban ngang cuộn ngang như desktop (chủ project
+// thấy chế độ "một cột + pill" khó nhìn, muốn đồng bộ) — chuyển thẻ trên touch qua
+// nút "Chuyển" first-class mở dialog chọn cột đích.
 
 export interface BoardColumnData {
   id: string;
@@ -100,7 +100,7 @@ async function api(path: string, method: string, body?: unknown): Promise<Record
 /** Palette pastel header cột (ADR-091) — 6 màu xoay vòng theo hash id; ink
     đậm riêng mỗi màu để đạt tương phản trên nền pastel (cả dark mode).
     Trả về cặp {bg, ink} để dùng cả làm class lẫn inline style cho dot màu
-    (pill chuyển cột / dialog Chuyển — ADR-122). */
+    (dot màu dialog Chuyển — ADR-122/132). */
 const COLUMN_ACCENTS = [
   { bg: '#F7DE5A', ink: '#57430A' },
   { bg: '#8CE7BE', ink: '#0A4A32' },
@@ -144,9 +144,11 @@ export default function ApplicationBoard({ columns, applications, className }: A
   const [newColumnLabel, setNewColumnLabel] = useState('');
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [editingLabel, setEditingLabel] = useState('');
-  // ADR-122 mobile: cột đang mở trong pill switcher + thẻ đang mở dialog "Chuyển".
-  const [activeColumnId, setActiveColumnId] = useState(columns[0]?.id ?? '');
+  // Thẻ đang mở dialog "Chuyển" (ADR-122 — chuyển thẻ trên touch không có DnD).
   const [movingApp, setMovingApp] = useState<BoardApplicationData | null>(null);
+  // ADR-133: mobile chạm thẻ → phóng to FULL SCREEN để đọc (board thường đang
+  // thu nhỏ toàn cảnh); desktop vẫn điều hướng sang trang Lộ trình (ADR-096).
+  const [peekApp, setPeekApp] = useState<BoardApplicationData | null>(null);
   // Dialog "Thêm hạn vào lịch" / "Ghi chú" cho 1 thẻ.
   const [deadlineApp, setDeadlineApp] = useState<BoardApplicationData | null>(null);
   const [deadlineKind, setDeadlineKind] = useState<EventKind>('deadline');
@@ -159,22 +161,191 @@ export default function ApplicationBoard({ columns, applications, className }: A
   // Sau HTML5 DnD vài browser vẫn bắn click — chặn một nhịp để không mở dialog khi vừa kéo thẻ.
   const clickSuppressed = useRef(false);
   const reduceMotion = useReducedMotion();
-  // ADR-122: cột active hợp lệ — cột bị xóa thì rơi về cột đầu.
-  const activeColumnSafe = columnState.some((c) => c.id === activeColumnId)
-    ? activeColumnId
-    : columnState[0]?.id ?? '';
-  const pillRefs = useRef(new Map<string, HTMLButtonElement>());
 
-  // Pill của cột đang mở tự căn giữa hàng pill (mobile) — scrollIntoView chỉ
-  // chạy trong effect, không đọc window lúc render.
+  // ADR-133: thu nhỏ toàn cảnh board trên MOBILE (user muốn nhìn trọn kanban +
+  // in/lưu PDF riêng section này). CSS `zoom` (WebKit/Chrome/Firefox 126+) co
+  // layout thật nên scroll area tự co theo. KHÔNG đọc localStorage trong
+  // useState initializer — island SSR không có window (gotcha ADR-121).
+  const [zoom, setZoom] = useState(1);
+  const railRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = pillRefs.current.get(activeColumnSafe);
-    el?.scrollIntoView({
-      behavior: reduceMotion ? 'auto' : 'smooth',
-      inline: 'center',
-      block: 'nearest',
-    });
-  }, [activeColumnSafe, reduceMotion]);
+    const saved = Number(window.localStorage.getItem('board-zoom'));
+    if (saved >= 0.35 && saved <= 1) setZoom(saved);
+  }, []);
+  useEffect(() => {
+    window.localStorage.setItem('board-zoom', String(zoom));
+  }, [zoom]);
+  // Ref mirror để handler pinch native đọc zoom mới nhất không cần re-bind listener.
+  const zoomRef = useRef(1);
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
+  // Pinch 2 ngón TRÊN ĐÚNG board (ADR-133): React gắn touchmove passive nên
+  // không preventDefault được — phải addEventListener gốc {passive:false}.
+  // Chặn mặc định khi đang pinch để browser không cuộn trang song song.
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    let pinching = false;
+    let startDist = 0;
+    let startZoom = 1;
+    const dist = (t: TouchList) =>
+      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        pinching = true;
+        startDist = dist(e.touches);
+        startZoom = zoomRef.current;
+      }
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!pinching || e.touches.length !== 2 || startDist === 0) return;
+      e.preventDefault();
+      const ratio = dist(e.touches) / startDist;
+      setZoom(Math.min(1, Math.max(0.12, Math.round(startZoom * ratio * 100) / 100)));
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinching = false;
+    };
+    rail.addEventListener('touchstart', onStart, { passive: false });
+    rail.addEventListener('touchmove', onMove, { passive: false });
+    rail.addEventListener('touchend', onEnd);
+    rail.addEventListener('touchcancel', onEnd);
+    return () => {
+      rail.removeEventListener('touchstart', onStart);
+      rail.removeEventListener('touchmove', onMove);
+      rail.removeEventListener('touchend', onEnd);
+      rail.removeEventListener('touchcancel', onEnd);
+    };
+  }, []);
+
+  // Touch iOS (ADR-133): KÉO THẢ thẻ bằng ngón tay thay dialog chọn —
+  // (1) vuốt >10px để cuộn board KHÔNG tính là tap; (2) NHẤN GIỮ ~400ms trên
+  // thẻ → "nhấc" thẻ lên (ghost theo ngón, thẻ gốc mờ), kéo tới cột đích
+  // (ring xanh như HTML5 DnD, tự cuộn rail khi ngón sát mép) rồi THẢ để moveCard.
+  // Tap nhanh vẫn mở overlay phóng to; dialog "Chuyển" còn lại cho nút trên thẻ.
+  const touchTapBlocked = useRef(false);
+  const moveCardRef = useRef<(appId: string, columnId: string, index: number) => Promise<void>>(
+    () => Promise.resolve()
+  );
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    let startX = 0;
+    let startY = 0;
+    let pressTimer: number | undefined;
+    let lifted = false;
+    let dragApp: BoardApplicationData | null = null;
+    let ghost: HTMLElement | null = null;
+    let origCard: HTMLElement | null = null;
+    let grabDX = 0;
+    let grabDY = 0;
+    let lastColId: string | null = null;
+    const clearPress = () => {
+      if (pressTimer !== undefined) window.clearTimeout(pressTimer);
+      pressTimer = undefined;
+    };
+    const lift = (t: Touch) => {
+      lifted = true;
+      touchTapBlocked.current = true;
+      origCard = rail.querySelector(`article[data-app-id="${dragApp?.id}"]`);
+      if (origCard) {
+        const rect = origCard.getBoundingClientRect();
+        grabDX = t.clientX - rect.left;
+        grabDY = t.clientY - rect.top;
+        ghost = origCard.cloneNode(true) as HTMLElement;
+        ghost.style.position = 'fixed';
+        ghost.style.left = `${rect.left}px`;
+        ghost.style.top = `${rect.top}px`;
+        ghost.style.width = `${rect.width}px`;
+        ghost.style.margin = '0';
+        ghost.style.zIndex = '9999';
+        ghost.style.pointerEvents = 'none';
+        ghost.style.transform = 'scale(1.05) rotate(1.5deg)';
+        ghost.style.boxShadow = '0 14px 28px rgba(0,0,0,0.20)';
+        document.body.appendChild(ghost);
+        origCard.style.opacity = '0.3';
+      }
+      if (dragApp) setDrag({ type: 'card', id: dragApp.id, fromColumnId: dragApp.columnId });
+      navigator.vibrate?.(15);
+    };
+    const drop = () => {
+      ghost?.remove();
+      ghost = null;
+      if (origCard) origCard.style.opacity = '';
+      origCard = null;
+      const app = dragApp;
+      setDrag(null);
+      setDragOverColumnId(null);
+      setDropHint(null);
+      if (app && lastColId && lastColId !== app.columnId) {
+        void moveCardRef.current(app.id, lastColId, 0);
+      }
+      window.setTimeout(() => {
+        touchTapBlocked.current = false;
+      }, 300);
+    };
+    const onStart = (e: TouchEvent) => {
+      touchTapBlocked.current = false;
+      if (e.touches.length !== 1) {
+        clearPress();
+        if (lifted) drop();
+        return;
+      }
+      const t = e.touches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+      lastColId = null;
+      const art = (t.target as HTMLElement).closest?.('article[data-app-id]');
+      dragApp = art
+        ? applications.find((a) => a.id === (art as HTMLElement).dataset.appId) ?? null
+        : null;
+      if (!dragApp) return;
+      pressTimer = window.setTimeout(() => {
+        pressTimer = undefined;
+        lift(t);
+      }, 400);
+    };
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (!lifted) {
+        if (Math.hypot(t.clientX - startX, t.clientY - startY) > 10) {
+          clearPress();
+          touchTapBlocked.current = true;
+        }
+        return;
+      }
+      e.preventDefault();
+      if (ghost) {
+        ghost.style.left = `${t.clientX - grabDX}px`;
+        ghost.style.top = `${t.clientY - grabDY}px`;
+      }
+      const rr = rail.getBoundingClientRect();
+      if (t.clientX < rr.left + 64) rail.scrollLeft -= 12;
+      else if (t.clientX > rr.right - 64) rail.scrollLeft += 12;
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      const sec = el?.closest?.('section[data-column-id]');
+      lastColId = sec instanceof HTMLElement ? sec.dataset.columnId ?? null : null;
+      setDragOverColumnId(lastColId);
+    };
+    const onEnd = () => {
+      clearPress();
+      if (lifted) drop();
+      lifted = false;
+      dragApp = null;
+    };
+    rail.addEventListener('touchstart', onStart, { passive: true });
+    rail.addEventListener('touchmove', onMove, { passive: false });
+    rail.addEventListener('touchend', onEnd);
+    rail.addEventListener('touchcancel', onEnd);
+    return () => {
+      rail.removeEventListener('touchstart', onStart);
+      rail.removeEventListener('touchmove', onMove);
+      rail.removeEventListener('touchend', onEnd);
+      rail.removeEventListener('touchcancel', onEnd);
+    };
+  }, [applications]);
 
   const cardsByColumn = useMemo(() => {
     const map = new Map<string, BoardApplicationData[]>();
@@ -238,6 +409,12 @@ export default function ApplicationBoard({ columns, applications, className }: A
       () => api(`/api/applications/${id}`, 'PATCH', { columnId: toColumnId, position: index })
     );
   }
+
+  // Touch-drag effect giữ listener suốt vòng đời (deps chỉ [applications]) —
+  // muốn gọi moveCard đúng state MỚI NHẤT thì phải qua ref cập nhật mỗi render.
+  useEffect(() => {
+    moveCardRef.current = moveCard;
+  });
 
   async function saveNote(): Promise<void> {
     if (!noteApp) return;
@@ -308,8 +485,6 @@ export default function ApplicationBoard({ columns, applications, className }: A
       const data = await api('/api/board/columns', 'POST', { label });
       const id = data.id as string;
       setColumnState((prev) => [...prev, { id, label, position: prev.length }]);
-      // ADR-122: mobile tự mở cột vừa thêm để thấy kết quả ngay.
-      setActiveColumnId(id);
       setNewColumnLabel('');
       setAddingColumn(false);
     } catch (err) {
@@ -404,85 +579,32 @@ export default function ApplicationBoard({ columns, applications, className }: A
 
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col gap-3', className)}>
-      {/* ADR-122: hàng pill chuyển cột (chỉ mobile <md) — cột active nền pastel
-          của chính cột đó (ADR-091), inactive trắng hairline; snap + auto-center. */}
       <div
-        className="-mx-1 flex snap-x snap-proximity gap-2 overflow-x-auto px-1 pb-2 md:hidden"
-        role="tablist"
-        aria-label="Chọn cột tiến độ"
-      >
-        {columnState.map((column) => {
-          const isActive = column.id === activeColumnSafe;
-          const accent = columnAccent(column.id);
-          const count = cardsByColumn.get(column.id)?.length ?? 0;
-          return (
-            <button
-              key={column.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              ref={(el) => {
-                if (el) pillRefs.current.set(column.id, el);
-                else pillRefs.current.delete(column.id);
-              }}
-              onClick={() => setActiveColumnId(column.id)}
-              className={cn(
-                'flex shrink-0 snap-center items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors',
-                isActive
-                  ? 'border-transparent shadow-[0_1px_2px_rgba(0,0,0,0.10)]'
-                  : 'border-[#091E421F] bg-white text-[#1D1D1F]'
-              )}
-              style={isActive ? { backgroundColor: accent.bg, color: accent.ink } : undefined}
-            >
-              <span
-                className="size-1.5 rounded-full"
-                style={{ backgroundColor: isActive ? accent.ink : accent.bg }}
-                aria-hidden="true"
-              />
-              {column.label}
-              <span className="rounded-full bg-[#0000001A] px-1.5 font-mono text-[11px] font-semibold tabular-nums">
-                {count}
-              </span>
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setAddingColumn(true)}
-          className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-[#091E4233] px-3 py-1.5 text-[13px] font-medium text-[#6E6E73] transition-colors hover:bg-white hover:text-[#1D1D1F]"
-        >
-          <PlusIcon className="size-3.5" aria-hidden="true" />
-          Thêm cột
-        </button>
-      </div>
-
-      {/* Form thêm cột trên mobile — ngay dưới pill row, không phải cuộn tìm */}
-      {addingColumn && <div className="md:hidden">{addColumnForm}</div>}
-
-      <div
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2 md:flex-row md:overflow-x-auto md:overflow-y-hidden"
+        ref={railRef}
+        className="flex min-h-0 flex-1 flex-row touch-pan-x touch-pan-y overflow-x-auto pb-2"
         role="list"
         aria-label="Bảng tiến độ ứng tuyển"
       >
+        {/* Wrapper riêng nhận zoom — rail giữ nguyên khung + overflow để cuộn. */}
+        <div className="flex min-h-0 flex-row gap-3" style={{ zoom }}>
         {columnState.map((column) => {
           const cards = cardsByColumn.get(column.id) ?? [];
           const isDropTarget = drag?.type === 'card' && dragOverColumnId === column.id;
           const accent = columnAccent(column.id);
-          // ADR-122: mobile chỉ hiển thị cột đang mở (cột khác ẩn, đổi cột qua
-          // pill switcher); desktop hiện đủ hàng ngang như cũ.
-          const isActiveMobile = column.id === activeColumnSafe;
           return (
             <section
               key={column.id}
               aria-label={column.label}
+              data-column-id={column.id}
               className={cn(
                 // ADR-092: cột co theo nội dung (self-start, không stretch full
                 // khung) nhưng vẫn cap bằng chiều cao hàng cột (max-h-full) để
                 // cột dài cuộn ngầm bên trong — đúng kiểu Trello thật.
                 // ADR-095: cột LUÔN trắng (cả dark mode) đồng bộ với thẻ —
                 // trước cột theo theme nên ở dark trùng nền, không phân tầng.
-                isActiveMobile ? 'flex' : 'hidden md:flex',
-                'max-h-full w-full flex-col self-stretch rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors md:w-[280px] md:shrink-0 md:self-start',
+                // ADR-132: MỌI viewport dùng chung kanban ngang 280px (mobile
+                // cuộn ngang như desktop, bỏ chế độ một-cột của ADR-122).
+                'flex max-h-full w-[280px] shrink-0 flex-col self-start rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors',
                 isDropTarget ? 'ring-2 ring-[#0071E3]' : undefined
               )}
               onDragOver={(e) => {
@@ -628,25 +750,33 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 32 }}
                           // ADR-095: card LUÔN trắng (cả dark mode — user yêu cầu),
                           // kèm bộ ink/fill cố định cho nền trắng như ADR-088.
-                          className="cursor-grab rounded-lg border border-[#091E421F] bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#F5F6F8] active:cursor-grabbing"
+                          className="cursor-grab rounded-lg border border-[#091E421F] bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#F5F6F8] active:cursor-grabbing select-none [-webkit-touch-callout:none]"
                           aria-label={`${app.jobTitle} tại ${app.jobCompany}`}
+                          data-app-id={app.id}
                           onClick={(e) => {
                             // Click thân thẻ → trang full-page Lộ trình ứng tuyển
                             // (ADR-096). Link/dropdown giữ hành vi riêng; vừa kéo
-                            // thẻ thì bỏ qua (dân DnD).
-                            if (clickSuppressed.current) return;
+                            // thẻ thì bỏ qua (dân DnD). Mobile (ADR-133): phóng to
+                            // thẻ full-screen thay vì điều hướng — board hay đang
+                            // ở zoom toàn cảnh, thẻ quá nhỏ để đọc trên spot.
+                            // touchTapBlocked: swipe-cuộn và long-press không tính là tap.
+                            if (clickSuppressed.current || touchTapBlocked.current) return;
                             const target = e.target as HTMLElement;
                             if (target.closest('a, button, input, textarea, select, [role="menu"], [role="menuitem"]')) return;
+                            if (window.matchMedia('(max-width: 767px)').matches) {
+                              setPeekApp(app);
+                              return;
+                            }
                             window.location.assign(`/dashboard/board/${app.id}`);
                           }}
                         >
                         <div className="flex items-start justify-between gap-2">
-                          <a
-                            href={`/jobs/${app.jobId}`}
-                            className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-[#1D1D1F] hover:text-[#0071E3] hover:underline"
-                          >
+                          {/* ADR-126: tiêu đề KHÔNG còn link sang /jobs/[id] — JD xem
+                              từ khu đối chiếu của dashboard; click tiêu đề giờ theo
+                              click thân thẻ → trang Lộ trình ứng tuyển /dashboard/board/[id]. */}
+                          <span className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-[#1D1D1F]">
                             {app.jobTitle}
-                          </a>
+                          </span>
                           <span
                             className={cn(
                               'shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums',
@@ -696,60 +826,10 @@ export default function ApplicationBoard({ columns, applications, className }: A
                         )}
                         <div className="mt-2 flex items-center justify-between">
                           <div className="flex items-center gap-0.5">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <button
-                                  type="button"
-                                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F]"
-                                  aria-label={`Tùy chọn ${app.jobTitle}`}
-                                >
-                                  <MoreVerticalIcon className="size-3.5" />
-                                  Việc cần làm
-                                </button>
-                              </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start" className="w-52">
-                              <DropdownMenuItem onClick={() => void createCv(app.jobId)} disabled={tailoringId !== null}>
-                                {tailoringId === app.jobId ? (
-                                  <Loader2Icon className="size-4 animate-spin" />
-                                ) : (
-                                  <FileTextIcon className="size-4" />
-                                )}
-                                Tạo CV riêng
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => openDeadlineDialog(app)}>
-                                <CalendarPlusIcon className="size-4" /> Thêm hạn vào lịch
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  setNoteApp(app);
-                                  setNoteDraft(app.note ?? '');
-                                }}
-                              >
-                                <StickyNoteIcon className="size-4" /> Ghi chú
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                variant="destructive"
-                                onClick={() => void removeCard(app.id)}
-                              >
-                                <XIcon className="size-4" /> Bỏ khỏi bảng
-                              </DropdownMenuItem>
-                              {columnState.length > 1 && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  {columnState
-                                    .filter((c) => c.id !== column.id)
-                                    .map((c) => (
-                                      <DropdownMenuItem key={c.id} onClick={() => void moveCard(app.id, c.id, 0)}>
-                                        <span className="text-muted-foreground">Chuyển sang</span> {c.label}
-                                      </DropdownMenuItem>
-                                    ))}
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                          {/* ADR-122: mobile không có DnD touch — chuyển cột là
-                              action first-class cạnh menu, mở dialog chọn cột đích. */}
+                          {/* ADR-133: menu ⋮ "Việc cần làm" đã xóa theo yêu cầu chủ
+                              project (thao tác sống ở trang Lộ trình + overlay
+                              phóng to thẻ); mobile chuyển cột bằng kéo thả touch
+                              hoặc nút Chuyển này. */}
                           <button
                             type="button"
                             onClick={() => setMovingApp(app)}
@@ -785,8 +865,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
         })}
 
         {/* Cột ghost "Thêm cột" — panel trắng dashed hairline (ADR-090);
-            mobile thêm cột qua pill "+" + form riêng ở trên (ADR-122) */}
-        <div className="hidden w-[280px] shrink-0 md:block">
+            mọi viewport dùng chung (ADR-132 bỏ form riêng của mobile) */}
+        <div className="w-[280px] shrink-0">
           {addingColumn ? (
             addColumnForm
           ) : (
@@ -799,6 +879,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
               Thêm cột
             </button>
           )}
+        </div>
         </div>
       </div>
 
@@ -916,8 +997,6 @@ export default function ApplicationBoard({ columns, applications, className }: A
                     type="button"
                     onClick={() => {
                       void moveCard(movingApp.id, c.id, 0);
-                      // Mở luôn cột đích để user thấy thẻ rơi vào chỗ mới.
-                      setActiveColumnId(c.id);
                       setMovingApp(null);
                     }}
                     className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent"
@@ -934,6 +1013,114 @@ export default function ApplicationBoard({ columns, applications, className }: A
                   </button>
                 ))}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ADR-133: mobile — phóng to thẻ FULL SCREEN đọc chi tiết (pattern
+          SettingsDialog ADR-117: inset-0 + h-dvh + translate-0, không modal nhỏ
+          giữa màn hình). Chỉ mở từ chạm thẻ ở <md; desktop không dùng. */}
+      <Dialog open={peekApp !== null} onOpenChange={(open) => !open && setPeekApp(null)}>
+        <DialogContent
+          showCloseButton={false}
+          className="top-0 left-0 grid h-dvh w-full max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none border-0 p-0"
+        >
+          <DialogTitle className="sr-only">{peekApp ? `${peekApp.jobTitle} tại ${peekApp.jobCompany}` : 'Chi tiết thẻ'}</DialogTitle>
+          <div className="flex items-center justify-between gap-2 border-b border-[#091E421F] bg-white px-4 py-3">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E6E73]">Vị trí ứng tuyển</span>
+            <button
+              type="button"
+              aria-label="Đóng"
+              onClick={() => setPeekApp(null)}
+              className="grid size-8 place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F]"
+            >
+              <XIcon className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          {peekApp && (
+            <div className="flex flex-col gap-4 overflow-y-auto bg-[var(--mac-bg)] p-4 pb-8">
+              <div className="rounded-xl border border-[#091E421F] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="min-w-0 text-base font-semibold leading-snug text-[#1D1D1F]">{peekApp.jobTitle}</h2>
+                  <span
+                    className={cn(
+                      'shrink-0 rounded-md px-2 py-1 font-mono text-sm font-semibold tabular-nums',
+                      scorePillClass(peekApp.score)
+                    )}
+                    title={peekApp.score === null ? 'Chưa có điểm đối chiếu' : `Điểm phù hợp ${peekApp.score}/100`}
+                  >
+                    {peekApp.score === null ? '—' : peekApp.score}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-[#6E6E73]">{peekApp.jobCompany}</p>
+                {(peekApp.outcome ?? (peekApp.stepsTotal ?? 0) > 0) && (
+                  <div className="mt-3 flex items-center gap-2">
+                    {peekApp.outcome ? (
+                      <span
+                        className={cn(
+                          'rounded px-2 py-0.5 text-[11px] font-bold tracking-wide',
+                          peekApp.outcome === 'offer' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'
+                        )}
+                      >
+                        {peekApp.outcome === 'offer' ? 'ĐẬU' : 'RỚT'}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold tabular-nums text-[#6E6E73]">
+                        <span className="h-1.5 w-24 overflow-hidden rounded-full bg-[#F1F2F4]">
+                          <span
+                            className="block h-full rounded-full bg-[#0071E3]"
+                            style={{
+                              width: `${Math.round(((peekApp.stepsDone ?? 0) / Math.max(peekApp.stepsTotal ?? 1, 1)) * 100)}%`,
+                            }}
+                          />
+                        </span>
+                        Lộ trình {peekApp.stepsDone}/{peekApp.stepsTotal} bước
+                      </span>
+                    )}
+                  </div>
+                )}
+                {peekApp.note && (
+                  <p className="mt-3 whitespace-pre-wrap rounded-md bg-[#F1F2F4] px-3 py-2 text-[13px] leading-relaxed text-[#42526E]">
+                    {peekApp.note}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button asChild className="w-full">
+                  <a href={`/dashboard/board/${peekApp.id}`}>Xem lộ trình ứng tuyển đầy đủ</a>
+                </Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => {
+                      setMovingApp(peekApp);
+                      setPeekApp(null);
+                    }}
+                  >
+                    <ArrowLeftRightIcon className="size-4" aria-hidden="true" />
+                    Chuyển cột
+                  </Button>
+                  <Button asChild variant="outline" className="w-full">
+                    <a href={peekApp.jobUrl} target="_blank" rel="noopener noreferrer">
+                      Xem tin gốc
+                    </a>
+                  </Button>
+                </div>
+                {/* Menu ⋮ trên thẻ đã xóa (ADR-133) — "Bỏ khỏi bảng" chuyển về đây */}
+                <Button
+                  variant="ghost"
+                  className="w-full text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950"
+                  onClick={() => {
+                    setPeekApp(null);
+                    void removeCard(peekApp.id);
+                  }}
+                >
+                  <XIcon className="size-4" aria-hidden="true" />
+                  Bỏ khỏi bảng
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
