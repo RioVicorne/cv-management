@@ -172,3 +172,16 @@ CV-Match
 | 6.9 | US-29, US-37, US-38 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065; shell navbar supersede ADR-066; modal Cài đặt cấp 2 Bảo mật — ADR-115; mobile full-screen — ADR-117) |
 | 6.10 | US-30 | F6 — Nền tảng UI: redesign toàn diện Studio Velocity — sidebar toàn chiều cao ADR-065 khôi phục (ADR-066/067/069), Be Vietnam Pro, indigo/emerald; dashboard tách 3 trang Ứng tuyển + badge nav (ADR-080 supersedes layout ADR-074/075, view-switcher ADR-079); /pipeline ĐÃ BỎ (ADR-080) |
 | 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072; UI dựng lại Modern Minimal SaaS 2 cột 60/40 + bỏ nền lưới toàn trang — ADR-116) |
+
+## F8 — Career Intelligence & Compensation (ADR-134→148)
+
+```
+F8 Career Intelligence & Compensation Engine
+├── 8.1 Taxonomy 1 bảng tự tham chiếu + skill catalog (ADR-135/136 — Phase 1 ✅)
+├── 8.2 Evidence links + verification (ADR-137 — Phase 1 ✅)
+├── 8.3 User occupation contexts (ADR-134 — Phase 1 ✅)
+├── 8.4 Level-aware matching thin slice (ADR-148 — Phase 1.5)
+├── 8.5 Assessment engine: runs + calculators (ADR-138/139 — Phase 2)
+├── 8.6 Market intelligence: sources→observations→snapshots (ADR-140/141 — Phase 3)
+└── 8.7 Compensation: employee + freelance (ADR-142/143 — Phase 4/5)
+```

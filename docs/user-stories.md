@@ -423,3 +423,12 @@ AC:
 - Trang `/security` render CÙNG panel (SSR) — truy cập trực tiếp vẫn hoạt động, tab ?tab= như cũ; sau thêm/xóa ở trang vẫn reload như trước.
 - Nghiệp vụ WebAuthn, API, backend, session không đổi; dữ liệu/thời gian luôn thật, không hardcode.
 - Hoạt động ở 1440 / 1024 / 768 / 390: không cuộn ngang do UI Cài đặt, không lỗi console do thay đổi này.
+
+## US-24 — Ngữ cảnh nghề nghiệp + bằng chứng kỹ năng (FDD 8.1–8.3, ADR-134/135/136/137)
+**Là** người dùng (vừa ứng viên vừa freelance), **tôi muốn** gắn hồ sơ ví của mình với một/nhiều ngữ cảnh nghề nghiệp (occupation + specialization + track + intent) và gắn bằng chứng (tài liệu) cho kỹ năng, **để** đối chiếu và đánh giá sau này đúng theo từng nghề, không bị trộn lẫn.
+
+AC:
+- [ ] Taxonomy là dữ liệu (1 bảng tự tham chiếu), seed đầu Software Engineering; thêm nghề = import admin không sửa code.
+- [ ] Một user có nhiều ngữ cảnh, 1 bản primary; API chặn trùng (user, occupation, track) và chặn specialization không thuộc occupation.
+- [ ] Evidence link gắn wallet_item ↔ document; user chỉ gán được tier `self_reported`/`document_extracted`; tier cao hơn bị từ chối với `tier_not_user_assignable`; không nhận document/item của user khác.
+- [ ] Toàn bộ Phase 1 sau flag `CAREER_INTEL_ENABLED` (mặc định OFF) — rollback = tắt flag.
