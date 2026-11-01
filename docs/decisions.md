@@ -1894,3 +1894,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Desktop không đổi (HTML5 DnD giữ nguyên).
 
 **Kiểm chứng:** build pass; 482 vitest xanh (không test nào tham chiếu nút); curl SSR /dashboard/board không còn aria-label "Chuyển … sang cột khác".
+
+## ADR-158 — 2026-11-01 — accepted — "Sẽ ứng tuyển" điều hướng thẳng sang /dashboard/board kèm ?new=<jobId> — thẻ vừa thêm được ring xanh + chip "Vừa thêm" ~5s
+
+**Bối cảnh:** chủ project muốn bấm "Sẽ ứng tuyển" ở /dashboard thì thấy ngay kết quả trên board, và thẻ mới thêm phải dễ nhận biết.
+
+**Quyết định:**
+- `/dashboard` inline script: decide POST `action=shortlist` thành công → `location.href = /dashboard/board?new=<jobId>` (API POST /api/applications chỉ trả jobId — không có application id — nên highlight match theo `jobId`); `dismiss` giữ `location.reload()` như trước.
+- `ApplicationBoard.tsx`: card `article` thêm `data-job-id`; mount effect đọc `?new=` → dọn URL (`history.replaceState`) → set `newJobId` 5s; card khớp jobId được `ring-2 ring-[#0071E3]` + halo `shadow-[0_0_0_6px_rgba(0,113,227,0.14),…]` (nền tảng transition `transition-[background-color,box-shadow]` nên tắt dần mềm) + chip "Vừa thêm" cạnh tiêu đề; `scrollIntoView({block:'center', inline:'center'})` tôn trọng prefers-reduced-motion. Card base đổi `transition-colors` → `transition-[background-color,box-shadow]`.
+- Giới hạn: chỉ 1 jobId/lần (mỗi cú click điều hướng ngay); highlight là session-state (F5 không giữ lại vì URL đã dọn).
+
+**Kiểm chứng:** tsc + 482 vitest; thật trên IAB 375px: bấm "Sẽ ứng tuyển" (job 30d8ecdc) → POST 200 → board load, card "Senior React Full stack Developer" nằm cột "Quan tâm", ảnh chụp lúc active: ring xanh 2px + halo + chip "Vừa thêm" + cuộn vào giữa viewport; URL dọn sạch ?new. Gotcha IAB (đã dính buổi cùng ngày): computed style trên tab cũ qua HMR có khi lag sau class — tin ảnh chụp, không tin box-shadow đọc được.

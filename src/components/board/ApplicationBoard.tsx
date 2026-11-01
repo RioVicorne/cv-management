@@ -177,6 +177,22 @@ export default function ApplicationBoard({ columns, applications, className }: A
   useEffect(() => {
     window.localStorage.setItem('board-zoom', String(zoom));
   }, [zoom]);
+  // ?new=<jobId> — đến từ "Sẽ ứng tuyển" ở /dashboard: thẻ vừa thêm vào board
+  // được ring xanh + chip "Vừa thêm" ~5s rồi mờ dần, kèm cuộn tới cho dễ thấy.
+  const [newJobId, setNewJobId] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('new');
+    if (!q) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    setNewJobId(q);
+    const t = window.setTimeout(() => setNewJobId(null), 5000);
+    return () => window.clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (!newJobId) return;
+    const el = document.querySelector(`article[data-job-id="${CSS.escape(newJobId)}"]`);
+    el?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center', inline: 'center' });
+  }, [newJobId, reduceMotion]);
   // Ref mirror để handler pinch native đọc zoom mới nhất không cần re-bind listener.
   const zoomRef = useRef(1);
   useEffect(() => {
@@ -752,9 +768,15 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 32 }}
                           // ADR-095: card LUÔN trắng (cả dark mode — user yêu cầu),
                           // kèm bộ ink/fill cố định cho nền trắng như ADR-088.
-                          className="cursor-grab rounded-lg border border-[#091E421F] bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#F5F6F8] active:cursor-grabbing select-none [-webkit-touch-callout:none]"
+                          className={cn(
+                            'cursor-grab rounded-lg border border-[#091E421F] bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[background-color,box-shadow] hover:bg-[#F5F6F8] active:cursor-grabbing select-none [-webkit-touch-callout:none]',
+                            // ?new=<jobId>: nhấn thẻ vừa thêm — ring xanh + halo mềm.
+                            newJobId === app.jobId &&
+                              'ring-2 ring-[#0071E3] shadow-[0_0_0_6px_rgba(0,113,227,0.14),0_4px_14px_rgba(0,0,0,0.10)]'
+                          )}
                           aria-label={`${app.jobTitle} tại ${app.jobCompany}`}
                           data-app-id={app.id}
+                          data-job-id={app.jobId}
                           onClick={(e) => {
                             // Click thân thẻ → trang full-page Lộ trình ứng tuyển
                             // (ADR-096). Link/dropdown giữ hành vi riêng; vừa kéo
@@ -779,6 +801,11 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           <span className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-[#1D1D1F]">
                             {app.jobTitle}
                           </span>
+                          {newJobId === app.jobId && (
+                            <span className="shrink-0 self-start rounded-md bg-[#0071E3] px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-white">
+                              Vừa thêm
+                            </span>
+                          )}
                           <span
                             className={cn(
                               'shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums',

@@ -644,7 +644,13 @@ const dismissedViews = dismissedApps.map((a) => ({
           if (!res.ok || !body.ok) {
             throw new Error(body.message ?? body.error ?? 'Không lưu được quyết định.');
           }
-          location.reload();
+          // "Sẽ ứng tuyển" → sang board luôn, kèm ?new=<jobId> để highlight
+          // thẻ vừa thêm; "Bỏ qua" giữ reload danh sách như trước.
+          if (action === 'shortlist') {
+            location.href = `/dashboard/board?new=${encodeURIComponent(jobId)}`;
+          } else {
+            location.reload();
+          }
         } catch (err) {
           toast.error((err as Error).message);
           btn.disabled = false;
