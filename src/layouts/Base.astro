@@ -368,18 +368,6 @@ const pageLabel =
         <main id="main-content" class="flex w-full flex-1 flex-col px-4 pb-[calc(5.5rem_+_env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-6 lg:pb-10 lg:pt-6 xl:px-8">
           <slot />
         </main>
-
-        <footer class="app-footer mt-auto border-t border-border px-4 py-6 sm:px-6 lg:px-6 xl:px-8">
-          <div class="flex w-full flex-col gap-3 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
-            <p class="text-xs text-muted-foreground"><span class="font-extrabold tracking-tight text-foreground">RESUFORGE</span><span class="mx-2 text-border">·</span>Hồ sơ nghề nghiệp, sẵn sàng cho cơ hội tiếp theo.</p>
-            <div class="flex items-center justify-center gap-4 text-xs text-muted-foreground sm:justify-end">
-              <a href="/" class="hover:text-foreground">Trang chủ</a>
-              <a href="/wallet" data-requires-auth={requiresAuth('/wallet') ? '' : null} class="hover:text-foreground">Ví hồ sơ</a>
-              <a href="/dashboard" data-requires-auth={requiresAuth('/dashboard') ? '' : null} class="hover:text-foreground">Ứng tuyển</a>
-              <a href="/profiles" data-requires-auth={requiresAuth('/profiles') ? '' : null} class="hover:text-foreground">CV đã lưu</a>
-            </div>
-          </div>
-        </footer>
       </div>
     </div>
 
