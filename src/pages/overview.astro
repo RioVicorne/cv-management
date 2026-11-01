@@ -252,7 +252,7 @@ const subline = activeProfileId
 ---
 
 <Base title="Tổng quan — RESUFORGE">
-  <div class="mx-auto flex w-full max-w-[1240px] flex-col gap-8 lg:gap-10">
+  <div class="overview-page mx-auto flex w-full max-w-[1240px] flex-col gap-8 lg:gap-10">
     {/* ===== Header editorial: meta line → tiêu đề lớn → rule line đậm ===== */}
     <header class="flex flex-col gap-4">
       <div class="flex items-baseline justify-between gap-3">
@@ -502,3 +502,17 @@ const subline = activeProfileId
     )}
   </div>
 </Base>
+
+<style is:global>
+  /* Mobile: ẩn tab bar đáy trên riêng /overview (chủ project yêu cầu "Bỏ" —
+     cùng pattern board ADR-133). Nav mobile vẫn vào được qua nút menu header.
+     Chừa đáy còn 2rem + safe-area thay vì 5.5rem dành cho tab bar. */
+  @media (max-width: 767px) {
+    body:has(main#main-content > .overview-page) .app-mobile-nav {
+      display: none;
+    }
+    main#main-content:has(> .overview-page) {
+      padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+</style>
