@@ -1938,3 +1938,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Nút xóa trên overlay peek ("Bỏ khỏi bảng") giữ nguyên (đã có 1 lớp chặn tự nhiên); click nút trên card không kích peek/điều hướng nhờ guard `closest('button')` sẵn của thân thẻ.
 
 **Kiểm chứng:** tsc + 482 vitest; thật trên IAB 375px: nút hiện trên mọi thẻ, bấm → AlertDialog đúng title/mô tả, bấm Hủy → số thẻ không đổi; ảnh chụp không chồng lấn với "Đã thêm"/score/link.
+
+## ADR-162 — 2026-11-01 — accepted — Mobile chạm thẻ đi THẲNG vào trang Lộ trình — xóa overlay peek full-screen; chuyển cột qua nút "⇄" trên thẻ mở dialog chips — supersedes ADR-133 (peek)
+
+**Bối cảnh:** chủ project phàn nàn màn hình phóng to thẻ (peek) là bước trung gian thừa: "xóa cái trang này đi, tại sao không chuyển sang trang chi tiết".
+
+**Quyết định:**
+- Card `onClick`: bỏ nhánh `matchMedia(max-width: 767px) → setPeekApp`; mọi viewport chạm/CLICK thân thẻ đều `window.location.assign(/dashboard/board/[id])` như desktop (ADR-096). Giữ guard `closest('a, button…')` + clickSuppressed/touchTapBlocked (DnD).
+- **Xóa hẳn** overlay peek (state `peekApp` + Dialog full-screen) — mọi chức năng đã có chỗ khác: chi tiết = trang Lộ trình; xóa = nút thùng rác ADR-161; tin gốc = link trên thẻ; chuyển cột = **nút "⇄" mới trên thẻ** (cạnh thùng rác) mở dialog chips (giữ nguyên ngôn ngữ chip ADR-159: dot màu cột, cột hiện tại filled xanh; chạm chip → moveCard optimistic + đóng dialog).
+- "Xem tin gốc" trên thẻ vẫn điều kiện theo `jobUrl`; hàng nút giờ luôn hiện.
+
+**Kiểm chứng:** tsc + 482 vitest; thật trên IAB 375px: chạm tiêu đề thẻ → điều hướng thẳng `/dashboard/board/<id>` (context navigate giết evaluate — tab landing ở trang chi tiết đúng); nút ⇄ → dialog "Chuyển sang cột" 6 chips, "Quan tâm" active; chạm "Đã lên lịch" → thẻ chuyển, dialog đóng; mở lại trả về "Quan tâm" OK. Thẻ test đã trả về vị trí gốc (2 thẻ biến mất khỏi board là chủ project tự xóa bằng nút ADR-161 lúc tự nghiệm thu).

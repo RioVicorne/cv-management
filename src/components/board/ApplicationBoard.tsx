@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  ArrowLeftRightIcon,
   CalendarPlusIcon,
   FileTextIcon,
   Loader2Icon,
@@ -10,7 +11,6 @@ import {
   PlusIcon,
   StickyNoteIcon,
   Trash2Icon,
-  XIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -178,9 +178,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
   const [newColumnLabel, setNewColumnLabel] = useState('');
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [editingLabel, setEditingLabel] = useState('');
-  // ADR-133: mobile chạm thẻ → phóng to FULL SCREEN để đọc (board thường đang
-  // thu nhỏ toàn cảnh); desktop vẫn điều hướng sang trang Lộ trình (ADR-096).
-  const [peekApp, setPeekApp] = useState<BoardApplicationData | null>(null);
+  // Thẻ đang mở dialog chuyển cột nhanh (nút "⇄" trên card — ADR-162).
+  const [moveApp, setMoveApp] = useState<BoardApplicationData | null>(null);
   // Dialog "Thêm hạn vào lịch" / "Ghi chú" cho 1 thẻ.
   const [deadlineApp, setDeadlineApp] = useState<BoardApplicationData | null>(null);
   // Thẻ chờ xác nhận xóa (nút thùng rác trên card — ADR-161).
@@ -812,17 +811,12 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           onClick={(e) => {
                             // Click thân thẻ → trang full-page Lộ trình ứng tuyển
                             // (ADR-096). Link/dropdown giữ hành vi riêng; vừa kéo
-                            // thẻ thì bỏ qua (dân DnD). Mobile (ADR-133): phóng to
-                            // thẻ full-screen thay vì điều hướng — board hay đang
-                            // ở zoom toàn cảnh, thẻ quá nhỏ để đọc trên spot.
-                            // touchTapBlocked: swipe-cuộn và long-press không tính là tap.
+                            // thẻ thì bỏ qua (dân DnD). ADR-162: mobile cũng điều
+                            // hướng thẳng — bỏ overlay peek trung gian, chuyển cột
+                            // qua nút "⇄" trên thẻ.
                             if (clickSuppressed.current || touchTapBlocked.current) return;
                             const target = e.target as HTMLElement;
                             if (target.closest('a, button, input, textarea, select, [role="menu"], [role="menuitem"]')) return;
-                            if (window.matchMedia('(max-width: 767px)').matches) {
-                              setPeekApp(app);
-                              return;
-                            }
                             window.location.assign(`/dashboard/board/${app.id}`);
                           }}
                         >
@@ -892,19 +886,29 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           </p>
                         )}
                         <div className="mt-2 flex items-center justify-between">
-                            {/* ADR-161: nút xóa thẻ ngay trên card (thùng rác, xác
-                                nhận qua AlertDialog); ADR-133: menu ⋮ đã xóa theo
-                                yêu cầu chủ project; ADR-157/159: chuyển cột qua
-                                chip trong overlay. */}
-                            <button
-                              type="button"
-                              aria-label={`Xóa ${app.jobTitle} khỏi bảng`}
-                              title="Xóa khỏi bảng"
-                              onClick={() => setDeleteApp(app)}
-                              className="-ml-1 grid size-6 cursor-pointer place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400"
-                            >
-                              <Trash2Icon className="size-3.5" aria-hidden="true" />
-                            </button>
+                            {/* ADR-161: nút xóa thẻ ngay trên card; ADR-162: nút
+                                "⇄" chuyển cột nhanh (dialog chips thay overlay
+                                peek — chạm thân thẻ giờ đi thẳng vào Lộ trình). */}
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                aria-label={`Chuyển ${app.jobTitle} sang cột khác`}
+                                title="Chuyển cột"
+                                onClick={() => setMoveApp(app)}
+                                className="grid size-6 cursor-pointer place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F]"
+                              >
+                                <ArrowLeftRightIcon className="size-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Xóa ${app.jobTitle} khỏi bảng`}
+                                title="Xóa khỏi bảng"
+                                onClick={() => setDeleteApp(app)}
+                                className="grid size-6 cursor-pointer place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400"
+                              >
+                                <Trash2Icon className="size-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
                             {app.jobUrl && (
                               <a
                                 href={app.jobUrl}
@@ -1046,131 +1050,46 @@ export default function ApplicationBoard({ columns, applications, className }: A
       {/* Dialog: Chuyển thẻ sang cột khác (ADR-122 mobile — thay kéo thả) */}
 
 
-      {/* ADR-133: mobile — phóng to thẻ FULL SCREEN đọc chi tiết (pattern
-          SettingsDialog ADR-117: inset-0 + h-dvh + translate-0, không modal nhỏ
-          giữa màn hình). Chỉ mở từ chạm thẻ ở <md; desktop không dùng. */}
-      <Dialog open={peekApp !== null} onOpenChange={(open) => !open && setPeekApp(null)}>
-        <DialogContent
-          showCloseButton={false}
-          className="top-0 left-0 grid h-dvh w-full max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none border-0 p-0"
-        >
-          <DialogTitle className="sr-only">{peekApp ? `${peekApp.jobTitle} tại ${peekApp.jobCompany}` : 'Chi tiết thẻ'}</DialogTitle>
-          <div className="flex items-center justify-between gap-2 border-b border-[#091E421F] bg-white px-4 py-3">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6E6E73]">Vị trí ứng tuyển</span>
-            <button
-              type="button"
-              aria-label="Đóng"
-              onClick={() => setPeekApp(null)}
-              className="grid size-8 place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F]"
-            >
-              <XIcon className="size-4" aria-hidden="true" />
-            </button>
-          </div>
-          {peekApp && (
-            <div className="flex flex-col gap-4 overflow-y-auto bg-[var(--mac-bg)] p-4 pb-8">
-              <div className="rounded-xl border border-[#091E421F] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="min-w-0 text-base font-semibold leading-snug text-[#1D1D1F]">{peekApp.jobTitle}</h2>
-                  <span
+      {/* Dialog chuyển cột nhanh (nút "⇄" trên thẻ — ADR-162 thay overlay
+          peek; chips giữ ngôn ngữ ADR-159, chạm là chuyển + đóng). */}
+      <Dialog open={moveApp !== null} onOpenChange={(open) => !open && setMoveApp(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Chuyển sang cột</DialogTitle>
+            <DialogDescription>
+              {moveApp ? `${moveApp.jobTitle} tại ${moveApp.jobCompany}` : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-1.5">
+            {moveApp &&
+              columnState.map((c) => {
+                const current = c.id === moveApp.columnId;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      void moveCard(moveApp.id, c.id, 0);
+                      setMoveApp(null);
+                    }}
+                    aria-pressed={current}
                     className={cn(
-                      'shrink-0 rounded-md px-2 py-1 font-mono text-sm font-semibold tabular-nums',
-                      scorePillClass(peekApp.score)
+                      'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors',
+                      current
+                        ? 'border-transparent bg-[#0071E3] text-white'
+                        : 'border-[#091E421F] bg-white text-[#1D1D1F] hover:bg-[#F5F6F8] active:bg-[#F1F2F4]'
                     )}
-                    title={peekApp.score === null ? 'Chưa có điểm đối chiếu' : `Điểm phù hợp ${peekApp.score}/100`}
                   >
-                    {peekApp.score === null ? '—' : peekApp.score}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-[#6E6E73]">{peekApp.jobCompany}</p>
-                {(peekApp.outcome ?? (peekApp.stepsTotal ?? 0) > 0) && (
-                  <div className="mt-3 flex items-center gap-2">
-                    {peekApp.outcome ? (
-                      <span
-                        className={cn(
-                          'rounded px-2 py-0.5 text-[11px] font-bold tracking-wide',
-                          peekApp.outcome === 'offer' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'
-                        )}
-                      >
-                        {peekApp.outcome === 'offer' ? 'ĐẬU' : 'RỚT'}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold tabular-nums text-[#6E6E73]">
-                        <span className="h-1.5 w-24 overflow-hidden rounded-full bg-[#F1F2F4]">
-                          <span
-                            className="block h-full rounded-full bg-[#0071E3]"
-                            style={{
-                              width: `${Math.round(((peekApp.stepsDone ?? 0) / Math.max(peekApp.stepsTotal ?? 1, 1)) * 100)}%`,
-                            }}
-                          />
-                        </span>
-                        Lộ trình {peekApp.stepsDone}/{peekApp.stepsTotal} bước
-                      </span>
-                    )}
-                  </div>
-                )}
-                {peekApp.note && (
-                  <p className="mt-3 whitespace-pre-wrap rounded-md bg-[#F1F2F4] px-3 py-2 text-[13px] leading-relaxed text-[#42526E]">
-                    {peekApp.note}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-col gap-2">
-                <Button asChild className="w-full">
-                  <a href={`/dashboard/board/${peekApp.id}`}>Xem lộ trình ứng tuyển đầy đủ</a>
-                </Button>
-                {/* ADR-159: bỏ dialog "Chuyển sang cột" — chip cột ngay trong
-                    overlay, chạm là chuyển luôn (optimistic, overlay giữ nguyên
-                    để thấy chip đổi vị trí). */}
-                <div>
-                  <p className="mb-1.5 text-[12px] font-semibold text-[#6E6E73]">Chuyển tới cột</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {columnState.map((c) => {
-                      const current =
-                        c.id === (appState.find((a) => a.id === peekApp.id)?.columnId ?? peekApp.columnId);
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => void moveCard(peekApp.id, c.id, 0)}
-                          aria-pressed={current}
-                          className={cn(
-                            'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors',
-                            current
-                              ? 'border-transparent bg-[#0071E3] text-white'
-                              : 'border-[#091E421F] bg-white text-[#1D1D1F] hover:bg-[#F5F6F8] active:bg-[#F1F2F4]'
-                          )}
-                        >
-                          <span
-                            className="size-2 shrink-0 rounded-full"
-                            style={{ backgroundColor: columnAccent(c.id).bg }}
-                            aria-hidden="true"
-                          />
-                          {c.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <Button asChild variant="outline" className="w-full">
-                  <a href={peekApp.jobUrl} target="_blank" rel="noopener noreferrer">
-                    Xem tin gốc
-                  </a>
-                </Button>
-                {/* Menu ⋮ trên thẻ đã xóa (ADR-133) — "Bỏ khỏi bảng" chuyển về đây */}
-                <Button
-                  variant="ghost"
-                  className="w-full text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950"
-                  onClick={() => {
-                    setPeekApp(null);
-                    void removeCard(peekApp.id);
-                  }}
-                >
-                  <XIcon className="size-4" aria-hidden="true" />
-                  Bỏ khỏi bảng
-                </Button>
-              </div>
-            </div>
-          )}
+                    <span
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: columnAccent(c.id).bg }}
+                      aria-hidden="true"
+                    />
+                    {c.label}
+                  </button>
+                );
+              })}
+          </div>
         </DialogContent>
       </Dialog>
 
