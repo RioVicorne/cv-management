@@ -66,8 +66,9 @@ const asidePoints = [
       </p>
     </aside>
 
-    <!-- Panel form -->
-    <div class="relative flex w-full flex-1 flex-col justify-center bg-card lg:w-[54%]">
+    <!-- Panel form — items-center: căn form theo trục ngang của panel (ADR-154;
+         justify-center chỉ là trục dọc, mặc định stretch sẽ ép form max-w chặn trái) -->
+    <div class="relative flex w-full flex-1 flex-col items-center justify-center bg-card lg:w-[54%]">
       <AuthScreen client:load redirectTo={next} initialMode={mode} token={token} authError={error} />
     </div>
   </main>
