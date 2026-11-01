@@ -1916,3 +1916,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Desktop không đổi (vẫn kéo thả HTML5 DnD); mobile chưa hỗ trợ kéo card (giữ nguyên ADR-157).
 
 **Kiểm chứng:** tsc + 482 vitest; thật trên IAB 375px: chạm thẻ → peek mở, KHÔNG còn nút "Chuyển cột"/dialog; 6 chip đúng nhãn, "Quan tâm" active; chạm "Đã lên lịch" → chip active lật tức thì, overlay không đóng, không dialog; chạm trả về "Quan tâm" OK. Ảnh chụp: chip + 3 nút không tràn.
+
+## ADR-160 — 2026-11-01 — accepted — Thẻ board hiển thị "Đã thêm <thời gian>" tương đối, tự refresh mỗi 30s
+
+**Bối cảnh:** chủ project muốn biết mỗi thẻ trên board được thêm lúc nào — hiển thị theo thời gian thực.
+
+**Quyết định:**
+- `BoardApplicationData` + prop SSR từ `listApplications` (đã có sẵn `created_at`) thêm `createdAt`; board.astro truyền qua.
+- Card render dòng mono 10px `Đã thêm <nhãn>` dưới tên công ty: "vừa thêm" (<1p) / "X phút trước" / "X giờ trước" / "hôm qua" / "X ngày trước" (<7 ngày) / "dd/MM/yyyy" (≥7 ngày); hover title hiện timestamp UTC gốc. Parse `created_at` D1 ("YYYY-MM-DD HH:mm:ss" UTC) bằng `Date.parse(replace(' ','T')+'Z')`.
+- **Realtime:** state `nowMs` khởi tạo `Date.now()`, `setInterval` 30s bump để re-render toàn bộ nhãn — cleanup unmount.
+
+**Kiểm chứng:** tsc + 482 vitest; thật trên IAB: thẻ cũ hiện "Đã thêm 24/10/2026", thẻ vừa shortlist hiện "12 phút trước"; chờ 42s không reload → nhãn tự nhảy "13 phút trước".

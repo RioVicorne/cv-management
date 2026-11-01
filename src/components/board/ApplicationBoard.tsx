@@ -59,6 +59,8 @@ export interface BoardApplicationData {
   jobId: string;
   columnId: string;
   position: number;
+  /** D1 created_at (UTC) — hiển thị "Đã thêm …" trên thẻ, refresh realtime. */
+  createdAt: string;
   note: string | null;
   jobTitle: string;
   jobCompany: string;
@@ -68,6 +70,22 @@ export interface BoardApplicationData {
   stepsTotal?: number;
   stepsDone?: number;
   outcome?: 'offer' | 'reject' | null;
+}
+
+/** Nhãn tương đối "đã thêm bao lâu" — created_at của D1 là UTC ("YYYY-MM-DD HH:mm:ss"). */
+function addedAgoLabel(iso: string, nowMs: number): string {
+  const t = Date.parse(iso.includes('T') ? iso : iso.replace(' ', 'T') + 'Z');
+  if (!Number.isFinite(t)) return '';
+  const s = Math.max(0, Math.floor((nowMs - t) / 1000));
+  if (s < 60) return 'vừa thêm';
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} phút trước`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} giờ trước`;
+  const days = Math.floor(h / 24);
+  if (days === 1) return 'hôm qua';
+  if (days < 7) return `${days} ngày trước`;
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 }
 
 interface ApplicationBoardProps {
@@ -137,6 +155,12 @@ function defaultDeadlineValue(): string {
 export default function ApplicationBoard({ columns, applications, className }: ApplicationBoardProps) {
   const [columnState, setColumnState] = useState<BoardColumnData[]>(columns);
   const [appState, setAppState] = useState<BoardApplicationData[]>(applications);
+  // "Đã thêm …" theo thời gian thực — re-render mỗi 30s cho nhãn tương đối tươi.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
   const [drag, setDrag] = useState<DragState>(null);
   const [dropHint, setDropHint] = useState<DropHint | null>(null);
   const [dragOverColumnId, setDragOverColumnId] = useState<string | null>(null);
@@ -813,6 +837,12 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           </span>
                         </div>
                         <p className="mt-0.5 truncate text-xs text-[#6E6E73]">{app.jobCompany}</p>
+                        <span
+                          className="mt-1 block font-mono text-[10px] font-medium text-[#6E6E73]"
+                          title={`Đã thêm lúc ${app.createdAt.replace('T', ' ')} UTC`}
+                        >
+                          Đã thêm {addedAgoLabel(app.createdAt, nowMs)}
+                        </span>
                         {(app.outcome ?? (app.stepsTotal ?? 0) > 0) && (
                           <div className="mt-1.5 flex items-center gap-2">
                             {app.outcome ? (
