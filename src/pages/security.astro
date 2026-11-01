@@ -62,7 +62,7 @@ const TABS: Array<{ id: SecTab; href: string; label: string }> = [
   { id: 'sessions', href: '/security?tab=sessions', label: 'Phiên đăng nhập' },
 ];
 const TAB_NOTE: Record<SecTab, string> = {
-  passkey: passkeys.length > 0 ? `${passkeys.length} khóa đang dùng` : 'Chưa có Passkey — thêm ngay bên dưới',
+  passkey: passkeys.length > 0 ? `${passkeys.length} khóa đang dùng` : 'Đăng nhập bằng vân tay / khuôn mặt thay cho mật khẩu',
   password: hasPassword ? 'Đăng nhập bằng email & mật khẩu (PBKDF2-SHA256)' : `Đăng nhập bằng OAuth — mật khẩu do ${oauthProviders.map((p) => (p === 'github' ? 'GitHub' : 'Google')).join(', ') || 'nhà cung cấp'} quản lý`,
   sessions: `${sessionItems.length} phiên đang hoạt động — tự hết hạn sau 30 ngày`,
 };

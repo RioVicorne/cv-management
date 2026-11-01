@@ -27,6 +27,8 @@ import { toast } from 'sonner';
 // tạo/lần dùng cuối luôn do server tính. ADR-115: prop onChange (modal Cài đặt)
 // — có thì gọi để refetch danh sách tại chỗ thay vì reload (giữ ngữ cảnh).
 // ADR-117: restyle Modern Minimal SaaS — empty state + list item + nhóm thêm.
+// Mobile (Hard constraint #12): empty state flush — hàng icon trái + text,
+// không shell muted; sm+ giữ panel centered.
 import type { PasskeyItem } from '@/components/security/types';
 
 interface PasskeyManagerProps {
@@ -108,15 +110,19 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {passkeys.length === 0 ? (
-        <Empty className="gap-2 rounded-xl bg-muted/40 px-4 py-6">
-          <EmptyHeader className="gap-1.5">
-            <EmptyMedia className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
+        /* Mobile flush (#12): bỏ shell muted + căn giữa dưới sm — hàng ngang
+           icon trái + text; sm+ giữ panel centered ADR-117. */
+        <Empty className="items-start gap-2 rounded-none bg-transparent p-0 text-left sm:items-center sm:rounded-xl sm:bg-muted/40 sm:px-4 sm:py-6 sm:text-center">
+          <EmptyHeader className="w-full max-w-none flex-row items-center gap-3 sm:max-w-sm sm:flex-col sm:gap-1.5">
+            <EmptyMedia className="mb-0 grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary sm:mb-2">
               <FingerprintIcon className="size-4.5" aria-hidden="true" />
             </EmptyMedia>
-            <EmptyTitle className="text-[15px] font-semibold">Chưa có Passkey</EmptyTitle>
-            <EmptyDescription className="text-[13px]">
-              Tạo Passkey để đăng nhập nhanh và bảo vệ tài khoản tốt hơn.
-            </EmptyDescription>
+            <div className="flex min-w-0 flex-col gap-1 sm:items-center">
+              <EmptyTitle className="text-[15px] font-semibold">Chưa có Passkey</EmptyTitle>
+              <EmptyDescription className="text-[13px]">
+                Tạo Passkey để đăng nhập nhanh và bảo vệ tài khoản tốt hơn.
+              </EmptyDescription>
+            </div>
           </EmptyHeader>
         </Empty>
       ) : (
