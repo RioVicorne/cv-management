@@ -152,7 +152,7 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
         title: 'Kết nối ChatGPT',
         note: 'ChatGPT chưa hỗ trợ điền sẵn URL (giới hạn của OpenAI) — cần dán endpoint một lần. Full MCP cần gói Business/Enterprise/Edu (Pro: chỉ đọc); web, không mobile.',
         steps: [
-          <>Copy endpoint RESUFORGE bên dưới.</>,
+          <>Endpoint RESUFORGE đã copy sẵn vào clipboard (copy lại bên dưới nếu cần).</>,
           <>
             Mở <b>ChatGPT</b> → <b>Plugins</b> → bấm <b>+</b> → <b>Add custom MCP server</b>.
           </>,
@@ -351,6 +351,22 @@ export default function ConnectPanel({
     const now = Date.now();
     persistAttempts({ ...attempts, [client.id]: { userId, startedAt: now } });
     setExpiredIds((prev) => prev.filter((id) => id !== client.id));
+    // Nền tảng KHÔNG có deep link pre-fill (ChatGPT — docs OpenAI 11/2026,
+    // pre-fill chỉ là feature request openai/openai-apps-sdk-examples#223):
+    // không chuyển tab ngay — mở dialog hướng dẫn giữ ngữ cảnh, endpoint đã
+    // copy sẵn, nút mở trang Plugins là primary action trong dialog.
+    if (client.kind === 'paste') {
+      setOpenId(client.id);
+      void (async () => {
+        try {
+          await navigator.clipboard.writeText(endpoint);
+          toast.info('Đã copy endpoint — bấm "Mở ChatGPT Plugins" trong hộp thoại rồi dán vào "Add custom MCP server".');
+        } catch {
+          toast.info('ChatGPT chưa hỗ trợ điền sẵn URL — copy endpoint trong hộp thoại vừa mở.');
+        }
+      })();
+      return;
+    }
     if (client.kind === 'guide') {
       setOpenId(client.id);
       if (client.clipboard) {
@@ -515,16 +531,19 @@ export default function ConnectPanel({
               <div className="max-h-[60vh] overflow-y-auto px-1">
                 {active.kind !== 'guide' && (
                   <Button
-                    variant="outline"
+                    variant={active.kind === 'paste' ? 'default' : 'outline'}
                     size="sm"
                     className="mb-3 w-fit gap-1.5"
                     onClick={() => {
                       persistAttempts({ ...attempts, [active.id]: { userId, startedAt: Date.now() } });
+                      if (active.clipboard) void navigator.clipboard.writeText(active.clipboard(endpoint)).catch(() => {});
                       openExternal(active.connectUrl(endpoint));
                     }}
                   >
                     <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                    Mở {active.id === 'cursor' ? 'Cursor' : active.name} với cấu hình sẵn
+                    {active.kind === 'paste'
+                      ? 'Mở ChatGPT Plugins'
+                      : `Mở ${active.id === 'cursor' ? 'Cursor' : active.name} với cấu hình sẵn`}
                   </Button>
                 )}
                 <Steps items={guide.steps} />

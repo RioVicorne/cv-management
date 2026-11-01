@@ -488,7 +488,7 @@ AC:
 AC:
 - [ ] Thẻ Claude: bấm Kết nối mở claude.ai với dialog Add custom connector đã điền sẵn tên RESUFORGE + endpoint (install link chính thức); user chỉ còn bấm Connect → đăng nhập RESUFORGE → Đồng ý.
 - [ ] Thẻ Cursor: bấm Kết nối mở Cursor với dialog cài server resuforge sẵn (deep link chính thức); user bấm Install; Cursor không mở (chưa cài/bản cũ) → toast báo đã copy cấu hình tay + hướng dẫn.
-- [ ] Thẻ ChatGPT: bấm Kết nối mở chatgpt.com/plugins + copy endpoint sẵn (OpenAI không hỗ trợ điền sẵn — UI nói rõ bước dán còn lại, không tạo cảm giác xong).
+- [ ] Thẻ ChatGPT: bấm Kết nối mở hộp hướng dẫn tại chỗ, endpoint copy sẵn vào clipboard + nút primary "Mở ChatGPT Plugins" trong hộp thoại (OpenAI không hỗ trợ điền sẵn — UI nói rõ bước dán còn lại, không tạo cảm giác xong).
 - [ ] Thẻ Gemini CLI / Claude Code: bấm mở hướng dẫn, lệnh/cấu hình copy sẵn một chạm.
 - [ ] Trong lúc chờ: thẻ hiện "Đang chờ kết nối…" + việc cần làm bên nền tảng + nút Hủy; chặn bấm Kết nối lặp trên cùng thẻ; nhiều thẻ có thể chờ song song.
 - [ ] Tự xác minh: khi user hoàn tất OAuth bên nền tảng rồi quay lại tab /mcp (hoặc tab đang mở), trang đối chiếu server (token OAuth còn sống khớp nền tảng) → báo "đã kết nối" + dot xanh; KHÔNG bao giờ hiện đã kết nối chỉ vì user bấm nút hay quay lại.
