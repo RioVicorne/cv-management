@@ -1,6 +1,11 @@
 ---
+// Trang xác thực "/" (ADR-154): layout chia đôi bất đối xứng — aside giá trị
+// (lg+, gradient indigo đậm + halo, đồng bộ ngôn ngữ landing ADR-152) + panel
+// form sáng/dark phải. Mobile: chỉ form, flush trên canvas (#12) + halo mờ.
 import AuthLayout from '@/layouts/Auth.astro';
 import AuthScreen from '@/components/auth/AuthScreen';
+import { LogoMarkIcon } from '@/components/LogoMarkIcon';
+import { CheckIcon } from 'lucide-react';
 import { sanitizeRedirect } from '@/lib/auth/index';
 
 const next = sanitizeRedirect(Astro.url.searchParams.get('redirect'));
@@ -8,8 +13,82 @@ if (Astro.locals.user) return Astro.redirect(next);
 const mode = Astro.url.searchParams.get('mode') ?? 'login';
 const token = Astro.url.searchParams.get('token') ?? '';
 const error = Astro.url.searchParams.get('error') ?? '';
+
+// Giá trị thật của sản phẩm (không bịa) — đồng bộ pitch landing ADR-060/152.
+const asidePoints = [
+  'Ví hồ sơ 7 nhóm giấy tờ — căn cước nghề nghiệp số.',
+  'Đối chiếu fit 0–100 với 4 nguồn việc freelance.',
+  'CV chuẩn A4 cho từng vị trí, 100% dữ liệu thật.',
+];
 ---
 
-<AuthLayout>
-  <AuthScreen client:load redirectTo={next} initialMode={mode} token={token} authError={error} />
+<AuthLayout title={(mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : mode === 'reset' ? 'Đặt mật khẩu mới' : 'Đăng nhập') + ' · RESUFORGE'}>
+  <main class="relative flex min-h-svh w-full flex-col overflow-hidden lg:flex-row">
+    <!-- Nền mobile: halo pastel mờ phía trên, giản lược (ADR-154) -->
+    <div class="pointer-events-none absolute inset-x-0 top-0 h-[420px] lg:hidden" aria-hidden="true">
+      <div class="auth-halo absolute left-1/2 top-[-160px] size-[480px] -translate-x-1/2 rounded-full"></div>
+    </div>
+
+    <!-- Aside giá trị (lg+): gradient indigo đậm + halo, tiết chế -->
+    <aside class="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-950 to-indigo-950 p-10 text-white lg:flex xl:p-14" aria-hidden="true">
+      <div class="pointer-events-none absolute inset-0">
+        <div class="auth-halo absolute right-[-18%] top-[-12%] size-[560px] rounded-full opacity-80"></div>
+        <div class="auth-halo bottom-[-30%] left-[-14%] size-[420px] rounded-full opacity-40 teal"></div>
+      </div>
+
+      <a href="/" class="relative flex items-center gap-2.5">
+        <LogoMarkIcon className="size-9 shrink-0" />
+        <span class="flex flex-col leading-none">
+          <span class="block text-lg font-semibold tracking-tight">RESUFORGE</span>
+          <span class="mt-1 block text-[11px] font-medium text-white/60">Ví hồ sơ nghề nghiệp</span>
+        </span>
+      </a>
+
+      <div class="relative flex flex-col gap-8">
+        <h2 class="max-w-md text-[32px] font-bold leading-[1.2] tracking-[-0.025em] xl:text-[36px]">
+          Hồ sơ nghề nghiệp của bạn,<br />
+          <span class="text-indigo-300">đặt đúng việc.</span>
+        </h2>
+        <ul class="flex max-w-md flex-col gap-4">
+          {asidePoints.map((point) => (
+            <li class="flex items-start gap-3 text-[14.5px] leading-6 text-white/80">
+              <span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-indigo-500/25 text-indigo-200">
+                <CheckIcon className="size-3" />
+              </span>
+              {point}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <p class="relative border-t border-white/10 pt-5 font-mono text-[11px] uppercase tracking-[.08em] text-white/40">
+        Freelancer.com · vLance · RemoteOK · Remotive
+      </p>
+    </aside>
+
+    <!-- Panel form -->
+    <div class="relative flex w-full flex-1 flex-col justify-center bg-card lg:w-[54%]">
+      <AuthScreen client:load redirectTo={next} initialMode={mode} token={token} authError={error} />
+    </div>
+  </main>
+
+  <style>
+    /* Halo pastel dùng chung mobile/aside (ADR-154) — radial violet→teal mờ,
+       blur nhẹ; tĩnh, không animation (tiết chế theo spec auth). */
+    .auth-halo {
+      background:
+        radial-gradient(closest-side, rgb(129 140 248 / 0.28), rgb(45 212 191 / 0.14) 55%, transparent 78%);
+      filter: blur(10px);
+    }
+    /* Bản mobile sáng: halo nhạt hơn để không lấn form */
+    @media (max-width: 1023px) {
+      .auth-halo {
+        opacity: 0.5;
+      }
+    }
+    .auth-halo.teal {
+      background:
+        radial-gradient(closest-side, rgb(45 212 191 / 0.2), transparent 75%);
+    }
+  </style>
 </AuthLayout>

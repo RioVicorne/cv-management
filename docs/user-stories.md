@@ -104,7 +104,7 @@ AC:
 - [ ] MVP: nút In/Lưu PDF dùng print dialog của trình duyệt (layout không vỡ khi in).
 - [ ] Tiếng Việt hiển thị đúng dấu; không bị cắt trang.
 
-## US-12 — Đăng nhập Google, GitHub hoặc email (FDD 6.5, ADR-016/017/030)
+## US-12 — Đăng nhập Google, GitHub hoặc email (FDD 6.5, ADR-016/017/030; UI redesign ADR-154 — layout chia đôi aside giá trị + form, tab pill đen, focus ring indigo, verify page đồng bộ)
 **Là** người dùng, **tôi muốn** chọn Google, GitHub hoặc email/password để đăng nhập, **để** truy cập hồ sơ và giữ dữ liệu giữa các phiên.
 
 AC:

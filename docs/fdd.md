@@ -55,7 +55,7 @@ graph TD
     F6 --> F62[6.2 D1 migrations<br/>+ R2 bindings]
     F6 --> F63[6.3 Secrets & cấu hình LLM]
     F6 --> F64[6.4 CI/CD deploy]
-    F6 --> F65[6.5 Google, GitHub, email auth & session<br/>(login form first, provider icons below — ADR-030)]
+    F6 --> F65[6.5 Google, GitHub, email auth & session<br/>(login form first, provider icons below — ADR-030; UI redesign chia đôi aside giá trị + form, tab pill đen, verify page đồng bộ — ADR-154)]
     F6 --> F66[6.6 Design system Zinc trung tính<br/>Geist Sans/Mono, hairline 1px (ADR-043, supersedes ADR-042)]
 
     ROOT --> F7[7. Quản trị]
