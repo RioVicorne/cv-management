@@ -14,11 +14,12 @@ const mode = Astro.url.searchParams.get('mode') ?? 'login';
 const token = Astro.url.searchParams.get('token') ?? '';
 const error = Astro.url.searchParams.get('error') ?? '';
 
-// Giá trị thật của sản phẩm (không bịa) — đồng bộ pitch landing ADR-060/152.
+// Giá trị thật của sản phẩm (không bịa) — diễn đạt chung, không liệt kê
+// tên nguồn job cụ thể theo yêu cầu chủ project.
 const asidePoints = [
-  'Ví hồ sơ 7 nhóm giấy tờ — căn cước nghề nghiệp số.',
-  'Đối chiếu fit 0–100 với 4 nguồn việc freelance.',
-  'CV chuẩn A4 cho từng vị trí, 100% dữ liệu thật.',
+  'Hồ sơ, chứng chỉ, dự án — gom về một Ví duy nhất.',
+  'AI đọc tin tuyển dụng và chấm độ phù hợp 0–100.',
+  'CV riêng cho từng vị trí, chỉ dùng dữ liệu thật của bạn.',
 ];
 ---
 
@@ -37,7 +38,7 @@ const asidePoints = [
         <div class="auth-halo bottom-[-30%] left-[-14%] size-[420px] rounded-full opacity-40 teal"></div>
       </div>
 
-      <a href="/" class="relative flex w-fit items-center gap-2.5">
+      <a href="/" class="relative flex w-fit self-start items-center gap-2.5">
         <LogoMarkIcon className="size-9 shrink-0" />
         <span class="flex flex-col leading-none">
           <span class="block text-lg font-semibold tracking-tight">RESUFORGE</span>
@@ -63,7 +64,7 @@ const asidePoints = [
       </div>
 
       <p class="relative w-fit border-t border-white/10 pt-5 text-center font-mono text-[11px] uppercase tracking-[.08em] text-white/40">
-        Freelancer.com · vLance · RemoteOK · Remotive
+        Ví hồ sơ · Đối chiếu AI · CV chuẩn ATS
       </p>
     </aside>
 
