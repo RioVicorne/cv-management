@@ -2171,3 +2171,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - KHÔNG đụng: global.css (rule print `.app-mobile-nav` vô hại — và file đang có WIP session song song); AdminLayout giữ nav mobile riêng của console /admin (layout khác, đối tượng khác); tab bar TRONG /settings (ADR-126/127) là nav cấp 2 của settings, không phải element này.
 
 **Kiểm chứng:** tsc + build + 513 vitest; SSR 5 trang (overview/profiles/wallet/dashboard/security) không còn element nav đáy (chuỗi `app-mobile-nav` còn duy nhất trong rule print global.css); IAB 390px /profiles: navExists=false, padding đáy 32px, nút ☰ còn, không overflow.
+
+## ADR-179 — 2026-11-01 — accepted — MỘT font duy nhất toàn project: Be Vietnam Pro (bỏ JetBrains Mono + Playfair Display + system font trên CV tailored) — supersedes quy tắc font của ADR-066/067 và phần serif của ADR-177
+
+**Bối cảnh:** chủ project hỏi "set font toàn bộ project thành Be Vietnam Pro chưa — toàn bộ, không ngoại lệ thứ gì". Kiểm tra thực tế: UI app đã là Be Vietnam Pro (ADR-066) nhưng còn (1) JetBrains Mono cho mã/số ở 44 file, (2) Playfair Display serif trên landing (ADR-177), (3) **2 chỗ lệch chuẩn không chủ đích**: CV tailored A4 (`CvDocument.tsx` + `cv/[id].astro`) dùng system font stack `-apple-system, 'Segoe UI', Roboto...` và khai báo `'Space Mono'` mà KHÔNG load font đó (rơi về monospace hệ thống — bản CV cốt lõi render khác nhau mỗi máy). User chọn phương án "100% Be Vietnam Pro tuyệt đối".
+
+**Quyết định:**
+- `--font-mono` và `--font-serif` trong `@theme` **map về `'Be Vietnam Pro'`** — giữ tên token để 44 file dùng class `font-mono`/`font-serif` không phải sửa markup (kể cả file đang bị session khác giữ như ApplicationBoard.tsx). Class `font-mono` từ nay KHÔNG còn nghĩa "monospace".
+- Gỡ `@fontsource-variable/jetbrains-mono` + `@fontsource/playfair-display` khỏi dependencies; BVP thêm weight 800 + italic (400/600/700/800) cho headline landing.
+- CV tailored (dialog board + trang preview): bỏ system stack + Space Mono → `'Be Vietnam Pro', ui-sans-serif, sans-serif`; tiêu đề section CV (cũ mono) giờ cũng BVP uppercase letter-spacing.
+- Landing ADR-177 giữ ngôn ngữ editorial (kem/tím/serif-style layout) nhưng headline/tên/quote đổi sang BVP đậm + italic BVP.
+- `tabular-nums` giữ nguyên class — chỉ hiệu lực nếu BVP hỗ trợ OpenType tnum, không đảm bảo cột số thẳng tuyệt đối như mono thật.
+
+**Hệ quả:** mọi chữ trên mọi bề mặt (app UI, landing, CV in A4, PDF xuất browser) một font duy nhất, cross-platform đồng nhất (hết cảnh CV render Arial trên Windows). Đánh đổi: mất tương phản typography mono/sans (ADR-066 thiết kế ban đầu) và chất serif editorial của landing — chủ project chấp nhận bằng lời "không ngoại trừ thứ gì".
+
+**Kiểm chứng:** build pass, grep dist không còn Playfair/Space Mono/JetBrains, screenshot landing sau đổi font.

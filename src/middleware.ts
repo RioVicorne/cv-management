@@ -30,7 +30,7 @@ function withSecurityHeaders(response: Response): Response {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' https://lh3.googleusercontent.com https://avatars.githubusercontent.com data:",
       // ADR-098: Vite inline mọi asset < 4KB thành data URI — subset woff2 nhỏ
-      // của Fontsource (vd JetBrains Mono cyrillic-ext ~2KB) nằm ngay trong CSS.
+      // của Fontsource (vd Be Vietnam Pro subset ~2KB) nằm ngay trong CSS.
       "font-src 'self' data:",
       // ADR-098: beacon Web Analytics POST số liệu RUM về cloudflareinsights.com.
       "connect-src 'self' https://cloudflareinsights.com",

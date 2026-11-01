@@ -1,6 +1,6 @@
 ---
 // Trang landing "/" — EDITORIAL HERO CONCEPT (ADR-177, theo mockup Figma user gửi
-// 2026-11-01): nền kem ấm #F4F1EC, serif Playfair Display cho headline/tên trên CV,
+// 2026-11-01; ADR-179: một font duy nhất Be Vietnam Pro toàn project — headline/tên CV
 // accent tím #4318E0 duy nhất, cột phải là 3 tờ CV giấy chồng lớp (tím → than → trắng)
 // dựng THUẦN HTML/CSS (không ảnh AI), xoay nhẹ như giấy trên mặt bàn. Supersedes
 // composition dashboard của ADR-152 (copy sản phẩm vẫn giữ từ ADR-060/044/152).
@@ -506,7 +506,7 @@ const cvDark = {
 
     <style>
       /* ==== Landing editorial (ADR-177) — scoped trang này. Bảng màu: kem #F4F1EC,
-         mực #1A1815, tím #4318E0, hairline mực/12. Serif chỉ dùng Playfair. ==== */
+         mực #1A1815, tím #4318E0, hairline mực/12. Font: Be Vietnam Pro (ADR-179). ==== */
 
       /* Link gạch chân editorial: hairline mực, hover nhuộm tím + trượt */
       .ed-link {
@@ -605,7 +605,7 @@ const cvDark = {
 
       /* --- Tờ than (Trần Đức Minh): 1 cột dọc, bar trắng --- */
       .dk-name {
-        font-family: 'Playfair Display', 'Be Vietnam Pro', Georgia, serif;
+        font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
         font-size: 6.4cqw;
         font-weight: 700;
         line-height: 1.05;
@@ -691,7 +691,7 @@ const cvDark = {
       }
       .dk-quote {
         margin-top: 3.4cqw;
-        font-family: 'Playfair Display', Georgia, serif;
+        font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
         font-style: italic;
         font-size: 2.5cqw;
         line-height: 1.5;
@@ -722,12 +722,12 @@ const cvDark = {
         height: 10cqw;
         flex-shrink: 0;
         border: 1px solid rgb(26 24 21 / 0.3);
-        font-family: 'Playfair Display', Georgia, serif;
+        font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
         font-size: 4.2cqw;
         font-weight: 600;
       }
       .ws-name {
-        font-family: 'Playfair Display', 'Be Vietnam Pro', Georgia, serif;
+        font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
         font-size: 6cqw;
         font-weight: 700;
         line-height: 1.05;
@@ -762,7 +762,7 @@ const cvDark = {
       }
       .ws-foot {
         margin-top: 2.2cqw;
-        font-family: 'Playfair Display', Georgia, serif;
+        font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
         font-style: italic;
         font-size: 2.3cqw;
         line-height: 1.5;
@@ -812,7 +812,7 @@ const cvDark = {
         background: #1a1815;
       }
       .ws-quote {
-        font-family: 'Playfair Display', Georgia, serif;
+        font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
         font-style: italic;
         font-size: 2.55cqw;
         line-height: 1.5;
@@ -933,7 +933,7 @@ const cvDark = {
         height: 100%;
       }
       .tpl-name {
-        font-family: 'Playfair Display', Georgia, serif;
+        font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
         font-size: 19px;
         font-weight: 700;
         line-height: 1.1;

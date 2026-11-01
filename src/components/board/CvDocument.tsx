@@ -27,8 +27,7 @@ const CV_DOC_CSS = `
   padding: 18mm;
   background: #ffffff;
   color: #111111;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    'Noto Sans', 'Noto Sans Vietnamese', sans-serif;
+  font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
   font-size: 10.5pt;
   line-height: 1.5;
   border: 1px solid rgb(0 0 0 / 0.1);
@@ -43,7 +42,7 @@ const CV_DOC_CSS = `
 .cvd .cv-section-title {
   display: flex; align-items: baseline; justify-content: space-between; gap: 4mm;
   margin: 0 0 2.5mm;
-  font-family: 'Space Mono', ui-monospace, monospace;
+  font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
   font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em;
   color: #111; border-bottom: 0.7pt solid #999; padding-bottom: 1.2mm;
   break-after: avoid; page-break-after: avoid;
@@ -73,12 +72,12 @@ const CV_DOC_CSS = `
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 .cvd .cv-gapnote-title {
-  margin: 0 0 1mm; font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700;
+  margin: 0 0 1mm; font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif; font-weight: 700;
   font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.1em; color: #3f3f46;
 }
 .cvd .cv-gapnote-foot {
   margin: 1.5mm 0 0; padding-top: 1.5mm; border-top: 0.5pt solid #e4e4e7;
-  font-family: 'Space Mono', ui-monospace, monospace; font-size: 6.5pt; letter-spacing: 0.06em; color: #a1a1aa;
+  font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif; font-size: 6.5pt; letter-spacing: 0.06em; color: #a1a1aa;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 
