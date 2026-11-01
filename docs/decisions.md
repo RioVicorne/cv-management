@@ -2111,3 +2111,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** chuyển vòng nhanh hơn (nút ngay đầu panel), panel ngắn hơn ~80px mobile; motion chỉ transform/opacity nên không reflow; người bật giảm chuyển động (prefers-reduced-motion) thấy đổi nội dung tức thì không slide.
 
 **Kiểm chứng:** tsc pass, build pass, 80 vitest llm xanh, smoke 200 + chuỗi mới có trong bundle (round-pop, reducedMotion, title "Vòng sau").
+
+## ADR-175 — 2026-11-01 — accepted — Hành động vòng rõ ràng + trạng thái ĐÃ XONG hiển thị xanh — refine phần hành động của ADR-173
+
+**Bối cảnh:** chủ project yêu cầu "design lại button cho rõ hơn, đã xong thì hiện màu xanh". Cũ: "Hoàn thành" chỉ là outline 11px mờ, khi xong thì nút đổi chữ thành "Hoàn tác" (ghost) — trạng thái hoàn thành không nhìn ra được, undo giấu trong cùng nút.
+
+**Quyết định:**
+- **Chưa xong**: "Hoàn thành" = CTA solid emerald (`bg-emerald-600`, h-8, 12px semibold) — hành động chính của vòng, màu báo trước kết quả sau khi bấm.
+- **ĐÃ XONG**: chip tĩnh xanh "✓ Đã xong" (cùng spec solid emerald, không phải nút) + nút "Hoàn tác" ghost tách riêng — trạng thái nhìn ngay được, undo vẫn 1 cú bấm nhưng không ngụy trang thành hành động chính.
+- "Đậu — nhận offer" vòng cuối: outline → **solid emerald** (đồng bộ ngôn ngữ "thắng/hoàn tất = xanh" với chip Đã xong + tile Đậu của bar); "Rớt" giữ outline đỏ.
+- Eyebrow "VÒNG x/N · ĐÃ XONG": suffix "đã xong" nhuộm emerald-600/400 theo.
+- "Đặt lịch" giữ ghost, nâng h-8/12px cho thẳng hàng.
+
+**Kiểm chứng:** tsc pass, build pass, 80 vitest llm xanh, smoke 200, chuỗi "Đã xong" có trong bundle.

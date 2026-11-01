@@ -180,7 +180,7 @@ function RoundTile({ state, n }: { state: TileState; n: number }) {
   }
   if (state === 'active') {
     return (
-      <span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-foreground font-mono text-[12px] font-bold text-background motion-safe:animate-[round-pop_240ms_ease-out]" aria-hidden="true">
+      <span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-background/15 font-mono text-[12px] font-bold text-background motion-safe:animate-[round-pop_240ms_ease-out]" aria-hidden="true">
         {n}
       </span>
     );
@@ -659,16 +659,21 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       role="tab"
                       aria-selected={i === idx}
                       onClick={() => selectRound(i)}
-                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-background/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className={cn(
+                        'flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                        // Vòng đang chọn = thumb đen cả nút (ADR-171 "đang chọn
+                        // = đen"); các vòng khác chỉ hover nhẹ trên bar muted.
+                        state === 'active'
+                          ? 'bg-foreground text-background shadow-sm'
+                          : 'hover:bg-background/60'
+                      )}
                     >
                       <RoundTile state={state} n={i + 1} />
                       <span className="flex min-w-0 flex-col items-start text-start @max-xl:sr-only">
-                        {/* Vòng đang chọn (active) tô đậm + đậm màu hơn; các vòng
-                            khác hạ nhẹ để "đang ở vòng nào" nhìn ra ngay. */}
                         <span
                           className={cn(
                             'max-w-40 truncate text-[13px] leading-5',
-                            state === 'active' ? 'font-bold text-foreground' : 'font-semibold text-foreground/70'
+                            state === 'active' ? 'font-bold text-background' : 'font-semibold text-foreground/70'
                           )}
                         >
                           {r.label}
@@ -677,7 +682,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                           <span
                             className={cn(
                               'max-w-40 truncate font-mono text-[11px] leading-4',
-                              state === 'active' ? 'text-foreground/75' : 'text-foreground/50'
+                              state === 'active' ? 'text-background/70' : 'text-foreground/50'
                             )}
                           >
                             {r.hint}
@@ -747,7 +752,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                   <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                     <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-foreground/55">
                       Vòng {idx + 1}/{rounds.length}
-                      {round.step?.state === 'done' ? ' · đã xong' : ''}
+                      {round.step?.state === 'done' && (
+                        <span className="text-emerald-600 dark:text-emerald-400"> · đã xong</span>
+                      )}
                     </span>
                     {editingStepId === round.step?.id ? (
                       <input
@@ -856,24 +863,25 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       {isFinalRound && round.step.state !== 'done' ? (
                         <>
                           <span className="text-[11px] font-medium text-foreground/60">Kết quả cuối:</span>
+                          {/* ADR-175: Đậu = hành động thắng → solid emerald (đồng
+                              bộ ngôn ngữ "thắng/hồn tất = xanh" của chip Đã xong). */}
                           <Button
-                            variant="outline"
                             size="sm"
-                            className="h-7 gap-1 border-emerald-300 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-400/30 dark:text-emerald-300 dark:hover:bg-emerald-400/10"
+                            className="h-8 gap-1.5 bg-emerald-600 px-3 text-[12px] font-semibold text-white shadow-sm hover:bg-emerald-700"
                             onClick={() => void chooseOutcome(round.step!, 'offer')}
                             disabled={busyStepId === round.step.id}
                           >
-                            {busyStepId === round.step.id ? <Loader2Icon className="size-3 animate-spin" /> : <CheckIcon className="size-3" />}
+                            {busyStepId === round.step.id ? <Loader2Icon className="size-3.5 animate-spin" /> : <CheckIcon className="size-3.5" />}
                             Đậu — nhận offer
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-7 gap-1 border-red-300 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 hover:text-red-800 dark:border-red-400/30 dark:text-red-300 dark:hover:bg-red-400/10"
+                            className="h-8 gap-1.5 border-red-300 px-3 text-[12px] font-semibold text-red-700 hover:bg-red-50 hover:text-red-800 dark:border-red-400/30 dark:text-red-300 dark:hover:bg-red-400/10"
                             onClick={() => void chooseOutcome(round.step!, 'reject')}
                             disabled={busyStepId === round.step.id}
                           >
-                            {busyStepId === round.step.id ? <Loader2Icon className="size-3 animate-spin" /> : <XCircleIcon className="size-3" />}
+                            {busyStepId === round.step.id ? <Loader2Icon className="size-3.5 animate-spin" /> : <XCircleIcon className="size-3.5" />}
                             Rớt
                           </Button>
                         </>
@@ -907,27 +915,44 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                         </span>
                       ) : (
                         <>
-                          <Button
-                            variant={round.step.state === 'done' ? 'ghost' : 'outline'}
-                            size="sm"
-                            className={cn('h-7 gap-1 px-2.5 text-[11px]', round.step.state !== 'done' && 'font-semibold')}
-                            onClick={() => void toggleStep(round.step!)}
-                            disabled={busyStepId === round.step.id}
-                          >
-                            {busyStepId === round.step.id ? (
-                              <Loader2Icon className="size-3 animate-spin" />
-                            ) : (
-                              <CheckIcon className="size-3" />
-                            )}
-                            {round.step.state === 'done' ? 'Hoàn tác' : 'Hoàn thành'}
-                          </Button>
+                          {/* ADR-175: hành động vòng rõ ràng — chưa xong: CTA
+                              solid emerald "Hoàn thành"; ĐÃ XONG: chip xanh tĩnh
+                              (trạng thái nhìn ngay được) + "Hoàn tác" tách
+                              riêng, không giấu undo trong cùng nút. */}
+                          {round.step.state === 'done' ? (
+                            <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-[12px] font-semibold text-white">
+                              <CheckIcon className="size-3.5" aria-hidden="true" /> Đã xong
+                            </span>
+                          ) : (
+                            <Button
+                              size="sm"
+                              className="h-8 gap-1.5 bg-emerald-600 px-3 text-[12px] font-semibold text-white shadow-sm hover:bg-emerald-700"
+                              onClick={() => void toggleStep(round.step!)}
+                              disabled={busyStepId === round.step.id}
+                            >
+                              {busyStepId === round.step.id ? <Loader2Icon className="size-3.5 animate-spin" /> : <CheckIcon className="size-3.5" />}
+                              Hoàn thành
+                            </Button>
+                          )}
+                          {round.step.state === 'done' && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 gap-1 px-2 text-[12px] text-muted-foreground"
+                              onClick={() => void toggleStep(round.step!)}
+                              disabled={busyStepId === round.step.id}
+                            >
+                              {busyStepId === round.step.id && <Loader2Icon className="size-3.5 animate-spin" />}
+                              Hoàn tác
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 gap-1 px-2 text-[11px] text-muted-foreground"
+                            className="h-8 gap-1 px-2 text-[12px] text-muted-foreground hover:text-foreground"
                             onClick={() => openSchedule(round.step!)}
                           >
-                            <CalendarPlusIcon className="size-3" />
+                            <CalendarPlusIcon className="size-3.5" />
                             Đặt lịch
                           </Button>
                         </>
