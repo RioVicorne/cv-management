@@ -9,6 +9,7 @@ import {
   ClockIcon,
   ExternalLinkIcon,
   FileTextIcon,
+  ListChecksIcon,
   Loader2Icon,
   MoreVerticalIcon,
   MoveRightIcon,
@@ -854,7 +855,15 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                   stage) chỉ có panel trái. */}
               <div className="mt-3 flex flex-col border-t border-border lg:grid lg:grid-cols-2">
                 <div className="min-w-0 py-3.5 lg:pr-8">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Việc cần làm</p>
+                  {/* Section header có icon + tint riêng (thay eyebrow mờ) —
+                      "Việc cần làm" = indigo (việc CỦA BẠN), đối trọng với
+                      "Dự đoán của AI" = violet ở panel phải. */}
+                  <div className="flex items-center gap-2">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                      <ListChecksIcon className="size-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="text-[12px] font-semibold text-foreground">Việc cần làm</span>
+                  </div>
                   <PrepSteps prep={round.stage?.prep ?? round.step?.prep ?? []} />
 
                   {/* Hành động theo vòng — thuộc panel "Việc cần làm" */}
@@ -962,7 +971,14 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 </div>
                 {round.stage && (
                   <div className="min-w-0 border-t border-border py-3.5 lg:border-l lg:border-t-0 lg:pl-8">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Dự đoán của AI</p>
+                    {/* Section header violet + icon AI — dễ phân biệt với panel
+                        "Việc cần làm" indigo bên trái. */}
+                    <div className="flex items-center gap-2">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-violet-500/10 text-violet-600 dark:bg-violet-400/10 dark:text-violet-400">
+                        <SparklesIcon className="size-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="text-[12px] font-semibold text-foreground">Dự đoán của AI</span>
+                    </div>
                     <div className="mt-3">
                       <StagePredictions stage={round.stage} />
                     </div>
