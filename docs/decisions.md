@@ -1869,3 +1869,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Không đổi: API events + schema + kind filter pills header + dialog thêm sự kiện + badge nav SSR.
 
 **Kiểm chứng:** build pass; 469 vitest xanh; runtime thật IAB desktop 1440 + mobile 375 (login demo local): month full-width không tràn; click 26/10 → day view mini-month trái + khối "Phỏng vấn kỹ thuật back-end 09:00" đúng giờ; click khối → dialog đủ trường; PATCH done → nút đổi "Bỏ hoàn thành" + revert OK; đóng dialog + "Tháng" → về month; mobile scrollWidth=clientWidth (không overflow ngang). Gotcha: session IAB này locator-click (actionability timeout) VÀ CUA click (tọa độ lệch hệ quy chiếu pane — event không bao giờ tới document, kiểm tra bằng capture listener) đều thất bại → phải điều khiển qua DOM `.click()` trong evaluate; aria-label ô tháng kề sửa dùng tháng thật từ `cell.key` (bug kế thừa code cũ).
+
+## ADR-156 — 2026-11-01 — accepted — Kéo-di-chuyển sự kiện trong time-grid day view bằng pointer events (touch = long-press để nhấc) — PATCH startsAt có sẵn ADR-080
+
+**Bối cảnh:** chủ project yêu cầu kéo khối sự kiện để đổi giờ ngay trên time-grid, "cảm ứng mobile phải mượt". Kanban đã chứng minh HTML5 DnD không chạy touch (ADR-122) → tự viết pointer-based.
+
+**Quyết định:**
+- **Pointer events trên nút sự kiện** (`ScheduleCalendar.tsx`, day view): mouse — thành kéo sau khi di chuyển ≥4px; **touch — giữ yên ~260ms để "nhấc" khối** (rung `navigator.vibrate(12)`), di chuyển ≥10px trước khi hết hạn thì hủy arms để nhường cử chỉ cuộn trang cho trình duyệt (pointercancel dọn trạng thái). Sau khi nhấc, chặn `touchmove` bằng listener non-passive gắn tay vào element (React onTouchMove passive ở root nên preventDefault không tác dụng).
+- **Render mượt:** khối đi theo ngón 1:1 bằng `transform: translateY` (không reflow, các khối khác đứng yên), z-30 + scale-[1.02] + ring trắng; nhãn giờ trong khối hiện giờ đã snap (bước 5 phút) live; khi thả snap 5 phút + clamp [00:00–23:00] (khối hiển thị cố định 1h — duration không đổi).
+- **Tự cuộn mép:** kéo trong vùng 56px mép trên/dưới container time-grid → cuộn 12px/sự kiện pointermove, bù delta cuộn vào dy (scrollAdj) để khối không giật.
+- **Persist:** thả → optimistic `setEventState` + `PATCH /api/events/:id { startsAt }` (updateEventSchema có sẵn startsAt — 0 đổi backend); lỗi revert + toast. Click mở dialog chi tiết bị chặn 250ms sau cú kéo (suppressClickRef); drop không kích hoạt auto-cuộn về sự kiện đầu (skipAutoScrollRef).
+- **Không làm (phạm vi):** kéo sang ngày khác qua mini-month, resize duration (data không có duration), DnD ở month view.
+
+**Kiểm chứng:** tsc + vitest xanh; IAB 375px điều khiển synthetic pointer trên DOM thật: mouse kéo +112px → 09:00→11:00 (top 504→616px), giữa chừng translateY(56px) + preview "10:00"; touch giữ 300ms → nhấc (class cursor-grabbing), +28px → snap 11:30; click sau 250ms vẫn mở dialog; kéo ngược −140px → về 09:00; reload SSR từ D1 vẫn 09:00 → PATCH persist.

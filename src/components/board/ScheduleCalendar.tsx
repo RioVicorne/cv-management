@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEventHandler } from 'react';
 import { toast } from 'sonner';
 import {
   BriefcaseIcon,
@@ -58,6 +58,18 @@ interface ScheduleCalendarProps {
 
 /** Chiều cao 1 giờ trong time-grid day view (px) — khớm utility h-14. */
 const HOUR_H = 56;
+
+// ===== DnD di chuyển sự kiện trong time-grid (day view) — pointer events =====
+// Mouse: kéo ngay khi di chuyển ≥ 4px. Touch: long-press ~260ms (giữ yên) để
+// "nhấc" khối — rung nhẹ + chặn touchmove non-passive để trang không cuộn theo
+// tay (React onTouchMove passive ở root nên phải addEventListener tay). Thả →
+// snap 5 phút → PATCH startsAt optimistic. Cuộn mép (56px) tự trôi khi kéo.
+const DRAG_SNAP_MIN = 5;
+const LONG_PRESS_MS = 260;
+const DRAG_ENGAGE_PX = 4;
+const TOUCH_SLOP_PX = 10;
+const EDGE_SCROLL_ZONE = 56;
+const EDGE_SCROLL_STEP = 12;
 
 type ViewMode = 'month' | 'day';
 
@@ -167,6 +179,167 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
 
   const dayScrollRef = useRef<HTMLDivElement>(null);
 
+  // ===== DnD di chuyển sự kiện (xem hằng số đầu file cho cơ chế) =====
+  const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null);
+  const dragInfoRef = useRef<null | {
+    id: string;
+    pointerId: number;
+    pointerType: string;
+    startX: number;
+    startY: number;
+    scrollAdj: number;
+    startMin: number;
+    engaged: boolean;
+    el: HTMLElement;
+    stopTouchScroll: ((ev: TouchEvent) => void) | null;
+  }>(null);
+  const longPressRef = useRef<number | null>(null);
+  const suppressClickRef = useRef(false);
+  const skipAutoScrollRef = useRef(false);
+
+  function minutesOf(startsAt: string): number {
+    return Number(startsAt.slice(11, 13)) * 60 + Number(startsAt.slice(14, 16));
+  }
+  function clampSnapMin(min: number): number {
+    return Math.max(0, Math.min(23 * 60, Math.round(min / DRAG_SNAP_MIN) * DRAG_SNAP_MIN));
+  }
+
+  function cleanupDrag(): void {
+    const info = dragInfoRef.current;
+    if (info?.stopTouchScroll) info.el.removeEventListener('touchmove', info.stopTouchScroll);
+    if (longPressRef.current !== null) {
+      window.clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    }
+    dragInfoRef.current = null;
+    setDrag(null);
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 250);
+  }
+
+  function engageDrag(): void {
+    const info = dragInfoRef.current;
+    if (!info || info.engaged) return;
+    info.engaged = true;
+    if (info.pointerType !== 'mouse') {
+      const stop = (ev: TouchEvent) => ev.preventDefault();
+      info.stopTouchScroll = stop;
+      info.el.addEventListener('touchmove', stop, { passive: false });
+      navigator.vibrate?.(12);
+    }
+  }
+
+  /** Thả khối: snap + PATCH startsAt optimistic (lỗi thì hoàn tác). */
+  async function commitMove(id: string, deltaMin: number): Promise<void> {
+    const event = eventState.find((ev) => ev.id === id);
+    if (!event) return;
+    const newMin = clampSnapMin(minutesOf(event.startsAt) + deltaMin);
+    const nextStart = `${event.startsAt.slice(0, 11)}${pad(Math.floor(newMin / 60))}:${pad(newMin % 60)}`;
+    if (nextStart === event.startsAt) return;
+    skipAutoScrollRef.current = true; // drop làm dayBlocks đổi — đừng cuộn lại đầu
+    const prevEvents = eventState;
+    setEventState((prev) => prev.map((ev) => (ev.id === id ? { ...ev, startsAt: nextStart } : ev)));
+    try {
+      await api(`/api/events/${id}`, 'PATCH', { startsAt: nextStart });
+      toast.success(`Đã chuyển sự kiện tới ${nextStart.slice(11, 16)}.`);
+    } catch (err) {
+      setEventState(prevEvents);
+      toast.error((err as Error).message);
+    }
+  }
+
+  /** Bộ handler pointer cho 1 khối sự kiện trong time-grid. */
+  function dragHandlers(block: DayBlock): {
+    onPointerDown: PointerEventHandler<HTMLButtonElement>;
+    onPointerMove: PointerEventHandler<HTMLButtonElement>;
+    onPointerUp: PointerEventHandler<HTMLButtonElement>;
+    onPointerCancel: PointerEventHandler<HTMLButtonElement>;
+  } {
+    return {
+      onPointerDown: (e) => {
+        if (dialogOpen || detailEvent || saving) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const el = e.currentTarget;
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          // pointer không còn active (event tổng hợp/test) — vẫn cho kéo bình thường
+        }
+        const info = {
+          id: block.event.id,
+          pointerId: e.pointerId,
+          pointerType: e.pointerType,
+          startX: e.clientX,
+          startY: e.clientY,
+          scrollAdj: 0,
+          startMin: minutesOf(block.event.startsAt),
+          engaged: false,
+          el,
+          stopTouchScroll: null,
+        };
+        dragInfoRef.current = info;
+        if (e.pointerType !== 'mouse') {
+          // touch: chờ giữ yên để nhấc — di chuyển sớm là cuộn trang như thường.
+          longPressRef.current = window.setTimeout(() => {
+            longPressRef.current = null;
+            if (dragInfoRef.current === info) {
+              engageDrag();
+              setDrag({ id: info.id, dy: 0 });
+            }
+          }, LONG_PRESS_MS);
+        }
+      },
+      onPointerMove: (e) => {
+        const info = dragInfoRef.current;
+        if (!info || info.pointerId !== e.pointerId) return;
+        const rawDy = e.clientY - info.startY + info.scrollAdj;
+        if (!info.engaged) {
+          if (info.pointerType === 'mouse') {
+            if (Math.abs(rawDy) >= DRAG_ENGAGE_PX) {
+              engageDrag();
+              setDrag({ id: info.id, dy: rawDy });
+            }
+          } else if (
+            Math.abs(rawDy) >= TOUCH_SLOP_PX ||
+            Math.abs(e.clientX - info.startX) >= TOUCH_SLOP_PX
+          ) {
+            cleanupDrag(); // user muốn cuộn — nhường cử chỉ cho trình duyệt
+          }
+          return;
+        }
+        // Kéo gần mép trên/dưới → tự trôi container, bù offset vào dy.
+        const cont = dayScrollRef.current;
+        if (cont) {
+          const r = cont.getBoundingClientRect();
+          const before = cont.scrollTop;
+          if (e.clientY < r.top + EDGE_SCROLL_ZONE) cont.scrollTop = before - EDGE_SCROLL_STEP;
+          else if (e.clientY > r.bottom - EDGE_SCROLL_ZONE) cont.scrollTop = before + EDGE_SCROLL_STEP;
+          info.scrollAdj += cont.scrollTop - before;
+        }
+        setDrag({ id: info.id, dy: e.clientY - info.startY + info.scrollAdj });
+      },
+      onPointerUp: (e) => {
+        const info = dragInfoRef.current;
+        if (!info || info.pointerId !== e.pointerId) return;
+        if (info.engaged) {
+          suppressClickRef.current = true;
+          const dy = e.clientY - info.startY + info.scrollAdj;
+          const deltaMin = clampSnapMin(info.startMin + (dy / HOUR_H) * 60) - info.startMin;
+          const { id } = info;
+          cleanupDrag();
+          if (deltaMin !== 0) void commitMove(id, deltaMin);
+        } else {
+          cleanupDrag();
+        }
+      },
+      onPointerCancel: () => {
+        if (dragInfoRef.current?.engaged) suppressClickRef.current = true;
+        cleanupDrag();
+      },
+    };
+  }
+
   // Sự kiện theo ngày sau khi áp pill lọc loại (mặc định hiện tất cả).
   const filteredByDay = useMemo(() => {
     const map = new Map<string, CalendarEventData[]>();
@@ -243,6 +416,10 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   // Trừ thêm 14px để nhãn giờ (căn giữa vạch) không bị cắt nửa trên mép cuộn.
   useEffect(() => {
     if (view !== 'day') return;
+    if (skipAutoScrollRef.current) {
+      skipAutoScrollRef.current = false;
+      return;
+    }
     const el = dayScrollRef.current;
     if (!el) return;
     const firstTop = dayBlocks.length > 0 ? Math.min(...dayBlocks.map((b) => b.top)) : 8 * HOUR_H;
@@ -713,12 +890,23 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 ))}
 
                 <div className="absolute inset-y-0 right-1 left-11 sm:left-12 sm:right-2">
-                  {dayBlocks.map((block) => (
+                  {dayBlocks.map((block) => {
+                    const handlers = dragHandlers(block);
+                    const isDragging = drag?.id === block.event.id;
+                    const previewMin = isDragging
+                      ? clampSnapMin(minutesOf(block.event.startsAt) + ((drag!.dy / HOUR_H) * 60))
+                      : null;
+                    return (
                     <button
                       key={block.event.id}
                       type="button"
+                      onPointerDown={handlers.onPointerDown}
+                      onPointerMove={handlers.onPointerMove}
+                      onPointerUp={handlers.onPointerUp}
+                      onPointerCancel={handlers.onPointerCancel}
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (suppressClickRef.current) return; // vừa thả sau khi kéo — không mở chi tiết
                         setConfirmDelete(false);
                         setDetailEvent(block.event);
                       }}
@@ -727,21 +915,30 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                         height: HOUR_H - 4,
                         left: `${(block.col / block.cols) * 100}%`,
                         width: `calc(${100 / block.cols}% - 4px)`,
+                        transform: isDragging ? `translateY(${drag!.dy}px)` : undefined,
+                        zIndex: isDragging ? 30 : undefined,
+                        touchAction: isDragging ? 'none' : undefined,
                       }}
                       className={cn(
-                        'absolute z-[1] flex flex-col justify-center gap-0.5 overflow-hidden rounded-md px-2 py-1 text-left shadow-sm outline-none transition-[filter] hover:z-[2] hover:brightness-105 focus-visible:z-[2] focus-visible:ring-2 focus-visible:ring-ring/50',
+                        'absolute z-[1] flex cursor-grab flex-col justify-center gap-0.5 overflow-hidden rounded-md px-2 py-1 text-left shadow-sm outline-none transition-[filter] hover:z-[2] hover:brightness-105 focus-visible:z-[2] focus-visible:ring-2 focus-visible:ring-ring/50',
                         kindStyle(block.event.kind).solid,
-                        block.event.done && 'opacity-60'
+                        block.event.done && 'opacity-60',
+                        isDragging &&
+                          'scale-[1.02] cursor-grabbing shadow-lg ring-2 ring-white/70 brightness-105 select-none'
                       )}
                     >
                       <span className={cn('truncate text-[11px] font-semibold leading-tight', block.event.done && 'line-through')}>
                         {block.event.title}
                       </span>
                       <span className="truncate text-[10px] font-medium leading-tight opacity-80">
-                        {block.event.startsAt.slice(11, 16)} · {kindLabel(block.event.kind)}
+                        {previewMin !== null
+                          ? `${pad(Math.floor(previewMin / 60))}:${pad(previewMin % 60)}`
+                          : block.event.startsAt.slice(11, 16)}{' '}
+                        · {kindLabel(block.event.kind)}
                       </span>
                     </button>
-                  ))}
+                    );
+                  })}
 
                   {isSelectedToday && (
                     <div className="absolute inset-x-0 z-[3] flex items-center" style={{ top: nowTop }} aria-hidden="true">
