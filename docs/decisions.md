@@ -2139,3 +2139,23 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Giữ nguyên: href các hành động (/dashboard, /wallet, /profiles), logic SSR, không React island mới, không dependency mới; mọi state tính ở frontmatter (constraint #13).
 
 **Kiểm chứng:** tsc + build + 513 vitest; SSR đủ section (progressbar 100% hồ sơ / 67% kỹ năng); 5 viewport 1440/1024/768/390/360: scrollWidth == clientWidth (không overflow ngang); ảnh 1440 + 390 đạt composition editorial, không chồng lấn/cắt chữ.
+
+## ADR-177 — 2026-11-01 — accepted — Landing page chuyển sang EDITORIAL HERO CONCEPT (kem #F4F1EC + Playfair serif + 3 tờ CV HTML/CSS) — supersedes composition dashboard của ADR-152
+
+**Bối cảnh:** chủ project gửi mockup Figma "RESUFORGE — Editorial Hero Concept" và yêu cầu sửa landing theo đúng đó. Mockup ADR-152 rev 2 (hero dashboard SaaS: mock app + card Match Score + card Chúc mừng) bị thay: hướng editorial — nền kem ấm, typography serif lớn, resume mockups là "nhân vật chính" (không phải dashboard giả), accent tím restrained, không gradient/halo/card grid. Yêu cầu kèm: CV mockup phải dựng bằng HTML/CSS thật (cấm ảnh AI chữ nhòe), không số liệu/testimonial bịa, nhân vật CV hư cấu có ghi chú.
+
+**Quyết định:**
+- **Bảng màu landing (fixed-light, bỏ dark mode cho trang này):** nền kem `#F4F1EC`, mực `#1A1815`, hairline mực/10–/12, accent tím `#4318E0` (hover `#3713B4`) là màu duy nhất; panel CTA cuối mực đen; band 4 trụ cột kem đậm `#EFEBE1`.
+- **Font:** thêm `@fontsource/playfair-display` (400/600/700/800 + italic, self-host CSP-safe như Be Vietnam Pro, subset tiếng Việt) → token `--font-serif`; serif chỉ dùng cho headline/tên CV/quote/số bước, body vẫn Be Vietnam Pro + JetBrains Mono cho micro-label.
+- **Hero:** trái = badge outline tím, H1 serif "CV tốt. Cơ hội lớn." ("lớn." italic tím), CTA tím + link gạch chân "Xem mẫu CV", hàng nguồn việc (thay social-proof "1 triệu ứng viên" của mockup bằng 4 nguồn ĐÚNG THẬT), signature caps 2 dòng; phải = **3 tờ CV chồng lớp dựng thuần HTML/CSS** (tím "Good people — better opportunities" → than "Trần Đức Minh · PM" → trắng "Nguyễn Minh Anh · Marketing"), xoay −6°/3°/4.5°, trang trí editorial (label "01 / CV CỦA BẠN", hairline dọc, crop marks). Sheet dùng **container query cqw** cho mọi font-size → co giãn fluid theo chiều rộng, mobile tự nhỏ không cần JS.
+- **Section mới "Bộ sưu tập mẫu"** (`#mau-cv`): 3 thumb mini-CV (classic/midnight/violet-sidebar) minh hoạ thông điệp THẬT "cùng một Ví — ba bản CV đúng việc" (đúng tính năng tailor per-job); nhân vật hư cấu + hairline thay chữ giả.
+- **4 trụ cột:** bỏ card grid 4 màu → 4 cột ngăn hairline (divide-x), số thứ tự mono tím.
+- **Quy trình:** vòng tròn số serif italic (dashed inner ring) + connector hairline từng đoạn `li:not(:last-child)::before` (bỏ rail chạy hết ol — hết đuôi thừa dưới vòng cuối).
+- Giữ nguyên: logic auth (`?auth_error=`, redirect user về /overview), copy sản phẩm thật từ ADR-060/044/152, nút/CTA đều trỏ /login, reveal-on-scroll tự viết + reduced-motion.
+
+**Hệ quả:**
+- Landing không còn dark mode (editorial kem cố định — `color-scheme: light`); app bên trong không đổi.
+- Việc chụp smoke headless phải dùng `--force-prefers-reduced-motion` nếu không animation reveal làm screenshot nhòe (giá trị ghi nhớ cho các trang dùng data-reveal).
+- Vision-reviewer hay hallucinate micro-text (đọc bậy nhãn 9–10px) — chỉ tin nhận định hình học, chữ thì đối chiếu DOM.
+
+**Kiểm chứng:** build pass, smoke 200 (dev port riêng 4399), screenshot desktop 1440 + mobile 390 qua google-chrome headless — accept pass toàn bộ section sau 2 vòng fix (nav mobile bỏ link Đăng nhập <sm, timeline connector, quote đáy tờ trắng, cỡ micro-caps 9.5→10px).
