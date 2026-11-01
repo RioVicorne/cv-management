@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ShieldAlertIcon } from 'lucide-react';
+import { ChevronDownIcon, ChevronRightIcon, ShieldAlertIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { COACH_KIND_LABELS, type CoachQuestion, type InterviewCoachPrep } from '@/lib/schemas/application';
 
-// Playbook "Chiến lược phỏng vấn" (ADR-163, trình bày ADR-167) — xem TỪNG
-// TẦNG (vòng) một: chip chọn vòng + điều hướng, một vòng hiển thị tại một
-// thời điểm. Ngồi trong pane chung của trang (bg-card + viền hairline ở
-// ApplyBriefPage) nên KHÔNG tự vẽ thêm khung lồng — phân tách bằng spacing
-// + hairline divide. Thang chữ thống nhất cả trang: 11 (meta) / 13 (body) /
-// 15 (tên vòng). Cấm sọc viền trái (impeccable BAN 1) — khối nhấn dùng nền
-// tint toàn phần + viền hairline.
+// Playbook "Chiến lược phỏng vấn" (ADR-163, trình bày ADR-168) — STEPPER DỌC
+// theo từng tầng/vòng: node tròn đánh số + đường nối như stepper Lộ trình
+// (một ngôn ngữ thị giác duy nhất cho "chuỗi vòng"), một vòng mở tại một thời
+// điểm, bấm node/tên vòng để chuyển. Ngồi trong pane chung của trang nên không
+// tự vẽ khung lồng — phân tách bằng spacing + hairline divide. Thang chữ cả
+// trang 11/13/15/22. Khối nhấn dùng nền tint toàn phần (impeccable BAN 1 —
+// cấm sọc viền trái).
 
 const KIND_BADGE: Record<string, string> = {
   technical: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
@@ -60,114 +60,107 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
   const [stageIdx, setStageIdx] = useState(0);
   const [openBlueprint, setOpenBlueprint] = useState(false);
   const [openReverse, setOpenReverse] = useState(false);
-  const stage = prep.stages[Math.min(stageIdx, prep.stages.length - 1)];
-  const multi = prep.stages.length > 1;
-  const atFirst = stageIdx === 0;
-  const atLast = stageIdx >= prep.stages.length - 1;
+  const last = prep.stages.length - 1;
 
   return (
     <div className="flex flex-col gap-6">
       {/* Bản đồ quy trình — văn thuần, tự nói rõ "theo JD" hay "dự kiến" */}
       <p className="text-[13px] leading-relaxed text-muted-foreground">{prep.processOverview}</p>
 
-      {/* Chọn tầng/vòng — chip ngang cuộn được (ngôn ngữ chip của board) */}
-      {multi && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Chọn vòng phỏng vấn">
-          {prep.stages.map((s, i) => (
-            <button
-              key={i}
-              type="button"
-              role="tab"
-              aria-selected={i === stageIdx}
-              onClick={() => setStageIdx(i)}
-              className={cn(
-                'flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors',
-                i === stageIdx
-                  ? 'border-foreground bg-foreground font-semibold text-background'
-                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <span
-                className={cn(
-                  'font-mono text-[11px] font-bold',
-                  i === stageIdx ? 'text-background/70' : 'text-muted-foreground/70'
+      {/* Stepper các tầng/vòng — node + connector như Lộ trình, một vòng mở */}
+      <ol className="flex flex-col">
+        {prep.stages.map((stage, i) => {
+          const active = i === stageIdx;
+          const isLast = i === last;
+          return (
+            <li key={i} className="flex gap-3">
+              {/* Cột node + connector dọc */}
+              <div className="flex flex-col items-center pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setStageIdx(i)}
+                  aria-current={active ? 'step' : undefined}
+                  aria-label={`Vòng ${i + 1}: ${stage.label}`}
+                  className={cn(
+                    'grid size-7 shrink-0 place-items-center rounded-full font-mono text-[12px] font-bold transition-colors',
+                    active
+                      ? 'bg-foreground text-background'
+                      : 'border-2 border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                  )}
+                >
+                  {i + 1}
+                </button>
+                {!isLast && <span className="w-px min-h-5 flex-1 bg-border" aria-hidden="true" />}
+              </div>
+
+              {/* Cột nội dung vòng */}
+              <div className={cn('min-w-0 flex-1', !isLast && 'pb-6')}>
+                <button type="button" onClick={() => setStageIdx(i)} className="block w-full text-left">
+                  <p
+                    className={cn(
+                      'leading-snug transition-colors',
+                      active
+                        ? 'text-[15px] font-bold text-foreground'
+                        : 'text-[13px] font-semibold text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {stage.label}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wide text-muted-foreground/80">
+                    ⏱ {stage.timelineHint}
+                  </p>
+                </button>
+
+                {active && (
+                  <div className="mt-3 flex flex-col">
+                    <p className="text-[13px] leading-relaxed text-foreground/85">
+                      <span className="font-semibold text-foreground">Vòng này kiểm tra: </span>
+                      {stage.goal}
+                    </p>
+
+                    {/* Khối nhấn "tiêu chí thắng": nền tint toàn phần + viền hairline (không sọc trái). */}
+                    <div className="mt-3 rounded-md border border-emerald-200/70 bg-emerald-50/80 px-3.5 py-2.5 dark:border-emerald-400/20 dark:bg-emerald-400/10">
+                      <p className="text-[13px] leading-relaxed text-emerald-900 dark:text-emerald-100">
+                        <span className="font-bold">Tiêu chí thắng: </span>
+                        <span className="text-emerald-800/90 dark:text-emerald-200/90">{stage.winStrategy}</span>
+                      </p>
+                    </div>
+
+                    <ul className="mt-3 flex flex-col gap-1.5">
+                      {stage.prep.map((item, j) => (
+                        <li key={j} className="flex items-start gap-2 text-[13px] leading-relaxed text-muted-foreground">
+                          <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-border" aria-hidden="true" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="mt-4 flex flex-col divide-y divide-border border-t border-border">
+                      {stage.questions.map((q, j) => (
+                        <QuestionBlock key={j} question={q} />
+                      ))}
+                    </div>
+
+                    {!isLast && (
+                      <div className="mt-4">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 gap-1 px-4 text-[13px] font-semibold"
+                          onClick={() => setStageIdx(i + 1)}
+                        >
+                          Vòng sau: {prep.stages[i + 1].label.length > 26 ? 'tiếp theo' : prep.stages[i + 1].label}
+                          <ChevronRightIcon className="size-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 )}
-              >
-                {i + 1}
-              </span>
-              <span className="max-w-[160px] truncate">{s.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Nội dung của MỘT vòng — thẳng trên mặt pane, không khung lồng */}
-      <div>
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="text-[15px] font-bold leading-snug text-foreground">
-            {multi && <span className="mr-1.5 font-mono text-[13px] font-bold text-muted-foreground">V{stageIdx + 1}</span>}
-            {stage.label}
-          </h3>
-          {multi && (
-            <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
-              {stageIdx + 1}/{prep.stages.length}
-            </span>
-          )}
-        </div>
-        <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">⏱ {stage.timelineHint}</p>
-
-        <p className="mt-3 text-[13px] leading-relaxed text-foreground/85">
-          <span className="font-semibold text-foreground">Vòng này kiểm tra: </span>
-          {stage.goal}
-        </p>
-
-        {/* Khối nhấn "tiêu chí thắng": nền tint toàn phần + viền hairline (không sọc trái). */}
-        <div className="mt-3 rounded-md border border-emerald-200/70 bg-emerald-50/80 px-3.5 py-2.5 dark:border-emerald-400/20 dark:bg-emerald-400/10">
-          <p className="text-[13px] leading-relaxed text-emerald-900 dark:text-emerald-100">
-            <span className="font-bold">Tiêu chí thắng: </span>
-            <span className="text-emerald-800/90 dark:text-emerald-200/90">{stage.winStrategy}</span>
-          </p>
-        </div>
-
-        <ul className="mt-3 flex flex-col gap-1.5">
-          {stage.prep.map((item, j) => (
-            <li key={j} className="flex items-start gap-2 text-[13px] leading-relaxed text-muted-foreground">
-              <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-border" aria-hidden="true" />
-              <span>{item}</span>
+              </div>
             </li>
-          ))}
-        </ul>
-
-        <div className="mt-4 flex flex-col divide-y divide-border border-t border-border">
-          {stage.questions.map((q, j) => (
-            <QuestionBlock key={j} question={q} />
-          ))}
-        </div>
-      </div>
-
-      {/* Điều hướng walkthrough các tầng */}
-      {multi && (
-        <div className="flex items-center justify-between border-t border-border pt-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 gap-1 px-3 text-[13px] text-muted-foreground"
-            disabled={atFirst}
-            onClick={() => setStageIdx((i) => Math.max(0, i - 1))}
-          >
-            <ChevronLeftIcon className="size-4" /> Vòng trước
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1 px-4 text-[13px] font-semibold"
-            disabled={atLast}
-            onClick={() => setStageIdx((i) => Math.min(prep.stages.length - 1, i + 1))}
-          >
-            Vòng sau <ChevronRightIcon className="size-4" />
-          </Button>
-        </div>
-      )}
+          );
+        })}
+      </ol>
 
       {/* Tham chiếu phụ: hairline rows, không khung */}
       <div className="divide-y divide-border border-t border-border">

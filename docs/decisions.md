@@ -2021,3 +2021,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Tạo `.impeccable.md` (design context: users/personality/aesthetic/principles) để các skill design sau đọc ngay không phải hỏi lại.
 
 **Kiểm chứng:** tsc + build pass; smoke trang detail 200; đếm cỡ chữ trong 2 component chỉ còn 11/13/15/22 (+size icon).
+
+## ADR-168 — 2026-11-01 — accepted — Coach playbook trình bày STEPPER DỌC theo vòng — node tròn + connector đồng bộ ngôn ngữ stepper Lộ trình — supersedes phần "chip chọn vòng" của ADR-163-refine/167
+
+**Bối cảnh:** chủ project vẫn thấy chưa rõ với hàng chip chọn vòng + khối nội dung rời beneath ("thiết kế lại theo hướng stepper đi").
+
+**Quyết định:**
+- Bỏ hàng chip + nút "Vòng trước/Vòng sau" đối xứng; playbook thành stepper dọc: node tròn đánh số (active = nền đen chữ trắng; inactive = viền hairline, hover rõ) + connector dọc — đúng pattern stepper Lộ trình, một ngôn ngữ thị giác cho "chuỗi vòng" trong cả 2 tab.
+- Tên vòng = button (collapsed: 13px muted; active: 15px bold) + timelineHint mono 11px; nội dung vòng active mở inline dưới tên (connector chạy dọc xuyên suốt); cuối nội dung có 1 nút "Vòng sau: <tên>" dẫn tay, tên dài >26 ký tự rút gọn "tiếp theo".
+- processOverview trên đầu, blueprint/reverse giữ hairline rows thu gọn dưới (ADR-167), thang chữ 11/13/15/22 giữ nguyên.
+
+**Kiểm chứng:** tsc + build pass; smoke trang detail 200; một vòng mở tại một thời điểm, bấm node/tên vòng đều chuyển được.
