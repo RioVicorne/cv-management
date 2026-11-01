@@ -1927,3 +1927,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Realtime:** state `nowMs` khởi tạo `Date.now()`, `setInterval` 30s bump để re-render toàn bộ nhãn — cleanup unmount.
 
 **Kiểm chứng:** tsc + 482 vitest; thật trên IAB: thẻ cũ hiện "Đã thêm 24/10/2026", thẻ vừa shortlist hiện "12 phút trước"; chờ 42s không reload → nhãn tự nhảy "13 phút trước".
+
+## ADR-161 — 2026-11-01 — accepted — Nút xóa thẻ (thùng rác) ngay trên card board — AlertDialog xác nhận, xóa bằng DELETE /api/applications/:id sẵn có
+
+**Bối cảnh:** chủ project muốn xóa thẻ khỏi board ngay tại chỗ, không phải vào overlay/trang Lộ trình.
+
+**Quyết định:**
+- Card thêm nút icon thùng rác (Trash2Icon, size-6, muted → đỏ khi hover) ở cuối thẻ, `justify-between` với link "Xem tin gốc"; hàng này giờ hiện luôn cả khi job không có URL (trước đây chỉ render khi có jobUrl).
+- Bấm → AlertDialog 2 bước ("Hủy" / "Xóa thẻ" đỏ) — copy nêu rõ hệ quả: thẻ biến mất khỏi bảng nhưng việc làm vẫn ở danh sách đối chiếu (/dashboard) để thêm lại. Xác nhận → `removeCard` (optimistic + DELETE /api/applications/:id của ADR-080) — thẻ biến mất ngay, lỗi tự hoàn nguyên.
+- Nút xóa trên overlay peek ("Bỏ khỏi bảng") giữ nguyên (đã có 1 lớp chặn tự nhiên); click nút trên card không kích peek/điều hướng nhờ guard `closest('button')` sẵn của thân thẻ.
+
+**Kiểm chứng:** tsc + 482 vitest; thật trên IAB 375px: nút hiện trên mọi thẻ, bấm → AlertDialog đúng title/mô tả, bấm Hủy → số thẻ không đổi; ảnh chụp không chồng lấn với "Đã thêm"/score/link.

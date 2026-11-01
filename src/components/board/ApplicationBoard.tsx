@@ -14,6 +14,16 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -173,6 +183,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
   const [peekApp, setPeekApp] = useState<BoardApplicationData | null>(null);
   // Dialog "Thêm hạn vào lịch" / "Ghi chú" cho 1 thẻ.
   const [deadlineApp, setDeadlineApp] = useState<BoardApplicationData | null>(null);
+  // Thẻ chờ xác nhận xóa (nút thùng rác trên card — ADR-161).
+  const [deleteApp, setDeleteApp] = useState<BoardApplicationData | null>(null);
   const [deadlineKind, setDeadlineKind] = useState<EventKind>('deadline');
   const [deadlineTitle, setDeadlineTitle] = useState('');
   const [deadlineAt, setDeadlineAt] = useState('');
@@ -879,22 +891,31 @@ export default function ApplicationBoard({ columns, applications, className }: A
                             {app.note}
                           </p>
                         )}
-                        {app.jobUrl && (
-                          <div className="mt-2 flex items-center justify-end">
-                            {/* ADR-133: menu ⋮ "Việc cần làm" đã xóa theo yêu cầu chủ
-                                project (thao tác sống ở trang Lộ trình + overlay
-                                phóng to thẻ); ADR-157: nút "Chuyển" trên thẻ cũng
-                                bỏ — touch chuyển cột qua overlay thẻ. */}
-                            <a
-                              href={app.jobUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[11px] font-medium text-[#0071E3] underline-offset-2 transition-colors hover:underline"
+                        <div className="mt-2 flex items-center justify-between">
+                            {/* ADR-161: nút xóa thẻ ngay trên card (thùng rác, xác
+                                nhận qua AlertDialog); ADR-133: menu ⋮ đã xóa theo
+                                yêu cầu chủ project; ADR-157/159: chuyển cột qua
+                                chip trong overlay. */}
+                            <button
+                              type="button"
+                              aria-label={`Xóa ${app.jobTitle} khỏi bảng`}
+                              title="Xóa khỏi bảng"
+                              onClick={() => setDeleteApp(app)}
+                              className="-ml-1 grid size-6 cursor-pointer place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400"
                             >
-                              Xem tin gốc
-                            </a>
+                              <Trash2Icon className="size-3.5" aria-hidden="true" />
+                            </button>
+                            {app.jobUrl && (
+                              <a
+                                href={app.jobUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[11px] font-medium text-[#0071E3] underline-offset-2 transition-colors hover:underline"
+                              >
+                                Xem tin gốc
+                              </a>
+                            )}
                           </div>
-                        )}
                         </motion.article>
                       </div>
                     </div>
@@ -1152,6 +1173,34 @@ export default function ApplicationBoard({ columns, applications, className }: A
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Xác nhận xóa thẻ (nút thùng rác trên card — ADR-161; xóa trực tiếp ở
+          overlay peek giữ hành vi cũ vì đã có 1 lớp chặn). */}
+      <AlertDialog open={deleteApp !== null} onOpenChange={(open) => !open && setDeleteApp(null)}>
+        <AlertDialogContent className="max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa "{deleteApp?.jobTitle}" khỏi bảng?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Thẻ sẽ biến mất khỏi bảng. Việc làm này vẫn còn trong danh sách đối chiếu ở trang Quyết định để bạn thêm lại bất cứ lúc nào.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="w-full sm:w-auto">Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                const target = deleteApp;
+                setDeleteApp(null);
+                if (target) void removeCard(target.id);
+              }}
+              className="w-full gap-2 bg-red-600 text-white hover:bg-red-700 sm:w-auto"
+            >
+              <Trash2Icon className="size-4" />
+              Xóa thẻ
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
