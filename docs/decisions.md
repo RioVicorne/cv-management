@@ -2035,7 +2035,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 ## ADR-169 — 2026-11-01 — accepted — Trạng thái chờ sinh chiến lược = process skeleton của chính stepper (bỏ spinner trơn)
 
-**Bối cảnh:** chủ project chụp màn hình trạng thái loading (spinner + chữ giữa pane, nền trống) và yêu cầu "sửa UIUX thành dạng process skeleton". Chờ LLM 10–30s mà chỉ có spinner làm pane trống trải, không báo trước kết quả dài什么样.
+**Bối cảnh:** chủ project chụp màn hình trạng thái loading (spinner + chữ giữa pane, nền trống) và yêu cầu "sửa UIUX thành dạng process skeleton". Chờ LLM 10–30s mà chỉ có spinner làm pane trống trải, không báo trước kết quả dài như thế nào.
 
 **Quyết định:**
 - Sinh playbook (chưa có cache, chưa lỗi) → hiện **skeleton đúng hình stepper kết quả**: 4 node tròn shimmer + connector dọc + thanh tên vòng/timeline; vòng 1 vẽ sẵn khối nội dung mở (thanh chữ + khối tint emerald + bullet + thẻ câu hỏi) — báo trước cấu trúc playbook (pattern progressive-loading cho thao tác >1s).
@@ -2043,3 +2043,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Skeleton là export `CoachSkeleton` trong CoachPlaybook.tsx (cùng file, giữ hình dạng khớp 1:1 với kết quả thật — đổi stepper thì đổi skeleton theo).
 
 **Kiểm chứng:** tsc + build pass, 80 vitest llm xanh, smoke 200.
+
+## ADR-170 — 2026-11-01 — accepted — Refine ADR-169: skeleton TỰ THÂN là loading indicator — bỏ khối heading/mô tả riêng; spinner + dòng trạng thái tiến trình nằm trong node vòng 1
+
+**Bối cảnh:** chủ project phản ánh khối "Đang phân tích quy trình + viết chiến lược…" + spinner + 2 dòng mô tả đặt góc trên trái skeleton (phần thêm của ADR-169) là thừa — một khối chữ giải thích nữa trên trang vốn đã tối giản chữ, lại che mất hình process đang nhấp nháy bên dưới.
+
+**Quyết định:**
+- BỎ hẳn khối heading + spinner + mô tả phía trên; nhánh chờ chỉ còn `<CoachSkeleton />`.
+- Loading tích hợp vào chính process (skeleton + loading dạng process theo yêu cầu): node vòng 1 vẽ đúng hình node active thật (nền `foreground`) nhưng chứa spinner quay; ngay vị trí tên vòng là **dòng trạng thái tiến trình tự chạy mỗi 9 giây** — "Đang đọc JD của vị trí này…" → "Đang đối chiếu với hồ sơ của bạn…" → "Đang viết chiến lược từng vòng…" (`role="status"` + `aria-live="polite"`; phase cuối neo lại).
+- Phần còn lại giữ shimmer hình stepper kết quả như ADR-169.
+
+**Hệ quả:** skeleton "sống" (spinner trong node + chữ tiến triển) nên không cần chỉ báo nào bên ngoài. Phase theo timer cố định KHÔNG phản ánh tiến độ thật của LLM (không có stream) — chấp nhận: đây là chỉ báo tiến trình cảm nhận, không phải progress thật.
+
+**Kiểm chứng:** tsc + build pass, vitest llm xanh, smoke 200 (SSR hiện phase đầu "Đang đọc JD…").

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ChevronDownIcon, ChevronRightIcon, ShieldAlertIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronDownIcon, ChevronRightIcon, Loader2Icon, ShieldAlertIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { COACH_KIND_LABELS, type CoachQuestion, type InterviewCoachPrep } from '@/lib/schemas/application';
@@ -57,27 +57,56 @@ function QuestionBlock({ question }: { question: CoachQuestion }) {
 }
 
 /**
- * Skeleton trạng thái sinh playbook (ADR-169): KHÔNG spinner trơn giữa pane —
- * vẽ khung xương của chính stepper kết quả (node + connector + thanh chữ
- * shimmer) để user thấy trước hình dạng sắp hiện, giảm cảm giác chờ 10–30s
- * (pattern progressive-loading: skeleton cho thao tác >1s). Vòng 1 có sẵn
- * khối nội dung mở (tint + bullets + thẻ câu hỏi) — báo trước cấu trúc.
+ * Skeleton trạng thái sinh playbook (ADR-169, refine ADR-170): KHÔNG khối
+ * heading/mô tả riêng phía trên — chính skeleton là loading indicator:
+ * node vòng 1 mang spinner (đúng hình node active thật) + dòng trạng thái
+ * tiến trình tự chạy theo thời gian, đặt ngay vị trí tên vòng; phần
+ * còn lại shimmer đúng hình stepper kết quả để user thấy trước hình dạng
+ * sắp hiện (pattern progressive-loading cho thao tác 10–30s).
  */
+const COACH_PHASES = [
+  'Đang đọc JD của vị trí này…',
+  'Đang đối chiếu với hồ sơ của bạn…',
+  'Đang viết chiến lược từng vòng…',
+];
+
 export function CoachSkeleton() {
   const labelWidths = ['w-44', 'w-36', 'w-40', 'w-32'];
+  const [phase, setPhase] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setPhase((p) => Math.min(p + 1, COACH_PHASES.length - 1)), 9000);
+    return () => clearInterval(t);
+  }, []);
   return (
-    <div aria-hidden="true" className="flex flex-col gap-6">
-      <div className="h-3.5 w-3/4 animate-pulse rounded bg-muted" />
+    <div className="flex flex-col gap-6">
+      <div aria-hidden="true" className="h-3.5 w-3/4 animate-pulse rounded bg-muted" />
       <ol className="flex flex-col">
         {[0, 1, 2, 3].map((i) => (
           <li key={i} className="flex gap-3">
             <div className="flex flex-col items-center pt-0.5">
-              <span className="size-7 shrink-0 animate-pulse rounded-full bg-muted" />
+              {i === 0 ? (
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-foreground">
+                  <Loader2Icon className="size-3.5 animate-spin text-background" aria-hidden="true" />
+                </span>
+              ) : (
+                <span className="size-7 shrink-0 animate-pulse rounded-full bg-muted" />
+              )}
               {i < 3 && <span className="w-px min-h-5 flex-1 bg-border" />}
             </div>
             <div className={cn('min-w-0 flex-1', i < 3 && 'pb-6')}>
-              <div className={cn('h-3.5 animate-pulse rounded bg-muted', labelWidths[i])} />
-              <div className="mt-2 h-2.5 w-24 animate-pulse rounded bg-muted/70" />
+              {i === 0 ? (
+                <>
+                  <p role="status" aria-live="polite" className="text-[13px] font-medium text-foreground">
+                    {COACH_PHASES[phase]}
+                  </p>
+                  <div className="mt-2 h-2.5 w-24 animate-pulse rounded bg-muted/70" />
+                </>
+              ) : (
+                <>
+                  <div className={cn('h-3.5 animate-pulse rounded bg-muted', labelWidths[i])} />
+                  <div className="mt-2 h-2.5 w-24 animate-pulse rounded bg-muted/70" />
+                </>
+              )}
               {i === 0 && (
                 <div className="mt-4 flex flex-col gap-2.5">
                   <div className="h-3 w-full animate-pulse rounded bg-muted/70" />
