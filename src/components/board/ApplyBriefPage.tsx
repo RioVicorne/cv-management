@@ -728,31 +728,45 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col">
-              {/* Tiêu đề vòng + vị trí trong chuỗi (mono "x/N" — progress indicator) */}
+            round && (
+              <MotionConfig reducedMotion="user">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={round.step?.id ?? `stage-${idx}`}
+                    initial={{ opacity: 0, x: 16 * roundDir }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -12 * roundDir }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
+                    className="flex flex-col"
+                  >
+              {/* Tiêu đề vòng GỌP HÀNG với mono "x/N" (ADR-174 — gọn); ‹ ›
+                  chuyển vòng nằm cạnh tiêu đề thay vì hàng riêng dưới panel —
+                  khỏi cuộn hết nội dung mới tới nút "Vòng sau". */}
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-foreground/55">
-                    Vòng {idx + 1}/{rounds.length}
-                    {round.step?.state === 'done' ? ' · đã xong' : ''}
-                  </p>
-                  {editingStepId === round.step?.id ? (
-                    <input
-                      autoFocus
-                      defaultValue={round.label}
-                      onChange={(e) => setEditLabel(e.target.value)}
-                      onFocus={(e) => e.target.select()}
-                      onBlur={() => round.step && saveStepLabel(round.step, editLabel)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && round.step) saveStepLabel(round.step, editLabel);
-                        if (e.key === 'Escape') setEditingStepId(null);
-                      }}
-                      className="mt-1 h-8 min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-[15px] font-bold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                      aria-label={`Đổi tên bước ${round.label}`}
-                    />
-                  ) : (
-                    <h2 className="text-[15px] font-bold leading-6 text-foreground">{round.label}</h2>
-                  )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-foreground/55">
+                      Vòng {idx + 1}/{rounds.length}
+                      {round.step?.state === 'done' ? ' · đã xong' : ''}
+                    </span>
+                    {editingStepId === round.step?.id ? (
+                      <input
+                        autoFocus
+                        defaultValue={round.label}
+                        onChange={(e) => setEditLabel(e.target.value)}
+                        onFocus={(e) => e.target.select()}
+                        onBlur={() => round.step && saveStepLabel(round.step, editLabel)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && round.step) saveStepLabel(round.step, editLabel);
+                          if (e.key === 'Escape') setEditingStepId(null);
+                        }}
+                        className="h-8 min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-[15px] font-bold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                        aria-label={`Đổi tên bước ${round.label}`}
+                      />
+                    ) : (
+                      <h2 className="min-w-0 text-[15px] font-bold leading-6 text-foreground">{round.label}</h2>
+                    )}
+                  </div>
                   {round.hint && (
                     <p className="mt-1 flex items-center gap-1 font-mono text-[11px] uppercase tracking-wide text-foreground/60">
                       <ClockIcon className="size-3" aria-hidden="true" />
@@ -760,37 +774,67 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                     </p>
                   )}
                 </div>
-                {round.step && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                        aria-label={`Tùy chọn bước ${round.label}`}
+                <div className="flex shrink-0 items-center gap-0.5">
+                  {rounds.length > 1 && (
+                    <>
+                      <Button
+                        ref={prevRef}
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 rounded-md text-muted-foreground hover:text-foreground"
+                        disabled={idx === 0}
+                        onClick={() => selectRound(idx - 1, true)}
+                        aria-label="Vòng trước"
+                        title="Vòng trước"
                       >
-                        <MoreVerticalIcon className="size-4" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-40">
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setEditingStepId(round.step!.id);
-                          setEditLabel(round.label);
-                        }}
+                        <ChevronLeftIcon className="size-4" />
+                      </Button>
+                      <Button
+                        ref={nextRef}
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 rounded-md text-muted-foreground hover:text-foreground"
+                        disabled={idx === rounds.length - 1}
+                        onClick={() => selectRound(idx + 1, true)}
+                        aria-label="Vòng sau"
+                        title="Vòng sau"
                       >
-                        <PencilIcon className="size-4" /> Đổi tên
-                      </DropdownMenuItem>
-                      <DropdownMenuItem variant="destructive" onClick={() => void removeStep(round.step!)}>
-                        <Trash2Icon className="size-4" /> Xóa bước
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+                        <ChevronRightIcon className="size-4" />
+                      </Button>
+                    </>
+                  )}
+                  {round.step && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          aria-label={`Tùy chọn bước ${round.label}`}
+                        >
+                          <MoreVerticalIcon className="size-4" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-40">
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setEditingStepId(round.step!.id);
+                            setEditLabel(round.label);
+                          }}
+                        >
+                          <PencilIcon className="size-4" /> Đổi tên
+                        </DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive" onClick={() => void removeStep(round.step!)}>
+                          <Trash2Icon className="size-4" /> Xóa bước
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
               </div>
 
               {/* Ngữ cảnh vòng (luôn hiện, trải cả 2 panel) */}
               {(round.stage?.goal ?? round.step?.focus) && (
-                <p className="mt-3 text-[13px] leading-relaxed text-foreground/85">
+                <p className="mt-2 text-[13px] leading-relaxed text-foreground/85">
                   <span className="font-semibold text-foreground">Vòng này kiểm tra: </span>
                   {round.stage?.goal ?? round.step?.focus}
                 </p>
@@ -801,8 +845,8 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                   thắng + câu hỏi STAR). Ngăn bằng hairline dọc trên desktop,
                   xếp dọc + hairline ngang trên mobile. Vòng tự thêm (không
                   stage) chỉ có panel trái. */}
-              <div className="mt-4 flex flex-col border-t border-border lg:grid lg:grid-cols-2">
-                <div className="min-w-0 py-4 lg:pr-8">
+              <div className="mt-3 flex flex-col border-t border-border lg:grid lg:grid-cols-2">
+                <div className="min-w-0 py-3.5 lg:pr-8">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Việc cần làm</p>
                   <PrepSteps prep={round.stage?.prep ?? round.step?.prep ?? []} />
 
@@ -892,7 +936,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                   )}
                 </div>
                 {round.stage && (
-                  <div className="min-w-0 border-t border-border py-4 lg:border-l lg:border-t-0 lg:pl-8">
+                  <div className="min-w-0 border-t border-border py-3.5 lg:border-l lg:border-t-0 lg:pl-8">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Dự đoán của AI</p>
                     <div className="mt-3">
                       <StagePredictions stage={round.stage} />
@@ -901,32 +945,12 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 )}
               </div>
 
-              {/* Prev/Next giữa (pattern c-stepper-19) — focus handoff khi disable */}
-              {rounds.length > 1 && (
-                <div className="mt-6 flex items-center justify-center gap-2">
-                  <Button
-                    ref={prevRef}
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-[13px]"
-                    disabled={idx === 0}
-                    onClick={() => selectRound(idx - 1, true)}
-                  >
-                    Vòng trước
-                  </Button>
-                  <Button
-                    ref={nextRef}
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-[13px]"
-                    disabled={idx === rounds.length - 1}
-                    onClick={() => selectRound(idx + 1, true)}
-                  >
-                    Vòng sau
-                  </Button>
-                </div>
-              )}
-            </div>
+              {/* ‹ › chuyển vòng đã lên cạnh tiêu đề (ADR-174) — không còn hàng
+                  nav riêng dưới panel. */}
+                  </motion.div>
+                </AnimatePresence>
+              </MotionConfig>
+            )
           )}
         </div>
 

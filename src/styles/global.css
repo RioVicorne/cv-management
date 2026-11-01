@@ -413,3 +413,18 @@
     display: none;
   }
 }
+
+/* Pop khi tile vòng được chọn trong stepper Lộ trình (ADR-174) — dùng qua
+   `motion-safe:animate-[round-pop_240ms_ease-out]`, chỉ chạy khi user không
+   bật giảm chuyển động. */
+@keyframes round-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

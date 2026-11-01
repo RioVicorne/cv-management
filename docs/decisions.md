@@ -2092,3 +2092,22 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Component: CoachPlaybook.tsx xuất PrepSteps + StagePredictions (thay StageDetail); logic/handlers không đổi.
 
 **Kiểm chứng:** tsc + vitest 513 pass + build; smoke island compile (dev :4399); user duyệt trực tiếp :4321 (HMR).
+
+## ADR-174 — 2026-11-01 — accepted — Siết gọn layout + motion cho stepper vòng — refine ADR-172/173 theo yêu cầu "gọn lại + animation động cho phần stepper"
+
+**Bối cảnh:** chủ project yêu cầu layout gọn hơn và stepper có animation động. Điểm phình: header panel 3 tầng (eyebrow "VÒNG n/N" riêng dòng + tiêu đề + timeline), hàng nav "Vòng trước/Vòng sau" riêng chiếm ~60px CUỐI panel (mobile phải cuộn qua toàn bộ STAR mới tới nút chuyển vòng), score pill riêng một ô trong cluster nút header trang, spacing panel xốp.
+
+**Quyết định (gọn):**
+- Header panel GỘP: mono "VÒNG n/N" nằm cùng baseline với tiêu đề 15px (một dòng, wrap tự nhiên); timeline giữ dòng riêng.
+- Nút ‹ › chuyển vòng DỜI LÊN cạnh tiêu đề (icon ghost 28px, focus handoff giữ như ADR-172); BỎ hàng nav dưới panel.
+- Score pill dời vào hàng chips dưới tên việc (cạnh 0/5 + stamps) — score là thuộc tính của việc; cluster nút phải chỉ còn CV + Apply.
+- Siết spacing: goal mt-3→mt-2, khối 2 cột mt-4→mt-3 + py-4→py-3.5.
+
+**Quyết định (motion — `motion/react` v14, MotionConfig reducedMotion="user" + motion-safe cho CSS):**
+- Panel nội dung chuyển vòng: AnimatePresence mode="wait" (initial={false} — không animate lần đầu), slide-x 16px + fade theo HƯỚNG chuyển (state roundDir set trong selectRound; tới = slide trái→phải… vào từ phải, lùi vào từ trái), 160ms ease-out.
+- Tile đang chọn: pop scale 0.7→1.1→1 (keyframes `round-pop` trong global.css, 240ms, `motion-safe:`).
+- Mũi tên connector giữa các tile chuyển màu theo tiến độ (trail): arrow TRƯỚC vòng đang chọn đậm hơn (/50 vs /25, transition-colors 300ms).
+
+**Hệ quả:** chuyển vòng nhanh hơn (nút ngay đầu panel), panel ngắn hơn ~80px mobile; motion chỉ transform/opacity nên không reflow; người bật giảm chuyển động (prefers-reduced-motion) thấy đổi nội dung tức thì không slide.
+
+**Kiểm chứng:** tsc pass, build pass, 80 vitest llm xanh, smoke 200 + chuỗi mới có trong bundle (round-pop, reducedMotion, title "Vòng sau").
