@@ -1093,17 +1093,29 @@ export default function ApplicationBoard({ columns, applications, className }: A
         </DialogContent>
       </Dialog>
 
-      {/* Xác nhận xóa thẻ (nút thùng rác trên card — ADR-161; xóa trực tiếp ở
-          overlay peek giữ hành vi cũ vì đã có 1 lớp chặn). */}
+      {/* Xác nhận xóa thẻ (nút thùng rác trên card — ADR-161). Restyle macOS
+          board: icon đỏ + tiêu đề ngắn + dòng context tên việc (ADR-090). */}
       <AlertDialog open={deleteApp !== null} onOpenChange={(open) => !open && setDeleteApp(null)}>
-        <AlertDialogContent className="max-w-sm">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xóa "{deleteApp?.jobTitle}" khỏi bảng?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Thẻ sẽ biến mất khỏi bảng. Việc làm này vẫn còn trong danh sách đối chiếu ở trang Quyết định để bạn thêm lại bất cứ lúc nào.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
+        <AlertDialogContent className="gap-0 rounded-xl p-5 sm:max-w-sm">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-red-600/10 text-red-600 dark:bg-red-400/10 dark:text-red-400">
+              <Trash2Icon className="size-5" aria-hidden="true" />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1 pt-0.5">
+              <AlertDialogTitle className="text-left text-[15px] leading-snug font-semibold">
+                Xóa thẻ khỏi bảng?
+              </AlertDialogTitle>
+              <p className="min-w-0 truncate text-[13px] text-muted-foreground">
+                <span className="font-medium text-foreground">{deleteApp?.jobTitle}</span>
+                <span> · {deleteApp?.jobCompany}</span>
+              </p>
+            </div>
+          </div>
+          <AlertDialogDescription className="mt-3 text-left text-[13px] leading-relaxed">
+            Thẻ sẽ biến mất khỏi bảng. Việc làm vẫn còn trong danh sách đối chiếu ở trang Quyết định
+            để bạn thêm lại sau.
+          </AlertDialogDescription>
+          <AlertDialogFooter className="mt-5 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <AlertDialogCancel className="w-full sm:w-auto">Hủy</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
@@ -1112,9 +1124,9 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 setDeleteApp(null);
                 if (target) void removeCard(target.id);
               }}
-              className="w-full gap-2 bg-red-600 text-white hover:bg-red-700 sm:w-auto"
+              className="w-full gap-2 rounded-lg bg-red-600 text-white hover:bg-red-700 sm:w-auto"
             >
-              <Trash2Icon className="size-4" />
+              <Trash2Icon className="size-4" aria-hidden="true" />
               Xóa thẻ
             </AlertDialogAction>
           </AlertDialogFooter>
