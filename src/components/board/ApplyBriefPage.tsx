@@ -6,11 +6,11 @@ import {
   CheckIcon,
   CircleIcon,
   ExternalLinkIcon,
+  FileTextIcon,
   Loader2Icon,
   MoreVerticalIcon,
   PencilIcon,
   PlusIcon,
-  PrinterIcon,
   RotateCwIcon,
   SparklesIcon,
   SwordIcon,
@@ -32,7 +32,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import CvDocument from '@/components/board/CvDocument';
 import CoachPlaybook from '@/components/board/CoachPlaybook';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 import type { EventKind, InterviewCoachPrep } from '@/lib/schemas/application';
@@ -40,10 +39,12 @@ import { EVENT_KIND_LABELS } from '@/lib/schemas/application';
 import { cn } from '@/lib/utils';
 
 // Trang full-page "Lộ trình ứng tuyển" (ADR-096, thay dialog của ADR-094) —
-// click thẻ board / sự kiện lịch ĐIỀU HƯỚNG sang /dashboard/board/[id]. Nội
-// dung giữ nguyên ADR-094: stepper lộ trình AI (tick/Đậu/Rớt), đối chiếu thu
-// gọn, cột CV + In A4; form "Đặt lịch" tự chứa trong trang (loại/tiêu đề gợi ý
-// theo bước). Fetch GET /api/applications/:id — SSR chỉ truyền fallback header.
+// click thẻ board / sự kiện lịch ĐIỀU HƯỚNG sang /dashboard/board/[id]. Một
+// cột FULL-WIDTH (ADR-166): chiến lược phỏng vấn (ADR-163) + stepper lộ trình
+// (tick/Đậu/Rớt, form Đặt lịch tự chứa). CV riêng CHUYỂN HẲN sang trang
+// /cv/[id] — nút ở header tạo rồi điều hướng thẳng; trang này không còn cột
+// CV (supersedes bố cục 2 cột của ADR-087/096). Fetch GET /api/applications/:id
+// — SSR chỉ truyền fallback header.
 
 interface StepData {
   id: string;
@@ -164,7 +165,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const [editLabel, setEditLabel] = useState('');
   const [addingStep, setAddingStep] = useState(false);
   const [newStepLabel, setNewStepLabel] = useState('');
-  const [mobileTab, setMobileTab] = useState<'plan' | 'coach' | 'cv'>('plan');
+  const [mobileTab, setMobileTab] = useState<'plan' | 'coach'>('plan');
   // Form "Đặt lịch" cho một bước (tự chứa trong trang).
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleKind, setScheduleKind] = useState<EventKind>('deadline');
@@ -197,20 +198,8 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
     };
   }, [applicationId]);
 
-  // In: beforeprint bật body.cv-printing khi có vùng CV (áp cả Ctrl+P), afterprint gỡ.
-  useEffect(() => {
-    const before = () => {
-      if (document.querySelector('.cv-print-area')) document.body.classList.add('cv-printing');
-    };
-    const after = () => document.body.classList.remove('cv-printing');
-    window.addEventListener('beforeprint', before);
-    window.addEventListener('afterprint', after);
-    return () => {
-      window.removeEventListener('beforeprint', before);
-      window.removeEventListener('afterprint', after);
-      document.body.classList.remove('cv-printing');
-    };
-  }, []);
+  // ADR-166: CV tách hẳn sang /cv/[id] — trang này không còn vùng in CV, bỏ
+  // hiệu ứng body.cv-printing (trước đây cô lập Ctrl+P vào cột CV).
 
   async function refetchBrief(): Promise<void> {
     try {
@@ -409,11 +398,10 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string; error?: string };
       if (!res.ok || !data.id) throw new Error(data.message ?? data.error ?? `Lỗi ${res.status}`);
-      await refetchBrief();
-      toast.success('CV riêng đã sẵn sàng — có thể in ngay.');
+      // CV đã tách sang trang riêng (ADR-166) — tạo xong mở thẳng bản xem trước/in.
+      window.location.assign(`/cv/${data.id}`);
     } catch (err) {
       toast.error(`Tạo CV thất bại: ${(err as Error).message}`);
-    } finally {
       setTailoring(false);
     }
   }
@@ -511,6 +499,24 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
               {score}/100
             </span>
           )}
+          {/* CV riêng tách hẳn sang trang /cv/[id] (ADR-166) — nút vào duy nhất ở đây. */}
+          {!loading && tailored?.cv ? (
+            <Button variant="default" size="sm" href={`/cv/${tailored.id}`} className="h-8 gap-1.5 text-xs font-semibold">
+              <FileTextIcon className="size-3.5" />
+              <span>Xem CV riêng</span>
+            </Button>
+          ) : !loading ? (
+            <Button
+              variant={tailored ? 'outline' : 'default'}
+              size="sm"
+              className="h-8 gap-1.5 text-xs font-semibold"
+              onClick={() => void generateCv()}
+              disabled={tailoring}
+            >
+              {tailoring ? <Loader2Icon className="size-3.5 animate-spin" /> : <SparklesIcon className="size-3.5" />}
+              <span>{tailoring ? 'Đang tạo CV…' : tailored ? 'Tạo lại CV riêng' : 'Tạo CV riêng'}</span>
+            </Button>
+          ) : null}
           {app.jobUrl && (
             <Button variant="outline" size="sm" href={app.jobUrl} target="_blank" rel="noopener noreferrer" className="h-8 gap-1.5 text-xs">
               <ExternalLinkIcon className="size-3.5" />
@@ -520,13 +526,12 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         </div>
       </div>
 
-      {/* Mobile: segmented 3 tab — desktop hiện cả hai cột */}
+      {/* Mobile: segmented 2 tab — desktop hiện đủ một cột full-width (ADR-166) */}
       <div className="no-print flex gap-1 md:hidden" role="tablist" aria-label="Phần chi tiết">
         {(
           [
             ['plan', 'Lộ trình'],
             ['coach', 'Phỏng vấn'],
-            ['cv', 'Bản CV'],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -545,15 +550,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         ))}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-        {/* ===== CỘT TRÁI: chiến lược phỏng vấn (ADR-163) + lộ trình từng bước
-             (no-print — bản in chỉ chứa CV) ===== */}
-        <div
-          className={cn(
-            'no-print flex flex-col gap-5',
-            mobileTab === 'cv' ? 'hidden md:flex' : 'flex'
-          )}
-        >
+      {/* Một cột FULL-WIDTH (ADR-166): chiến lược phỏng vấn + lộ trình — CV riêng
+           nằm ở trang /cv/[id], vào qua nút header (no-print). */}
+      <div className="no-print flex flex-col gap-5">
           {/* ===== Chiến lược phỏng vấn — tự sinh khi mở thẻ, cache 7 ngày ===== */}
           <section aria-label="Chiến lược phỏng vấn" className={mobileTab !== 'coach' ? 'hidden md:block' : 'block'}>
             <div className="mb-3 flex items-center gap-1.5">
@@ -919,71 +918,6 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                   )}
                 </div>
               )}
-            </div>
-          )}
-        </section>
-        </div>
-
-        {/* ===== CỘT PHẢI: bản CV riêng + in (sticky desktop, cuộn ngầm) ===== */}
-        <section
-          aria-label="Bản CV cho vị trí"
-          className={cn(
-            'cv-scroll md:sticky md:top-20 md:max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-lg border border-border bg-muted/40',
-            mobileTab !== 'cv' ? 'hidden md:block' : 'block'
-          )}
-        >
-          <div className="no-print sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-card/95 px-4 py-2.5 backdrop-blur">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Bản CV riêng
-              </span>
-              {tailored?.cv && (
-                <span className="truncate font-mono text-[10px] text-muted-foreground">
-                  {tailored.createdAt.slice(0, 10)}
-                  {tailored.provider ? ` · ${tailored.provider}` : ''}
-                </span>
-              )}
-            </div>
-            {tailored?.cv && (
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Button variant="ghost" size="sm" href={`/cv/${tailored.id}`} className="h-7 px-2 text-[11px] text-muted-foreground">
-                  Mở trang in
-                </Button>
-                <Button size="sm" className="h-7 gap-1.5 px-2.5 text-[11px] font-semibold" onClick={() => window.print()}>
-                  <PrinterIcon className="size-3.5" />
-                  In CV
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {loading ? (
-            <div className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" /> Đang tải CV…
-            </div>
-          ) : tailored?.cv ? (
-            <div className="cv-print-area p-3 sm:p-4">
-              <CvDocument cv={tailored.cv} />
-            </div>
-          ) : tailored && !tailored.cv ? (
-            <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
-              <p className="text-sm font-medium text-foreground">Dữ liệu CV bị lỗi định dạng</p>
-              <p className="text-xs text-muted-foreground">Tạo lại CV riêng để thay bản bị lỗi.</p>
-              <Button size="sm" className="mt-1 h-8 gap-1.5 text-xs" onClick={() => void generateCv()} disabled={tailoring}>
-                {tailoring ? <Loader2Icon className="size-3.5 animate-spin" /> : <SparklesIcon className="size-3.5" />}
-                Tạo lại CV riêng
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
-              <p className="text-sm font-medium text-foreground">Chưa có CV riêng cho vị trí này</p>
-              <p className="max-w-xs text-xs text-muted-foreground">
-                CV riêng được viết lại từ Ví hồ sơ, nhấn mạnh đúng điều vị trí này cần — tạo xong in ra là nộp được luôn.
-              </p>
-              <Button size="sm" className="mt-1 h-8 gap-1.5 text-xs" onClick={() => void generateCv()} disabled={tailoring}>
-                {tailoring ? <Loader2Icon className="size-3.5 animate-spin" /> : <SparklesIcon className="size-3.5" />}
-                {tailoring ? 'Đang tạo…' : 'Tạo CV riêng'}
-              </Button>
             </div>
           )}
         </section>

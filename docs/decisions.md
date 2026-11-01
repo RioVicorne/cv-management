@@ -1996,3 +1996,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Known-limit mobile:** touch không chạy HTML5 DnD nên tạm KHÔNG có cách chuyển cột trên mobile (thêm/bớt cột, xóa, vào Lộ trình vẫn đủ). Hướng xử lý khi cần: thêm mục "Chuyển cột" vào trang chi tiết `/dashboard/board/[id]` — phải mở rộng `GET /api/applications/:id` trả `columnId` hiện tại + danh sách columns (hiện response chưa có).
 
 **Hệ quả:** hàng nút trên card chỉ còn thùng rác + link "Xem tin gốc" (link vẫn điều kiện theo jobUrl); mobile mất tạm năng lực chuyển cột — chấp nhận theo yêu cầu chủ project, ghi rõ ở trên để session sau không nhầm là đã có sẵn.
+
+## ADR-166 — 2026-11-01 — accepted — Trang Lộ trình ứng tuyển một cột full-width — CV riêng tách hẳn sang trang /cv/[id], nút vào duy nhất ở header — supersedes phần "bố cục 2 cột + cột CV sticky" của ADR-087/096
+
+**Bối cảnh:** chủ project muốn trang `/dashboard/board/[id]` bớt chật: CV chiếm cột phải 440px sticky khiến phần chiến lược phỏng vấn + lộ trình (nay đã nhiều nội dung hơn sau ADR-163) bị ép hẹp; CV đã có sẵn trang xem/in riêng `/cv/[id]` nên cột nhúng là trùng lặp.
+
+**Quyết định:**
+- Xóa hẳn cột CV (và tab mobile "Bản CV") khỏi ApplyBriefPage — trang thành MỘT cột full-width: Chiến lược phỏng vấn (ADR-163) + Lộ trình từng bước; mobile còn 2 tab Lộ trình | Phỏng vấn.
+- Nút CV duy nhất nằm ở header cạnh score: có CV → "Xem CV riêng" (link `/cv/[id]`); chưa có/lỗi định dạng → "Tạo CV riêng"/"Tạo lại CV riêng" — tạo xong `location.assign('/cv/[id])` mở thẳng bản xem trước (giống flow /jobs/[id]); loading trang thì ẩn nút.
+- Bỏ effect `body.cv-printing` (beforeprint/afterprint) trên trang này — không còn `cv-print-area`; in CV thực hiện ở trang `/cv/[id]`.
+
+**Kiểm chứng:** tsc + build pass; smoke: trang detail 200, header render nút theo trạng thái tailoredCv (app có CV → "Xem CV riêng" trỏ /cv/7936b902…); Ctrl+P trên trang Lộ trình giờ gần như trắng khi in (toàn bộ section đều no-print) — in CV phải từ trang CV (chấp nhận, ghi rõ ở đây).
