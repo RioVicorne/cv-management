@@ -99,6 +99,79 @@ export const interviewPlanSchema = z.object({
 export type InterviewPlanStage = z.infer<typeof interviewPlanStageSchema>;
 export type InterviewPlan = z.infer<typeof interviewPlanSchema>;
 
+// ===== Chiến lược phỏng vấn (ADR-163): playbook thắng TỪNG VÒNG của quy trình
+// công ty đích — JD nêu rõ quy trình thì chép đúng (số vòng 1–8 tùy JD), không
+// thì dự kiến theo chuẩn vị trí (processOverview tự gõ nhãn rõ trường hợp nào).
+// STAR cho phép số liệu minh họa (artifact luyện tập — UI ghi chú "thay số
+// thật"); không phải content CV, không bao giờ inject vào tailored CV (ADR-005).
+
+/** Loại câu hỏi trong playbook — technical / behavioral / trap (câu bẫy). */
+export const COACH_QUESTION_KINDS = ['technical', 'behavioral', 'trap'] as const;
+export type CoachQuestionKind = (typeof COACH_QUESTION_KINDS)[number];
+
+export const COACH_KIND_LABELS: Record<CoachQuestionKind, string> = {
+  technical: 'Kỹ thuật',
+  behavioral: 'Hành vi',
+  trap: 'Câu bẫy',
+};
+
+const coachQuestionSchema = z
+  .object({
+    question: z.string().trim().min(1).max(200),
+    kind: z.enum(COACH_QUESTION_KINDS),
+    star: z.object({
+      situation: z.string().trim().min(1).max(220),
+      task: z.string().trim().min(1).max(140),
+      action: z.string().trim().min(1).max(320),
+      result: z.string().trim().min(1).max(200),
+    }),
+    tip: z.string().trim().max(200).nullable(),
+  })
+  // Câu bẫy bắt buộc có tip khác rỗng (cách nhận diện + hóa giải) — chặn ở schema.
+  .refine((q) => q.kind !== 'trap' || (q.tip ?? '').trim().length > 0, {
+    message: 'Câu trap phải có tip (cách hóa giải).',
+  });
+
+export const coachStageSchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  timelineHint: z.string().trim().min(1).max(120),
+  goal: z.string().trim().min(1).max(220),
+  winStrategy: z.string().trim().min(1).max(260),
+  prep: z.array(z.string().trim().min(1).max(140)).min(2).max(3),
+  questions: z.array(coachQuestionSchema).min(1).max(2),
+});
+
+export const interviewCoachSchema = z.object({
+  processOverview: z.string().trim().min(1).max(400),
+  stages: z.array(coachStageSchema).min(1).max(8),
+  blueprint: z.object({
+    hiringManagerProfile: z.string().trim().min(1).max(400),
+    valueProps: z
+      .array(
+        z.object({
+          label: z.string().trim().min(1).max(80),
+          detail: z.string().trim().min(1).max(250),
+          // Không cap số lượng: model hay liệt kê 7–8 kỹ năng (đã dính
+          // schema_error thật) — chốt bằng prompt "2–4 kỹ năng" là đủ, UI chip
+          // co giãn tự nhiên.
+          evidenceSkills: z.array(z.string().trim().min(1).max(60)),
+        })
+      )
+      .length(3),
+  }),
+  reverseQuestions: z
+    .array(z.object({ question: z.string().trim().min(1).max(200), why: z.string().trim().min(1).max(150) }))
+    .length(3),
+});
+
+export type CoachQuestion = z.infer<typeof coachQuestionSchema>;
+export type CoachStage = z.infer<typeof coachStageSchema>;
+export type InterviewCoachPrep = z.infer<typeof interviewCoachSchema>;
+
+export const generateCoachSchema = z.object({
+  force: z.boolean().optional(),
+});
+
 export const addStepSchema = z.object({
   label: z.string().trim().min(1, 'Tên bước không được để trống.').max(60),
 });

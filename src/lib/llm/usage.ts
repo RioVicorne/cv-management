@@ -2,7 +2,7 @@
 // Mọi attempt provider (kể cả fail) ghi 1 dòng llm_usage — KHÔNG lưu
 // prompt/output/API key. Quota tháng = đếm; ngân sách = tokens × bảng giá.
 
-export type LlmTask = 'match' | 'extract' | 'roadmap' | 'plan' | 'tailor';
+export type LlmTask = 'match' | 'extract' | 'roadmap' | 'plan' | 'tailor' | 'coach';
 
 export type UsageStatus = 'ok' | 'http_error' | 'schema_error' | 'fabrication' | 'timeout' | 'no_content';
 

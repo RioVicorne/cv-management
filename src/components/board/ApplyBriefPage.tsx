@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   ArrowLeftIcon,
@@ -13,6 +13,7 @@ import {
   PrinterIcon,
   RotateCwIcon,
   SparklesIcon,
+  SwordIcon,
   Trash2Icon,
   XCircleIcon,
 } from 'lucide-react';
@@ -32,8 +33,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import CvDocument from '@/components/board/CvDocument';
+import CoachPlaybook from '@/components/board/CoachPlaybook';
 import type { TailoredCV } from '@/lib/schemas/tailored';
-import type { EventKind } from '@/lib/schemas/application';
+import type { EventKind, InterviewCoachPrep } from '@/lib/schemas/application';
 import { EVENT_KIND_LABELS } from '@/lib/schemas/application';
 import { cn } from '@/lib/utils';
 
@@ -88,6 +90,12 @@ interface ApplyBrief {
   } | null;
   steps: StepData[];
   events: EventData[];
+  coach: {
+    id: string;
+    prep: InterviewCoachPrep;
+    provider: string | null;
+    createdAt: string;
+  } | null;
 }
 
 export interface ApplyBriefFallback {
@@ -146,12 +154,17 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const [error, setError] = useState<string | null>(null);
   const [tailoring, setTailoring] = useState(false);
   const [planning, setPlanning] = useState(false);
+  const [coaching, setCoaching] = useState(false);
+  const [coachError, setCoachError] = useState<string | null>(null);
+  // Auto-sinh chiến lược phỏng vấn đúng 1 lần mỗi application (ADR-163) —
+  // ref chặn fire lại sau refetch/failed, tránh loop và double-spend quota.
+  const autoCoachedFor = useRef<string | null>(null);
   const [busyStepId, setBusyStepId] = useState<string | null>(null);
   const [editingStepId, setEditingStepId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState('');
   const [addingStep, setAddingStep] = useState(false);
   const [newStepLabel, setNewStepLabel] = useState('');
-  const [mobileTab, setMobileTab] = useState<'plan' | 'cv'>('plan');
+  const [mobileTab, setMobileTab] = useState<'plan' | 'coach' | 'cv'>('plan');
   // Form "Đặt lịch" cho một bước (tự chứa trong trang).
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleKind, setScheduleKind] = useState<EventKind>('deadline');
@@ -229,6 +242,36 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       setPlanning(false);
     }
   }
+
+  async function generateCoach(): Promise<void> {
+    if (coaching) return;
+    setCoaching(true);
+    setCoachError(null);
+    try {
+      const res = await fetch(`/api/applications/${applicationId}/coach`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      if (!res.ok) throw new Error(data.message ?? data.error ?? `Lỗi ${res.status}`);
+      await refetchBrief();
+    } catch (err) {
+      setCoachError((err as Error).message);
+    } finally {
+      setCoaching(false);
+    }
+  }
+
+  // ADR-163: mở thẻ là có ngay chiến lược phỏng vấn — tự sinh 1 lần khi chưa
+  // có (lần sau cache trả ngay). Lỗi hiện khối Thử lại, không toast spam.
+  useEffect(() => {
+    if (loading || !brief || brief.coach) return;
+    if (autoCoachedFor.current === applicationId) return;
+    autoCoachedFor.current = applicationId;
+    void generateCoach();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brief, loading, applicationId]);
 
   async function toggleStep(step: StepData): Promise<void> {
     if (busyStepId) return;
@@ -477,11 +520,12 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         </div>
       </div>
 
-      {/* Mobile: segmented 2 tab — desktop hiện cả hai cột */}
+      {/* Mobile: segmented 3 tab — desktop hiện cả hai cột */}
       <div className="no-print flex gap-1 md:hidden" role="tablist" aria-label="Phần chi tiết">
         {(
           [
             ['plan', 'Lộ trình'],
+            ['coach', 'Phỏng vấn'],
             ['cv', 'Bản CV'],
           ] as const
         ).map(([key, label]) => (
@@ -502,11 +546,54 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-        {/* ===== CỘT TRÁI: lộ trình từng bước (no-print — bản in chỉ chứa CV) ===== */}
-        <section
-          aria-label="Lộ trình ứng tuyển"
-          className={cn('no-print', mobileTab !== 'plan' ? 'hidden md:block' : 'block')}
+        {/* ===== CỘT TRÁI: chiến lược phỏng vấn (ADR-163) + lộ trình từng bước
+             (no-print — bản in chỉ chứa CV) ===== */}
+        <div
+          className={cn(
+            'no-print flex flex-col gap-5',
+            mobileTab === 'cv' ? 'hidden md:flex' : 'flex'
+          )}
         >
+          {/* ===== Chiến lược phỏng vấn — tự sinh khi mở thẻ, cache 7 ngày ===== */}
+          <section aria-label="Chiến lược phỏng vấn" className={mobileTab !== 'coach' ? 'hidden md:block' : 'block'}>
+            <div className="mb-3 flex items-center gap-1.5">
+              <SwordIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Chiến lược phỏng vấn
+              </span>
+              {brief?.coach && (
+                <span className="truncate font-mono text-[10px] text-muted-foreground">
+                  {brief.coach.createdAt.slice(0, 10)}
+                  {brief.coach.provider ? ` · ${brief.coach.provider}` : ''}
+                </span>
+              )}
+            </div>
+            {coaching ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border py-12 text-center">
+                <Loader2Icon className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
+                <p className="text-sm font-semibold text-foreground">Đang phân tích quy trình + viết chiến lược…</p>
+                <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+                  AI đọc JD của vị trí này, bám quy trình phỏng vấn công ty đặt ra (hoặc dự kiến theo chuẩn vị trí) và
+                  so với hồ sơ của bạn — thường mất ~10–30 giây.
+                </p>
+              </div>
+            ) : brief?.coach ? (
+              <CoachPlaybook prep={brief.coach.prep} />
+            ) : coachError ? (
+              <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border py-10 text-center">
+                <p className="text-sm text-muted-foreground">{coachError}</p>
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void generateCoach()}>
+                  <RotateCwIcon className="size-3.5" /> Thử lại
+                </Button>
+              </div>
+            ) : null}
+          </section>
+
+          {/* ===== Lộ trình từng bước ===== */}
+          <section
+            aria-label="Lộ trình ứng tuyển"
+            className={mobileTab !== 'plan' ? 'hidden md:block' : 'block'}
+          >
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
               <Loader2Icon className="size-4 animate-spin" /> Đang tải lộ trình…
@@ -549,10 +636,17 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       cần chuẩn bị, khung thời gian — minh bạch theo dữ liệu thật của vị trí.
                     </p>
                   </div>
-                  <Button size="sm" className="h-9 gap-1.5 text-xs" onClick={() => void generatePlan(false)} disabled={planning}>
-                    {planning ? <Loader2Icon className="size-3.5 animate-spin" /> : <SparklesIcon className="size-3.5" />}
-                    {planning ? 'Đang phân tích vị trí… (~10 giây)' : 'Tạo lộ trình bằng AI'}
-                  </Button>
+                  {coaching ? (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+                      Chiến lược phỏng vấn đang được tạo — các vòng của nó sẽ thành lộ trình ngay sau đó.
+                    </p>
+                  ) : (
+                    <Button size="sm" className="h-9 gap-1.5 text-xs" onClick={() => void generatePlan(false)} disabled={planning}>
+                      {planning ? <Loader2Icon className="size-3.5 animate-spin" /> : <SparklesIcon className="size-3.5" />}
+                      {planning ? 'Đang phân tích vị trí… (~10 giây)' : 'Tạo lộ trình bằng AI'}
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="flex flex-col">
@@ -828,6 +922,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
             </div>
           )}
         </section>
+        </div>
 
         {/* ===== CỘT PHẢI: bản CV riêng + in (sticky desktop, cuộn ngầm) ===== */}
         <section

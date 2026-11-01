@@ -14,7 +14,7 @@ import type { CVProfile } from '@/lib/schemas/profile';
 import type { MatchResult } from '@/lib/schemas/match';
 import type { Roadmap } from '@/lib/schemas/roadmap';
 import type { TailoredCV } from '@/lib/schemas/tailored';
-import type { InterviewPlan } from '@/lib/schemas/application';
+import type { InterviewPlan, InterviewCoachPrep } from '@/lib/schemas/application';
 
 function normalized(skill: string): string {
   return skill.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -186,6 +186,62 @@ export function interviewPlanViolations(plan: InterviewPlan): string[] {
     violations.push('chứa ngày tuyệt đối — thời gian chỉ được dạng tương đối (ví dụ "T+3–7 ngày")');
   }
   const labels = plan.stages.map((s) => normalized(s.label));
+  const dup = labels.filter((l, i) => labels.indexOf(l) !== i);
+  if (dup.length > 0) {
+    violations.push(`label vòng bị trùng: ${[...new Set(dup)].join(', ')}`);
+  }
+  return violations;
+}
+
+/**
+ * Chiến lược phỏng vấn (ADR-163): "không bịa" chặn ở —
+ * (1) cấm URL toàn bộ playbook (LLM không biết link/tài liệu thật của công ty);
+ * (2) cấm ngày tuyệt đối ở timelineHint — khung thời gian thật do user tự đặt
+ * vào lịch ứng tuyển (như interviewPlanViolations; STAR được phép nhắc năm trải
+ * nghiệm nên chỉ chặn ở đúng trường timeline);
+ * (3) evidenceSkills mỗi USP phải khớp kỹ năng THẬT của ứng viên (profile ∪
+ * matched) — USP là lời user sẽ NÓI THEO khi phỏng vấn, bịa ở đây nguy hiểm hơn
+ * bịa trong CV; kỹ năng thiếu chỉ được xuất hiện ở winStrategy/prep;
+ * (4) toàn playbook phải có ít nhất 1 câu trap (schema đã bắt buộc tip cho trap);
+ * (5) label vòng không trùng — stages dùng seed application_steps.
+ * Số liệu minh họa trong STAR là chủ đích (artifact luyện tập có ghi chú thay
+ * số thật) — không phải content CV, ngoài phạm vi ADR-005.
+ */
+export function interviewCoachViolations(prep: InterviewCoachPrep, allowedSkills: string[]): string[] {
+  const violations: string[] = [];
+  const stageTexts = prep.stages.flatMap((s) => [
+    s.label,
+    s.goal,
+    s.winStrategy,
+    ...s.prep,
+    ...s.questions.flatMap((q) => [q.question, q.star.situation, q.star.task, q.star.action, q.star.result, q.tip ?? '']),
+  ]);
+  const allTexts = [
+    prep.processOverview,
+    prep.blueprint.hiringManagerProfile,
+    ...prep.blueprint.valueProps.flatMap((v) => [v.label, v.detail, ...v.evidenceSkills]),
+    ...stageTexts,
+    ...prep.reverseQuestions.flatMap((r) => [r.question, r.why]),
+  ];
+  if (/https?:\/\/|www\./i.test(allTexts.join('\n'))) {
+    violations.push('chứa URL — không được tự sinh đường dẫn');
+  }
+  const timelines = prep.stages.map((s) => s.timelineHint).join('\n');
+  if (/\b\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?\b/.test(timelines) || /\b\d{4}-\d{2}-\d{2}\b/.test(timelines)) {
+    violations.push('timelineHint chứa ngày tuyệt đối — thời gian chỉ được dạng tương đối');
+  }
+  const outside = [
+    ...new Set(
+      prep.blueprint.valueProps.flatMap((v) => v.evidenceSkills.filter((skill) => !skillKnown(skill, allowedSkills)))
+    ),
+  ];
+  if (outside.length > 0) {
+    violations.push(`evidenceSkills chứa kỹ năng ứng viên không có: ${outside.join(', ')}`);
+  }
+  if (!prep.stages.some((s) => s.questions.some((q) => q.kind === 'trap'))) {
+    violations.push('thiếu câu hỏi bẫy — playbook phải có ít nhất 1 câu trap kèm cách hóa giải');
+  }
+  const labels = prep.stages.map((s) => normalized(s.label));
   const dup = labels.filter((l, i) => labels.indexOf(l) !== i);
   if (dup.length > 0) {
     violations.push(`label vòng bị trùng: ${[...new Set(dup)].join(', ')}`);

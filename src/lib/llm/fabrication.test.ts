@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractedProfileViolations,
+  interviewCoachViolations,
   interviewPlanViolations,
   matchResultViolations,
   matchResultViolationsWithJob,
@@ -11,7 +12,7 @@ import type { CVProfile } from '@/lib/schemas/profile';
 import type { MatchResult } from '@/lib/schemas/match';
 import type { Roadmap } from '@/lib/schemas/roadmap';
 import type { TailoredCV } from '@/lib/schemas/tailored';
-import type { InterviewPlanStage } from '@/lib/schemas/application';
+import { interviewCoachSchema, type InterviewCoachPrep, type InterviewPlanStage } from '@/lib/schemas/application';
 
 const profile: CVProfile = {
   fullName: 'An Nguyen',
@@ -229,6 +230,109 @@ describe('interviewPlanViolations', () => {
   it('label vòng trùng nhau → vi phạm', () => {
     const plan = basePlan([{ label: 'Phỏng vấn kỹ thuật', focus: 'Hỏi tiếp', prep: ['Ôn lại'], timelineHint: 'T+1 tuần' }]);
     expect(interviewPlanViolations(plan).some((v) => v.includes('trùng'))).toBe(true);
+  });
+});
+
+describe('interviewCoachViolations (ADR-163)', () => {
+  const star = { situation: 'Dự án cũ chậm release', task: 'Phải cải thiện pipeline', action: 'Đưa CI/CD, chia nhỏ PR', result: 'Giảm thời gian merge ~40%' };
+  const question = (kind: 'technical' | 'behavioral' | 'trap', tip: string | null = null) => ({
+    question: 'Kể một lần bạn xử lý xung đột trong team',
+    kind,
+    star: { ...star }, // spread — tránh mutation test trước bẩn object chung
+    tip,
+  });
+
+  const basePrep = (overrides: {
+    stages?: Array<Partial<InterviewCoachPrep['stages'][number]> & { label: string }>;
+    valueProps?: Array<Partial<InterviewCoachPrep['blueprint']['valueProps'][number]> & { label: string }>;
+  } = {}) => ({
+    processOverview: 'JD ghi rõ quy trình 2 vòng: phỏng vấn kỹ thuật và phỏng vấn văn hóa.',
+    stages: overrides.stages?.length
+      ? (overrides.stages as InterviewCoachPrep['stages'])
+      : ([
+          {
+            label: 'Phỏng vấn kỹ thuật',
+            timelineHint: 'Sau khi nộp hồ sơ ~3–7 ngày',
+            goal: 'Kiểm tra nền tảng lập trình và kinh nghiệm thật',
+            winStrategy: 'Chứng minh được quyết định kỹ thuật có số liệu đi kèm',
+            prep: ['Ôn lại dự án gần nhất', 'Chuẩn bị 2 câu hỏi về hệ thống của họ'],
+            questions: [question('trap', 'Đừng đổ lỗi — trả về quy trình và trách nhiệm chung')],
+          },
+        ] as InterviewCoachPrep['stages']),
+    blueprint: {
+      hiringManagerProfile: 'Cần người tự làm được và communicate tốt với client',
+      valueProps: overrides.valueProps?.length
+        ? (overrides.valueProps as InterviewCoachPrep['blueprint']['valueProps'])
+        : ([
+            { label: 'Full-stack sẵn có', detail: 'Làm được cả FE/BE', evidenceSkills: ['React', 'Node.js'] },
+            { label: 'Chú ý chất lượng', detail: 'Có mindset test', evidenceSkills: [] },
+            { label: 'Học nhanh', detail: 'Chuyển ngành nhanh', evidenceSkills: [] },
+          ] as InterviewCoachPrep['blueprint']['valueProps']),
+    },
+    reverseQuestions: [
+      { question: 'Team đang metric hóa chất lượng thế nào?', why: 'Cho thấy bạn nghĩ theo dữ liệu' },
+      { question: 'Vị trí này mở vì lý do gì?', why: 'Hiểu kỳ vọng thật' },
+      { question: '6 tháng tới thành công trông thế nào?', why: 'Thể hiện tư duy dài hạn' },
+    ],
+  }) as InterviewCoachPrep;
+
+  const allowed = ['React', 'Node.js', 'TypeScript', 'Quản lý dự án'];
+
+  it('playbook sạch → không vi phạm', () => {
+    expect(interviewCoachViolations(basePrep(), allowed)).toEqual([]);
+  });
+
+  it('JD 2 vòng → giữ đúng 2 stage, không ép khung 4–6', () => {
+    const prep = basePrep({
+      stages: [
+        { label: 'Intro call', timelineHint: 'T+1–3 ngày', goal: 'Screen nền tảng', winStrategy: 'Nói rõ động lực', prep: ['Chuẩn bị giới thiệu 1 phút'], questions: [question('behavioral')] },
+        { label: 'Team interview', timelineHint: 'T+5–10 ngày', goal: 'Đo độ hợp tác', winStrategy: 'Kể story có context', prep: ['Ôn STAR', 'Chuẩn bị câu hỏi lại'], questions: [question('trap', 'Trung tính, có số liệu')] },
+      ],
+    });
+    expect(prep.stages).toHaveLength(2);
+    expect(interviewCoachViolations(prep, allowed)).toEqual([]);
+  });
+
+  it('STAR chứa số liệu minh họa (%, năm) → KHÔNG vi phạm (artifact luyện tập)', () => {
+    expect(basePrep().stages[0].questions[0].star.result).toContain('40%');
+    expect(interviewCoachViolations(basePrep(), allowed)).toEqual([]);
+  });
+
+  it('chứa URL (kể cả trong STAR) → vi phạm', () => {
+    const prep = basePrep();
+    prep.stages[0].questions[0].star.action = 'Xem tại https://meet.example';
+    expect(interviewCoachViolations(prep, allowed)[0]).toContain('URL');
+  });
+
+  it('timelineHint chứa ngày tuyệt đối → vi phạm (như plan)', () => {
+    const prep = basePrep({ stages: [{ label: 'Vòng test', timelineHint: 'Ngày 15/10', goal: 'Test', winStrategy: 'Làm cẩn thận', prep: ['Ôn', 'Ngủ đủ'], questions: [question('trap', 'Bình tĩnh')] }] });
+    expect(interviewCoachViolations(prep, allowed).some((v) => v.includes('tuyệt đối'))).toBe(true);
+  });
+
+  it('evidenceSkills kỹ năng ứng viên không có → vi phạm', () => {
+    const prep = basePrep({
+      valueProps: [{ label: 'DevOps', detail: 'Có sẵn chứng chỉ', evidenceSkills: ['Kubernetes'] }],
+    });
+    expect(interviewCoachViolations(prep, allowed)[0]).toContain('Kubernetes');
+  });
+
+  it('thiếu câu trap → vi phạm', () => {
+    const prep = basePrep({ stages: [{ label: 'Vòng duy nhất', timelineHint: 'T+3 ngày', goal: 'Đo tổng quan', winStrategy: 'Tự tin, có số liệu', prep: ['Ôn dự án', 'Chuẩn bị câu hỏi'], questions: [question('technical')] }] });
+    expect(interviewCoachViolations(prep, allowed).some((v) => v.includes('trap'))).toBe(true);
+  });
+
+  it('label vòng trùng → vi phạm (stages dùng seed application_steps)', () => {
+    const prep = basePrep({ stages: [
+      { label: 'Phỏng vấn', timelineHint: 'T+2 ngày', goal: 'A', winStrategy: 'B', prep: ['X', 'Y'], questions: [question('trap', 'ok')] },
+      { label: 'phỏng vấn', timelineHint: 'T+4 ngày', goal: 'C', winStrategy: 'D', prep: ['Z', 'W'], questions: [question('technical')] },
+    ] });
+    expect(interviewCoachViolations(prep, allowed).some((v) => v.includes('trùng'))).toBe(true);
+  });
+
+  it('schema: câu trap thiếu tip → parse fail (chặn ở schema, không tới hook)', () => {
+    const prep: any = basePrep();
+    prep.stages[0].questions = [{ ...question('trap'), tip: null }];
+    expect(interviewCoachSchema.safeParse(prep).success).toBe(false);
   });
 });
 

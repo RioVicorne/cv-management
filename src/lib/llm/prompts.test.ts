@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { SYSTEM_PROMPT as EXTRACT_PROMPT } from './extract-profile';
 import { SYSTEM_PROMPT as MATCH_PROMPT } from './match-jobs';
 import { SYSTEM_PROMPT as ROADMAP_PROMPT } from './generate-roadmap';
+import { SYSTEM_PROMPT as COACH_PROMPT } from './generate-interview-coach';
 import { TAILOR_SYSTEM_PROMPT as TAILOR_PROMPT } from './tailor-cv';
 import { cvProfileSchema } from '@/lib/schemas/profile';
 import { matchResultSchema } from '@/lib/schemas/match';
 import { roadmapSchema } from '@/lib/schemas/roadmap';
 import { tailoredCvSchema } from '@/lib/schemas/tailored';
+import { interviewCoachSchema } from '@/lib/schemas/application';
 
 // Guard chống drift prompt ↔ schema: nếu prompt thiếu tên trường nào của schema,
 // LLM sẽ tự đoán tên trường và gây schema mismatch (lỗi thật 2026-10-17 với
@@ -84,6 +86,31 @@ describe('prompt LLM nêu đủ tên trường của schema tương ứng', () =
       'gapNote',
     ]) {
       expect(TAILOR_PROMPT).toContain(key);
+    }
+  });
+
+  it('generate-interview-coach ↔ interviewCoachSchema (kể cả stage/question/star)', () => {
+    expectPromptCovers(COACH_PROMPT, interviewCoachSchema);
+    for (const key of [
+      'label',
+      'timelineHint',
+      'goal',
+      'winStrategy',
+      'prep', // stages[]
+      'question',
+      'kind',
+      'star',
+      'situation',
+      'task',
+      'action',
+      'result',
+      'tip', // questions[]
+      'hiringManagerProfile',
+      'valueProps',
+      'evidenceSkills', // blueprint
+      'why', // reverseQuestions[]
+    ]) {
+      expect(COACH_PROMPT).toContain(key);
     }
   });
 });

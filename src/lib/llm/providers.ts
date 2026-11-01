@@ -27,6 +27,7 @@ export interface LlmEnv {
   LLM_MODEL_ROADMAP?: string;
   LLM_MODEL_PLAN?: string;
   LLM_MODEL_TAILOR?: string;
+  LLM_MODEL_COACH?: string;
 }
 
 export interface LlmProvider {
