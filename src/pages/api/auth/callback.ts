@@ -80,6 +80,11 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect, request })
   }
 
   const sessionId = await createSession(env.DB, row.id);
+  if (!sessionId) {
+    // ADR-153: tài khoản bị khóa — không bao giờ đặt cookie phiên
+    cookies.delete(STATE_COOKIE, { path: '/' });
+    return redirect('/login?error=account_locked');
+  }
   cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
   cookies.delete(STATE_COOKIE, { path: '/' });
 

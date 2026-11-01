@@ -29,7 +29,14 @@ export function newSessionId(): string {
   return randomHex(32);
 }
 
-export async function createSession(db: D1Database, userId: string): Promise<string> {
+export async function createSession(db: D1Database, userId: string): Promise<string | null> {
+  // ADR-153: từ chối tạo phiên cho tài khoản bị khóa — mọi call site xử lý null
+  // bằng thông báo "tài khoản đã bị khóa" (đăng nhập bằng mọi cách đều bị chặn).
+  const user = await db
+    .prepare("SELECT status FROM users WHERE id = ? AND status = 'active'")
+    .bind(userId)
+    .first<{ status: string }>();
+  if (!user) return null;
   const id = newSessionId();
   const expires = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
   await db
@@ -41,12 +48,14 @@ export async function createSession(db: D1Database, userId: string): Promise<str
 
 export async function getSessionUser(db: D1Database, sessionId: string | undefined): Promise<SessionUser | null> {
   if (!sessionId) return null;
+  // ADR-153: user bị khóa coi như không có phiên hợp lệ — mọi phiên hiện có
+  // chết ngay tại request kế tiếp, phủ toàn bộ trang + API xác thực session.
   const row = await db
     .prepare(
       `SELECT u.id, u.email, u.name, u.avatar_url, u.onboarded,
               json_extract(p.structured_json, '$.fullName') AS profile_name
        FROM sessions s
-       JOIN users u ON u.id = s.user_id
+       JOIN users u ON u.id = s.user_id AND u.status = 'active'
        LEFT JOIN profiles p ON p.id = u.active_profile_id
        WHERE s.id = ? AND s.expires_at > datetime('now')`
     )

@@ -61,6 +61,7 @@ export const POST: APIRoute = async ({ locals, request, url, cookies }) => {
     .bind(stored.userId)
     .first<{ onboarded: number }>();
   const sessionId = await createSession(env.DB, stored.userId);
+  if (!sessionId) return apiError(403, 'account_locked', 'Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.'); // ADR-153
   cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
 
   // Trả JSON redirect giống password login (email-flow) — client window.location.assign

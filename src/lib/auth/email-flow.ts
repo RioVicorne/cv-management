@@ -210,6 +210,10 @@ export async function handleEmailAction(options: {
     await clearAuthBucket(env.DB, failBucket);
 
     const sessionId = await createSession(env.DB, user.id);
+    if (!sessionId) {
+      // ADR-153: tài khoản bị quản trị viên khóa
+      return { status: 403, body: { error: 'account_locked', message: 'Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.' } };
+    }
     cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
     const target = sanitizeRedirect(typeof payload.redirect === 'string' ? payload.redirect : null);
     return {

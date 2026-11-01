@@ -135,7 +135,8 @@ export async function revokeMcpToken(db: D1Database, userId: string, tokenId: st
 /**
  * Xác thực token raw từ header Authorization — tra theo hash (duy nhất), trả null
  * nếu sai định dạng/sai giá trị/đã thu hồi. Ghi last_used_at best-effort để user
- * thấy token nào đang thực sự được agent dùng.
+ * thấy token nào đang thực sự được agent dùng. ADR-153: token của user bị khóa
+ * (users.status = 'locked') cũng bị chặn — khóa tài khoản cắt cả đường PAT.
  */
 export async function authenticateMcpToken(
   db: D1Database,
@@ -144,8 +145,9 @@ export async function authenticateMcpToken(
   if (!rawToken || !rawToken.startsWith(MCP_TOKEN_PREFIX)) return null;
   const row = await db
     .prepare(
-      `SELECT id, user_id, scopes_json FROM mcp_tokens
-       WHERE token_hash = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > datetime('now'))`
+      `SELECT t.id, t.user_id, t.scopes_json FROM mcp_tokens t
+       JOIN users u ON u.id = t.user_id AND u.status = 'active'
+       WHERE t.token_hash = ? AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > datetime('now'))`
     )
     .bind(await sha256Hex(rawToken))
     .first<{ id: string; user_id: string; scopes_json: string }>();

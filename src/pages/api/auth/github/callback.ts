@@ -54,6 +54,7 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect, request })
     if (!user) return redirect('/login?error=account_conflict');
 
     const sessionId = await createSession(env.DB, user.id);
+    if (!sessionId) return redirect('/login?error=account_locked'); // ADR-153: tài khoản bị khóa
     cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
     const target = sanitizeRedirect(statePayload.redirect);
     if (!user.onboarded) return redirect(`/wallet?next=${encodeURIComponent(target)}`);

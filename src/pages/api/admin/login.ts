@@ -13,6 +13,7 @@ import {
   createAdminSession,
   verifyAdminCredentials,
 } from '@/lib/auth/admin-session';
+import { writeAdminAudit } from '@/lib/admin/audit';
 
 const LOGIN_RATE_LIMIT = 5;
 
@@ -55,5 +56,7 @@ export const POST: APIRoute = async ({ request, url, cookies, locals }) => {
     secure: true, // localhost được trình duyệt coi là trustworthy nên dev vẫn chạy
     maxAge: Math.floor(ADMIN_SESSION_TTL_MS / 1000),
   });
+  // ADR-153: audit đăng nhập quản trị thành công — best-effort, không chặn login
+  await writeAdminAudit(env.DB, { actor: username, action: 'admin_login', result: 'ok' }).catch(() => {});
   return Response.redirect(new URL(next, base), 303);
 };

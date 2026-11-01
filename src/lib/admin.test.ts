@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { likePattern, pageParam, pageUrl, paginationOf } from './admin';
+import { likePattern, pageParam, pageUrl, paginationOf } from './admin/index';
 
 describe('likePattern', () => {
   it('thoát wildcard và bao % cho LIKE', () => {
