@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   BriefcaseIcon,
@@ -11,6 +11,8 @@ import {
   ClockIcon,
   Loader2Icon,
   PlusIcon,
+  StickyNoteIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,11 +24,13 @@ import {
 import { EVENT_KIND_LABELS, type EventKind } from '@/lib/schemas/application';
 import { cn } from '@/lib/utils';
 
-// Khối Lịch (ADR-080/084): month view gọn + panel agenda bên phải. Ô lưới cao
-// CỐ ĐỊNH (không kéo giãn theo viewport như bản cũ), chip sự kiện trong ô; panel
-// phải liệt kê chi tiết ngày đang chọn (giờ, loại, vị trí gắn, ghi chú) — thay
-// vì nhồi mọi thứ vào ô to. Thêm sự kiện qua dialog nổi, optimistic + hoàn nguyên
-// khi lỗi. Token folio-* đồng bộ với trang Tiến độ.
+// Khối Lịch (ADR-080/084 → ADR-153): workflow Google Calendar — mặc định lịch
+// tháng FULL-WIDTH (không panel agenda bên phải). Click ô ngày → chuyển day
+// view: mini-month nằm sidebar trái (điều hướng nhanh + chấm có sự kiện),
+// phải là time-grid 24h với khối sự kiện 1 giờ (overlap xếp cột), vạch "bây
+// giờ" đỏ khi xem hôm nay. Click khối sự kiện → dialog chi tiết (đánh dấu
+// hoàn thành / xóa 2 bước). Thêm sự kiện qua dialog nổi, optimistic + hoàn
+// nguyên khi lỗi. Token folio-* đồng bộ với trang Tiến độ.
 
 export interface CalendarEventData {
   id: string;
@@ -51,34 +55,44 @@ interface ScheduleCalendarProps {
   className?: string;
 }
 
+/** Chiều cao 1 giờ trong time-grid day view (px) — khớm utility h-14. */
+const HOUR_H = 56;
+
+type ViewMode = 'month' | 'day';
+
+/** Sự kiện đã xếp cột trong time-grid (mặc định chiếm 1 giờ, overlap chia cột). */
+interface DayBlock {
+  event: CalendarEventData;
+  col: number;
+  cols: number;
+  top: number;
+  endMin: number;
+}
+
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const WEEKDAYS_FULL_VI = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
-/** Màu theo loại sự kiện: chấm, tint chip, nền pill đặc, viền trái card agenda. */
-const KIND_STYLE: Record<string, { dot: string; tint: string; solid: string; edge: string }> = {
+/** Màu theo loại sự kiện: chấm, tint chip, nền pill đặc, nền khối time-grid. */
+const KIND_STYLE: Record<string, { dot: string; tint: string; solid: string }> = {
   deadline: {
     dot: 'bg-red-500',
     tint: 'bg-red-500/10 text-red-700 dark:text-red-300',
     solid: 'bg-red-600 text-white shadow-sm',
-    edge: 'border-l-red-500',
   },
   interview: {
     dot: 'bg-primary',
     tint: 'bg-primary/10 text-primary',
     solid: 'bg-primary text-primary-foreground shadow-sm',
-    edge: 'border-l-primary',
   },
   followup: {
     dot: 'bg-amber-500',
     tint: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
     solid: 'bg-amber-500 text-white shadow-sm',
-    edge: 'border-l-amber-500',
   },
   reminder: {
     dot: 'bg-slate-400',
     tint: 'bg-muted text-muted-foreground',
     solid: 'bg-slate-600 text-white shadow-sm',
-    edge: 'border-l-slate-400',
   },
 };
 
@@ -123,6 +137,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   const today = useMemo(() => new Date(), []);
   const todayKey = toDayKey(today);
   const [eventState, setEventState] = useState<CalendarEventData[]>(events);
+  const [view, setView] = useState<ViewMode>('month');
   const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState(todayKey);
   const [kindFilter, setKindFilter] = useState<Record<string, boolean>>({});
@@ -141,6 +156,13 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     applicationId: '',
     notes: '',
   });
+
+  // Dialog chi tiết sự kiện (click khối trong time-grid).
+  const [detailEvent, setDetailEvent] = useState<CalendarEventData | null>(null);
+  const [detailBusy, setDetailBusy] = useState<'done' | 'delete' | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const dayScrollRef = useRef<HTMLDivElement>(null);
 
   // Sự kiện theo ngày sau khi áp pill lọc loại (mặc định hiện tất cả).
   const filteredByDay = useMemo(() => {
@@ -172,12 +194,57 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   const isCurrentMonth = monthOffset === 0;
   const todayCol = (today.getDay() + 6) % 7;
   const selectedLabel = dayLabel(selectedDay);
+  const isSelectedToday = selectedDay === todayKey;
 
   // Agenda ngày đang chọn — sắp theo giờ.
   const dayEvents = useMemo(
     () => (filteredByDay.get(selectedDay) ?? []).slice().sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
     [filteredByDay, selectedDay]
   );
+
+  // Xếp khối sự kiện vào time-grid: mỗi khối 1 giờ; nhóm overlap chia cột
+  // ngang (thuật toán greedy xếp cột đầu tiên trống trong cụm chồng lấn).
+  const dayBlocks = useMemo<DayBlock[]>(() => {
+    const blocks: DayBlock[] = [];
+    let cluster: DayBlock[] = [];
+    let clusterEnd = -1;
+    const flush = () => {
+      const cols = cluster.reduce((max, b) => Math.max(max, b.col + 1), 1);
+      for (const b of cluster) b.cols = cols;
+      cluster = [];
+    };
+    for (const event of dayEvents) {
+      const startMin = Number(event.startsAt.slice(11, 13)) * 60 + Number(event.startsAt.slice(14, 16));
+      if (cluster.length > 0 && startMin >= clusterEnd) flush();
+      const block: DayBlock = {
+        event,
+        col: 0,
+        cols: 1,
+        top: (startMin / 60) * HOUR_H,
+        endMin: startMin + 60,
+      };
+      let col = 0;
+      while (cluster.some((b) => b.col === col && startMin < b.endMin)) col++;
+      block.col = col;
+      cluster.push(block);
+      clusterEnd = Math.max(clusterEnd, block.endMin);
+      blocks.push(block);
+    }
+    if (cluster.length > 0) flush();
+    return blocks;
+  }, [dayEvents]);
+
+  const nowTop = (today.getHours() + today.getMinutes() / 60) * HOUR_H;
+
+  // Vào day view (hoặc đổi ngày) → cuộn tới sự kiện đầu tiên, mặc định 08:00.
+  // Trừ thêm 14px để nhãn giờ (căn giữa vạch) không bị cắt nửa trên mép cuộn.
+  useEffect(() => {
+    if (view !== 'day') return;
+    const el = dayScrollRef.current;
+    if (!el) return;
+    const firstTop = dayBlocks.length > 0 ? Math.min(...dayBlocks.map((b) => b.top)) : 8 * HOUR_H;
+    el.scrollTo({ top: Math.max(firstTop - HOUR_H - 14, 0) });
+  }, [view, selectedDay, dayBlocks]);
 
   const upcomingCount = useMemo(
     () => eventState.filter((e) => !e.done && e.startsAt.slice(0, 10) >= todayKey).length,
@@ -200,6 +267,12 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     const [y, m] = key.split('-').map(Number);
     const target = y * 12 + (m - 1) - (today.getFullYear() * 12 + today.getMonth());
     if (target !== monthOffset) setMonthOffset(target);
+  }
+
+  /** Click ô ngày ở lịch tháng → mở day view của ngày đó (ADR-153). */
+  function openDay(key: string): void {
+    selectDay(key);
+    setView('day');
   }
 
   function openFormAt(startsAt: string): void {
@@ -249,6 +322,42 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     } finally {
       setSaving(false);
     }
+  }
+
+  async function toggleEventDone(event: CalendarEventData): Promise<void> {
+    setDetailBusy('done');
+    try {
+      await api(`/api/events/${event.id}`, 'PATCH', { done: !event.done });
+      setEventState((prev) =>
+        prev.map((e) => (e.id === event.id ? { ...e, done: !event.done } : e))
+      );
+      setDetailEvent((d) => (d && d.id === event.id ? { ...d, done: !event.done } : d));
+      toast.success(event.done ? 'Đã bỏ đánh dấu hoàn thành.' : 'Đã đánh dấu hoàn thành.');
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setDetailBusy(null);
+    }
+  }
+
+  async function removeEvent(event: CalendarEventData): Promise<void> {
+    setDetailBusy('delete');
+    try {
+      await api(`/api/events/${event.id}`, 'DELETE');
+      setEventState((prev) => prev.filter((e) => e.id !== event.id));
+      toast.success('Đã xóa sự kiện khỏi lịch.');
+      setDetailEvent(null);
+      setConfirmDelete(false);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setDetailBusy(null);
+    }
+  }
+
+  function closeDetail(): void {
+    setDetailEvent(null);
+    setConfirmDelete(false);
   }
 
   const footerLabel = draft.applicationId
@@ -326,8 +435,8 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
         </div>
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        {/* MAIN: month view ô cao cố định + chip sự kiện */}
+      {view === 'month' ? (
+        /* MONTH: lịch tháng full-width (ADR-153) — click ô ngày mở day view. */
         <section className="folio-panel overflow-hidden" aria-label="Lịch tháng">
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <div className="flex items-baseline gap-2">
@@ -345,12 +454,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
               >
                 <ChevronLeftIcon className="size-4" />
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={goToday}
-                disabled={isCurrentMonth && selectedDay === todayKey}
-              >
+              <Button variant="outline" size="sm" onClick={goToday} disabled={isCurrentMonth}>
                 Hôm nay
               </Button>
               <Button
@@ -386,28 +490,25 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             {month.cells.map((cell, i) => {
               const cellEvents = filteredByDay.get(cell.key) ?? [];
               const isToday = cell.key === todayKey;
-              const isSelected = selectedDay === cell.key;
               const isWeekend = i % 7 >= 5;
               return (
                 <button
                   key={cell.key}
                   type="button"
-                  onClick={() => selectDay(cell.key)}
-                  aria-pressed={isSelected}
+                  onClick={() => openDay(cell.key)}
                   aria-current={isToday ? 'date' : undefined}
-                  aria-label={`Ngày ${cell.day} tháng ${month.month + 1} năm ${month.year}${
+                  aria-label={`Xem ngày ${cell.day} tháng ${Number(cell.key.slice(5, 7))} năm ${Number(cell.key.slice(0, 4))}${
                     cell.adjacent ? ' (tháng kề)' : ''
                   }${isToday ? ', hôm nay' : ''}${cellEvents.length > 0 ? `, ${cellEvents.length} sự kiện` : ''}`}
                   className={cn(
-                    'flex h-[72px] flex-col items-stretch gap-1 p-1.5 text-left transition-colors sm:h-[96px] sm:p-2',
+                    'group flex h-[72px] flex-col items-stretch gap-1 p-1.5 text-left transition-colors sm:h-[96px] sm:p-2',
                     cell.adjacent
                       ? 'bg-muted/15'
                       : isWeekend
                         ? 'bg-muted/30'
                         : 'bg-card',
-                    !cell.adjacent && !isSelected && !isToday && 'hover:bg-muted/50',
-                    isToday && !isSelected && 'bg-primary/5',
-                    isSelected && 'bg-primary/10 ring-2 ring-inset ring-primary/50'
+                    !cell.adjacent && !isToday && 'hover:bg-muted/50',
+                    isToday && 'bg-primary/5'
                   )}
                 >
                   <span className="flex shrink-0 items-center justify-between">
@@ -462,44 +563,131 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             })}
           </div>
         </section>
+      ) : (
+        /* DAY VIEW (ADR-153): mini-month sidebar trái + time-grid chi tiết ngày. */
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[248px_minmax(0,1fr)]">
+          <aside className="folio-panel flex flex-col gap-3 p-3 lg:sticky lg:top-20" aria-label="Lịch tháng thu gọn">
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full justify-start gap-2 rounded-full"
+              onClick={() => openFormAt(`${selectedDay}T09:00`)}
+            >
+              <PlusIcon className="size-4" aria-hidden="true" />
+              Thêm sự kiện
+            </Button>
 
-        {/* AGENDA: chi tiết ngày đang chọn — thay cho việc nhồi vào ô lịch to */}
-        <aside
-          className="folio-panel flex flex-col overflow-hidden xl:sticky xl:top-20"
-          aria-label="Sự kiện trong ngày đã chọn"
-        >
-          <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Sự kiện trong ngày
-              </p>
-              <h2 className="mt-0.5 truncate text-[15px] font-bold text-foreground">{selectedLabel}</h2>
+            <div>
+              <div className="flex items-center justify-between gap-1 px-1">
+                <p className="min-w-0 truncate text-[13px] font-bold text-foreground">
+                  tháng {month.month + 1} <span className="font-medium text-muted-foreground">{month.year}</span>
+                </p>
+                <span className="flex shrink-0 items-center gap-0.5">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setMonthOffset((m) => m - 1)}
+                    aria-label="Tháng trước"
+                  >
+                    <ChevronLeftIcon className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setMonthOffset((m) => m + 1)}
+                    aria-label="Tháng sau"
+                  >
+                    <ChevronRightIcon className="size-3.5" />
+                  </Button>
+                </span>
+              </div>
+
+              <div className="mt-1.5 grid grid-cols-7">
+                {WEEKDAYS_VI.map((wd, i) => (
+                  <div
+                    key={wd}
+                    className={cn(
+                      'pb-1 text-center text-[10px] font-semibold',
+                      isCurrentMonth && i === todayCol ? 'text-primary' : 'text-muted-foreground'
+                    )}
+                  >
+                    {wd}
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7">
+                {month.cells.map((cell) => {
+                  const isToday = cell.key === todayKey;
+                  const isSelected = selectedDay === cell.key;
+                  const hasEvents = (filteredByDay.get(cell.key) ?? []).length > 0;
+                  return (
+                    <button
+                      key={cell.key}
+                      type="button"
+                      onClick={() => selectDay(cell.key)}
+                      aria-pressed={isSelected}
+                      aria-current={isToday ? 'date' : undefined}
+                      aria-label={`Ngày ${cell.day} tháng ${Number(cell.key.slice(5, 7))} năm ${Number(cell.key.slice(0, 4))}${
+                        cell.adjacent ? ' (tháng kề)' : ''
+                      }${isToday ? ', hôm nay' : ''}`}
+                      className={cn(
+                        'relative mx-auto grid size-8 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors',
+                        cell.adjacent ? 'text-muted-foreground/40' : 'text-foreground',
+                        !isToday && !isSelected && 'hover:bg-muted',
+                        isToday && !isSelected && 'bg-primary text-primary-foreground',
+                        isSelected && !isToday && 'bg-primary/10 font-bold text-primary ring-2 ring-inset ring-primary/60'
+                      )}
+                    >
+                      {cell.day}
+                      {hasEvents && !isToday && !isSelected && (
+                        <span className="absolute bottom-0.5 size-1 rounded-full bg-primary/70" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-                {dayEvents.length}
-              </span>
+          </aside>
+
+          <section className="folio-panel flex min-w-0 flex-col overflow-hidden" aria-label="Chi tiết ngày đã chọn">
+            <div className="flex items-center gap-2 border-b border-border px-3 py-3 sm:px-4">
               <Button
                 variant="ghost"
-                size="icon-sm"
-                onClick={() => openFormAt(`${selectedDay}T09:00`)}
-                aria-label="Thêm sự kiện cho ngày này"
+                size="sm"
+                className="-ml-1 gap-1 px-2"
+                onClick={() => setView('month')}
               >
-                <PlusIcon className="size-4" />
+                <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                Tháng
               </Button>
+              <span className="h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+              <h2 className="min-w-0 truncate text-[15px] font-bold text-foreground">{selectedLabel}</h2>
+              <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                {dayEvents.length}
+              </span>
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                <Button variant="outline" size="sm" onClick={goToday} disabled={isSelectedToday}>
+                  Hôm nay
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => openFormAt(`${selectedDay}T09:00`)}
+                  aria-label="Thêm sự kiện cho ngày này"
+                >
+                  <PlusIcon className="size-4" />
+                </Button>
+              </div>
             </div>
-          </div>
 
-          <div className="flex flex-1 flex-col gap-2 p-3">
-            {dayEvents.length === 0 ? (
-              <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
-                <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
-                  <CalendarIcon className="size-5" aria-hidden="true" />
+            {dayEvents.length === 0 && (
+              <div className="flex flex-col items-center gap-1 border-b border-border px-4 py-6 text-center">
+                <span className="grid size-9 place-items-center rounded-full bg-muted text-muted-foreground">
+                  <CalendarIcon className="size-4" aria-hidden="true" />
                 </span>
                 <p className="mt-1 text-sm font-semibold text-foreground">Trống ngày này</p>
-                <p className="text-xs text-muted-foreground">
-                  Chưa có hạn nộp, phỏng vấn hay nhắc theo dõi nào.
-                </p>
+                <p className="text-xs text-muted-foreground">Chưa có hạn nộp, phỏng vấn hay nhắc theo dõi nào.</p>
                 <Button
                   variant="outline"
                   size="sm"
@@ -510,66 +698,62 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                   Thêm sự kiện
                 </Button>
               </div>
-            ) : (
-              dayEvents.map((event) => (
-                <article
-                  key={event.id}
-                  className={cn(
-                    'rounded-lg border border-border border-l-[3px] bg-card p-3',
-                    kindStyle(event.kind).edge
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                      <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                      {event.startsAt.slice(11, 16)}
+            )}
+
+            <div ref={dayScrollRef} className="min-h-0 flex-1 overscroll-contain overflow-y-auto" style={{ maxHeight: '70vh' }}>
+              <div className="relative" style={{ height: HOUR_H * 25 }}>
+                {Array.from({ length: 24 }, (_, h) => (
+                  <div key={h} className="absolute inset-x-0 flex" style={{ top: h * HOUR_H }} aria-hidden="true">
+                    <span className="w-11 shrink-0 -translate-y-1/2 pr-2 text-right text-[10px] font-medium tabular-nums text-muted-foreground/80 sm:w-12">
+                      {h > 0 ? `${pad(h)}:00` : ''}
                     </span>
-                    <span
+                    <div className="min-w-0 flex-1 border-t border-border/60" />
+                  </div>
+                ))}
+
+                <div className="absolute inset-y-0 right-1 left-11 sm:left-12 sm:right-2">
+                  {dayBlocks.map((block) => (
+                    <button
+                      key={block.event.id}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmDelete(false);
+                        setDetailEvent(block.event);
+                      }}
+                      style={{
+                        top: block.top,
+                        height: HOUR_H - 4,
+                        left: `${(block.col / block.cols) * 100}%`,
+                        width: `calc(${100 / block.cols}% - 4px)`,
+                      }}
                       className={cn(
-                        'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold',
-                        kindStyle(event.kind).tint
+                        'absolute z-[1] flex flex-col justify-center gap-0.5 overflow-hidden rounded-md px-2 py-1 text-left shadow-sm outline-none transition-[filter] hover:z-[2] hover:brightness-105 focus-visible:z-[2] focus-visible:ring-2 focus-visible:ring-ring/50',
+                        kindStyle(block.event.kind).solid,
+                        block.event.done && 'opacity-60'
                       )}
                     >
-                      {kindLabel(event.kind)}
-                    </span>
-                  </div>
-                  <h3
-                    className={cn(
-                      'mt-1.5 text-[13px] font-semibold leading-snug text-foreground',
-                      event.done && 'opacity-55 line-through'
-                    )}
-                  >
-                    {event.title}
-                  </h3>
-                  {event.jobTitle && (
-                    <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-                      <BriefcaseIcon className="size-3 shrink-0" aria-hidden="true" />
-                      <span className="truncate">
-                        {event.jobTitle}
-                        {event.jobCompany ? ` · ${event.jobCompany}` : ''}
+                      <span className={cn('truncate text-[11px] font-semibold leading-tight', block.event.done && 'line-through')}>
+                        {block.event.title}
                       </span>
-                    </p>
+                      <span className="truncate text-[10px] font-medium leading-tight opacity-80">
+                        {block.event.startsAt.slice(11, 16)} · {kindLabel(block.event.kind)}
+                      </span>
+                    </button>
+                  ))}
+
+                  {isSelectedToday && (
+                    <div className="absolute inset-x-0 z-[3] flex items-center" style={{ top: nowTop }} aria-hidden="true">
+                      <span className="-ml-1.5 size-2 shrink-0 rounded-full bg-red-500" />
+                      <span className="h-px flex-1 bg-red-500/80" />
+                    </div>
                   )}
-                  {event.notes && (
-                    <p className="mt-1.5 whitespace-pre-line text-[11px] leading-relaxed text-muted-foreground">
-                      {event.notes}
-                    </p>
-                  )}
-                  {event.applicationId && (
-                    <a
-                      href={`/dashboard/board/${event.applicationId}`}
-                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary/80"
-                    >
-                      Xem lộ trình ứng tuyển
-                      <ChevronRightIcon className="size-3" aria-hidden="true" />
-                    </a>
-                  )}
-                </article>
-              ))
-            )}
-          </div>
-        </aside>
-      </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Dialog thêm sự kiện — cùng ngôn ngữ form với dialog của trang Tiến độ */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -583,7 +767,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 Thêm sự kiện
               </DialogTitle>
               <DialogDescription className="mt-0.5 text-left text-xs text-muted-foreground">
-                Sự kiện hiện trên lịch của ngày {selectedLabel}.
+                Sự kiện hiện trên lịch của ngày {dayLabel(draft.startsAt.slice(0, 10))}.
               </DialogDescription>
             </div>
           </div>
@@ -747,6 +931,125 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             </div>
           </div>
         </DialogContent>
+      </Dialog>
+
+      {/* Dialog chi tiết sự kiện (ADR-153): xem + hoàn thành + xóa 2 bước. */}
+      <Dialog open={detailEvent !== null} onOpenChange={(open) => !open && closeDetail()}>
+        {detailEvent && (
+          <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
+            <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+              <div
+                className={cn(
+                  'grid size-10 shrink-0 place-items-center rounded-lg',
+                  kindStyle(detailEvent.kind).solid
+                )}
+              >
+                <CalendarIcon className="size-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1 pr-6">
+                <DialogTitle
+                  className={cn(
+                    'text-left text-[15px] font-bold leading-snug text-foreground',
+                    detailEvent.done && 'line-through opacity-70'
+                  )}
+                >
+                  {detailEvent.title}
+                </DialogTitle>
+                <DialogDescription className="mt-0.5 text-left text-xs">
+                  Sự kiện · {kindLabel(detailEvent.kind)}
+                </DialogDescription>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3.5 px-5 py-4">
+              <div className="flex items-start gap-2.5">
+                <ClockIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">
+                    {dayLabel(detailEvent.startsAt.slice(0, 10))}
+                  </p>
+                  <p className="text-[13px] tabular-nums text-muted-foreground">
+                    {detailEvent.startsAt.slice(11, 16)}
+                  </p>
+                </div>
+              </div>
+
+              {detailEvent.jobTitle && (
+                <div className="flex items-start gap-2.5">
+                  <BriefcaseIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <p className="min-w-0 text-[13px] text-foreground">
+                    {detailEvent.jobTitle}
+                    {detailEvent.jobCompany ? ` — ${detailEvent.jobCompany}` : ''}
+                  </p>
+                </div>
+              )}
+
+              {detailEvent.notes && (
+                <div className="flex items-start gap-2.5">
+                  <StickyNoteIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <p className="min-w-0 whitespace-pre-line text-[13px] leading-relaxed text-muted-foreground">
+                    {detailEvent.notes}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-5 py-3">
+              {detailEvent.applicationId ? (
+                <a
+                  href={`/dashboard/board/${detailEvent.applicationId}`}
+                  className="inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary/80"
+                >
+                  Xem lộ trình ứng tuyển
+                  <ChevronRightIcon className="size-3 shrink-0" aria-hidden="true" />
+                </a>
+              ) : (
+                <span className="min-w-0 text-[11px] text-muted-foreground">Sự kiện tự do, không gắn vị trí.</span>
+              )}
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={detailBusy !== null}
+                  onClick={() => void toggleEventDone(detailEvent)}
+                >
+                  {detailBusy === 'done' ? (
+                    <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <CheckIcon className="size-3.5" aria-hidden="true" />
+                  )}
+                  {detailEvent.done ? 'Bỏ hoàn thành' : 'Hoàn thành'}
+                </Button>
+                {confirmDelete ? (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={detailBusy !== null}
+                    onClick={() => void removeEvent(detailEvent)}
+                  >
+                    {detailBusy === 'delete' ? (
+                      <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Trash2Icon className="size-3.5" aria-hidden="true" />
+                    )}
+                    Xác nhận xóa
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    disabled={detailBusy !== null}
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash2Icon className="size-3.5" aria-hidden="true" />
+                    Xóa
+                  </Button>
+                )}
+              </div>
+            </div>
+          </DialogContent>
+        )}
       </Dialog>
     </div>
   );
