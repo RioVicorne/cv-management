@@ -47,7 +47,8 @@ import { cn } from '@/lib/utils';
 // ADR-132 (supersedes ADR-122 phần mobile): HTML5 DnD không có dragstart trên touch
 // nhưng mobile vẫn dùng CHUNG layout kanban ngang cuộn ngang như desktop (chủ project
 // thấy chế độ "một cột + pill" khó nhìn, muốn đồng bộ) — chuyển thẻ trên touch qua
-// nút "Chuyển" first-class mở dialog chọn cột đích.
+// overlay phóng to thẻ (bấm thẻ) → nút "Chuyển cột" mở dialog chọn cột đích (ADR-157
+// bỏ nút "Chuyển" hiển thị ngay trên thẻ theo yêu cầu chủ project).
 
 export interface BoardColumnData {
   id: string;
@@ -144,7 +145,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
   const [newColumnLabel, setNewColumnLabel] = useState('');
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [editingLabel, setEditingLabel] = useState('');
-  // Thẻ đang mở dialog "Chuyển" (ADR-122 — chuyển thẻ trên touch không có DnD).
+  // Thẻ đang mở dialog "Chuyển sang cột" (mở từ overlay phóng to thẻ trên touch —
+  // ADR-122 → 157).
   const [movingApp, setMovingApp] = useState<BoardApplicationData | null>(null);
   // ADR-133: mobile chạm thẻ → phóng to FULL SCREEN để đọc (board thường đang
   // thu nhỏ toàn cảnh); desktop vẫn điều hướng sang trang Lộ trình (ADR-096).
@@ -699,8 +701,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
                 {cards.length === 0 && (
                   <div className="rounded-lg border border-dashed border-[#091E421F] bg-[#F7F8FA] p-4 text-center text-xs text-[#6E6E73]">
-                    {/* ADR-122: mobile không kéo được — empty state phải chỉ đường khác */}
-                    <span className="md:hidden">Chưa có thẻ nào — bấm “Chuyển” trên thẻ ở cột khác để đưa vào đây</span>
+                    {/* ADR-122→157: mobile không kéo được — chỉ đường qua overlay thẻ */}
+                    <span className="md:hidden">Chưa có thẻ nào — mở thẻ ở cột khác rồi chọn “Chuyển cột” để đưa vào đây</span>
                     <span className="hidden md:inline">Kéo thẻ vào đây</span>
                   </div>
                 )}
@@ -824,23 +826,12 @@ export default function ApplicationBoard({ columns, applications, className }: A
                             {app.note}
                           </p>
                         )}
-                        <div className="mt-2 flex items-center justify-between">
-                          <div className="flex items-center gap-0.5">
-                          {/* ADR-133: menu ⋮ "Việc cần làm" đã xóa theo yêu cầu chủ
-                              project (thao tác sống ở trang Lộ trình + overlay
-                              phóng to thẻ); mobile chuyển cột bằng kéo thả touch
-                              hoặc nút Chuyển này. */}
-                          <button
-                            type="button"
-                            onClick={() => setMovingApp(app)}
-                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F] md:hidden"
-                            aria-label={`Chuyển ${app.jobTitle} sang cột khác`}
-                          >
-                            <ArrowLeftRightIcon className="size-3.5" aria-hidden="true" />
-                            Chuyển
-                          </button>
-                          </div>
-                          {app.jobUrl && (
+                        {app.jobUrl && (
+                          <div className="mt-2 flex items-center justify-end">
+                            {/* ADR-133: menu ⋮ "Việc cần làm" đã xóa theo yêu cầu chủ
+                                project (thao tác sống ở trang Lộ trình + overlay
+                                phóng to thẻ); ADR-157: nút "Chuyển" trên thẻ cũng
+                                bỏ — touch chuyển cột qua overlay thẻ. */}
                             <a
                               href={app.jobUrl}
                               target="_blank"
@@ -849,8 +840,8 @@ export default function ApplicationBoard({ columns, applications, className }: A
                             >
                               Xem tin gốc
                             </a>
-                          )}
-                        </div>
+                          </div>
+                        )}
                         </motion.article>
                       </div>
                     </div>

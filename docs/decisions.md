@@ -1882,3 +1882,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Không làm (phạm vi):** kéo sang ngày khác qua mini-month, resize duration (data không có duration), DnD ở month view.
 
 **Kiểm chứng:** tsc + vitest xanh; IAB 375px điều khiển synthetic pointer trên DOM thật: mouse kéo +112px → 09:00→11:00 (top 504→616px), giữa chừng translateY(56px) + preview "10:00"; touch giữ 300ms → nhấc (class cursor-grabbing), +28px → snap 11:30; click sau 250ms vẫn mở dialog; kéo ngược −140px → về 09:00; reload SSR từ D1 vẫn 09:00 → PATCH persist.
+
+## ADR-157 — 2026-11-01 — accepted — Bỏ nút "Chuyển" hiển thị trên thẻ kanban (mobile) — touch chuyển cột qua overlay phóng to thẻ → "Chuyển cột" (supersedes phần nút-thẻ của ADR-122)
+
+**Bối cảnh:** chủ project yêu cầu bỏ nút "Chuyển" (md:hidden, ADR-122) hiển thị trên mỗi thẻ ở /dashboard/board vì thừa/nhiều chữ trên thẻ.
+
+**Quyết định:**
+- Xóa nút "Chuyển" trên thân thẻ. KHÔNG xóa dialog "Chuyển sang cột" — nó vẫn được mở từ nút "Chuyển cột" trong overlay phóng to thẻ (bấm thân thẻ trên mobile, ADR-133) → touch vẫn còn đúng 1 đường chuyển cột: bấm thẻ → overlay → "Chuyển cột".
+- Footer thẻ giờ chỉ hiện "Xem tin gốc" khi có jobUrl — cả khối footer render điều kiện theo jobUrl để thẻ không còn khoảng trống mt-2 khi thiếu link.
+- Empty-state cột trống (mobile) đổi lời dẫn: "mở thẻ ở cột khác rồi chọn 'Chuyển cột'" thay vì "bấm 'Chuyển' trên thẻ".
+- Desktop không đổi (HTML5 DnD giữ nguyên).
+
+**Kiểm chứng:** build pass; 482 vitest xanh (không test nào tham chiếu nút); curl SSR /dashboard/board không còn aria-label "Chuyển … sang cột khác".
