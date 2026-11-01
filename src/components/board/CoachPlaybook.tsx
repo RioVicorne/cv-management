@@ -56,6 +56,45 @@ function QuestionBlock({ question }: { question: CoachQuestion }) {
   );
 }
 
+/**
+ * Skeleton trạng thái sinh playbook (ADR-169): KHÔNG spinner trơn giữa pane —
+ * vẽ khung xương của chính stepper kết quả (node + connector + thanh chữ
+ * shimmer) để user thấy trước hình dạng sắp hiện, giảm cảm giác chờ 10–30s
+ * (pattern progressive-loading: skeleton cho thao tác >1s). Vòng 1 có sẵn
+ * khối nội dung mở (tint + bullets + thẻ câu hỏi) — báo trước cấu trúc.
+ */
+export function CoachSkeleton() {
+  const labelWidths = ['w-44', 'w-36', 'w-40', 'w-32'];
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-6">
+      <div className="h-3.5 w-3/4 animate-pulse rounded bg-muted" />
+      <ol className="flex flex-col">
+        {[0, 1, 2, 3].map((i) => (
+          <li key={i} className="flex gap-3">
+            <div className="flex flex-col items-center pt-0.5">
+              <span className="size-7 shrink-0 animate-pulse rounded-full bg-muted" />
+              {i < 3 && <span className="w-px min-h-5 flex-1 bg-border" />}
+            </div>
+            <div className={cn('min-w-0 flex-1', i < 3 && 'pb-6')}>
+              <div className={cn('h-3.5 animate-pulse rounded bg-muted', labelWidths[i])} />
+              <div className="mt-2 h-2.5 w-24 animate-pulse rounded bg-muted/70" />
+              {i === 0 && (
+                <div className="mt-4 flex flex-col gap-2.5">
+                  <div className="h-3 w-full animate-pulse rounded bg-muted/70" />
+                  <div className="h-12 animate-pulse rounded-md bg-emerald-50/90 dark:bg-emerald-400/10" />
+                  <div className="h-3 w-5/6 animate-pulse rounded bg-muted/70" />
+                  <div className="h-3 w-2/3 animate-pulse rounded bg-muted/70" />
+                  <div className="h-24 animate-pulse rounded-md bg-muted/60" />
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
   const [stageIdx, setStageIdx] = useState(0);
   const [openBlueprint, setOpenBlueprint] = useState(false);

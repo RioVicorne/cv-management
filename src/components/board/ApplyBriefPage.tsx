@@ -31,7 +31,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import CoachPlaybook from '@/components/board/CoachPlaybook';
+import CoachPlaybook, { CoachSkeleton } from '@/components/board/CoachPlaybook';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 import type { EventKind, InterviewCoachPrep } from '@/lib/schemas/application';
 import { EVENT_KIND_LABELS } from '@/lib/schemas/application';
@@ -443,6 +443,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const app = brief?.application ?? { id: applicationId, jobId: '', note: null, ...fallback };
   const match = brief?.match ?? null;
   const tailored = brief?.tailoredCv ?? null;
+  const coachPrep = brief?.coach?.prep ?? null;
   const steps = brief?.steps ?? [];
   const events = brief?.events ?? [];
   const stepsDone = steps.filter((s) => s.state === 'done').length;
@@ -575,17 +576,22 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
             <>
               {/* ===== Chiến lược phỏng vấn — tự sinh khi mở thẻ, cache 7 ngày ===== */}
               <section aria-label="Chiến lược phỏng vấn" className={mobileTab === 'coach' ? 'block' : 'hidden'}>
-                {coaching ? (
-                  <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                    <Loader2Icon className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
-                    <p className="text-[15px] font-semibold text-foreground">Đang phân tích quy trình + viết chiến lược…</p>
-                    <p className="max-w-md text-[13px] leading-relaxed text-muted-foreground">
+                {!coachPrep && !coachError ? (
+                  /* ADR-169: chờ LLM 10–30s → process skeleton đúng hình stepper
+                     kết quả (node + connector + shimmer) thay spinner trơn. */
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
+                      <p className="text-[15px] font-semibold text-foreground">Đang phân tích quy trình + viết chiến lược…</p>
+                    </div>
+                    <p className="mt-1 max-w-md text-[13px] leading-relaxed text-muted-foreground">
                       AI đọc JD của vị trí này, bám quy trình phỏng vấn công ty đặt ra (hoặc dự kiến theo chuẩn vị trí) và
                       so với hồ sơ của bạn — thường mất ~10–30 giây.
                     </p>
+                    <div className="mt-6">
+                      <CoachSkeleton />
+                    </div>
                   </div>
-                ) : brief?.coach ? (
-                  <CoachPlaybook prep={brief.coach.prep} />
                 ) : coachError ? (
                   <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
                     <p className="text-[13px] text-muted-foreground">{coachError}</p>
@@ -593,7 +599,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       <RotateCwIcon className="size-3.5" /> Thử lại
                     </Button>
                   </div>
-                ) : null}
+                ) : (
+                  <CoachPlaybook prep={coachPrep!} />
+                )}
               </section>
 
               {/* ===== Lộ trình từng bước ===== */}

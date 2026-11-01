@@ -2032,3 +2032,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - processOverview trên đầu, blueprint/reverse giữ hairline rows thu gọn dưới (ADR-167), thang chữ 11/13/15/22 giữ nguyên.
 
 **Kiểm chứng:** tsc + build pass; smoke trang detail 200; một vòng mở tại một thời điểm, bấm node/tên vòng đều chuyển được.
+
+## ADR-169 — 2026-11-01 — accepted — Trạng thái chờ sinh chiến lược = process skeleton của chính stepper (bỏ spinner trơn)
+
+**Bối cảnh:** chủ project chụp màn hình trạng thái loading (spinner + chữ giữa pane, nền trống) và yêu cầu "sửa UIUX thành dạng process skeleton". Chờ LLM 10–30s mà chỉ có spinner làm pane trống trải, không báo trước kết quả dài什么样.
+
+**Quyết định:**
+- Sinh playbook (chưa có cache, chưa lỗi) → hiện **skeleton đúng hình stepper kết quả**: 4 node tròn shimmer + connector dọc + thanh tên vòng/timeline; vòng 1 vẽ sẵn khối nội dung mở (thanh chữ + khối tint emerald + bullet + thẻ câu hỏi) — báo trước cấu trúc playbook (pattern progressive-loading cho thao tác >1s).
+- Tiêu đề + spinner nhỏ inline "Đang phân tích quy trình + viết chiến lược…" + 1 dòng mô tả đặt TRÊN skeleton (trái), không còn khối căn giữa trống trải.
+- Skeleton là export `CoachSkeleton` trong CoachPlaybook.tsx (cùng file, giữ hình dạng khớp 1:1 với kết quả thật — đổi stepper thì đổi skeleton theo).
+
+**Kiểm chứng:** tsc + build pass, 80 vitest llm xanh, smoke 200.
