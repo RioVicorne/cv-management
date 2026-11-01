@@ -4,6 +4,8 @@ import {
   ArrowLeftIcon,
   CalendarPlusIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   ExternalLinkIcon,
   FileTextIcon,
@@ -18,6 +20,7 @@ import {
   XCircleIcon,
   XIcon,
 } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -177,7 +180,7 @@ function RoundTile({ state, n }: { state: TileState; n: number }) {
   }
   if (state === 'active') {
     return (
-      <span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-foreground font-mono text-[12px] font-bold text-background" aria-hidden="true">
+      <span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-foreground font-mono text-[12px] font-bold text-background motion-safe:animate-[round-pop_240ms_ease-out]" aria-hidden="true">
         {n}
       </span>
     );
@@ -212,6 +215,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const autoCoachedFor = useRef<string | null>(null);
   // Vòng đang mở trong framed stepper (ADR-172) + refs cho focus handoff.
   const [roundIdx, setRoundIdx] = useState(0);
+  // Hướng chuyển vòng gần nhất (ADR-174): +1 = đi tới, -1 = lùi — panel
+  // slide theo hướng này (motion), tạo cảm giác "đi" dọc quy trình.
+  const [roundDir, setRoundDir] = useState(1);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const prevRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -531,12 +537,14 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
     return 'done';
   }
 
-  /** Chọn vòng — focus handoff như c-stepper-19: nút vừa bấmdisable ở đầu
-   *  chuỗi thì chuyển focus sang nút kia (không mất vòng focus). */
-  function selectRound(i: number, fromButtons = false): void {
+  /** Chọn vòng (ADR-172/174) — ghi hướng chuyển để panel slide đúng chiều;
+   *  focus handoff: nút ‹ › vừa disable ở đầu chuỗi thì chuyển focus sang
+   *  nút kia (không mất vòng focus). */
+  function selectRound(i: number, fromArrows = false): void {
     const clamped = Math.max(0, Math.min(rounds.length - 1, i));
+    setRoundDir(clamped >= idx ? 1 : -1);
     setRoundIdx(clamped);
-    if (fromButtons) {
+    if (fromArrows) {
       if (clamped === 0) nextRef.current?.focus();
       else if (clamped === rounds.length - 1) prevRef.current?.focus();
     }
@@ -553,11 +561,20 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
           </Button>
           <div className="min-w-0">
             {/* Điểm bắt đầu đọc (ADR-167): TÊN VIỆC trước tiên — to nhất, đầu
-                dòng; công ty + chips trạng thái theo sau. */}
+                dòng; công ty + score/stamps gói MỘT hàng chips (ADR-174 —
+                gọn header, score là thuộc tính của việc nên nằm cạnh tiến độ). */}
             <h1 className="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">{app.jobTitle}</h1>
             <p className="truncate text-[13px] text-foreground/70">{app.jobCompany}</p>
-            {(steps.length > 0 || hasOutcome || (match && !hasOutcome)) && (
+            {(score !== null || steps.length > 0 || hasOutcome || (match && !hasOutcome)) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {score !== null && (
+                  <span
+                    className={cn('rounded-md px-2 py-1 font-mono text-[12px] font-bold tabular-nums', scorePillClass(score))}
+                    title={`Điểm phù hợp ${score}/100`}
+                  >
+                    {score}/100
+                  </span>
+                )}
                 {steps.length > 0 && (
                   <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground">
                     {stepsDone}/{steps.length}
@@ -583,14 +600,6 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          {score !== null && (
-            <span
-              className={cn('rounded-md px-2.5 py-1.5 font-mono text-[13px] font-bold tabular-nums', scorePillClass(score))}
-              title={`Điểm phù hợp ${score}/100`}
-            >
-              {score}/100
-            </span>
-          )}
           {/* CV riêng tách hẳn sang trang /cv/[id] (ADR-166) — nút vào duy nhất ở đây. */}
           {!loading && tailored?.cv ? (
             <Button variant="default" size="sm" href={`/cv/${tailored.id}`} className="h-8 gap-1.5 text-xs font-semibold">
@@ -654,15 +663,39 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                     >
                       <RoundTile state={state} n={i + 1} />
                       <span className="flex min-w-0 flex-col items-start text-start @max-xl:sr-only">
-                        <span className="max-w-40 truncate text-[13px] font-semibold leading-5 text-foreground">{r.label}</span>
-                        {r.hint && <span className="max-w-40 truncate font-mono text-[11px] leading-4 text-foreground/60">{r.hint}</span>}
+                        {/* Vòng đang chọn (active) tô đậm + đậm màu hơn; các vòng
+                            khác hạ nhẹ để "đang ở vòng nào" nhìn ra ngay. */}
+                        <span
+                          className={cn(
+                            'max-w-40 truncate text-[13px] leading-5',
+                            state === 'active' ? 'font-bold text-foreground' : 'font-semibold text-foreground/70'
+                          )}
+                        >
+                          {r.label}
+                        </span>
+                        {r.hint && (
+                          <span
+                            className={cn(
+                              'max-w-40 truncate font-mono text-[11px] leading-4',
+                              state === 'active' ? 'text-foreground/75' : 'text-foreground/50'
+                            )}
+                          >
+                            {r.hint}
+                          </span>
+                        )}
                       </span>
                       {state !== 'active' && (
                         <span className="sr-only">{state === 'todo' ? ', chưa đến' : ', hoàn thành'}</span>
                       )}
                     </button>
                     {i < rounds.length - 1 && (
-                      <MoveRightIcon className="mx-0.5 size-3.5 shrink-0 text-foreground/25 rtl:rotate-180" aria-hidden="true" />
+                      <MoveRightIcon
+                        className={cn(
+                          'mx-0.5 size-3.5 shrink-0 transition-colors duration-300 rtl:rotate-180',
+                          i < idx ? 'text-foreground/50' : 'text-foreground/25'
+                        )}
+                        aria-hidden="true"
+                      />
                     )}
                   </div>
                 );
