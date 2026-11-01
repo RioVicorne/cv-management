@@ -2007,3 +2007,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Bỏ effect `body.cv-printing` (beforeprint/afterprint) trên trang này — không còn `cv-print-area`; in CV thực hiện ở trang `/cv/[id]`.
 
 **Kiểm chứng:** tsc + build pass; smoke: trang detail 200, header render nút theo trạng thái tailoredCv (app có CV → "Xem CV riêng" trỏ /cv/7936b902…); Ctrl+P trên trang Lộ trình giờ gần như trắng khi in (toàn bộ section đều no-print) — in CV phải từ trang CV (chấp nhận, ghi rõ ở đây).
+
+## ADR-167 — 2026-11-01 — accepted — Trang Lộ trình về MỘT pane + segmented control luôn hiện — thang chữ 4 nấc 11/13/15/22 — refine ADR-163/166
+
+**Bối cảnh:** sau khi tách CV (ADR-166), chủ project vẫn thấy trang rối: nội dung nằm trần trên canvas full-width không có khối bao ("thử bỏ nó trong cái block đi"), không rõ nhìn từ đâu, và quá nhiều cỡ chữ (10/10.5/11/12/12.5/13/13.5/14.5/22).
+
+**Quyết định:**
+- Toàn bộ nội dung (chiến lược + lộ trình) gói trong MỘT pane `rounded-xl border hairline bg-card shadow 1px` — đúng ngôn ngữ panel macOS board (ADR-090), không card lồng card: CoachPlaybook bỏ khung riêng, phân tách bằng spacing + divide-y.
+- **Segmented control luôn hiện trên MỌI viewport** (trước chỉ mobile): tab 1 "Chiến lược phỏng vấn" (mặc định — điểm bắt đầu đọc), tab 2 "Lộ trình · n/N" (kèm tiến độ luôn thấy). Một mục hiển thị tại một thời điểm.
+- **Header gọn**: bỏ dòng kicker chữ hoa "LỘ TRÌNH ỨNG TUYỂN" (trùng tab, thêm cỡ chữ); thứ tự đọc mới: tên việc 22px → công ty 13px → chips trạng thái.
+- **Thang chữ 4 nấc toàn trang**: 11 (meta/mono) · 13 (body, gộp hết 12/12.5/13.5) · 15 (tên vòng/mục trong pane) · 22 (tên việc). Phân cấp bằng weight + màu.
+- Khối nhấn "Tiêu chí thắng" đổi sọc viền trái → nền tint emerald toàn phần + viền hairline (cấm sọc trái theo impeccable BAN 1).
+- Tạo `.impeccable.md` (design context: users/personality/aesthetic/principles) để các skill design sau đọc ngay không phải hỏi lại.
+
+**Kiểm chứng:** tsc + build pass; smoke trang detail 200; đếm cỡ chữ trong 2 component chỉ còn 11/13/15/22 (+size icon).

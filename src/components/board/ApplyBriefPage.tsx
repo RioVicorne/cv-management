@@ -13,7 +13,6 @@ import {
   PlusIcon,
   RotateCwIcon,
   SparklesIcon,
-  SwordIcon,
   Trash2Icon,
   XCircleIcon,
 } from 'lucide-react';
@@ -165,7 +164,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const [editLabel, setEditLabel] = useState('');
   const [addingStep, setAddingStep] = useState(false);
   const [newStepLabel, setNewStepLabel] = useState('');
-  const [mobileTab, setMobileTab] = useState<'plan' | 'coach'>('plan');
+  // Tab mặc định = Chiến lược phỏng vấn (ADR-167): đó là điểm bắt đầu đọc —
+  // mở thẻ là thấy ngay khối "làm gì để thắng", lộ trình (tracker) là tab 2.
+  const [mobileTab, setMobileTab] = useState<'plan' | 'coach'>('coach');
   // Form "Đặt lịch" cho một bước (tự chứa trong trang).
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleKind, setScheduleKind] = useState<EventKind>('deadline');
@@ -456,38 +457,40 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       {/* Header trang: quay lại bảng + tiêu đề + stamps + score + Apply */}
       <div className="no-print flex flex-col gap-3 border-b border-border pb-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <Button variant="outline" size="sm" href="/dashboard/board" className="mt-0.5 h-8 shrink-0 gap-1.5 text-xs">
+          <Button variant="outline" size="sm" href="/dashboard/board" className="mt-1 h-8 shrink-0 gap-1.5 text-xs">
             <ArrowLeftIcon className="size-3.5" />
             <span className="hidden sm:inline">Bảng Theo dõi</span>
           </Button>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Lộ trình ứng tuyển
-              </span>
-              {steps.length > 0 && (
-                <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-muted-foreground">
-                  {stepsDone}/{steps.length}
-                </span>
-              )}
-              {hasOutcome && (
-                <span
-                  className={cn(
-                    'folio-stamp font-bold',
-                    steps.find((s) => s.outcome)?.outcome === 'offer' ? 'stamp-success' : 'stamp-warning'
-                  )}
-                >
-                  {steps.find((s) => s.outcome)?.outcome === 'offer' ? '[ĐẬU]' : '[RỚT]'}
-                </span>
-              )}
-              {match && !hasOutcome && (
-                <span className={cn('folio-stamp font-bold', isReady ? 'stamp-success' : 'stamp-warning')}>
-                  {isReady ? '[Đủ apply ngay]' : '[Cần bổ sung]'}
-                </span>
-              )}
-            </div>
-            <h1 className="mt-0.5 text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">{app.jobTitle}</h1>
-            <p className="truncate text-xs text-muted-foreground">{app.jobCompany}</p>
+            {/* Điểm bắt đầu đọc (ADR-167): TÊN VIỆC trước tiên — to nhất, đầu
+                dòng; công ty + chips trạng thái theo sau. Bỏ dòng kicker chữ
+                hoa (trùng label tab, thêm 1 cỡ chữ nữa gây rối). */}
+            <h1 className="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">{app.jobTitle}</h1>
+            <p className="truncate text-[13px] text-muted-foreground">{app.jobCompany}</p>
+            {(steps.length > 0 || hasOutcome || (match && !hasOutcome)) && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {steps.length > 0 && (
+                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground">
+                    {stepsDone}/{steps.length}
+                  </span>
+                )}
+                {hasOutcome && (
+                  <span
+                    className={cn(
+                      'folio-stamp font-bold',
+                      steps.find((s) => s.outcome)?.outcome === 'offer' ? 'stamp-success' : 'stamp-warning'
+                    )}
+                  >
+                    {steps.find((s) => s.outcome)?.outcome === 'offer' ? '[ĐẬU]' : '[RỚT]'}
+                  </span>
+                )}
+                {match && !hasOutcome && (
+                  <span className={cn('folio-stamp font-bold', isReady ? 'stamp-success' : 'stamp-warning')}>
+                    {isReady ? '[Đủ apply ngay]' : '[Cần bổ sung]'}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
@@ -526,89 +529,79 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         </div>
       </div>
 
-      {/* Mobile: segmented 2 tab — desktop hiện đủ một cột full-width (ADR-166) */}
-      <div className="no-print flex gap-1 md:hidden" role="tablist" aria-label="Phần chi tiết">
-        {(
-          [
-            ['plan', 'Lộ trình'],
-            ['coach', 'Phỏng vấn'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={mobileTab === key}
-            onClick={() => setMobileTab(key)}
-            className={cn(
-              'flex-1 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors',
-              mobileTab === key ? 'bg-foreground font-semibold text-background' : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* Một cột FULL-WIDTH (ADR-166): chiến lược phỏng vấn + lộ trình — CV riêng
-           nằm ở trang /cv/[id], vào qua nút header (no-print). */}
-      <div className="no-print flex flex-col gap-5">
-          {/* ===== Chiến lược phỏng vấn — tự sinh khi mở thẻ, cache 7 ngày ===== */}
-          <section aria-label="Chiến lược phỏng vấn" className={mobileTab !== 'coach' ? 'hidden md:block' : 'block'}>
-            <div className="mb-3 flex items-center gap-1.5">
-              <SwordIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Chiến lược phỏng vấn
-              </span>
-              {brief?.coach && (
-                <span className="truncate font-mono text-[10px] text-muted-foreground">
-                  {brief.coach.createdAt.slice(0, 10)}
-                  {brief.coach.provider ? ` · ${brief.coach.provider}` : ''}
-                </span>
+      {/* Pane thống nhất (ADR-167) — MỘT khối chứa toàn bộ nội dung, segmented
+           control luôn hiện trên mọi viewport: điểm bắt đầu đọc rõ ràng — tab 1
+           "Chiến lược phỏng vấn", tab 2 "Lộ trình" kèm tiến độ n/N. Thang chữ
+           cả trang: 11 (meta) / 13 (body) / 15 (tiêu đề mục) / 22 (tên việc). */}
+      <div className="no-print overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        <div className="flex gap-1 border-b border-border bg-muted/60 p-1.5" role="tablist" aria-label="Phần chi tiết">
+          {(
+            [
+              ['coach', 'Chiến lược phỏng vấn'],
+              ['plan', steps.length > 0 ? `Lộ trình · ${stepsDone}/${steps.length}` : 'Lộ trình'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === key}
+              onClick={() => setMobileTab(key)}
+              className={cn(
+                'flex-1 rounded-lg px-3 py-2 text-[13px] transition-colors',
+                mobileTab === key
+                  ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+                  : 'font-medium text-muted-foreground hover:text-foreground'
               )}
-            </div>
-            {coaching ? (
-              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border py-12 text-center">
-                <Loader2Icon className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
-                <p className="text-sm font-semibold text-foreground">Đang phân tích quy trình + viết chiến lược…</p>
-                <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-                  AI đọc JD của vị trí này, bám quy trình phỏng vấn công ty đặt ra (hoặc dự kiến theo chuẩn vị trí) và
-                  so với hồ sơ của bạn — thường mất ~10–30 giây.
-                </p>
-              </div>
-            ) : brief?.coach ? (
-              <CoachPlaybook prep={brief.coach.prep} />
-            ) : coachError ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border py-10 text-center">
-                <p className="text-sm text-muted-foreground">{coachError}</p>
-                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void generateCoach()}>
-                  <RotateCwIcon className="size-3.5" /> Thử lại
-                </Button>
-              </div>
-            ) : null}
-          </section>
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-          {/* ===== Lộ trình từng bước ===== */}
-          <section
-            aria-label="Lộ trình ứng tuyển"
-            className={mobileTab !== 'plan' ? 'hidden md:block' : 'block'}
-          >
+        <div className="p-4 sm:p-6">
           {loading ? (
-            <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" /> Đang tải lộ trình…
+            <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
+              <Loader2Icon className="size-4 animate-spin" /> Đang tải…
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-              <p className="text-sm text-muted-foreground">{error}</p>
+              <p className="text-[13px] text-muted-foreground">{error}</p>
               <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void refetchBrief()}>
                 <RotateCwIcon className="size-3.5" /> Thử lại
               </Button>
             </div>
           ) : (
+            <>
+              {/* ===== Chiến lược phỏng vấn — tự sinh khi mở thẻ, cache 7 ngày ===== */}
+              <section aria-label="Chiến lược phỏng vấn" className={mobileTab === 'coach' ? 'block' : 'hidden'}>
+                {coaching ? (
+                  <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+                    <Loader2Icon className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
+                    <p className="text-[15px] font-semibold text-foreground">Đang phân tích quy trình + viết chiến lược…</p>
+                    <p className="max-w-md text-[13px] leading-relaxed text-muted-foreground">
+                      AI đọc JD của vị trí này, bám quy trình phỏng vấn công ty đặt ra (hoặc dự kiến theo chuẩn vị trí) và
+                      so với hồ sơ của bạn — thường mất ~10–30 giây.
+                    </p>
+                  </div>
+                ) : brief?.coach ? (
+                  <CoachPlaybook prep={brief.coach.prep} />
+                ) : coachError ? (
+                  <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+                    <p className="text-[13px] text-muted-foreground">{coachError}</p>
+                    <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void generateCoach()}>
+                      <RotateCwIcon className="size-3.5" /> Thử lại
+                    </Button>
+                  </div>
+                ) : null}
+              </section>
+
+              {/* ===== Lộ trình từng bước ===== */}
+              <section aria-label="Lộ trình ứng tuyển" className={mobileTab === 'plan' ? 'block' : 'hidden'}>
             <div className="flex flex-col">
               {/* Đối chiếu AI thu gọn — chi tiết đầy đủ ở trang việc làm */}
               {match && (
-                <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+                <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground">
                   <span className="font-semibold text-foreground">{match.missingSkills.length} kỹ năng còn thiếu</span>
                   <span aria-hidden="true" className="text-border">·</span>
                   <span>{match.matchedSkills.length} đã sẵn sàng</span>
@@ -710,13 +703,13 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                               ) : (
                                 <p
                                   className={cn(
-                                    'min-w-0 flex-1 text-[13.5px] font-semibold leading-snug text-foreground',
+                                    'min-w-0 flex-1 text-[13px] font-semibold leading-snug text-foreground',
                                     done && step.outcome === null && 'text-muted-foreground'
                                   )}
                                 >
                                   {step.label}
                                   {done && step.doneAt && (
-                                    <span className="ml-2 font-mono text-[10px] font-normal text-muted-foreground">
+                                    <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">
                                       ✓ {step.doneAt.slice(5, 10).replaceAll('-', '/')}
                                     </span>
                                   )}
@@ -749,17 +742,17 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                             </div>
 
                             {step.timelineHint && (
-                              <p className="mt-1 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                              <p className="mt-1 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
                                 ⏱ {step.timelineHint}
                               </p>
                             )}
                             {step.focus && (
-                              <p className="mt-1.5 text-[12.5px] leading-relaxed text-foreground/85">{step.focus}</p>
+                              <p className="mt-1.5 text-[13px] leading-relaxed text-foreground/85">{step.focus}</p>
                             )}
                             {step.prep.length > 0 && (
                               <ul className="mt-1.5 flex flex-col gap-1">
                                 {step.prep.map((item, j) => (
-                                  <li key={j} className="flex items-start gap-1.5 text-[12px] leading-relaxed text-muted-foreground">
+                                  <li key={j} className="flex items-start gap-1.5 text-[13px] leading-relaxed text-muted-foreground">
                                     <CircleIcon className="mt-1 size-2.5 shrink-0 text-border" aria-hidden="true" />
                                     <span>{item}</span>
                                   </li>
@@ -901,17 +894,17 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       </p>
                       <div className="mt-2 flex flex-col gap-1.5">
                         {events.map((ev) => (
-                          <div key={ev.id} className="flex items-center gap-2 text-[12px]">
+                          <div key={ev.id} className="flex items-center gap-2 text-[13px]">
                             <span className={cn('size-1.5 shrink-0 rounded-full', EVENT_DOT[ev.kind] ?? 'bg-slate-400')} aria-hidden="true" />
                             <span className="font-mono tabular-nums text-muted-foreground">{formatEventTime(ev.startsAt)}</span>
                             <span className={cn('min-w-0 flex-1 truncate text-foreground', ev.done && 'line-through opacity-60')}>{ev.title}</span>
-                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                               {EVENT_KIND_LABELS[ev.kind as EventKind] ?? ev.kind}
                             </span>
                           </div>
                         ))}
                       </div>
-                      <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground">
+                      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
                         Khung thời gian của AI chỉ là ước lượng quy trình thường gặp — mốc thật nằm ở đây và trên trang Lịch.
                       </p>
                     </div>
@@ -919,8 +912,10 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 </div>
               )}
             </div>
+              </section>
+            </>
           )}
-        </section>
+        </div>
       </div>
 
       {/* Dialog: Đặt lịch cho một bước (kind/tiêu đề gợi ý sẵn) */}
