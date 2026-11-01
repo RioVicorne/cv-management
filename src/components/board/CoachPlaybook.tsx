@@ -37,7 +37,7 @@ function QuestionBlock({ question }: { question: CoachQuestion }) {
       <div className="mt-2 rounded-md bg-muted/60 px-3 py-2">
         {STAR_ROWS.map(([key, label]) => (
           <p key={key} className="flex gap-2.5 py-0.5 text-[13px] leading-relaxed text-foreground/85">
-            <span className="w-[68px] shrink-0 pt-px text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            <span className="w-[68px] shrink-0 pt-px text-[11px] font-bold uppercase tracking-wide text-foreground/60">
               {label}
             </span>
             <span className="min-w-0 flex-1">{question.star[key]}</span>
@@ -104,7 +104,7 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
   return (
     <div className="flex flex-col gap-6">
       {/* Bản đồ quy trình — văn thuần, tự nói rõ "theo JD" hay "dự kiến" */}
-      <p className="text-[13px] leading-relaxed text-muted-foreground">{prep.processOverview}</p>
+      <p className="text-[13px] leading-relaxed text-foreground/80">{prep.processOverview}</p>
 
       {/* Stepper các tầng/vòng — node + connector như Lộ trình, một vòng mở */}
       <ol className="flex flex-col">
@@ -124,7 +124,7 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
                     'grid size-7 shrink-0 place-items-center rounded-full font-mono text-[12px] font-bold transition-colors',
                     active
                       ? 'bg-foreground text-background'
-                      : 'border-2 border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                      : 'border-2 border-border bg-card text-foreground/60 hover:border-foreground/40 hover:text-foreground'
                   )}
                 >
                   {i + 1}
@@ -140,12 +140,12 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
                       'leading-snug transition-colors',
                       active
                         ? 'text-[15px] font-bold text-foreground'
-                        : 'text-[13px] font-semibold text-muted-foreground hover:text-foreground'
+                        : 'text-[13px] font-semibold text-foreground/75 hover:text-foreground'
                     )}
                   >
                     {stage.label}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wide text-muted-foreground/80">
+                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wide text-foreground/60">
                     ⏱ {stage.timelineHint}
                   </p>
                 </button>
@@ -167,7 +167,7 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
 
                     <ul className="mt-3 flex flex-col gap-1.5">
                       {stage.prep.map((item, j) => (
-                        <li key={j} className="flex items-start gap-2 text-[13px] leading-relaxed text-muted-foreground">
+                        <li key={j} className="flex items-start gap-2 text-[13px] leading-relaxed text-foreground/75">
                           <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-border" aria-hidden="true" />
                           <span>{item}</span>
                         </li>
@@ -217,7 +217,7 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
             <span className="min-w-0 flex-1">
               <span className="text-[13px] font-semibold text-foreground">3 điểm mạnh nên đánh ở mọi vòng</span>
               {!openBlueprint && (
-                <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+                <span className="mt-0.5 block truncate text-[13px] text-foreground/60">
                   {prep.blueprint.valueProps.map((v) => v.label).join(' · ')}
                 </span>
               )}
@@ -225,9 +225,9 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
           </button>
           {openBlueprint && (
             <div className="flex flex-col gap-3 pb-4 pl-6">
-              <p className="text-[13px] leading-relaxed text-muted-foreground">
+              <p className="text-[13px] leading-relaxed">
                 <span className="font-semibold text-foreground">Nhà tuyển dụng tìm: </span>
-                {prep.blueprint.hiringManagerProfile}
+                <span className="text-foreground/80">{prep.blueprint.hiringManagerProfile}</span>
               </p>
               <ol className="flex flex-col gap-3">
                 {prep.blueprint.valueProps.map((prop, i) => (
@@ -235,7 +235,7 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
                     <span className="mt-px font-mono text-[11px] font-bold text-primary">{i + 1}.</span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] font-semibold leading-snug text-foreground">{prop.label}</p>
-                      <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{prop.detail}</p>
+                      <p className="mt-0.5 text-[13px] leading-relaxed text-foreground/75">{prop.detail}</p>
                       {prop.evidenceSkills.length > 0 && (
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           {prop.evidenceSkills.map((skill) => (
@@ -270,10 +270,10 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
             <ol className="flex flex-col gap-3 pb-4 pl-6">
               {prep.reverseQuestions.map((item, i) => (
                 <li key={i} className="flex items-start gap-2">
-                  <span className="mt-px font-mono text-[11px] font-bold text-muted-foreground">{i + 1}.</span>
+                  <span className="mt-px font-mono text-[11px] font-bold text-foreground/60">{i + 1}.</span>
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-medium leading-snug text-foreground">{item.question}</p>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{item.why}</p>
+                    <p className="mt-0.5 text-[13px] leading-relaxed text-foreground/75">{item.why}</p>
                   </div>
                 </li>
               ))}
@@ -282,7 +282,7 @@ export default function CoachPlaybook({ prep }: { prep: InterviewCoachPrep }) {
         </div>
       </div>
 
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="text-[11px] leading-relaxed text-foreground/60">
         Khung thời gian chỉ là ước lượng tương đối — mốc thật do bạn đặt vào lịch ứng tuyển. Mẫu trả lời STAR là minh họa:
         thay bằng kết quả thật của bạn trước khi dùng.
       </p>

@@ -467,7 +467,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 dòng; công ty + chips trạng thái theo sau. Bỏ dòng kicker chữ
                 hoa (trùng label tab, thêm 1 cỡ chữ nữa gây rối). */}
             <h1 className="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">{app.jobTitle}</h1>
-            <p className="truncate text-[13px] text-muted-foreground">{app.jobCompany}</p>
+            <p className="truncate text-[13px] text-foreground/70">{app.jobCompany}</p>
             {(steps.length > 0 || hasOutcome || (match && !hasOutcome)) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {steps.length > 0 && (
@@ -584,7 +584,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
                       <p className="text-[15px] font-semibold text-foreground">Đang phân tích quy trình + viết chiến lược…</p>
                     </div>
-                    <p className="mt-1 max-w-md text-[13px] leading-relaxed text-muted-foreground">
+                    <p className="mt-1 max-w-md text-[13px] leading-relaxed text-foreground/75">
                       AI đọc JD của vị trí này, bám quy trình phỏng vấn công ty đặt ra (hoặc dự kiến theo chuẩn vị trí) và
                       so với hồ sơ của bạn — thường mất ~10–30 giây.
                     </p>
@@ -594,7 +594,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                   </div>
                 ) : coachError ? (
                   <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-                    <p className="text-[13px] text-muted-foreground">{coachError}</p>
+                    <p className="text-[13px] text-foreground/80">{coachError}</p>
                     <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void generateCoach()}>
                       <RotateCwIcon className="size-3.5" /> Thử lại
                     </Button>
@@ -609,7 +609,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
             <div className="flex flex-col">
               {/* Đối chiếu AI thu gọn — chi tiết đầy đủ ở trang việc làm */}
               {match && (
-                <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground">
+                <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-[13px] text-foreground/75">
                   <span className="font-semibold text-foreground">{match.missingSkills.length} kỹ năng còn thiếu</span>
                   <span aria-hidden="true" className="text-border">·</span>
                   <span>{match.matchedSkills.length} đã sẵn sàng</span>
@@ -631,7 +631,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                   </span>
                   <div>
                     <p className="text-sm font-semibold text-foreground">Chưa có lộ trình cho vị trí này</p>
-                    <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
+                    <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-foreground/75">
                       AI sẽ phân tích JD + kết quả đối chiếu để gợi ý từng vòng tuyển dụng: nội dung phỏng vấn, kiến thức
                       cần chuẩn bị, khung thời gian — minh bạch theo dữ liệu thật của vị trí.
                     </p>
@@ -750,7 +750,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                             </div>
 
                             {step.timelineHint && (
-                              <p className="mt-1 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+                              <p className="mt-1 font-mono text-[11px] uppercase tracking-wide text-foreground/60">
                                 ⏱ {step.timelineHint}
                               </p>
                             )}
@@ -760,7 +760,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                             {step.prep.length > 0 && (
                               <ul className="mt-1.5 flex flex-col gap-1">
                                 {step.prep.map((item, j) => (
-                                  <li key={j} className="flex items-start gap-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                                  <li key={j} className="flex items-start gap-1.5 text-[13px] leading-relaxed text-foreground/75">
                                     <CircleIcon className="mt-1 size-2.5 shrink-0 text-border" aria-hidden="true" />
                                     <span>{item}</span>
                                   </li>
@@ -772,7 +772,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                               {isLast && !done ? (
                                 <>
-                                  <span className="text-[11px] font-medium text-muted-foreground">Kết quả cuối:</span>
+                                  <span className="text-[11px] font-medium text-foreground/60">Kết quả cuối:</span>
                                   <Button
                                     variant="outline"
                                     size="sm"
@@ -912,7 +912,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                           </div>
                         ))}
                       </div>
-                      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                      <p className="mt-2 text-[11px] leading-relaxed text-foreground/60">
                         Khung thời gian của AI chỉ là ước lượng quy trình thường gặp — mốc thật nằm ở đây và trên trang Lịch.
                       </p>
                     </div>
