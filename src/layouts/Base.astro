@@ -365,31 +365,11 @@ const pageLabel =
           </div>
         </div>
 
-        <main id="main-content" class="flex w-full flex-1 flex-col px-4 pb-[calc(5.5rem_+_env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-6 lg:pb-10 lg:pt-6 xl:px-8">
+        <main id="main-content" class="flex w-full flex-1 flex-col px-4 pb-[calc(2rem_+_env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-6 lg:pb-10 lg:pt-6 xl:px-8">
           <slot />
         </main>
       </div>
     </div>
-
-    <nav class="app-mobile-nav fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Điều hướng chính">
-      <div class="flex h-16 items-center justify-around px-1">
-        {MOBILE_NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.href);
-          return (
-            <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} class:list={['relative flex h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground']}>
-              {item.badge && (
-                <span class:list={['absolute right-1.5 top-0.5 rounded-full px-1.5 py-px font-mono text-[10px] font-bold leading-none', item.badgeClass === 'stamp-warning' ? 'bg-amber-500 text-white' : 'bg-primary text-primary-foreground']}>
-                  {item.badge}
-                </span>
-              )}
-              <Icon className="size-5" aria-hidden="true" />
-              <span class:list={['font-mono text-[11px]', active && 'font-bold']}>{item.label}</span>
-            </a>
-          );
-        })}
-      </div>
-    </nav>
 
     <Toaster client:load position="top-right" richColors closeButton />
     {!user && <AuthPromptDialog client:load />}

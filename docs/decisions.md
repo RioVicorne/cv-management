@@ -2159,3 +2159,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Vision-reviewer hay hallucinate micro-text (đọc bậy nhãn 9–10px) — chỉ tin nhận định hình học, chữ thì đối chiếu DOM.
 
 **Kiểm chứng:** build pass, smoke 200 (dev port riêng 4399), screenshot desktop 1440 + mobile 390 qua google-chrome headless — accept pass toàn bộ section sau 2 vòng fix (nav mobile bỏ link Đăng nhập <sm, timeline connector, quote đáy tờ trắng, cỡ micro-caps 9.5→10px).
+
+## ADR-178 — 2026-11-01 — accepted — Xóa hẳn tab bar đáy mobile (app-mobile-nav) khỏi Base layout toàn app — điều hướng mobile qua nút menu ☰ header — supersedes phần "nav mobile = tab bar" của ADR-126/129 và cơ chế ẩn từng trang (board, /overview)
+
+**Bối cảnh:** sau khi yêu cầu ẩn tab bar trên board rồi trên /overview, chủ project ra lệnh "xóa toàn bộ trên toàn bộ project element này" (đang thấy lại trên /profiles).
+
+**Quyết định:**
+- `Base.astro`: xóa block `<nav class="app-mobile-nav">` (4 mục Tổng quan/Ví/Ứng tuyển/CV + badge); giữ `MOBILE_NAV_ITEMS` ở frontmatter — vẫn nuôi chip tên khu vực trên header mobile (pageLabel) + active matching. Mobile điều hướng qua nút ☰ header (menu đầy đủ).
+- `main` padding đáy mobile giảm `pb-[calc(5.5rem+safe-area)]` → `pb-[calc(2rem+safe-area)]` (5.5rem vốn chừa tab bar); desktop lg:pb-10 giữ nguyên.
+- Dọn rule chết: /overview bỏ style ẩn nav + marker class (commit trước); board.astro bỏ selector `display:none` cho `.app-footer, .app-mobile-nav` (cả 2 element giờ không còn), giữ rule full-bleed padding.
+- KHÔNG đụng: global.css (rule print `.app-mobile-nav` vô hại — và file đang có WIP session song song); AdminLayout giữ nav mobile riêng của console /admin (layout khác, đối tượng khác); tab bar TRONG /settings (ADR-126/127) là nav cấp 2 của settings, không phải element này.
+
+**Kiểm chứng:** tsc + build + 513 vitest; SSR 5 trang (overview/profiles/wallet/dashboard/security) không còn element nav đáy (chuỗi `app-mobile-nav` còn duy nhất trong rule print global.css); IAB 390px /profiles: navExists=false, padding đáy 32px, nút ☰ còn, không overflow.

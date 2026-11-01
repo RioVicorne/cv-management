@@ -139,12 +139,6 @@ const boardApplicationsProp = boardApps.map((a) => ({
          safe-area iPhone cho nội dung không nằm dưới home indicator. */
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
-    /* Footer chiếm ~106px dưới main — board cần trọn chiều cao còn lại.
-       Và tab bar đáy ẩn hẳn (chủ project yêu cầu "Bỏ") — board full-screen. */
-    body:has(main#main-content > .board-page) .app-footer,
-    body:has(main#main-content > .board-page) .app-mobile-nav {
-      display: none;
-    }
   }
 
   /* ADR-133: in/lưu PDF RIÊNG board (nút In chỉ mobile). Ẩn toàn bộ shell,
