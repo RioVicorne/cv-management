@@ -535,6 +535,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
            "Chiến lược phỏng vấn", tab 2 "Lộ trình" kèm tiến độ n/N. Thang chữ
            cả trang: 11 (meta) / 13 (body) / 15 (tiêu đề mục) / 22 (tên việc). */}
       <div className="no-print overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        {/* Segmented control mọi viewport (ADR-167) — selected = thumb đen
+            (ADR-171): nổi bật ngay so với track muted, đồng bộ ngôn ngữ
+            "đang chọn = đen" với node active của stepper. */}
         <div className="flex gap-1 border-b border-border bg-muted/60 p-1.5" role="tablist" aria-label="Phần chi tiết">
           {(
             [
@@ -551,8 +554,8 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
               className={cn(
                 'flex-1 rounded-lg px-3 py-2 text-[13px] transition-colors',
                 mobileTab === key
-                  ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
-                  : 'font-medium text-muted-foreground hover:text-foreground'
+                  ? 'bg-foreground font-semibold text-background'
+                  : 'font-medium text-foreground/70 hover:text-foreground'
               )}
             >
               {label}

@@ -2056,3 +2056,11 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** skeleton "sống" (spinner trong node + chữ tiến triển) nên không cần chỉ báo nào bên ngoài. Phase theo timer cố định KHÔNG phản ánh tiến độ thật của LLM (không có stream) — chấp nhận: đây là chỉ báo tiến trình cảm nhận, không phải progress thật.
 
 **Kiểm chứng:** tsc + build pass, vitest llm xanh, smoke 200 (SSR hiện phase đầu "Đang đọc JD…").
+
+## ADR-171 — 2026-11-01 — accepted — Refine ADR-167: segmented control tab đang chọn = thumb ĐEN (bg-foreground) thay thumb trắng + shadow nhẹ
+
+**Bối cảnh:** chủ project phản ánh segmented "Chiến lược phỏng vấn | Lộ trình · n/N" khó nhận biết tab nào đang chọn — thumb trắng (`bg-card`) trên track `bg-muted/60` với shadow 8% khác biệt quá nhẹ, tab còn lại cũng chỉ xám nhạt.
+
+**Quyết định:** tab đang chọn dùng `bg-foreground font-semibold text-background` (thumb đen, chữ trắng — bỏ shadow), tab kia `text-foreground/70 hover:text-foreground`. Đồng bộ ngôn ngữ "đang chọn = đen" đã có ở node active stepper (ADR-168) và mobile tab pill (ADR-166) — một quy tắc thị giác duy nhất cho selected state trên trang.
+
+**Kiểm chứng:** tsc + build pass, smoke 200.
