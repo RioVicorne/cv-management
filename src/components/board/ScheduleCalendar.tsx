@@ -681,25 +681,6 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
               </div>
             </div>
 
-            {dayEvents.length === 0 && (
-              <div className="flex flex-col items-center gap-1 border-b border-border px-4 py-6 text-center">
-                <span className="grid size-9 place-items-center rounded-full bg-muted text-muted-foreground">
-                  <CalendarIcon className="size-4" aria-hidden="true" />
-                </span>
-                <p className="mt-1 text-sm font-semibold text-foreground">Trống ngày này</p>
-                <p className="text-xs text-muted-foreground">Chưa có hạn nộp, phỏng vấn hay nhắc theo dõi nào.</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-2"
-                  onClick={() => openFormAt(`${selectedDay}T09:00`)}
-                >
-                  <PlusIcon className="size-3.5" aria-hidden="true" />
-                  Thêm sự kiện
-                </Button>
-              </div>
-            )}
-
             <div ref={dayScrollRef} className="min-h-0 flex-1 overscroll-contain overflow-y-auto" style={{ maxHeight: '70vh' }}>
               <div className="relative" style={{ height: HOUR_H * 25 }}>
                 {Array.from({ length: 24 }, (_, h) => (
