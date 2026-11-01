@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowLeftRightIcon,
   CalendarPlusIcon,
   FileTextIcon,
   Loader2Icon,
@@ -145,9 +144,6 @@ export default function ApplicationBoard({ columns, applications, className }: A
   const [newColumnLabel, setNewColumnLabel] = useState('');
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [editingLabel, setEditingLabel] = useState('');
-  // Thẻ đang mở dialog "Chuyển sang cột" (mở từ overlay phóng to thẻ trên touch —
-  // ADR-122 → 157).
-  const [movingApp, setMovingApp] = useState<BoardApplicationData | null>(null);
   // ADR-133: mobile chạm thẻ → phóng to FULL SCREEN để đọc (board thường đang
   // thu nhỏ toàn cảnh); desktop vẫn điều hướng sang trang Lộ trình (ADR-096).
   const [peekApp, setPeekApp] = useState<BoardApplicationData | null>(null);
@@ -997,42 +993,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
       </Dialog>
 
       {/* Dialog: Chuyển thẻ sang cột khác (ADR-122 mobile — thay kéo thả) */}
-      <Dialog open={movingApp !== null} onOpenChange={(open) => !open && setMovingApp(null)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Chuyển sang cột</DialogTitle>
-            <DialogDescription>
-              {movingApp ? `${movingApp.jobTitle} tại ${movingApp.jobCompany}` : ''}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-1">
-            {movingApp &&
-              columnState
-                .filter((c) => c.id !== movingApp.columnId)
-                .map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      void moveCard(movingApp.id, c.id, 0);
-                      setMovingApp(null);
-                    }}
-                    className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent"
-                  >
-                    <span
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: columnAccent(c.id).bg }}
-                      aria-hidden="true"
-                    />
-                    <span className="flex-1">{c.label}</span>
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                      {cardsByColumn.get(c.id)?.length ?? 0}
-                    </span>
-                  </button>
-                ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+
 
       {/* ADR-133: mobile — phóng to thẻ FULL SCREEN đọc chi tiết (pattern
           SettingsDialog ADR-117: inset-0 + h-dvh + translate-0, không modal nhỏ
@@ -1106,24 +1067,44 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 <Button asChild className="w-full">
                   <a href={`/dashboard/board/${peekApp.id}`}>Xem lộ trình ứng tuyển đầy đủ</a>
                 </Button>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => {
-                      setMovingApp(peekApp);
-                      setPeekApp(null);
-                    }}
-                  >
-                    <ArrowLeftRightIcon className="size-4" aria-hidden="true" />
-                    Chuyển cột
-                  </Button>
-                  <Button asChild variant="outline" className="w-full">
-                    <a href={peekApp.jobUrl} target="_blank" rel="noopener noreferrer">
-                      Xem tin gốc
-                    </a>
-                  </Button>
+                {/* ADR-159: bỏ dialog "Chuyển sang cột" — chip cột ngay trong
+                    overlay, chạm là chuyển luôn (optimistic, overlay giữ nguyên
+                    để thấy chip đổi vị trí). */}
+                <div>
+                  <p className="mb-1.5 text-[12px] font-semibold text-[#6E6E73]">Chuyển tới cột</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {columnState.map((c) => {
+                      const current =
+                        c.id === (appState.find((a) => a.id === peekApp.id)?.columnId ?? peekApp.columnId);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => void moveCard(peekApp.id, c.id, 0)}
+                          aria-pressed={current}
+                          className={cn(
+                            'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors',
+                            current
+                              ? 'border-transparent bg-[#0071E3] text-white'
+                              : 'border-[#091E421F] bg-white text-[#1D1D1F] hover:bg-[#F5F6F8] active:bg-[#F1F2F4]'
+                          )}
+                        >
+                          <span
+                            className="size-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: columnAccent(c.id).bg }}
+                            aria-hidden="true"
+                          />
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+                <Button asChild variant="outline" className="w-full">
+                  <a href={peekApp.jobUrl} target="_blank" rel="noopener noreferrer">
+                    Xem tin gốc
+                  </a>
+                </Button>
                 {/* Menu ⋮ trên thẻ đã xóa (ADR-133) — "Bỏ khỏi bảng" chuyển về đây */}
                 <Button
                   variant="ghost"

@@ -1905,3 +1905,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Giới hạn: chỉ 1 jobId/lần (mỗi cú click điều hướng ngay); highlight là session-state (F5 không giữ lại vì URL đã dọn).
 
 **Kiểm chứng:** tsc + 482 vitest; thật trên IAB 375px: bấm "Sẽ ứng tuyển" (job 30d8ecdc) → POST 200 → board load, card "Senior React Full stack Developer" nằm cột "Quan tâm", ảnh chụp lúc active: ring xanh 2px + halo + chip "Vừa thêm" + cuộn vào giữa viewport; URL dọn sạch ?new. Gotcha IAB (đã dính buổi cùng ngày): computed style trên tab cũ qua HMR có khi lag sau class — tin ảnh chụp, không tin box-shadow đọc được.
+
+## ADR-159 — 2026-11-01 — accepted — Bỏ dialog "Chuyển sang cột" trên mobile — chip cột nhúng thẳng trong peek overlay, chạm là chuyển — supersedes phần "nút Chuyển mở dialog" của ADR-122/157
+
+**Bối cảnh:** chủ project bực dialog "Chuyển sang cột" (bottom-sheet chọn cột xuất hiện sau khi bấm "Chuyển cột" trong overlay thẻ phóng to trên mobile) — muốn bấm là xong luôn, không qua màn trung gian.
+
+**Quyết định:**
+- Xóa state `movingApp` + Dialog "Chuyển sang cột" trong `ApplicationBoard.tsx`; xóa nút "Chuyển cột" (và icon ArrowLeftRightIcon) khỏi peek overlay.
+- Peek overlay thay bằng **hàng chip cột** (section "Chuyển tới cột", flex-wrap): chip = dot màu cột (columnAccent ADR-091) + label; cột hiện tại filled xanh #0071E3 (`aria-pressed`), cột khác viền trắng nền trắng. Chạm chip → `moveCard(app, column, 0)` optimistic NGAY — overlay giữ nguyên để thấy chip đổi vị trí; lỗi tự hoàn tác theo cơ chế optimistic sẵn có. "Xem tin gốc" thành nút full-width riêng.
+- Desktop không đổi (vẫn kéo thả HTML5 DnD); mobile chưa hỗ trợ kéo card (giữ nguyên ADR-157).
+
+**Kiểm chứng:** tsc + 482 vitest; thật trên IAB 375px: chạm thẻ → peek mở, KHÔNG còn nút "Chuyển cột"/dialog; 6 chip đúng nhãn, "Quan tâm" active; chạm "Đã lên lịch" → chip active lật tức thì, overlay không đóng, không dialog; chạm trả về "Quan tâm" OK. Ảnh chụp: chip + 3 nút không tràn.
