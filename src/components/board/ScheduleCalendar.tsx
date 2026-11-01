@@ -6,6 +6,7 @@ import {
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -140,6 +141,8 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   const [view, setView] = useState<ViewMode>('month');
   const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState(todayKey);
+  // Mobile: mini-month thu gọn mặc định (day view nổi lên đầu), mở bằng toggle — lg luôn hiện.
+  const [miniOpen, setMiniOpen] = useState(false);
   const [kindFilter, setKindFilter] = useState<Record<string, boolean>>({});
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -567,17 +570,34 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
         /* DAY VIEW (ADR-153): mini-month sidebar trái + time-grid chi tiết ngày. */
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[248px_minmax(0,1fr)]">
           <aside className="folio-panel flex flex-col gap-3 p-3 lg:sticky lg:top-20" aria-label="Lịch tháng thu gọn">
+            {/* Toggle chỉ hiện ở mobile (< lg): thu gọn/ mở lịch tháng */}
+            <button
+              type="button"
+              onClick={() => setMiniOpen((v) => !v)}
+              aria-expanded={miniOpen}
+              aria-controls="mini-month-body"
+              className="flex w-full items-center justify-between gap-2 px-1 lg:hidden"
+            >
+              <span className="text-[13px] font-bold text-foreground">
+                Lịch tháng {month.month + 1} <span className="font-medium text-muted-foreground">{month.year}</span>
+              </span>
+              <ChevronDownIcon
+                className={cn('size-4 shrink-0 text-muted-foreground transition-transform', miniOpen && 'rotate-180')}
+                aria-hidden="true"
+              />
+            </button>
+
             <Button
               variant="outline"
               size="sm"
-              className="w-full justify-start gap-2 rounded-full"
+              className={cn('w-full justify-start gap-2 rounded-full', !miniOpen && 'hidden lg:inline-flex')}
               onClick={() => openFormAt(`${selectedDay}T09:00`)}
             >
               <PlusIcon className="size-4" aria-hidden="true" />
               Thêm sự kiện
             </Button>
 
-            <div>
+            <div id="mini-month-body" className={cn(!miniOpen && 'hidden lg:block')}>
               <div className="flex items-center justify-between gap-1 px-1">
                 <p className="min-w-0 truncate text-[13px] font-bold text-foreground">
                   tháng {month.month + 1} <span className="font-medium text-muted-foreground">{month.year}</span>
