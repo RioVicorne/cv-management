@@ -33,7 +33,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { CoachReferences, CoachSkeleton, StageDetail, StageRing, type CoachStage } from '@/components/board/CoachPlaybook';
+import { CoachReferences, CoachSkeleton, PrepSteps, StagePredictions, StageRing, type CoachStage } from '@/components/board/CoachPlaybook';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 import type { EventKind, InterviewCoachPrep } from '@/lib/schemas/application';
 import { EVENT_KIND_LABELS } from '@/lib/schemas/application';
@@ -45,10 +45,10 @@ import { cn } from '@/lib/utils';
 // token shadcn của app): MỘT framed stepper bar NGANG trên pane — mỗi vòng là
 // MỘT tile (check xanh khi thắng / accent khi xong / đen khi đang chọn /
 // dashed-ring khi chưa tới) nối bằng mũi tên; panel bên dưới chỉ hiện nội dung
-// VÒNG ĐANG CHỌN (round-centric walkthrough — thay segmented 2 tab của
-// ADR-167 + 2 stepper dọc của ADR-168): chiến lược phỏng vấn (goal/tiêu chí
-// thắng/câu hỏi STAR) + tracker của đúng vòng đó (tick/Đặt lịch/Đậu-Rớt) ghép
-// một chỗ. Steps là trục thao tác; stage coach khớp theo index (steps được seed
+// Vòng đang chọn: chiến lược phỏng vấn (goal/tiêu chí thắng/câu hỏi STAR)
+// + tracker (tick/Đặt lịch/Đậu-Rớt) trong HAI CỘT cạnh nhau (ADR-173): trái
+// "Việc cần làm" (prep ĐÁNH SỐ từng bước + hành động), phải "Dự đoán của AI".
+// Steps là trục thao tác; stage coach khớp theo index (steps được seed
 // từ stages — ADR-163). CV riêng ở /cv/[id] (ADR-166). Fetch GET
 // /api/applications/:id — SSR chỉ truyền fallback header. Thang chữ 11/13/15/22
 // (ADR-167); label vòng ẩn thành sr-only khi pane hẹp < 36rem (container
@@ -755,97 +755,118 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 )}
               </div>
 
-              {/* Chiến lược vòng + nội dung tracker ghép một chỗ */}
-              <StageDetail
-                goal={round.stage?.goal ?? round.step?.focus ?? null}
-                prep={round.stage?.prep ?? round.step?.prep ?? []}
-                stage={round.stage}
-              />
+              {/* Ngữ cảnh vòng (luôn hiện, trải cả 2 panel) */}
+              {(round.stage?.goal ?? round.step?.focus) && (
+                <p className="mt-3 text-[13px] leading-relaxed text-foreground/85">
+                  <span className="font-semibold text-foreground">Vòng này kiểm tra: </span>
+                  {round.stage?.goal ?? round.step?.focus}
+                </p>
+              )}
 
-              {/* Hành động theo vòng */}
-              {round.step && (
-                <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                  {isFinalRound && round.step.state !== 'done' ? (
-                    <>
-                      <span className="text-[11px] font-medium text-foreground/60">Kết quả cuối:</span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 gap-1 border-emerald-300 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-400/30 dark:text-emerald-300 dark:hover:bg-emerald-400/10"
-                        onClick={() => void chooseOutcome(round.step!, 'offer')}
-                        disabled={busyStepId === round.step.id}
-                      >
-                        {busyStepId === round.step.id ? <Loader2Icon className="size-3 animate-spin" /> : <CheckIcon className="size-3" />}
-                        Đậu — nhận offer
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 gap-1 border-red-300 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 hover:text-red-800 dark:border-red-400/30 dark:text-red-300 dark:hover:bg-red-400/10"
-                        onClick={() => void chooseOutcome(round.step!, 'reject')}
-                        disabled={busyStepId === round.step.id}
-                      >
-                        {busyStepId === round.step.id ? <Loader2Icon className="size-3 animate-spin" /> : <XCircleIcon className="size-3" />}
-                        Rớt
-                      </Button>
-                    </>
-                  ) : isFinalRound && round.step.outcome ? (
-                    <span className={cn('folio-stamp font-bold', round.step.outcome === 'offer' ? 'stamp-success' : 'stamp-warning')}>
-                      {round.step.outcome === 'offer' ? '[ĐẬU — CHÚC MỪNG!]' : '[RỚT]'}
-                      <button
-                        type="button"
-                        className="ml-2 cursor-pointer font-normal underline decoration-border underline-offset-2"
-                        onClick={() => {
-                          const stepId = round.step!.id;
-                          setBrief((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  steps: prev.steps.map((s) =>
-                                    s.id === stepId ? { ...s, outcome: null, state: 'pending', doneAt: null } : s
-                                  ),
-                                }
-                              : prev
-                          );
-                          void fetch(`/api/steps/${stepId}`, {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ state: 'pending' }),
-                          });
-                        }}
-                      >
-                        hoàn tác
-                      </button>
-                    </span>
-                  ) : (
-                    <>
-                      <Button
-                        variant={round.step.state === 'done' ? 'ghost' : 'outline'}
-                        size="sm"
-                        className={cn('h-7 gap-1 px-2.5 text-[11px]', round.step.state !== 'done' && 'font-semibold')}
-                        onClick={() => void toggleStep(round.step!)}
-                        disabled={busyStepId === round.step.id}
-                      >
-                        {busyStepId === round.step.id ? (
-                          <Loader2Icon className="size-3 animate-spin" />
-                        ) : (
-                          <CheckIcon className="size-3" />
-                        )}
-                        {round.step.state === 'done' ? 'Hoàn tác' : 'Hoàn thành'}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 gap-1 px-2 text-[11px] text-muted-foreground"
-                        onClick={() => openSchedule(round.step!)}
-                      >
-                        <CalendarPlusIcon className="size-3" />
-                        Đặt lịch
-                      </Button>
-                    </>
+              {/* HAI PANEL cạnh nhau (ADR-173): trái "Việc cần làm" (prep ĐÁNH
+                  SỐ từng bước + hành động), phải "Dự đoán của AI" (tiêu chí
+                  thắng + câu hỏi STAR). Ngăn bằng hairline dọc trên desktop,
+                  xếp dọc + hairline ngang trên mobile. Vòng tự thêm (không
+                  stage) chỉ có panel trái. */}
+              <div className="mt-4 flex flex-col border-t border-border lg:grid lg:grid-cols-2">
+                <div className="min-w-0 py-4 lg:pr-8">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Việc cần làm</p>
+                  <PrepSteps prep={round.stage?.prep ?? round.step?.prep ?? []} />
+
+                  {/* Hành động theo vòng — thuộc panel "Việc cần làm" */}
+                  {round.step && (
+                    <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                      {isFinalRound && round.step.state !== 'done' ? (
+                        <>
+                          <span className="text-[11px] font-medium text-foreground/60">Kết quả cuối:</span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1 border-emerald-300 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-400/30 dark:text-emerald-300 dark:hover:bg-emerald-400/10"
+                            onClick={() => void chooseOutcome(round.step!, 'offer')}
+                            disabled={busyStepId === round.step.id}
+                          >
+                            {busyStepId === round.step.id ? <Loader2Icon className="size-3 animate-spin" /> : <CheckIcon className="size-3" />}
+                            Đậu — nhận offer
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1 border-red-300 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 hover:text-red-800 dark:border-red-400/30 dark:text-red-300 dark:hover:bg-red-400/10"
+                            onClick={() => void chooseOutcome(round.step!, 'reject')}
+                            disabled={busyStepId === round.step.id}
+                          >
+                            {busyStepId === round.step.id ? <Loader2Icon className="size-3 animate-spin" /> : <XCircleIcon className="size-3" />}
+                            Rớt
+                          </Button>
+                        </>
+                      ) : isFinalRound && round.step.outcome ? (
+                        <span className={cn('folio-stamp font-bold', round.step.outcome === 'offer' ? 'stamp-success' : 'stamp-warning')}>
+                          {round.step.outcome === 'offer' ? '[ĐẬU — CHÚC MỪNG!]' : '[RỚT]'}
+                          <button
+                            type="button"
+                            className="ml-2 cursor-pointer font-normal underline decoration-border underline-offset-2"
+                            onClick={() => {
+                              const stepId = round.step!.id;
+                              setBrief((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      steps: prev.steps.map((s) =>
+                                        s.id === stepId ? { ...s, outcome: null, state: 'pending', doneAt: null } : s
+                                      ),
+                                    }
+                                  : prev
+                              );
+                              void fetch(`/api/steps/${stepId}`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ state: 'pending' }),
+                              });
+                            }}
+                          >
+                            hoàn tác
+                          </button>
+                        </span>
+                      ) : (
+                        <>
+                          <Button
+                            variant={round.step.state === 'done' ? 'ghost' : 'outline'}
+                            size="sm"
+                            className={cn('h-7 gap-1 px-2.5 text-[11px]', round.step.state !== 'done' && 'font-semibold')}
+                            onClick={() => void toggleStep(round.step!)}
+                            disabled={busyStepId === round.step.id}
+                          >
+                            {busyStepId === round.step.id ? (
+                              <Loader2Icon className="size-3 animate-spin" />
+                            ) : (
+                              <CheckIcon className="size-3" />
+                            )}
+                            {round.step.state === 'done' ? 'Hoàn tác' : 'Hoàn thành'}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 gap-1 px-2 text-[11px] text-muted-foreground"
+                            onClick={() => openSchedule(round.step!)}
+                          >
+                            <CalendarPlusIcon className="size-3" />
+                            Đặt lịch
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
+                {round.stage && (
+                  <div className="min-w-0 border-t border-border py-4 lg:border-l lg:border-t-0 lg:pl-8">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Dự đoán của AI</p>
+                    <div className="mt-3">
+                      <StagePredictions stage={round.stage} />
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* Prev/Next giữa (pattern c-stepper-19) — focus handoff khi disable */}
               {rounds.length > 1 && (

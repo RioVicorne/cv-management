@@ -2079,3 +2079,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hạn chế:** vòng thêm tay không có khối "chiến lược" (không có stage) — panel hiện tracker thuần; mapping stage↔step theo index có thể lệch nếu user đổi thứ tự/xóa bớt vòng (known-limit, hiếm).
 
 **Kiểm chứng:** tsc + vitest 513 pass + build; build CSS sinh đúng container queries (`@container (min-width:36rem)` / `not (min-width:36rem)`); smoke dev :4399 — trang 200 SSR tên việc, island compile chứa tablist/tiles; user duyệt trực tiếp trên :4321 (HMR).
+
+## ADR-173 — 2026-11-01 — accepted — Panel vòng chia HAI CỘT: "Việc cần làm" (prep đánh số từng bước + hành động) tách khỏi "Dự đoán của AI" (tiêu chí thắng + câu hỏi STAR) — refine phần panel của ADR-172 theo yêu cầu chủ project
+
+**Bối cảnh:** chủ project muốn phần nội dung mỗi vòng tách rõ 2 loại thông tin: (1) chỉ dẫn hành động từng bước (bước 1 làm gì, bước 2 làm gì…), (2) dự đoán của LLM về vòng phỏng vấn. Bản ADR-172 trộn cả hai trong một cột → lần đầu làm dạng 2 tab chuyển, chủ project chốt muốn **2 panel cạnh nhau** (nhìn thấy cùng lúc, không bấm chuyển).
+
+**Quyết định:**
+- Panel vòng (sau "Vòng này kiểm tra" trải ngang làm ngữ cảnh chung) chia **grid 2 cột** ngăn bằng hairline dọc ở `lg+`, mobile xếp dọc + hairline ngang (không card lồng card — nguyên tắc .impeccable.md #3):
+  - **Trái "VIỆC CẦN LÀM"**: PrepSteps — prep ĐÁNH SỐ 1/2/3 bằng vòng tròn mono (đúng ngôn ngữ node stepper) + khối hành động của vòng (Hoàn thành/Hoàn tác, Đặt lịch, Đậu/Rớt vòng cuối) nằm ngay dưới.
+  - **Phải "DỰ ĐOÁN CỦA AI"**: StagePredictions — khối tint "Tiêu chí thắng" + câu hỏi theo badge loại + mẫu STAR + dòng note nguồn: "Dự đoán do AI sinh theo JD và hồ sơ — vòng thật có thể khác" (brand honest ADR-005, không để dự đoán đọc như sự thật).
+- Label cột 11px uppercase (không eyebrow spam — 2 nhãn phân loại thật của 2 khối cạnh nhau); thang chữ 11/13/15/22 giữ. Vòng tự thêm (không stage) chỉ có cột trái.
+- Component: CoachPlaybook.tsx xuất PrepSteps + StagePredictions (thay StageDetail); logic/handlers không đổi.
+
+**Kiểm chứng:** tsc + vitest 513 pass + build; smoke island compile (dev :4399); user duyệt trực tiếp :4321 (HMR).

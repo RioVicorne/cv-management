@@ -1,12 +1,13 @@
 // Chiến lược phỏng vấn (ADR-163) — PHẦN TỬ NỘI DUNG cho luồng vòng của trang
 // Lộ trình ứng tuyển. ADR-172 (pattern c-stepper-19 của Reui): bar vòng NGANG
-// (tiles + connector + panel MỘT vòng) nằm ở ApplyBriefPage; module này giữ
-// các khối nội dung tái dùng: chi tiết một vòng (goal / khối tint "tiêu chí
-// thắng" / prep / câu hỏi STAR), tham chiếu blueprint & câu hỏi ngược, và
-// skeleton trạng thái đang sinh (spinner nằm trong node 1 của bar + dòng tiến
-// trình tự chạy — giữ tinh thần ADR-169/170: skeleton tự thân là loading
-// indicator). Thang chữ 11/13/15/22 (ADR-167); khối nhấn nền tint toàn phần,
-// không sọc viền trái (impeccable BAN 1).
+// (tiles + connector + panel MỘT vòng) nằm ở ApplyBriefPage; ADR-173: panel
+// vòng chia HAI CỘT — "Việc cần làm" (PrepSteps: prep ĐÁNH SỐ từng bước) và
+// "Dự đoán của AI" (StagePredictions: tiêu chí thắng + câu hỏi STAR, ghi rõ
+// nguồn dự đoán). Module cũng giữ tham chiếu blueprint & câu hỏi ngược
+// (CoachReferences) và skeleton trạng thái đang sinh (spinner nằm trong node 1
+// của bar + dòng tiến trình tự chạy — giữ tinh thần ADR-169/170: skeleton tự
+// thân là loading indicator). Thang chữ 11/13/15/22 (ADR-167); khối nhấn nền
+// tint toàn phần, không sọc viền trái (impeccable BAN 1).
 
 import { useEffect, useState } from 'react';
 import { ChevronDownIcon, Loader2Icon, ShieldAlertIcon } from 'lucide-react';
@@ -60,47 +61,55 @@ function QuestionBlock({ question }: { question: CoachQuestion }) {
 }
 
 /**
- * Chi tiết MỘT vòng cho panel của ADR-172 — goal có thể đến từ stage coach hoặc
- * focus của step (2 nguồn dữ liệu cùng trình bày một chỗ); stage có thêm khối
- * tint "tiêu chí thắng" + câu hỏi STAR.
+ * Tab "Việc cần làm" (ADR-173) — checklist prep ĐÁNH SỐ bước (bước 1, bước 2…)
+ * theo đúng ngôn ngữ node của stepper: vòng tròn mono nhỏ + nội dung thật.
  */
-export function StageDetail({ goal, prep, stage }: { goal: string | null; prep: string[]; stage: CoachStage | null }) {
+export function PrepSteps({ prep }: { prep: string[] }) {
+  if (prep.length === 0) return null;
   return (
-    <div className="mt-3 flex flex-col">
-      {goal && (
-        <p className="text-[13px] leading-relaxed text-foreground/85">
-          <span className="font-semibold text-foreground">Vòng này kiểm tra: </span>
-          {goal}
+    <ol className="mt-3 flex flex-col gap-2.5">
+      {prep.map((item, j) => (
+        <li key={j} className="flex items-start gap-2.5">
+          <span
+            className="mt-px grid size-5 shrink-0 place-items-center rounded-full bg-muted font-mono text-[11px] font-bold text-foreground/70"
+            aria-hidden="true"
+          >
+            {j + 1}
+          </span>
+          <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-foreground/80">{item}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * Tab "Dự đoán AI" (ADR-173) — những gì LLM ĐOÁN về vòng này: khối tint "Tiêu
+ *  chí thắng" (đoán interviewer đang tìm gì) + các câu hỏi có thể gặp kèm mẫu
+ * STAR. Note nguồn gốc dự đoán ngay cuối — brand honest (ADR-005), không để
+ * dự đoán đọc như sự thật chắc chắn.
+ */
+export function StagePredictions({ stage }: { stage: CoachStage }) {
+  return (
+    <div className="flex flex-col">
+      <div className="rounded-md border border-emerald-200/70 bg-emerald-50/80 px-3.5 py-2.5 dark:border-emerald-400/20 dark:bg-emerald-400/10">
+        <p className="text-[13px] leading-relaxed text-emerald-900 dark:text-emerald-100">
+          <span className="font-bold">Tiêu chí thắng: </span>
+          <span className="text-emerald-800/90 dark:text-emerald-200/90">{stage.winStrategy}</span>
         </p>
-      )}
+      </div>
 
-      {stage && (
-        <div className="mt-3 rounded-md border border-emerald-200/70 bg-emerald-50/80 px-3.5 py-2.5 dark:border-emerald-400/20 dark:bg-emerald-400/10">
-          <p className="text-[13px] leading-relaxed text-emerald-900 dark:text-emerald-100">
-            <span className="font-bold">Tiêu chí thắng: </span>
-            <span className="text-emerald-800/90 dark:text-emerald-200/90">{stage.winStrategy}</span>
-          </p>
-        </div>
-      )}
-
-      {prep.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-1.5">
-          {prep.map((item, j) => (
-            <li key={j} className="flex items-start gap-2 text-[13px] leading-relaxed text-foreground/75">
-              <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-border" aria-hidden="true" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {stage && stage.questions.length > 0 && (
+      {stage.questions.length > 0 && (
         <div className="mt-4 flex flex-col divide-y divide-border border-t border-border">
           {stage.questions.map((q, j) => (
             <QuestionBlock key={j} question={q} />
           ))}
         </div>
       )}
+
+      <p className="mt-4 text-[11px] leading-relaxed text-foreground/60">
+        Dự đoán do AI sinh theo JD và hồ sơ của bạn: vòng phỏng vấn thật có thể khác, mẫu STAR là khung minh họa để bạn thay bằng chuyện thật.
+      </p>
     </div>
   );
 }
