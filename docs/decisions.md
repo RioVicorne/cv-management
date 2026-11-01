@@ -2124,3 +2124,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - "Đặt lịch" giữ ghost, nâng h-8/12px cho thẳng hàng.
 
 **Kiểm chứng:** tsc pass, build pass, 80 vitest llm xanh, smoke 200, chuỗi "Đã xong" có trong bundle.
+
+## ADR-176 — 2026-11-01 — accepted — Overview redesign Editorial SaaS: header rule-line + stat strip hairline + khối ink hoàn thiện hồ sơ + opportunity feature item + activity feed — supersedes ADR-116 trên riêng trang /overview
+
+**Bối cảnh:** spec của chủ project: trang /overview quá basic (card cùng kiểu, viền lặp, typography phẳng) — muốn Editorial SaaS: art direction riêng, composition có chủ đích, không dashboard template; chỉ trang này, không lan app.
+
+**Quyết định:**
+- **Header editorial**: meta line mono (thứ/ngày + #RF-id) → H1 lớn 34px + 1 câu mô tả thật → CTA (Ví outline + Đối chiếu solid) → **rule line 2px foreground** (dấu ấn biên tập). Bỏ "Xin chào {tên}" dạng chào hỏi.
+- **Stat strip**: 4 số liệu chính (giấy tờ ví, lượt đối chiếu — đếm THẬT bằng COUNT, fit cao nhất, CV) trong 1 dải border-y, phân cách hairline dọc — không card, không icon tile; 2 cột mobile / 4 desktop.
+- **Profile completeness = khối ink** `rounded-2xl bg-foreground text-background` (điểm nhấn thị giác duy nhất của trang, sticky desktop): % hoàn thiện mono 46-52px (từ 7 nhóm ví WALLET_SECTIONS), progress trắng, trạng thái readiness (emerald/amber trên nền ink), checklist nhóm còn thiếu (desktop rows link /wallet/{slug}, mobile inline links "·"), CTA trắng full-width; state "đủ 7 nhóm" có nhánh riêng.
+- **Opportunity intelligence (diện tích lớn nhất, KHÔNG card)**: section head + counter "top n / N đối chiếu"; **feature item** = match cao nhất — rule line 2px trên, "ĐỀ XUẤT HÀNG ĐẦU", title 19-22px, meta (công ty · Remote/location · budget), score mono 34-40px phải, skill bar matched/total (đọc matched_skills_json/missing_skills_json THẬT), "Còn thiếu: skill1, skill2 +N khác" (amber text, không badge-box), CTA "Xem phân tích đầy đủ"; **compact rows 02-05**: rank mono + title + meta + score + micro-bar, hairline divide. Empty match → nhánh CTA đối chiếu.
+- **Recent activity (mới, data thật)**: UNION matches + job_applications (chưa dismiss) + application_events — icon tròn tint theo loại (indigo Gauge / emerald Briefcase / amber CalendarClock), action bold + tên việc + thời gian tương đối mono, hairline divide, không card; empty có nhánh.
+- Mobile: 1 cột theo thứ tự header → stats → ink (compact, links inline) → feature → rows → activity; không horizontal scroll; điểm số activity ẩn < sm tránh cắt.
+- Giữ nguyên: href các hành động (/dashboard, /wallet, /profiles), logic SSR, không React island mới, không dependency mới; mọi state tính ở frontmatter (constraint #13).
+
+**Kiểm chứng:** tsc + build + 513 vitest; SSR đủ section (progressbar 100% hồ sơ / 67% kỹ năng); 5 viewport 1440/1024/768/390/360: scrollWidth == clientWidth (không overflow ngang); ảnh 1440 + 390 đạt composition editorial, không chồng lấn/cắt chữ.

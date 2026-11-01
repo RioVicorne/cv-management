@@ -335,6 +335,8 @@ AC:
 - [ ] Nav mọi bề mặt (sidebar desktop, drawer mobile, tab bar đáy) đổi "Trang chủ" → "Tổng quan" → /overview, icon lưới, active nền đen.
 - [ ] Landing responsive mobile (flush, không card bao hero copy), dark mode đúng.
 
+- [ ] Tổng quan dạng Editorial SaaS (ADR-176, thay ADR-116): header rule-line + stat strip 4 số không card; khối ink "Hồ sơ nghề nghiệp" (% 7 nhóm ví + progress + checklist nhóm thiếu + CTA); "Cơ hội phù hợp nhất" = 1 feature item (score lớn + tỷ lệ kỹ năng khớp + còn thiếu, đọc từ matches) + compact rows; "Hoạt động gần đây" feed ghép thật (đối chiếu / lên bảng / sự kiện lịch) — đủ state empty; không overflow ngang 360-1440px.
+
 ## US-32 — Hành trình ứng tuyển: Việc làm / Theo dõi / Lịch — 3 trang trong nav Ứng tuyển (FDD 3.6, ADR-080; đổi tên hiển thị 2026-10-31 từ Quyết định / Tiến độ)
 **Là** người tìm việc, **tôi muốn** theo dõi hành trình ứng tuyển từng vị trí — quyết định việc nào đáng nộp, đặt hạn và phỏng vấn vào lịch, kéo thẻ việc qua các bước tiến độ — **để** không bỏ lỡ cơ hội nào và luôn biết mình đang đứng ở đâu với từng vị trí.
 
