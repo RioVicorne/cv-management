@@ -1,0 +1,175 @@
+---
+// Nhật ký quản trị (ADR-153): đọc bảng admin_audit_logs — mọi thao tác nhạy cảm
+// (khóa/mở khóa, thu hồi phiên, đăng nhập quản trị) ghi ở BACKEND; UI chỉ đọc,
+// không sửa/xóa được. Lọc theo loại hành động + kết quả; ?target=<userId> lọc
+// theo tài khoản bị tác động (link từ trang chi tiết user).
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { getEnv } from '@/lib/env';
+import { hasAdminAccess, pageParam, pageUrl, paginationOf } from '@/lib/admin/index';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
+import {
+  ADMIN_AUDIT_ACTIONS,
+  ADMIN_AUDIT_ACTION_LABELS,
+  listAdminAudit,
+  type AdminAuditAction,
+  type AdminAuditResult,
+} from '@/lib/admin/audit';
+import { CheckCircle2Icon, ScrollTextIcon, XCircleIcon } from 'lucide-react';
+
+const env = getEnv(Astro.locals);
+
+// Cổng quản trị (ADR-045) — mọi trang /admin/* dùng cùng gate 404 mặc nhiên
+if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+  return new Response(null, { status: 404 });
+}
+
+const actionParam = Astro.url.searchParams.get('action') ?? '';
+const actionFilter = (ADMIN_AUDIT_ACTIONS as readonly string[]).includes(actionParam)
+  ? (actionParam as AdminAuditAction)
+  : null;
+const resultParam = Astro.url.searchParams.get('result') ?? '';
+const resultFilter = resultParam === 'ok' || resultParam === 'error' ? (resultParam as AdminAuditResult) : null;
+const targetParam = (Astro.url.searchParams.get('target') ?? '').trim();
+const page = pageParam(Astro.url.searchParams.get('page'));
+
+const audit = await listAdminAudit(
+  env.DB,
+  { action: actionFilter ?? undefined, result: resultFilter ?? undefined, targetUserId: targetParam || undefined },
+  page,
+  25
+);
+const pager = paginationOf(page, audit.total, 25);
+
+// Map target_user_id → email cho link (chỉ những id có trong trang hiện tại)
+const targetIds = [...new Set(audit.rows.map((r) => r.target_user_id).filter((v): v is string => !!v))];
+const targetEmails = new Map<string, string>();
+for (const id of targetIds) {
+  const row = await env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(id).first<{ email: string }>();
+  if (row) targetEmails.set(id, row.email);
+}
+
+function fmtStamp(s: string): string {
+  return `${s.slice(0, 10).split('-').reverse().join('/')} ${s.slice(11, 16)}`;
+}
+
+const filterUrl = (overrides: { action?: string; result?: string }): string => {
+  const action = 'action' in overrides ? overrides.action : (actionFilter ?? '');
+  const result = 'result' in overrides ? overrides.result : (resultFilter ?? '');
+  return pageUrl('/admin/audit', { action: action || undefined, result: result || undefined, target: targetParam || undefined }, 1);
+};
+---
+
+<AdminLayout title="Nhật ký quản trị — RESUFORGE">
+  <div class="space-y-4">
+    <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div class="max-w-2xl">
+        <p class="text-xs text-muted-foreground">
+          <a href="/admin" class="transition-colors hover:text-foreground">Quản trị</a>
+          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
+          <span class="font-medium text-foreground">Nhật ký quản trị</span>
+        </p>
+        <h1 class="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
+          <ScrollTextIcon className="size-6 text-muted-foreground" />
+          Nhật ký quản trị
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Ghi tại backend cho mọi thao tác nhạy cảm — không thể sửa/xóa từ giao diện.
+          {targetParam && <> Đang lọc theo tài khoản <span class="font-mono text-[12px] font-semibold text-foreground">{targetEmails.size > 0 ? [...targetEmails.values()][0] : targetParam}</span>.</>}
+        </p>
+      </div>
+      <span class="shrink-0 self-start rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground sm:self-auto">{pager.total} dòng</span>
+    </section>
+
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo loại hành động">
+        <a href={filterUrl({ action: '' })} aria-current={!actionFilter ? 'true' : undefined} class:list={['rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors', !actionFilter ? 'border-transparent bg-foreground text-background' : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground']}>Tất cả</a>
+        {ADMIN_AUDIT_ACTIONS.map((a) => {
+          const active = actionFilter === a;
+          return (
+            <a href={filterUrl({ action: a })} aria-current={active ? 'true' : undefined} class:list={['rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors', active ? 'border-transparent bg-foreground text-background' : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground']}>
+              {ADMIN_AUDIT_ACTION_LABELS[a]}
+            </a>
+          );
+        })}
+      </div>
+      <span class="hidden h-4 w-px bg-border sm:block" aria-hidden="true"></span>
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo kết quả">
+        {(['', 'ok', 'error'] as const).map((r) => {
+          const active = (resultFilter ?? '') === r;
+          const label = r === '' ? 'Mọi kết quả' : r === 'ok' ? 'Thành công' : 'Lỗi';
+          return (
+            <a href={filterUrl({ result: r })} aria-current={active ? 'true' : undefined} class:list={['rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors', active ? 'border-transparent bg-foreground text-background' : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground']}>{label}</a>
+          );
+        })}
+      </div>
+      {targetParam && (
+        <a href={filterUrl({ action: '', result: '' })} class="text-[11px] font-medium text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground">Bỏ lọc tài khoản</a>
+      )}
+    </div>
+
+    <div class="overflow-x-auto rounded-lg border border-border bg-card">
+      <div class="min-w-[640px]">
+        <div class="grid grid-cols-[8.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_minmax(0,1.4fr)] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <span>Thời gian</span>
+          <span>Hành động</span>
+          <span>Tài khoản bị tác động</span>
+          <span>Kết quả</span>
+          <span>Lý do</span>
+        </div>
+        <ul class="divide-y divide-border">
+          {audit.rows.map((row) => {
+            const targetEmail = row.target_user_id ? targetEmails.get(row.target_user_id) : undefined;
+            return (
+              <li class="grid grid-cols-[8.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_minmax(0,1.4fr)] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
+                <span class="font-mono tabular-nums text-muted-foreground">{fmtStamp(row.created_at)}</span>
+                <span class="min-w-0">
+                  <span class="block truncate text-[13px] font-medium text-foreground">{ADMIN_AUDIT_ACTION_LABELS[row.action] ?? row.action}</span>
+                  <span class="block truncate font-mono text-[10px] text-muted-foreground">bởi {row.actor}</span>
+                </span>
+                <span class="min-w-0 truncate">
+                  {row.target_user_id ? (
+                    targetEmail ? (
+                      <a href={`/admin/users/${row.target_user_id}`} class="truncate font-mono text-[12px] text-foreground transition-colors hover:underline">{targetEmail}</a>
+                    ) : (
+                      <span class="font-mono text-[12px] text-muted-foreground">(tài khoản đã xóa)</span>
+                    )
+                  ) : (
+                    <span class="text-muted-foreground/60">—</span>
+                  )}
+                </span>
+                <span class="flex items-center gap-1.5">
+                  {row.result === 'ok' ? (
+                    <>
+                      <CheckCircle2Icon className="size-3.5 shrink-0 text-emerald-500" />
+                      <span class="font-mono text-[10px] font-semibold text-foreground">ok</span>
+                    </>
+                  ) : (
+                    <>
+                      <XCircleIcon className="size-3.5 shrink-0 text-red-500" />
+                      <span class="font-mono text-[10px] font-semibold text-foreground">lỗi</span>
+                    </>
+                  )}
+                </span>
+                <span class="min-w-0 truncate text-muted-foreground" title={row.reason ?? undefined}>{row.reason || '—'}</span>
+              </li>
+            );
+          })}
+          {audit.rows.length === 0 && (
+            <li class="px-4 py-10 text-center text-sm text-muted-foreground">
+              Chưa có dòng nào khớp bộ lọc. Audit bắt đầu ghi từ ADR-153 — khóa/mở tài khoản hoặc thu hồi phiên để thấy dữ liệu.
+            </li>
+          )}
+        </ul>
+        {pager.totalPages > 1 && (
+          <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+            <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
+            <span class="flex gap-2">
+              {pager.page > 1 && <a href={pageUrl('/admin/audit', { action: actionFilter ?? undefined, result: resultFilter ?? undefined, target: targetParam || undefined }, pager.page - 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
+              {pager.page < pager.totalPages && <a href={pageUrl('/admin/audit', { action: actionFilter ?? undefined, result: resultFilter ?? undefined, target: targetParam || undefined }, pager.page + 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+</AdminLayout>

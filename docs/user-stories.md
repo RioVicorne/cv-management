@@ -453,3 +453,18 @@ AC:
 - [ ] Nghề chưa có framework → từ chối `no_framework` (không chấm mù).
 - [ ] Scenario tests 1/2/6 master task xanh (8 năm không tự Senior; 20 skill tự khai không tự Advanced).
 - [ ] UI Trình độ trong ví sau flag careerIntelEnabled — rollback = tắt flag.
+
+## US-39 — Admin console v2: privacy ví + khóa/mở tài khoản + audit log + AI usage (FDD 7.1/7.2/7.9/7.10, ADR-153)
+**Là** người vận hành (admin), **tôi muốn** console quản trị thao tác được lên tài khoản (khóa/mở, thu hồi phiên) có enforcement ở backend + audit log, giám sát mức dùng AI/chi phí, và xem ví user ở mức metadata mà không đụng nội dung riêng tư, **để** vận hành an toàn, minh bạch và tôn trọng quyền riêng tư người dùng.
+
+AC:
+- [ ] Migration 0018: `users.status` (active/locked, default active) + `locked_at`; bảng `admin_audit_logs` (actor = username admin, action CHECK user_lock/user_unlock/user_revoke_sessions/admin_login, result ok/error, reason ≤280, target_user_id KHÔNG FK).
+- [ ] Enforcement backend: `getSessionUser` chỉ trả user active (khóa = mọi phiên chết ngay); `createSession` trả null với user locked — 5 call site (Google/GitHub callback, passkey, email verify, email-flow login) hiển thị "Tài khoản đã bị khóa" (`/login?error=account_locked`, 403 API); PAT MCP (`authenticateMcpToken`) JOIN check status.
+- [ ] API `POST /api/admin/users/[id]/{lock,unlock,revoke-sessions}`: guard cookie cvm_admin + assertSameOrigin + envelope ADR-037; body `{reason?}`; no-op nếu trạng thái không đổi; 404 khi user không tồn tại; audit ghi cả result error.
+- [ ] Trang chi tiết user privacy-by-default: ví CHỈ metadata (số mục theo 7 loại + % hoàn thiện = kinds có ≥1 mục / 7 + lần cập nhật cuối) — KHÔNG hiển thị nội dung mục ví, SĐT, link cá nhân; định danh giữ email/tên/ngày tham gia; block Thao tác (AlertDialog nêu hậu quả + ô lý do) + audit trail của user.
+- [ ] `/admin/ai-usage`: totals 30 ngày (attempts bỏ cache-hit, ok-rate, token vào/ra, % token ước lượng), ngân sách tháng (bar 70/90/100), chart 14 ngày, bảng theo model (tháng hiện tại, chi phí = token × MODEL_PRICES), theo task, theo trạng thái, top users, lỗi gần đây (enum status — không có error text); MỌI số tiền nhãn "ước tính theo bảng giá nội bộ"; panel giới hạn quota read-only từ `llmLimits` (caption "đổi qua env + deploy").
+- [ ] `/admin/audit`: bảng admin_audit_logs, lọc action/actor/result + `?target=<userId>` từ trang user, phân trang 25; empty state khi chưa có thao tác.
+- [ ] Tổng quan `/admin`: thêm block AI & ngân sách + "Thao tác quản trị gần đây" (5 dòng) + feature flags read-only (`getFeatureFlags`); nav AdminLayout thêm nhóm AI + Nhật ký quản trị; mobile thêm drawer Sheet (full nav — hết gap thiếu Nguồn việc làm), bottom nav 5 mục mới.
+- [ ] `/admin/users`: cột Trạng thái (Bị khóa danger chip) + filter `?status=active|locked` + tìm kiếm mở rộng qua `user_emails`.
+- [ ] KHÔNG xây trong MVP (minh bạch): quota per-user override, UI edit flag, impersonation, viewer nội dung ví, nút sync (ADR-045), revoke phiên admin stateless (TTL 8h).
+- [ ] Test: service audit/lock/unlock/revoke + guard (401/403) + aggregates llm_usage + getSessionUser reject locked — 28 test mới, toàn suite xanh; smoke thật: lock user đang login → API user 401 ngay, unlock → login lại được.

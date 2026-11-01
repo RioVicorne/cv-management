@@ -1,12 +1,16 @@
 ---
-// Chi tiết một người dùng cho vận hành (ADR-045) — kiểu "Customer Detail" của
-// dashboard mẫu: định danh, ví giấy tờ (đủ 7 loại), kết quả đối chiếu, CV đã tạo.
-// Read-only — mọi thao tác sửa dữ liệu thuộc về user ở /wallet.
+// Chi tiết một người dùng cho vận hành — PRIVACY-BY-DEFAULT (ADR-153): ví chỉ
+// hiển thị METADATA (số mục theo loại, tỷ lệ hoàn thiện, lần cập nhật cuối),
+// KHÔNG hiển thị nội dung hồ sơ (kinh nghiệm, học vấn, SĐT, link cá nhân…).
+// Định danh giữ tối thiểu cho vận hành: email (chính là credential), tên hiển
+// thị, ngày tham gia. Thao tác khóa/mở khóa + thu hồi phiên chạy qua API
+// backend có audit log — trang này chỉ đọc.
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
-import { hasAdminAccess } from '@/lib/admin';
+import { hasAdminAccess } from '@/lib/admin/index';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
-import { parseWalletItemData, WALLET_KINDS, type WalletKind } from '@/lib/schemas/wallet';
+import { ADMIN_AUDIT_ACTION_LABELS, listAdminAudit, type AdminAuditAction } from '@/lib/admin/audit';
+import UserActions from '@/components/admin/UserActions';
 import { WALLET_SECTIONS } from '@/lib/wallet-ui';
 import { READY_SCORE } from '@/lib/wallet-readiness';
 import { cn } from '@/lib/utils';
@@ -15,13 +19,16 @@ import {
   ArrowUpRightIcon,
   BriefcaseIcon,
   FileTextIcon,
+  HistoryIcon,
   KeyRoundIcon,
-  PuzzleIcon,
+  ShieldIcon,
   TargetIcon,
   WalletCardsIcon,
 } from 'lucide-react';
 
 const env = getEnv(Astro.locals);
+
+// Cổng quản trị (ADR-045) — mọi trang /admin/* dùng cùng gate 404 mặc nhiên
 if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
   return new Response(null, { status: 404 });
 }
@@ -35,27 +42,30 @@ interface UserRow {
   name: string | null;
   avatar_url: string | null;
   onboarded: number;
+  status: 'active' | 'locked';
+  locked_at: string | null;
   created_at: string;
 }
 const u = await db
-  .prepare('SELECT id, email, name, avatar_url, onboarded, created_at FROM users WHERE id = ?')
+  .prepare('SELECT id, email, name, avatar_url, onboarded, status, locked_at, created_at FROM users WHERE id = ?')
   .bind(userId)
   .first<UserRow>();
 if (!u) return new Response(null, { status: 404 });
 
-const { results: itemRows } = await db
-  .prepare("SELECT kind, data_json, updated_at FROM wallet_items WHERE user_id = ? ORDER BY CASE kind WHEN 'basic_info' THEN 0 ELSE 1 END, sort_order, created_at")
+// Metadata ví (ADR-153): CHỈ đếm theo loại + lần cập nhật cuối — không kéo data_json
+const { results: walletCounts } = await db
+  .prepare('SELECT kind, COUNT(*) AS n FROM wallet_items WHERE user_id = ? GROUP BY kind')
   .bind(userId)
-  .all<{ kind: string; data_json: string; updated_at: string }>();
-
-// Gom item theo kind, dùng meta WALLET_SECTIONS cho nhãn + thứ tự hiển thị
-const byKind = new Map<WalletKind, Array<{ data: unknown; updatedAt: string }>>();
-for (const kind of WALLET_KINDS) byKind.set(kind, []);
-for (const row of itemRows) {
-  if (!(WALLET_KINDS as readonly string[]).includes(row.kind)) continue;
-  const data = parseWalletItemData(row.kind as WalletKind, row.data_json);
-  if (data) byKind.get(row.kind as WalletKind)!.push({ data, updatedAt: row.updated_at });
-}
+  .all<{ kind: string; n: number }>();
+const countByKind = new Map(walletCounts.map((r) => [r.kind, r.n]));
+const walletItemTotal = walletCounts.reduce((sum, r) => sum + r.n, 0);
+const kindsFilled = WALLET_SECTIONS.filter((s) => (countByKind.get(s.kind) ?? 0) > 0).length;
+// Tỷ lệ hoàn thiện = số loại giấy tờ đã có ≥1 mục / 7 loại (định nghĩa cố định, hiển thị kèm giải thích)
+const completeness = Math.round((kindsFilled / WALLET_SECTIONS.length) * 100);
+const walletLastUpdate = (await db
+  .prepare('SELECT MAX(updated_at) AS t FROM wallet_items WHERE user_id = ?')
+  .bind(userId)
+  .first<{ t: string | null }>())?.t ?? null;
 
 interface MatchRow {
   score: number;
@@ -104,16 +114,14 @@ const matchCount = (await db
   .first<{ n: number }>())?.n ?? 0;
 const topScore = matches.reduce((max, m) => Math.max(max, m.score), 0);
 
+// Audit trail của chính user này (ADR-153) — ai đã thao tác gì, khi nào, lý do
+const auditPage = await listAdminAudit(db, { targetUserId: userId }, 1, 5);
+
 function fmtDay(s: string): string {
   return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 }
 function fmtStamp(s: string): string {
   return `${s.slice(8, 10)}/${s.slice(5, 7)} · ${s.slice(11, 16)}`;
-}
-function period(start?: string, end?: string, current?: boolean): string {
-  const to = (v?: string) => (v ? v.slice(0, 7) : '');
-  const tail = current ? 'nay' : to(end);
-  return [to(start), tail].filter(Boolean).join(' – ');
 }
 function scoreDot(score: number): string {
   if (score >= 80) return 'bg-emerald-500';
@@ -121,43 +129,11 @@ function scoreDot(score: number): string {
   return 'bg-zinc-300 dark:bg-zinc-600';
 }
 
-// Trích dòng chính của từng loại giấy tờ (thuần hiển thị, không validate lại)
-interface ItemLine { title: string; sub?: string; chips?: string[] }
-function itemLine(kind: WalletKind, data: unknown): ItemLine {
-  const d = data as Record<string, unknown>;
-  const str = (k: string) => (typeof d[k] === 'string' ? (d[k] as string) : undefined);
-  switch (kind) {
-    case 'basic_info': {
-      const chips = ['email', 'phone', 'location', 'githubUrl', 'website'].map(str).filter(Boolean) as string[];
-      return { title: str('fullName') || '(Chưa có tên)', sub: str('headline'), chips };
-    }
-    case 'experience':
-      return {
-        title: [str('title'), str('company')].filter(Boolean).join(' · ') || '(Vị trí chưa đặt tên)',
-        sub: period(str('start'), str('end'), d.current === true) || str('description')?.slice(0, 120),
-      };
-    case 'education':
-      return { title: str('degree') || '(Bằng cấp)', sub: [str('school'), period(str('start'), str('end'))].filter(Boolean).join(' · ') };
-    case 'certification':
-      return { title: str('name') ?? '(Chứng chỉ)', sub: [str('issuer'), str('year')].filter(Boolean).join(' · ') };
-    case 'skill':
-      return { title: str('name') ?? '(Kỹ năng)' };
-    case 'language':
-      return { title: str('name') ?? '(Ngôn ngữ)', sub: str('level') };
-    case 'project':
-      return {
-        title: str('name') || '(Dự án chưa đặt tên)',
-        sub: str('url') ?? str('description')?.slice(0, 120),
-        chips: Array.isArray(d.tech) ? (d.tech as string[]).slice(0, 8) : undefined,
-      };
-  }
-}
-
 const stats = [
-  { label: 'Loại giấy tờ đã có', value: `${WALLET_SECTIONS.filter((s) => (byKind.get(s.kind) ?? []).length > 0).length}/7`, icon: WalletCardsIcon },
-  { label: 'Lượt đối chiếu', value: String(matchCount), icon: TargetIcon },
+  { label: 'Hoàn thiện ví', value: `${kindsFilled}/${WALLET_SECTIONS.length}`, sub: `${completeness}% · ${walletItemTotal} mục`, icon: WalletCardsIcon },
+  { label: 'Lượt đối chiếu', value: String(matchCount), sub: topScore > 0 ? `cao nhất ${topScore}` : undefined, icon: TargetIcon },
   { label: 'CV đã tối ưu', value: String(tailored.length >= 8 ? '8+' : tailored.length), icon: FileTextIcon },
-  { label: 'Phiên đăng nhập còn hiệu lực', value: String(sessionCount), icon: KeyRoundIcon },
+  { label: 'Phiên còn hiệu lực', value: String(sessionCount), icon: KeyRoundIcon },
 ];
 ---
 
@@ -179,9 +155,13 @@ const stats = [
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h1 class="truncate text-2xl font-semibold tracking-tight text-foreground">{u.name || '(Chưa có tên)'}</h1>
-              <span class:list={['rounded-md px-2 py-1 font-mono text-[10px] font-semibold', u.onboarded ? 'badge-success' : 'badge-warning']}>
-                {u.onboarded ? 'Đã ví' : 'Chưa ví'}
-              </span>
+              {u.status === 'locked' ? (
+                <span class="rounded-md px-2 py-1 font-mono text-[10px] font-semibold badge-danger">Bị khóa{u.locked_at ? ` · ${fmtDay(u.locked_at)}` : ''}</span>
+              ) : (
+                <span class:list={['rounded-md px-2 py-1 font-mono text-[10px] font-semibold', u.onboarded ? 'badge-success' : 'badge-warning']}>
+                  {u.onboarded ? 'Đang hoạt động · Đã ví' : 'Đang hoạt động · Chưa ví'}
+                </span>
+              )}
             </div>
             <p class="mt-1 truncate font-mono text-xs text-muted-foreground">{u.email} · tham gia {fmtDay(u.created_at)}</p>
           </div>
@@ -193,6 +173,20 @@ const stats = [
       </a>
     </section>
 
+    <!-- Thao tác quản trị (ADR-153): khóa/mở + thu hồi phiên — backend enforce + audit -->
+    <section class="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-start gap-2.5">
+        <ShieldIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <div class="min-w-0">
+          <h2 class="text-sm font-semibold text-foreground">Thao tác quản trị</h2>
+          <p class="mt-0.5 text-xs leading-5 text-muted-foreground">
+            Mọi thao tác được thực thi ở backend và ghi vào nhật ký quản trị (kèm lý do nếu nhập).
+          </p>
+        </div>
+      </div>
+      <UserActions client:load userId={u.id} accountLabel={u.email} status={u.status} sessionCount={sessionCount} />
+    </section>
+
     <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {stats.map((s) => {
         const Icon = s.icon;
@@ -201,6 +195,7 @@ const stats = [
           <div class="min-w-0">
             <p class="text-[11px] font-medium text-muted-foreground">{s.label}</p>
             <p class="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">{s.value}</p>
+            {s.sub && <p class="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">{s.sub}</p>}
           </div>
           <Icon className="size-4 shrink-0 text-muted-foreground" />
         </div>
@@ -208,53 +203,34 @@ const stats = [
       })}
     </section>
 
-    <section class="rounded-lg border border-border bg-card">
-      <div class="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
-        <h2 class="text-sm font-semibold text-foreground">Giấy tờ trong ví</h2>
-        <span class="font-mono text-[11px] tabular-nums text-muted-foreground">{itemRows.length} mục</span>
+    <!-- Metadata ví (ADR-153): chỉ số mục theo loại — không hiển thị nội dung -->
+    <section class="overflow-hidden rounded-lg border border-border bg-card">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
+        <h2 class="text-sm font-semibold text-foreground">Ví hồ sơ — metadata</h2>
+        <span class="font-mono text-[11px] tabular-nums text-muted-foreground">
+          {walletItemTotal} mục{walletLastUpdate ? ` · cập nhật ${fmtStamp(walletLastUpdate)}` : ''}
+        </span>
       </div>
-      <div class="divide-y divide-border">
-        {WALLET_SECTIONS.map((section) => {
-          const items = byKind.get(section.kind) ?? [];
-          return (
-            <div class="grid gap-3 px-4 py-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
-              <div class="flex items-baseline gap-2">
-                <p class="text-xs font-semibold text-foreground">{section.label}</p>
-                <span class:list={['rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums', items.length > 0 ? 'bg-muted text-foreground' : 'text-muted-foreground/50']}>{items.length}</span>
-              </div>
-              <div class="min-w-0">
-                {items.length === 0 ? (
-                  <p class="text-xs text-muted-foreground/60">Chưa có mục nào.</p>
-                ) : section.kind === 'skill' ? (
-                  <div class="flex flex-wrap gap-1.5">
-                    {items.map((it) => (
-                      <span class="rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-[11px] text-foreground">{itemLine('skill', it.data).title}</span>
-                    ))}
-                  </div>
-                ) : (
-                  <ul class="space-y-2.5">
-                    {items.map((it) => {
-                      const line = itemLine(section.kind, it.data);
-                      return (
-                        <li class="min-w-0">
-                          <p class="truncate text-[13px] font-medium text-foreground">{line.title}</p>
-                          {line.sub && <p class="mt-0.5 truncate text-xs text-muted-foreground">{line.sub}</p>}
-                          {line.chips && line.chips.length > 0 && (
-                            <div class="mt-1.5 flex flex-wrap gap-1.5">
-                              {line.chips.map((c) => (
-                                <span class="max-w-full truncate rounded-md border border-border bg-muted/30 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">{c}</span>
-                              ))}
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            </div>
-          );
-        })}
+      <div class="grid gap-3 px-4 py-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
+        <div class="flex items-baseline gap-2">
+          <p class="text-xs font-semibold text-foreground">Số mục theo loại</p>
+        </div>
+        <div class="min-w-0">
+          <p class="mb-2.5 text-xs text-muted-foreground">
+            Hoàn thiện = số loại giấy tờ đã có ít nhất 1 mục trên tổng {WALLET_SECTIONS.length} loại. Nội dung ví là dữ liệu riêng tư — không xem trong console.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            {WALLET_SECTIONS.map((section) => {
+              const n = countByKind.get(section.kind) ?? 0;
+              return (
+                <span class:list={['inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums', n > 0 ? 'border-border bg-muted/40 text-foreground' : 'border-dashed border-border/70 text-muted-foreground/50']}>
+                  {section.label}
+                  <span class={n > 0 ? 'text-foreground' : ''}>{n}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </section>
 
@@ -267,7 +243,7 @@ const stats = [
         <ul class="divide-y divide-border">
           {matches.map((m) => (
             <li class="grid grid-cols-[minmax(0,1fr)_4.5rem_7rem_6.5rem] items-center gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-muted/25">
-              <span class="truncate text-[13px] font-medium text-foreground">{m.job_title}</span>
+              <a href={`/admin/jobs/${m.job_id}`} class="truncate text-[13px] font-medium text-foreground transition-colors hover:underline">{m.job_title}</a>
               <span class="flex items-center gap-1.5 font-mono font-semibold tabular-nums text-foreground">
                 <span class={cn('size-1.5 shrink-0 rounded-full', scoreDot(m.score))} aria-hidden="true" />
                 {m.score}
@@ -280,20 +256,45 @@ const stats = [
         </ul>
       </div>
 
-      <div class="overflow-hidden rounded-lg border border-border bg-card">
-        <div class="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
-          <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground"><PuzzleIcon className="size-4 text-muted-foreground" />CV đã tối ưu</h2>
-          <span class="font-mono text-[11px] tabular-nums text-muted-foreground">{tailored.length >= 8 ? '8+' : tailored.length}</span>
+      <div class="flex flex-col gap-3">
+        <div class="overflow-hidden rounded-lg border border-border bg-card">
+          <div class="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
+            <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground"><ArrowUpRightIcon className="size-4 text-muted-foreground" />CV đã tối ưu</h2>
+            <span class="font-mono text-[11px] tabular-nums text-muted-foreground">{tailored.length >= 8 ? '8+' : tailored.length}</span>
+          </div>
+          <ul class="divide-y divide-border">
+            {tailored.map((t) => (
+              <li class="flex items-center gap-3 px-4 py-2.5 text-xs">
+                <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{t.job_title}</span>
+                <span class="shrink-0 font-mono tabular-nums text-muted-foreground">{fmtDay(t.created_at)}</span>
+              </li>
+            ))}
+            {tailored.length === 0 && <li class="px-4 py-8 text-center text-xs text-muted-foreground">Chưa tạo CV tối ưu nào.</li>}
+          </ul>
         </div>
-        <ul class="divide-y divide-border">
-          {tailored.map((t) => (
-            <li class="flex items-center gap-3 px-4 py-2.5 text-xs">
-              <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{t.job_title}</span>
-              <span class="shrink-0 font-mono tabular-nums text-muted-foreground">{fmtDay(t.created_at)}</span>
-            </li>
-          ))}
-          {tailored.length === 0 && <li class="px-4 py-8 text-center text-xs text-muted-foreground">Chưa tạo CV tối ưu nào.</li>}
-        </ul>
+
+        <div class="overflow-hidden rounded-lg border border-border bg-card">
+          <div class="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
+            <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground"><HistoryIcon className="size-4 text-muted-foreground" />Thao tác đã ghi nhận</h2>
+            <a href={`/admin/audit?target=${u.id}`} class="font-mono text-[11px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground">Xem tất cả</a>
+          </div>
+          <ul class="divide-y divide-border">
+            {auditPage.rows.map((row) => (
+              <li class="flex items-center gap-3 px-4 py-2.5 text-xs">
+                <span class={cn('size-1.5 shrink-0 rounded-full', row.result === 'ok' ? 'bg-emerald-500' : 'bg-red-500')} aria-hidden="true" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-[13px] font-medium text-foreground">{ADMIN_AUDIT_ACTION_LABELS[row.action as AdminAuditAction] ?? row.action}</span>
+                  {row.reason && <span class="block truncate text-muted-foreground">{row.reason}</span>}
+                </span>
+                <span class="shrink-0 text-right">
+                  <span class="block font-mono tabular-nums text-muted-foreground">{fmtStamp(row.created_at)}</span>
+                  <span class="block font-mono text-[10px] text-muted-foreground/70">{row.actor}</span>
+                </span>
+              </li>
+            ))}
+            {auditPage.rows.length === 0 && <li class="px-4 py-8 text-center text-xs text-muted-foreground">Chưa có thao tác quản trị nào trên tài khoản này.</li>}
+          </ul>
+        </div>
       </div>
     </section>
   </div>

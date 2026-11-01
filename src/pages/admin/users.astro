@@ -1,7 +1,7 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
-import { hasAdminAccess, likePattern, pageParam, pageUrl, paginationOf } from '@/lib/admin';
+import { hasAdminAccess, likePattern, pageParam, pageUrl, paginationOf } from '@/lib/admin/index';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
 import { Button } from '@/components/ui/button';
 import { SearchIcon, UsersIcon } from 'lucide-react';
@@ -16,27 +16,44 @@ if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))
 
 const q = (Astro.url.searchParams.get('q') ?? '').trim();
 const page = pageParam(Astro.url.searchParams.get('page'));
+// ADR-153: lọc theo trạng thái tài khoản (users.status, migration 0018)
+const statusParam = Astro.url.searchParams.get('status') ?? '';
+const statusFilter = statusParam === 'active' || statusParam === 'locked' ? statusParam : null;
 
 interface UserRow {
   id: string;
   email: string;
   name: string | null;
   onboarded: number;
+  status: 'active' | 'locked';
+  locked_at: string | null;
   created_at: string;
   wallet_items: number;
   matches: number;
 }
 
-// `?` tuần tự: cùng giá trị q xuất hiện 2 lần nên bind 2 lần
-const where = q ? "WHERE (u.email LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\')" : '';
-const binds: unknown[] = q ? [likePattern(q), likePattern(q)] : [];
+// Tìm kiếm mở rộng qua user_emails (bảng email thật — users.email là legacy),
+// lọc status khi có. Bind tuần tự theo thứ tự điều kiện xuất hiện trong WHERE.
+const conds: string[] = [];
+const binds: unknown[] = [];
+if (q) {
+  conds.push(
+    "(u.email LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM user_emails ue WHERE ue.user_id = u.id AND ue.email LIKE ? ESCAPE '\\'))"
+  );
+  binds.push(likePattern(q), likePattern(q), likePattern(q));
+}
+if (statusFilter) {
+  conds.push('u.status = ?');
+  binds.push(statusFilter);
+}
+const where = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
 
 const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS n FROM users u ${where}`).bind(...binds).first<{ n: number }>();
 const pager = paginationOf(page, totalRow?.n ?? 0);
 
 const { results: users } = await env.DB
   .prepare(
-    `SELECT u.id, u.email, u.name, u.onboarded, u.created_at,
+    `SELECT u.id, u.email, u.name, u.onboarded, u.status, u.locked_at, u.created_at,
             (SELECT COUNT(*) FROM wallet_items w WHERE w.user_id = u.id) AS wallet_items,
             (SELECT COUNT(*) FROM matches m JOIN profiles p ON p.id = m.profile_id WHERE p.user_id = u.id) AS matches
      FROM users u ${where}
@@ -48,6 +65,13 @@ const { results: users } = await env.DB
 function fmtDay(s: string): string {
   return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 }
+
+const STATUS_FILTERS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'Tất cả' },
+  { value: 'active', label: 'Đang hoạt động' },
+  { value: 'locked', label: 'Bị khóa' },
+];
+const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status: value }, 1);
 ---
 
 <AdminLayout title="Người dùng — Quản trị RESUFORGE">
@@ -63,60 +87,89 @@ function fmtDay(s: string): string {
           <UsersIcon className="size-6 text-muted-foreground" />
           Người dùng
         </h1>
-        <p class="mt-1 text-sm text-muted-foreground">Tài khoản đã đăng ký: trạng thái ví, mức độ dùng đối chiếu.</p>
+        <p class="mt-1 text-sm text-muted-foreground">Tài khoản đã đăng ký: trạng thái ví, mức độ dùng đối chiếu. Khóa/mở khóa ở trang chi tiết từng tài khoản.</p>
       </div>
       <span class="shrink-0 self-start rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground sm:self-auto">{pager.total} tài khoản</span>
     </section>
 
     <form method="get" class="flex gap-2">
+      {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
       <div class="relative flex-1 sm:max-w-80">
         <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <input type="search" name="q" value={q} placeholder="Tìm email hoặc tên…" aria-label="Tìm người dùng" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" />
       </div>
       <Button type="submit" variant="outline" size="default" className="h-9 px-4 text-[13px]">Tìm</Button>
-      {q && <Button variant="ghost" size="default" href="/admin/users" className="h-9 px-3 text-[13px] text-muted-foreground hover:text-foreground">Xóa</Button>}
+      {q && <Button variant="ghost" size="default" href={filterUrl(statusFilter ?? '')} className="h-9 px-3 text-[13px] text-muted-foreground hover:text-foreground">Xóa</Button>}
     </form>
 
-    <div class="overflow-hidden rounded-lg border border-border bg-card">
-      <div class="grid grid-cols-[minmax(0,2fr)_6.5rem_5rem_5.5rem_6rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <span>Tài khoản</span>
-        <span>Ví</span>
-        <span class="text-right">Mục ví</span>
-        <span class="text-right">Lượt match</span>
-        <span class="text-right">Ngày tạo</span>
-      </div>
-      <ul class="divide-y divide-border">
-        {users.map((u) => (
-          <li class="grid grid-cols-[minmax(0,2fr)_6.5rem_5rem_5.5rem_6rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
-            <div class="min-w-0">
-              <a href={`/admin/users/${u.id}`} class="truncate text-sm font-medium text-foreground transition-colors hover:underline">
-                {u.name || '(Chưa có tên)'}
-              </a>
-              <p class="mt-0.5 truncate font-mono text-muted-foreground">{u.email}</p>
-            </div>
-            <span class:list={['w-fit rounded-md px-2 py-1 font-mono text-[10px] font-semibold', u.onboarded ? 'badge-success' : 'badge-warning']}>
-              {u.onboarded ? 'Đã ví' : 'Chưa ví'}
-            </span>
-            <span class="text-right font-mono tabular-nums text-foreground">{u.wallet_items}</span>
-            <span class="text-right font-mono tabular-nums text-foreground">{u.matches}</span>
-            <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(u.created_at)}</span>
-          </li>
-        ))}
-        {users.length === 0 && (
-          <li class="px-4 py-10 text-center text-sm text-muted-foreground">
-            {q ? `Không có tài khoản khớp "${q}".` : 'Chưa có tài khoản nào.'}
-          </li>
-        )}
-      </ul>
-      {pager.totalPages > 1 && (
-        <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-          <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
-          <span class="flex gap-2">
-            {pager.page > 1 && <a href={pageUrl('/admin/users', { q }, pager.page - 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
-            {pager.page < pager.totalPages && <a href={pageUrl('/admin/users', { q }, pager.page + 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
-          </span>
+    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo trạng thái">
+      {STATUS_FILTERS.map((f) => {
+        const active = (statusFilter ?? '') === f.value;
+        return (
+          <a
+            href={filterUrl(f.value)}
+            aria-current={active ? 'true' : undefined}
+            class:list={[
+              'rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors',
+              active
+                ? 'border-transparent bg-foreground text-background'
+                : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+            ]}
+          >
+            {f.label}
+          </a>
+        );
+      })}
+    </div>
+
+    <div class="overflow-x-auto rounded-lg border border-border bg-card">
+      <div class="min-w-[620px]">
+        <div class="grid grid-cols-[minmax(0,2fr)_7rem_5rem_5.5rem_6rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <span>Tài khoản</span>
+          <span>Trạng thái</span>
+          <span class="text-right">Mục ví</span>
+          <span class="text-right">Lượt match</span>
+          <span class="text-right">Ngày tạo</span>
         </div>
-      )}
+        <ul class="divide-y divide-border">
+          {users.map((u) => (
+            <li class="grid grid-cols-[minmax(0,2fr)_7rem_5rem_5.5rem_6rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
+              <div class="min-w-0">
+                <a href={`/admin/users/${u.id}`} class="truncate text-sm font-medium text-foreground transition-colors hover:underline">
+                  {u.name || '(Chưa có tên)'}
+                </a>
+                <p class="mt-0.5 truncate font-mono text-muted-foreground">{u.email}</p>
+              </div>
+              <span class="flex flex-wrap gap-1">
+                {u.status === 'locked' ? (
+                  <span class="rounded-md px-2 py-1 font-mono text-[10px] font-semibold badge-danger">Bị khóa</span>
+                ) : (
+                  <span class:list={['w-fit rounded-md px-2 py-1 font-mono text-[10px] font-semibold', u.onboarded ? 'badge-success' : 'badge-warning']}>
+                    {u.onboarded ? 'Đã ví' : 'Chưa ví'}
+                  </span>
+                )}
+              </span>
+              <span class="text-right font-mono tabular-nums text-foreground">{u.wallet_items}</span>
+              <span class="text-right font-mono tabular-nums text-foreground">{u.matches}</span>
+              <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(u.created_at)}</span>
+            </li>
+          ))}
+          {users.length === 0 && (
+            <li class="px-4 py-10 text-center text-sm text-muted-foreground">
+              {q || statusFilter ? `Không có tài khoản khớp bộ lọc${q ? ` "${q}"` : ''}.` : 'Chưa có tài khoản nào.'}
+            </li>
+          )}
+        </ul>
+        {pager.totalPages > 1 && (
+          <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+            <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
+            <span class="flex gap-2">
+              {pager.page > 1 && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page - 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
+              {pager.page < pager.totalPages && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page + 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   </div>
 </AdminLayout>

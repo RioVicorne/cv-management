@@ -8,13 +8,16 @@ import '../styles/global.css';
 import { Toaster } from '@/components/ui/sonner';
 import AdminLogoutRow from '@/components/layout/AdminLogoutRow';
 import AdminLogoutButton from '@/components/layout/AdminLogoutButton';
+import AdminMobileNav from '@/components/admin/AdminMobileNav';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import LogoMark from '@/components/LogoMark.astro';
 import {
   BriefcaseIcon,
+  CpuIcon,
   GaugeIcon,
   RefreshCcwIcon,
   RssIcon,
+  ScrollTextIcon,
   TargetIcon,
   UsersIcon,
 } from 'lucide-react';
@@ -36,26 +39,48 @@ const currentPath = Astro.url.pathname;
 const isActive = (href: string): boolean =>
   href === '/admin' ? currentPath === href : currentPath.startsWith(href);
 
+// ADR-153: nav console v2 — thêm nhóm "AI" (AI & Chi phí) + "Nhật ký quản trị"
+// (audit log). Icon là TÊN chuỗi để truyền serializable sang island drawer mobile.
 const NAV_SECTIONS = [
-  { label: 'Quản trị', items: [{ href: '/admin', label: 'Tổng quan', icon: GaugeIcon }] },
-  { label: 'Cộng đồng', items: [{ href: '/admin/users', label: 'Người dùng', icon: UsersIcon }] },
+  { label: 'Quản trị', items: [{ href: '/admin', label: 'Tổng quan', icon: 'gauge' }] },
+  { label: 'Cộng đồng', items: [{ href: '/admin/users', label: 'Người dùng', icon: 'users' }] },
   {
     label: 'Dữ liệu',
     items: [
-      { href: '/admin/sources', label: 'Nguồn việc làm', icon: RssIcon },
-      { href: '/admin/jobs', label: 'Kho việc làm', icon: BriefcaseIcon },
-      { href: '/admin/matches', label: 'Lượt đối chiếu', icon: TargetIcon },
+      { href: '/admin/sources', label: 'Nguồn việc làm', icon: 'rss' },
+      { href: '/admin/jobs', label: 'Kho việc làm', icon: 'briefcase' },
+      { href: '/admin/matches', label: 'Lượt đối chiếu', icon: 'target' },
     ],
   },
-  { label: 'Vận hành', items: [{ href: '/admin/sync', label: 'Đồng bộ nguồn', icon: RefreshCcwIcon }] },
+  { label: 'AI', items: [{ href: '/admin/ai-usage', label: 'AI & Chi phí', icon: 'cpu' }] },
+  {
+    label: 'Vận hành',
+    items: [
+      { href: '/admin/sync', label: 'Đồng bộ nguồn', icon: 'refresh' },
+      { href: '/admin/audit', label: 'Nhật ký quản trị', icon: 'scroll-text' },
+    ],
+  },
 ];
 
+const NAV_ICONS: Record<string, typeof GaugeIcon> = {
+  gauge: GaugeIcon,
+  users: UsersIcon,
+  rss: RssIcon,
+  briefcase: BriefcaseIcon,
+  target: TargetIcon,
+  cpu: CpuIcon,
+  refresh: RefreshCcwIcon,
+  'scroll-text': ScrollTextIcon,
+};
+
+// Bottom nav 5 mục thường dùng nhất (ADR-153: "Đối chiếu" nhường chỗ cho "AI");
+// mục còn lại (Nguồn việc làm, Lượt đối chiếu, Nhật ký) vào qua drawer hamburger.
 const MOBILE_NAV_ITEMS = [
-  { href: '/admin', label: 'Tổng quan', icon: GaugeIcon },
-  { href: '/admin/users', label: 'Người dùng', icon: UsersIcon },
-  { href: '/admin/jobs', label: 'Việc làm', icon: BriefcaseIcon },
-  { href: '/admin/matches', label: 'Đối chiếu', icon: TargetIcon },
-  { href: '/admin/sync', label: 'Đồng bộ', icon: RefreshCcwIcon },
+  { href: '/admin', label: 'Tổng quan', icon: 'gauge' },
+  { href: '/admin/users', label: 'Người dùng', icon: 'users' },
+  { href: '/admin/jobs', label: 'Việc làm', icon: 'briefcase' },
+  { href: '/admin/ai-usage', label: 'AI', icon: 'cpu' },
+  { href: '/admin/sync', label: 'Đồng bộ', icon: 'refresh' },
 ];
 ---
 
@@ -96,9 +121,9 @@ const MOBILE_NAV_ITEMS = [
           {NAV_SECTIONS.map((section) => (
             <div class="flex flex-col gap-1">
               <p class="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[.04em] text-sidebar-foreground/50">{section.label}</p>
-              <nav class="flex flex-col gap-1" aria-label={section.label}>
-                {section.items.map((item) => {
-                  const Icon = item.icon;
+            <nav class="flex flex-col gap-1" aria-label={section.label}>
+              {section.items.map((item) => {
+                const Icon = NAV_ICONS[item.icon] ?? GaugeIcon;
                   return (
                   <a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} class:list={['flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors', isActive(item.href) ? 'bg-foreground font-medium text-background' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground']}>
                     <Icon className="size-[18px] shrink-0" aria-hidden="true" /><span>{item.label}</span>
@@ -116,11 +141,14 @@ const MOBILE_NAV_ITEMS = [
       </aside>
 
       <div class="flex min-h-svh flex-col">
-        <header class="app-mobile-header sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-md lg:hidden">
-          <a href="/admin" class="flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1">
-            <span class="font-mono text-[13px] font-bold tracking-tight text-foreground">RESUFORGE</span>
-            <span class="folio-stamp stamp-solid">Admin</span>
-          </a>
+        <header class="app-mobile-header sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-border bg-background/90 px-3 backdrop-blur-md lg:hidden">
+          <div class="flex min-w-0 items-center gap-1.5">
+            <AdminMobileNav client:load sections={NAV_SECTIONS} />
+            <a href="/admin" class="flex min-w-0 items-center gap-1.5 rounded-lg bg-muted px-2 py-1">
+              <span class="truncate font-mono text-[13px] font-bold tracking-tight text-foreground">RESUFORGE</span>
+              <span class="folio-stamp stamp-solid">Admin</span>
+            </a>
+          </div>
           <AdminLogoutButton client:load />
         </header>
 
@@ -158,7 +186,7 @@ const MOBILE_NAV_ITEMS = [
     <nav class="app-mobile-nav fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Điều hướng quản trị">
       <div class="flex h-16 items-center justify-around px-1">
         {MOBILE_NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
+          const Icon = NAV_ICONS[item.icon] ?? GaugeIcon;
           const active = isActive(item.href);
           return (
             <a href={item.href} aria-current={active ? 'page' : undefined} class:list={['flex h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground']}>

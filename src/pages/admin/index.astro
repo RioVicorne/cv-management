@@ -5,13 +5,21 @@ import { hasAdminAccess } from '@/lib/admin';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
 import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
 import { READY_SCORE } from '@/lib/wallet-readiness';
+import { CHART_H, CHART_PAD_Y, CHART_W, chartGeometry } from '@/lib/admin/charts';
+import { aiUsageTotals } from '@/lib/admin/usage';
+import { ADMIN_AUDIT_ACTION_LABELS, listAdminAudit, type AdminAuditAction } from '@/lib/admin/audit';
+import { budgetState } from '@/lib/llm/usage';
+import { llmLimits } from '@/lib/llm/quota';
+import { getFeatureFlags } from '@/lib/flags';
 import { cn } from '@/lib/utils';
 import {
   ActivityIcon,
   BadgeCheckIcon,
   BriefcaseIcon,
+  CpuIcon,
   DatabaseIcon,
   FileTextIcon,
+  HistoryIcon,
   RefreshCcwIcon,
   ShieldCheckIcon,
   SparklesIcon,
@@ -64,7 +72,7 @@ const { results: providerRows } = await db
   .prepare("SELECT COALESCE(llm_provider, 'khác') AS provider, COUNT(*) AS n FROM matches GROUP BY provider ORDER BY n DESC")
   .all<{ provider: string; n: number }>();
 
-// Chuỗi 14 ngày (UTC, khớp timestamp của D1) — ngày rỗng = 0 để chart khôngéo dữ liệu
+// Chuỗi 14 ngày (UTC, khớp timestamp của D1) — ngày rỗng = 0 để chart không đứt
 const DAY_MS = 86_400_000;
 const days: string[] = Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * DAY_MS).toISOString().slice(0, 10));
 async function dailySeries(table: 'jobs' | 'matches'): Promise<number[]> {
@@ -106,34 +114,7 @@ const syncBySource = new Map(lastSyncBySource.map((s) => [s.source, s]));
 const sourceHealth = sourceHealthRows.map((r) => ({ ...r, label: sourceLabel(r.source), sync: syncBySource.get(r.source) ?? null }));
 
 // ---- SVG helpers (server-rendered, không island) — cùng DNA với /dashboard ----
-const CHART_W = 560;
-const CHART_H = 150;
-const CHART_PAD_Y = 10;
-
-function chartGeometry(values: number[], max: number): { line: string; area: string } {
-  if (values.length === 0) return { line: '', area: '' };
-  const vals = values.length === 1 ? [values[0], values[0]] : values;
-  const stepX = vals.length > 1 ? CHART_W / (vals.length - 1) : CHART_W;
-  const pts = vals.map((v, i) => ({
-    x: i * stepX,
-    y: CHART_PAD_Y + (1 - Math.max(0, Math.min(v, max)) / max) * (CHART_H - CHART_PAD_Y * 2),
-  }));
-  let line = `M 0,${pts[0].y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y - (p3.y - p1.y) / 6;
-    line += ` C ${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
-  }
-  const base = (CHART_H - CHART_PAD_Y).toFixed(1);
-  const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)},${base} L 0,${base} Z`;
-  return { line, area };
-}
+// chartGeometry + hằng số viewBox nằm ở @/lib/admin/charts (dùng chung ADR-153)
 
 function fmtDayShort(d: string): string {
   return `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -189,6 +170,36 @@ const sourceSegments = sourceRows.map((s, i) => {
 
 const providerMax = Math.max(1, ...providerRows.map((p) => p.n));
 
+// AI & ngân sách (ADR-153): tổng quan nhanh từ llm_usage — chi tiết ở /admin/ai-usage
+const [aiTotals, budget, recentAdminActions] = await Promise.all([
+  aiUsageTotals(db),
+  budgetState(db, llmLimits(env).budgetUsd),
+  listAdminAudit(db, {}, 1, 5),
+]);
+const flags = getFeatureFlags(env);
+function fmtUsd(v: number): string {
+  return v < 0.01 && v > 0 ? `$${v.toFixed(4)}` : `$${v.toFixed(2)}`;
+}
+const budgetPct = budget.enabled ? Math.min(100, Math.round(budget.ratio * 100)) : 0;
+const budgetBarClass =
+  !budget.enabled
+    ? 'bg-zinc-300 dark:bg-zinc-600'
+    : budget.warnLevel === '100'
+      ? 'bg-red-500'
+      : budget.warnLevel === '90'
+        ? 'bg-amber-500'
+        : budget.warnLevel === '70'
+          ? 'bg-amber-400'
+          : 'bg-emerald-500';
+const flagChips: Array<{ label: string; on: boolean }> = [
+  { label: 'Ví hồ sơ', on: flags.walletEnabled },
+  { label: 'Career Intel', on: flags.careerIntelEnabled },
+  { label: 'Market', on: flags.marketEnabled },
+  { label: 'Compensation', on: flags.compensationEnabled },
+  { label: 'MCP', on: flags.mcpEnabled },
+  { label: 'Multi-apply', on: flags.multiApplyEnabled },
+];
+
 const statCards: Array<{ label: string; value: number; sub: string; icon: typeof UserRoundIcon; figure?: number }> = [
   {
     label: 'Người dùng',
@@ -231,7 +242,7 @@ const statCards: Array<{ label: string; value: number; sub: string; icon: typeof
         </p>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Dashboard quản trị</h1>
         <p class="mt-1.5 text-sm leading-6 text-muted-foreground">
-          Sức khỏe nền tảng: kho việc làm, hoạt động đối chiếu của user, provider LLM và lịch sử đồng bộ nguồn. Chỉ đọc — ingest chạy qua cron / API nội bộ.
+          Sức khỏe nền tảng: kho việc làm, hoạt động đối chiếu, mức dùng AI và lịch sử đồng bộ. Thao tác quản trị (khóa/mở tài khoản, thu hồi phiên) đều ghi audit log; ingest vẫn chạy qua cron / API nội bộ.
         </p>
       </div>
       <div class="flex items-center gap-2">
@@ -422,6 +433,72 @@ const statCards: Array<{ label: string; value: number; sub: string; icon: typeof
           ))}
           {recentSyncs.length === 0 && <li class="py-1 text-xs text-muted-foreground">Chưa có lần đồng bộ nào được ghi nhận.</li>}
         </ul>
+      </div>
+    </section>
+
+    <!-- AI & ngân sách + thao tác quản trị + feature flags (ADR-153) -->
+    <section class="grid gap-3 lg:grid-cols-3">
+      <div class="rounded-lg border border-border bg-card p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <CpuIcon className="size-4 text-muted-foreground" />
+            <div>
+              <h2 class="text-sm font-semibold text-foreground">AI &amp; ngân sách</h2>
+              <p class="mt-0.5 text-xs text-muted-foreground">30 ngày · chi phí <span class="font-semibold">ước tính</span></p>
+            </div>
+          </div>
+          <a href="/admin/ai-usage" class="shrink-0 font-mono text-[11px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground">Chi tiết</a>
+        </div>
+        <div class="mt-3.5 flex items-baseline justify-between gap-2">
+          <span class="font-mono text-2xl font-bold tabular-nums text-foreground">{aiTotals.attempts}</span>
+          <span class="font-mono text-xs tabular-nums text-muted-foreground">
+            {aiTotals.okRate != null ? `${aiTotals.okRate}% ok` : 'chưa có call'}
+          </span>
+        </div>
+        <div class="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={budgetPct} aria-valuemin="0" aria-valuemax="100" aria-label="Ngân sách tháng đã dùng">
+          <div class:list={['h-full rounded-full', budgetBarClass]} style={`width: ${budget.enabled ? Math.max(2, budgetPct) : 0}%`}></div>
+        </div>
+        <p class="mt-2 font-mono text-[10px] tabular-nums text-muted-foreground">
+          {budget.enabled ? `${fmtUsd(budget.spentUsd)} / ${fmtUsd(budget.limitUsd)} (${budgetPct}%)` : `guard TẮT · đã tiêu ~${fmtUsd(budget.spentUsd)}`}
+        </p>
+      </div>
+
+      <div class="overflow-hidden rounded-lg border border-border bg-card">
+        <div class="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
+          <h2 class="flex items-center gap-2 text-sm font-semibold text-foreground"><HistoryIcon className="size-4 text-muted-foreground" />Thao tác quản trị</h2>
+          <a href="/admin/audit" class="font-mono text-[11px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground">Nhật ký</a>
+        </div>
+        <ul class="divide-y divide-border">
+          {recentAdminActions.rows.map((row) => (
+            <li class="flex items-center gap-3 px-4 py-2.5 text-xs">
+              <span class={cn('size-1.5 shrink-0 rounded-full', row.result === 'ok' ? 'bg-emerald-500' : 'bg-red-500')} aria-hidden="true" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[13px] font-medium text-foreground">{ADMIN_AUDIT_ACTION_LABELS[row.action as AdminAuditAction] ?? row.action}</span>
+                {row.reason && <span class="block truncate text-muted-foreground">{row.reason}</span>}
+              </span>
+              <span class="shrink-0 font-mono tabular-nums text-muted-foreground">{fmtStamp(row.created_at)}</span>
+            </li>
+          ))}
+          {recentAdminActions.rows.length === 0 && <li class="px-4 py-6 text-center text-xs text-muted-foreground">Chưa có thao tác nào được ghi.</li>}
+        </ul>
+      </div>
+
+      <div class="rounded-lg border border-border bg-card p-4 sm:p-5">
+        <div class="flex items-center gap-2">
+          <BadgeCheckIcon className="size-4 text-muted-foreground" />
+          <div>
+            <h2 class="text-sm font-semibold text-foreground">Feature flags</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">Chỉ đọc — đổi qua biến môi trường + deploy</p>
+          </div>
+        </div>
+        <div class="mt-3.5 flex flex-wrap gap-1.5">
+          {flagChips.map((f) => (
+            <span class:list={['inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[10px] font-semibold', f.on ? 'border-transparent badge-success' : 'border-border text-muted-foreground/70']}>
+              <span class={cn('size-1.5 rounded-full', f.on ? 'bg-emerald-500' : 'bg-zinc-400')} aria-hidden="true"></span>
+              {f.label}
+            </span>
+          ))}
+        </div>
       </div>
     </section>
 

@@ -1,0 +1,387 @@
+---
+// AI & Chi phí (ADR-153): giám sát mức dùng LLM từ bảng llm_usage (telemetry
+// ADR-151). MỌI con số tiền là ƯỚC TÍNH theo bảng giá nội bộ MODEL_PRICES —
+// llm_usage không có cột cost và không có billing provider; token có cờ
+// `estimated` (Gateway thiếu usage → ước lượng chars/3.5). Phạm vi thời gian:
+// tổng quan/theo task/theo trạng thái/top user/lỗi = 30 ngày; theo model +
+// chi phí = tháng hiện tại (khớp chu kỳ ngân sách).
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { getEnv } from '@/lib/env';
+import { hasAdminAccess } from '@/lib/admin/index';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
+import { CHART_H, CHART_PAD_Y, CHART_W, chartGeometry } from '@/lib/admin/charts';
+import {
+  aiUsageByDay,
+  aiUsageByModel,
+  aiUsageByStatus,
+  aiUsageByTask,
+  aiUsageRecentErrors,
+  aiUsageTopUsers,
+  aiUsageTotals,
+} from '@/lib/admin/usage';
+import { budgetState } from '@/lib/llm/usage';
+import { llmLimits } from '@/lib/llm/quota';
+import { cn } from '@/lib/utils';
+import {
+  ActivityIcon,
+  BanknoteIcon,
+  CpuIcon,
+  DatabaseZapIcon,
+  GaugeIcon,
+  TimerIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
+
+const env = getEnv(Astro.locals);
+
+// Cổng quản trị (ADR-045) — mọi trang /admin/* dùng cùng gate 404 mặc nhiên
+if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+  return new Response(null, { status: 404 });
+}
+const db = env.DB;
+
+const [totals, byDay, byTask, byModel, byStatus, topUsers, recentErrors] = await Promise.all([
+  aiUsageTotals(db),
+  aiUsageByDay(db, 14),
+  aiUsageByTask(db),
+  aiUsageByModel(db),
+  aiUsageByStatus(db),
+  aiUsageTopUsers(db, 8),
+  aiUsageRecentErrors(db, 10),
+]);
+
+const limits = llmLimits(env);
+const budget = await budgetState(db, limits.budgetUsd);
+
+// ---- precompute hiển thị (HC#13: template thuần) ----
+function fmtUsd(v: number): string {
+  return v < 0.01 && v > 0 ? `$${v.toFixed(4)}` : `$${v.toFixed(2)}`;
+}
+function fmtTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(n);
+}
+function fmtDayShort(d: string): string {
+  return `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+}
+function fmtStamp(s: string): string {
+  return `${s.slice(8, 10)}/${s.slice(5, 7)} · ${s.slice(11, 16)}`;
+}
+
+const TASK_LABELS: Record<string, string> = {
+  match: 'Đối chiếu việc làm',
+  extract: 'Trích xuất CV',
+  roadmap: 'Lộ trình học',
+  plan: 'Kế hoạch ứng tuyển',
+  tailor: 'Tối ưu CV',
+};
+const STATUS_LABELS: Record<string, string> = {
+  ok: 'Thành công',
+  http_error: 'Lỗi HTTP/provider',
+  schema_error: 'Lỗi schema',
+  fabrication: 'Chặn ảo giác (ADR-005)',
+  timeout: 'Quá thời gian',
+  no_content: 'Không trả nội dung',
+};
+const STATUS_DOTS: Record<string, string> = {
+  ok: 'bg-emerald-500',
+  http_error: 'bg-red-500',
+  schema_error: 'bg-amber-500',
+  fabrication: 'bg-amber-500',
+  timeout: 'bg-zinc-400',
+  no_content: 'bg-zinc-400',
+};
+const statusDot = (s: string): string => STATUS_DOTS[s] ?? 'bg-zinc-400';
+
+const dayMax = Math.max(4, ...byDay.map((d) => d.n));
+const chart = chartGeometry(byDay.map((d) => d.n), dayMax);
+const days14 = byDay.map((d) => d.d);
+
+const estimatedShare =
+  totals.attempts > 0 ? Math.round((totals.estimatedAttempts / totals.attempts) * 100) : 0;
+const modelCostTotal = byModel.reduce((sum, m) => sum + m.costUsd, 0);
+const budgetPct = budget.enabled ? Math.min(100, Math.round(budget.ratio * 100)) : 0;
+const budgetBarClass =
+  !budget.enabled
+    ? 'bg-zinc-300 dark:bg-zinc-600'
+    : budget.warnLevel === '100'
+      ? 'bg-red-500'
+      : budget.warnLevel === '90'
+        ? 'bg-amber-500'
+        : budget.warnLevel === '70'
+          ? 'bg-amber-400'
+          : 'bg-emerald-500';
+
+const statCards = [
+  { label: 'Call LLM · 30 ngày', value: String(totals.attempts), sub: `${totals.cacheHits} lần trả từ cache`, icon: ActivityIcon },
+  { label: 'Tỷ lệ thành công', value: totals.okRate != null ? `${totals.okRate}%` : '—', sub: `${totals.okAttempts}/${totals.attempts} attempt ok`, icon: GaugeIcon },
+  {
+    label: 'Token vào / ra · 30 ngày',
+    value: `${fmtTokens(totals.tokensIn)} / ${fmtTokens(totals.tokensOut)}`,
+    sub: `${estimatedShare}% attempt dùng token ước lượng`,
+    icon: DatabaseZapIcon,
+  },
+  {
+    label: 'Chi phí ước tính · tháng',
+    value: budget.enabled ? fmtUsd(budget.spentUsd) : fmtUsd(modelCostTotal),
+    sub: budget.enabled ? `ngân sách ${fmtUsd(budget.limitUsd)} · ${budgetPct}%` : 'guard ngân sách đang TẮT',
+    icon: BanknoteIcon,
+  },
+];
+
+const errorCount30d = byStatus.filter((s) => s.status !== 'ok').reduce((sum, s) => sum + s.n, 0);
+const hasData = totals.attempts > 0 || byModel.length > 0;
+---
+
+<AdminLayout title="AI & Chi phí — Quản trị RESUFORGE">
+  <div class="space-y-6">
+    <section class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <div class="max-w-2xl">
+        <p class="text-xs text-muted-foreground">
+          <a href="/admin" class="transition-colors hover:text-foreground">Quản trị</a>
+          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
+          <span class="font-medium text-foreground">AI &amp; Chi phí</span>
+        </p>
+        <h1 class="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
+          <CpuIcon className="size-6 text-muted-foreground" />
+          Mức dùng AI
+        </h1>
+        <p class="mt-1.5 text-sm leading-6 text-muted-foreground">
+          Telemetry từ bảng <span class="font-mono text-[12px]">llm_usage</span> — mỗi attempt provider 1 dòng, không lưu prompt/nội dung CV.
+          Mọi con số tiền là <strong class="font-semibold text-foreground">ước tính theo bảng giá nội bộ</strong>, không phải billing của provider.
+        </p>
+      </div>
+      <span class="shrink-0 self-start rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:self-auto">
+        <TimerIcon className="mr-1 inline size-3.5 align-[-2px]" />30 ngày / tháng hiện tại
+      </span>
+    </section>
+
+    {!hasData && (
+      <section class="rounded-lg border border-dashed border-border bg-card px-6 py-10 text-center">
+        <CpuIcon className="mx-auto size-8 text-muted-foreground/50" />
+        <h2 class="mt-3 text-sm font-semibold text-foreground">Chưa có lần gọi AI nào được ghi nhận</h2>
+        <p class="mx-auto mt-1.5 max-w-md text-xs leading-5 text-muted-foreground">
+          Bảng llm_usage trống ở khoảng thời gian này. Telemetry bắt đầu ghi từ khi ADR-151 được triển khai — chạy đối chiếu việc làm lần đầu để có dữ liệu.
+        </p>
+      </section>
+    )}
+
+    {hasData && (
+      <>
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {statCards.map((s, i) => {
+            const Icon = s.icon;
+            const hairline = ['bg-foreground', 'bg-emerald-600 dark:bg-emerald-400', 'bg-amber-500', 'bg-border'][i % 4];
+            return (
+              <div class="relative flex flex-col justify-between overflow-hidden rounded-lg bg-card p-4 shadow-sm">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
+                    <p class="mt-2 font-mono text-[26px] font-bold leading-none tabular-nums text-foreground">{s.value}</p>
+                  </div>
+                  <span class="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-muted/50 text-muted-foreground">
+                    <Icon className="size-4" />
+                  </span>
+                </div>
+                <p class="mt-3 truncate font-mono text-[11px] text-muted-foreground">{s.sub}</p>
+                <div class:list={['absolute inset-x-0 bottom-0 h-0.5', hairline]} aria-hidden="true"></div>
+              </div>
+            );
+          })}
+        </section>
+
+        <!-- Ngân sách tháng + giới hạn hiện tại (read-only — đổi qua env + deploy) -->
+        <section class="grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div class="rounded-lg border border-border bg-card p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-foreground">Ngân sách tháng (toàn hệ thống)</h2>
+                <p class="mt-0.5 text-xs text-muted-foreground">
+                  Ước tính = token thật × bảng giá theo model · cảnh báo 70/90 · chặn call mới ở 100%
+                </p>
+              </div>
+              <span class="font-mono text-sm font-bold tabular-nums text-foreground">
+                {fmtUsd(budget.spentUsd)}{budget.enabled ? ` / ${fmtUsd(budget.limitUsd)}` : ' · guard TẮT'}
+              </span>
+            </div>
+            <div class="mt-4 h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={budgetPct} aria-valuemin="0" aria-valuemax="100" aria-label="Ngân sách tháng đã dùng">
+              <div class:list={['h-full rounded-full transition-all', budgetBarClass]} style={`width: ${budget.enabled ? Math.max(2, budgetPct) : 0}%`}></div>
+            </div>
+            <div class="mt-2 flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
+              <span>{budgetPct}%</span>
+              <span>{budget.blocked ? 'ĐÃ CHẶN call mới' : budget.warnLevel !== 'none' ? `cảnh báo ${budget.warnLevel}%` : 'trong ngưỡng an toàn'}</span>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-border bg-card p-4 sm:p-5">
+            <h2 class="text-sm font-semibold text-foreground">Giới hạn hiện tại</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">Chỉ đọc — cấu hình qua biến môi trường + deploy lại.</p>
+            <ul class="mt-3 space-y-2 text-xs">
+              <li class="flex items-center justify-between gap-2">
+                <span class="text-muted-foreground">Đối chiếu / 15 phút / user</span>
+                <span class="font-mono font-semibold tabular-nums text-foreground">{limits.match15m}</span>
+              </li>
+              <li class="flex items-center justify-between gap-2">
+                <span class="text-muted-foreground">Lộ trình / 15 phút / user</span>
+                <span class="font-mono font-semibold tabular-nums text-foreground">{limits.roadmap15m}</span>
+              </li>
+              <li class="flex items-center justify-between gap-2">
+                <span class="text-muted-foreground">Tối ưu CV / tháng / user</span>
+                <span class="font-mono font-semibold tabular-nums text-foreground">{limits.tailorMonth}</span>
+              </li>
+              <li class="flex items-center justify-between gap-2">
+                <span class="text-muted-foreground">Ngân sách tháng (USD)</span>
+                <span class="font-mono font-semibold tabular-nums text-foreground">{budget.enabled ? limits.budgetUsd : 'TẮT'}</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Chart 14 ngày -->
+        <section class="rounded-lg border border-border bg-card p-4 sm:p-5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <ActivityIcon className="size-4 text-muted-foreground" />
+              <div>
+                <h2 class="text-sm font-semibold text-foreground">Call LLM theo ngày</h2>
+                <p class="mt-0.5 text-xs text-muted-foreground">14 ngày gần nhất (không tính cache-hit)</p>
+              </div>
+            </div>
+            <span class="shrink-0 rounded-md bg-muted/60 px-2 py-1 font-mono text-xs font-semibold tabular-nums text-foreground">
+              {byDay.reduce((sum, d) => sum + d.n, 0)} call
+            </span>
+          </div>
+          <svg class="mt-4 h-32 w-full" viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" role="img" aria-label="Call LLM theo ngày">
+            <defs>
+              <linearGradient id="grad-ai-usage" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="var(--color-primary)" stop-opacity="0.14" />
+                <stop offset="1" stop-color="var(--color-primary)" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            {[0, 0.5, 1].map((f) => (
+              <line x1="0" x2={CHART_W} y1={CHART_PAD_Y + f * (CHART_H - CHART_PAD_Y * 2)} y2={CHART_PAD_Y + f * (CHART_H - CHART_PAD_Y * 2)} class="stroke-border" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray={f === 0.5 ? '4 4' : undefined} />
+            ))}
+            <path d={chart.area} fill="url(#grad-ai-usage)" />
+            <path d={chart.line} fill="none" class="stroke-foreground" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+          </svg>
+          <p class="mt-2 flex items-center justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
+            <span>{fmtDayShort(days14[0])}</span>
+            <span>{fmtDayShort(days14[days14.length - 1])}</span>
+          </p>
+        </section>
+
+        <!-- Theo model (tháng hiện tại, khớp công thức ngân sách) -->
+        <section class="overflow-hidden rounded-lg border border-border bg-card">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
+            <h2 class="text-sm font-semibold text-foreground">Theo model — tháng hiện tại</h2>
+            <span class="font-mono text-[11px] tabular-nums text-muted-foreground">tổng ước tính {fmtUsd(modelCostTotal)}</span>
+          </div>
+          <div class="overflow-x-auto">
+            <div class="min-w-[560px]">
+              <div class="grid grid-cols-[minmax(0,1.6fr)_4.5rem_7rem_7rem_5.5rem] gap-3 border-b border-border px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <span>Model</span>
+                <span class="text-right">Call</span>
+                <span class="text-right">Token vào/ra</span>
+                <span class="text-right">Token ước lượng</span>
+                <span class="text-right">Chi phí ước tính</span>
+              </div>
+              <ul class="divide-y divide-border">
+                {byModel.map((m) => (
+                  <li class="grid grid-cols-[minmax(0,1.6fr)_4.5rem_7rem_7rem_5.5rem] items-center gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-muted/25">
+                    <span class="truncate font-mono font-semibold text-foreground">{m.model}</span>
+                    <span class="text-right font-mono tabular-nums text-foreground">{m.n}</span>
+                    <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtTokens(m.tokensIn)} / {fmtTokens(m.tokensOut)}</span>
+                    <span class="text-right font-mono tabular-nums text-muted-foreground">{m.estimatedShare}%</span>
+                    <span class="text-right font-mono font-semibold tabular-nums text-foreground">{fmtUsd(m.costUsd)}</span>
+                  </li>
+                ))}
+                {byModel.length === 0 && <li class="px-4 py-6 text-center text-xs text-muted-foreground">Tháng này chưa có call nào.</li>}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Theo task + trạng thái -->
+        <section class="grid gap-3 lg:grid-cols-2">
+          <div class="overflow-hidden rounded-lg border border-border bg-card">
+            <div class="border-b border-border bg-muted/30 px-4 py-2.5">
+              <h2 class="text-sm font-semibold text-foreground">Theo tính năng — 30 ngày</h2>
+            </div>
+            <ul class="divide-y divide-border">
+              {byTask.map((t) => (
+                <li class="flex items-center gap-3 px-4 py-2.5 text-xs">
+                  <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{TASK_LABELS[t.task] ?? t.task}</span>
+                  <span class="shrink-0 font-mono tabular-nums text-muted-foreground">{fmtTokens(t.tokensIn + t.tokensOut)} token</span>
+                  <span class="w-24 shrink-0 text-right font-mono tabular-nums text-foreground">{t.ok}/{t.n} ok</span>
+                </li>
+              ))}
+              {byTask.length === 0 && <li class="px-4 py-6 text-center text-xs text-muted-foreground">Chưa có dữ liệu.</li>}
+            </ul>
+          </div>
+
+          <div class="overflow-hidden rounded-lg border border-border bg-card">
+            <div class="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2.5">
+              <h2 class="text-sm font-semibold text-foreground">Trạng thái — 30 ngày</h2>
+              {errorCount30d > 0 && (
+                <span class="inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[10px] font-semibold badge-warning">
+                  <TriangleAlertIcon className="size-3" />{errorCount30d} lỗi
+                </span>
+              )}
+            </div>
+            <ul class="divide-y divide-border">
+              {byStatus.map((s) => (
+                <li class="flex items-center gap-3 px-4 py-2.5 text-xs">
+                  <span class={cn('size-2 shrink-0 rounded-full', statusDot(s.status))} aria-hidden="true" />
+                  <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{STATUS_LABELS[s.status] ?? s.status}</span>
+                  <span class="shrink-0 font-mono font-semibold tabular-nums text-foreground">{s.n}</span>
+                </li>
+              ))}
+              {byStatus.length === 0 && <li class="px-4 py-6 text-center text-xs text-muted-foreground">Chưa có dữ liệu.</li>}
+            </ul>
+          </div>
+        </section>
+
+        <!-- Top users + lỗi gần đây -->
+        <section class="grid gap-3 lg:grid-cols-2">
+          <div class="overflow-hidden rounded-lg border border-border bg-card">
+            <div class="border-b border-border bg-muted/30 px-4 py-2.5">
+              <h2 class="text-sm font-semibold text-foreground">User dùng nhiều nhất — 30 ngày</h2>
+              <p class="mt-0.5 text-xs text-muted-foreground">Metadata usage theo tài khoản (ADR-153 — không có nội dung AI)</p>
+            </div>
+            <ul class="divide-y divide-border">
+              {topUsers.map((u) => (
+                <li class="flex items-center gap-3 px-4 py-2.5 text-xs">
+                  <a href={`/admin/users/${u.userId}`} class="min-w-0 flex-1 truncate font-mono text-[13px] font-medium text-foreground transition-colors hover:underline">{u.email}</a>
+                  <span class="shrink-0 font-mono tabular-nums text-muted-foreground">{fmtTokens(u.tokensIn + u.tokensOut)} token</span>
+                  <span class="w-20 shrink-0 text-right font-mono tabular-nums text-foreground">{u.ok}/{u.n} ok</span>
+                </li>
+              ))}
+              {topUsers.length === 0 && <li class="px-4 py-6 text-center text-xs text-muted-foreground">Chưa có dữ liệu.</li>}
+            </ul>
+          </div>
+
+          <div class="overflow-hidden rounded-lg border border-border bg-card">
+            <div class="border-b border-border bg-muted/30 px-4 py-2.5">
+              <h2 class="text-sm font-semibold text-foreground">Attempt lỗi gần đây</h2>
+              <p class="mt-0.5 text-xs text-muted-foreground">Telemetry chỉ lưu enum trạng thái — không có error text (ADR-151)</p>
+            </div>
+            <ul class="divide-y divide-border">
+              {recentErrors.map((e) => (
+                <li class="flex items-center gap-3 px-4 py-2.5 text-xs">
+                  <span class={cn('size-1.5 shrink-0 rounded-full', statusDot(e.status))} aria-hidden="true" />
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-[13px] font-medium text-foreground">{TASK_LABELS[e.task] ?? e.task} · <span class="font-mono">{e.model ?? e.provider}</span></span>
+                    <span class="block truncate text-muted-foreground">{STATUS_LABELS[e.status] ?? e.status}{e.email ? ` · ${e.email}` : ''}</span>
+                  </span>
+                  <span class="shrink-0 font-mono tabular-nums text-muted-foreground">{fmtStamp(e.created_at)}</span>
+                </li>
+              ))}
+              {recentErrors.length === 0 && <li class="px-4 py-6 text-center text-xs text-muted-foreground">Không có attempt lỗi nào trong 30 ngày.</li>}
+            </ul>
+          </div>
+        </section>
+      </>
+    )}
+  </div>
+</AdminLayout>

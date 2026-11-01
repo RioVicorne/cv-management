@@ -59,14 +59,16 @@ graph TD
     F6 --> F66[6.6 Design system Zinc trung tính<br/>Geist Sans/Mono, hairline 1px (ADR-043, supersedes ADR-042)]
 
     ROOT --> F7[7. Quản trị]
-    F7 --> F71[7.1 Console /admin — read-only<br/>đăng nhập riêng /admin/login (ADR-045/046/047)]
-    F7 --> F72[7.2 /admin/users — danh sách người dùng<br/>tìm kiếm + phân trang (ADR-045)]
+    F7 --> F71[7.1 Console /admin tổng quan<br/>đăng nhập riêng /admin/login (ADR-045/046/047; block AI + audit + flags — ADR-153)]
+    F7 --> F72[7.2 /admin/users — danh sách + chi tiết người dùng<br/>trạng thái/khóa/mở/thu hồi phiên (ADR-153)]
     F7 --> F73[7.3 /admin/jobs — kho việc làm theo nguồn<br/>lọc nguồn/hạn/remote/match + phân trang (ADR-045)]
     F7 --> F74[7.4 /admin/matches — lượt đối chiếu toàn hệ thống<br/>điểm + provider (ADR-045)]
     F7 --> F75[7.5 /admin/sync — lịch sử đồng bộ nguồn<br/>trạng thái + thời lượng (ADR-045)]
     F7 --> F76[7.6 Đăng nhập quản trị /admin/login<br/>ADMIN_USERNAME/HASH + cookie HMAC (ADR-046)]
     F7 --> F77[7.7 /admin/sources — sức khỏe nguồn việc làm<br/>tỷ trọng, mới 24h/7d, sync cuối (ADR-050)]
     F7 --> F78[7.8 /admin/jobs/[id] — gợi ý ứng viên heuristic<br/>overlap kỹ năng, không LLM (ADR-050)]
+    F7 --> F79[7.9 /admin/ai-usage — AI & Chi phí<br/>llm_usage aggregates + ngân sách ước tính (ADR-153)]
+    F7 --> F710[7.10 /admin/audit — nhật ký quản trị<br/>admin_audit_logs backend-write (ADR-153)]
 ```
 
 ## 2. Bản tree text
@@ -123,14 +125,16 @@ CV-Match
     ├── 6.9 Trang /settings + app-shell navbar/palette ⌘K (US-29, ADR-065; shell navbar — ADR-066; popup Cài đặt 2 cột từ menu user — ADR-071, trang giữ làm deep-link; modal có điều hướng cấp 2 Bảo mật trong panel phải, không còn link ra trang — ADR-115, US-37; mobile < md full-screen thay modal nhỏ — ADR-117, US-38; nav mobile = tab-bar sticky + item ô icon size-7 — ADR-126; ADR-127: mobile BỎ modal + nav chip — menu user mobile dẫn /settings dạng danh sách dọc 4 mục + trang con ?tab= có back, /security & /mcp có back mobile về /settings, desktop giữ modal + nav cột; ADR-128: header 4 trang con dùng chung SettingsSubpageShell — back + tiêu đề + pill + subtitle NGOÀI card, mobile /security & /mcp bỏ card trắng toàn trang; account panel + tab bar mobile dùng chung/derive 1 nguồn — ADR-129; audit fix F-01: mốc layout hợp nhất theo điểm điều hướng lg — ff60f5a)
     └── 6.10 Redesign toàn diện Studio Velocity theo Stitch asset (US-30, ADR-066)
 └── 7. Quản trị
-    ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs; đăng nhập quản trị riêng /admin/login, read-only; layout riêng AdminLayout không dùng chung Base, không hiển thị tài khoản user (US-18, ADR-045/046/047/057)
-    ├── 7.2 /admin/users — danh sách + chi tiết /admin/users/[id]: ví 7 nhóm giấy tờ, matches, CV đã tạo (US-18)
+    ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs + block AI/ngân sách + thao tác quản trị gần đây + feature flags read-only; đăng nhập quản trị riêng /admin/login; layout riêng AdminLayout (nav nhóm AI + Nhật ký, mobile drawer Sheet) không dùng chung Base, không hiển thị tài khoản user (US-18/US-39, ADR-045/046/047/057/153)
+    ├── 7.2 /admin/users — danh sách (trạng thái active/locked + filter + tìm cả user_emails) + chi tiết /admin/users/[id]: METADATA ví (counts 7 loại + % hoàn thiện, không nội dung — privacy-by-default), matches, CV đã tạo, block Thao tác khóa/mở + thu hồi phiên (island UserActions, API guard + audit) (US-18/US-39, ADR-153)
     ├── 7.3 /admin/jobs — kho việc làm: badge màu + icon theo nguồn, trạng thái còn/hết hạn, chip kỹ năng (ADR-051) + ngân sách + remote, lượt match, ngày đăng/cào; lọc nguồn + trạng thái hạn + remote + đã/chưa match + tìm kiếm (US-18)
     ├── 7.4 /admin/matches — lượt đối chiếu toàn hệ thống: điểm, provider, người dùng (US-18)
     ├── 7.5 /admin/sync — lịch sử sync_runs: trạng thái, job mới/cào, thời lượng (US-18)
     ├── 7.6 Đăng nhập quản trị /admin/login — username/mật khẩu riêng, cookie cvm_admin HMAC TTL 8h, rate-limit 5/15p (US-18, ADR-046)
     ├── 7.7 /admin/sources — sức khỏe nguồn việc làm: tỷ trọng kho, mới 24h/7 ngày, còn hạn, TB kỹ năng/job, sync cuối (US-18, ADR-050)
-    └── 7.8 /admin/jobs/[id] — chi tiết việc làm + gợi ý ứng viên heuristic (overlap kỹ năng, không LLM) + matches AI sẵn có (US-18, ADR-050)
+    ├── 7.8 /admin/jobs/[id] — chi tiết việc làm + gợi ý ứng viên heuristic (overlap kỹ năng, không LLM) + matches AI sẵn có (US-18, ADR-050)
+    ├── 7.9 /admin/ai-usage — AI & Chi phí: aggregates từ llm_usage (theo ngày/task/model/trạng thái, token thật vs estimated, top users, lỗi gần đây), ngân sách tháng + giới hạn quota read-only; mọi con số tiền nhãn "ước tính theo bảng giá nội bộ" (US-39, ADR-153)
+    └── 7.10 /admin/audit — nhật ký quản trị admin_audit_logs: lọc action/actor/result/target + phân trang; ghi tại backend cho lock/unlock/revoke-sessions/admin-login, UI chỉ đọc (US-39, ADR-153)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
@@ -163,6 +167,7 @@ CV-Match
 | 7.1 | US-18 | F7 — Admin console (ADR-045) |
 | 7.2, 7.3, 7.4, 7.5 | US-18 | F7 — Admin console: trang danh sách (ADR-045) |
 | 7.6 | US-18 | F7 — Admin console: đăng nhập quản trị riêng (ADR-046) |
+| 7.9, 7.10 | US-39 | F7 — Admin console v2: AI usage + audit log + khóa/mở user (ADR-153) |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
 | 6.5 | US-12 | Auth đa provider — ADR-016/030/034 |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |
