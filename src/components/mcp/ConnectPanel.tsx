@@ -1,31 +1,105 @@
-// Panel "Kết nối nhanh" trên /mcp (ADR-089) — mỗi client MCP một ô bấm, mở
-// dialog hướng dẫn từng bước RIÊNG cho client đó (kèm nút copy endpoint/lệnh).
-// Không tạo token tay: mọi client đi qua OAuth đăng nhập RESUFORGE.
-// ADR-100: chỉ còn phần thân — header panel + shell card do trang render.
+// Panel "Kết nối nhanh" trên /mcp — one-click theo mức nền tảng hỗ trợ (ADR-163):
+//   • prefill (Claude, Cursor): deep link CHÍNH THỨC của nền tảng chèn sẵn
+//     endpoint (Claude install link / Cursor mcp install) — user chỉ xác nhận
+//     thêm bên đó rồi hoàn tất OAuth consent RESUFORGE.
+//   • paste (ChatGPT): mở chatgpt.com/plugins + copy endpoint — docs OpenAI
+//     (11/2026) không có deep link pre-fill, dán tay là bước tối thiểu.
+//   • guide (Gemini CLI, Claude Code): terminal/config — mở dialog hướng dẫn.
+// Trạng thái "Đã kết nối" CHỈ đến từ server (mcp_tokens via='oauth' còn sống,
+// ADR-089). Attempt one-click là state client tạm (localStorage, TTL 15 phút,
+// không chứa secret) — poll /api/mcp/tokens để tự nhận diện thành công khi user
+// quay lại tab; hết hạn thì báo "chưa thấy kết nối", không bao giờ tự phong.
 
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { CheckIcon, CircleHelpIcon, CopyIcon, ExternalLinkIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import ProviderLogo from '@/components/mcp/ProviderLogo';
+import type { McpTokenInfo } from '@/lib/mcp/tokens';
+import {
+  CHATGPT_PLUGINS_URL,
+  claudeInstallUrl,
+  cursorInstallUrl,
+  cursorMcpJson,
+  matchClientId,
+} from '@/lib/mcp/connect-links';
+import {
+  ATTEMPT_STORAGE_KEY,
+  ATTEMPT_TTL_MS,
+  findNewOAuthToken,
+  isMcpTokenAlive,
+  loadAttempts,
+  type AttemptMap,
+} from '@/lib/mcp/connect-attempts';
+
+/** Mức tự động của một nền tảng (ADR-163). */
+type ClientKind =
+  | 'prefill' // deep link chính thức chèn sẵn cấu hình
+  | 'paste' // mở đúng trang + copy endpoint, user dán (nền tảng chưa hỗ trợ pre-fill)
+  | 'guide'; // terminal/cấu hình tay — không có gì để tự động mở
 
 interface ClientDef {
   id: string;
   name: string;
   hint: string;
-  /** ADR-103: trang thêm connector của client (best-effort, UI bên họ có thể
-   *  đổi) — có url thì nút Kết nối nhảy thẳng đó, không có thì mở dialog. */
-  connectUrl?: string;
+  kind: ClientKind;
+  /** URL mở khi bấm Kết nối (prefill/paste). */
+  connectUrl: (endpoint: string) => string;
+  /** Nội dung copy sẵn khi bấm Kết nối (nếu có). */
+  clipboard?: (endpoint: string) => string;
+  /** Việc user còn phải làm bên nền tảng — hiện trên thẻ đang chờ + toast. */
+  waitHint: string;
 }
 
+const CLAUDE_CODE_COMMAND = (endpoint: string) => `claude mcp add resuforge --transport http ${endpoint}`;
+
 const CLIENTS: ClientDef[] = [
-  { id: 'chatgpt', name: 'ChatGPT', hint: 'Trợ lý đàm thoại của OpenAI — qua Connectors', connectUrl: 'https://chatgpt.com/#settings/Connectors' },
-  { id: 'claude', name: 'Claude', hint: 'Trợ lý AI của Anthropic — web & app', connectUrl: 'https://claude.ai/settings/connectors' },
-  { id: 'gemini', name: 'Gemini CLI', hint: 'Agent của Google chạy trong terminal' },
-  { id: 'claude-code', name: 'Claude Code', hint: 'Agent lập trình của Anthropic trong terminal' },
-  { id: 'cursor', name: 'Cursor & khác', hint: 'Trình soạn thảo AI — Cline, Windsurf, ZCode…' },
+  {
+    id: 'chatgpt',
+    name: 'ChatGPT',
+    hint: 'Trợ lý đàm thoại của OpenAI — qua Plugins',
+    kind: 'paste',
+    connectUrl: () => CHATGPT_PLUGINS_URL,
+    clipboard: (endpoint) => endpoint,
+    waitHint: 'Trong ChatGPT: bấm + → Add custom MCP server → dán endpoint đã copy → Create, rồi đăng nhập RESUFORGE khi được hỏi.',
+  },
+  {
+    id: 'claude',
+    name: 'Claude',
+    hint: 'Trợ lý AI của Anthropic — web & app',
+    kind: 'prefill',
+    connectUrl: claudeInstallUrl,
+    waitHint: 'Claude mở sẵn dialog Add custom connector (đã điền RESUFORGE) — bấm Connect, rồi đăng nhập RESUFORGE và Đồng ý.',
+  },
+  {
+    id: 'gemini',
+    name: 'Gemini CLI',
+    hint: 'Agent của Google chạy trong terminal',
+    kind: 'guide',
+    connectUrl: () => '',
+    waitHint: 'Chạy lệnh gemini rồi gõ /mcp và approve — trình duyệt mở đăng nhập RESUFORGE.',
+  },
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    hint: 'Agent lập trình của Anthropic trong terminal',
+    kind: 'guide',
+    connectUrl: () => '',
+    clipboard: CLAUDE_CODE_COMMAND,
+    waitHint: 'Chạy lệnh đã copy trong terminal — lần đầu Claude Code mở trình duyệt đăng nhập RESUFORGE.',
+  },
+  {
+    id: 'cursor',
+    name: 'Cursor & khác',
+    hint: 'Trình soạn thảo AI — Cline, Windsurf, ZCode…',
+    kind: 'prefill',
+    connectUrl: cursorInstallUrl,
+    clipboard: cursorMcpJson,
+    waitHint: 'Cursor hỏi có cài server không — bấm Install, rồi đăng nhập RESUFORGE khi được hỏi.',
+  },
 ];
 
 function CodeBlock({ code }: { code: string }) {
@@ -76,19 +150,20 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
     case 'chatgpt':
       return {
         title: 'Kết nối ChatGPT',
-        note: 'Cần gói Plus/Pro/Team (custom connector không mở cho gói Free).',
+        note: 'ChatGPT chưa hỗ trợ điền sẵn URL (giới hạn của OpenAI) — cần dán endpoint một lần. Full MCP cần gói Business/Enterprise/Edu (Pro: chỉ đọc); web, không mobile.',
         steps: [
           <>Copy endpoint RESUFORGE bên dưới.</>,
           <>
-            Mở <b>ChatGPT</b> → <b>Settings</b> → <b>Apps &amp; Connectors</b> → mục <b>Advanced</b> → bật <b>Developer
-            mode</b> nếu chưa thấy.
+            Mở <b>ChatGPT</b> → <b>Plugins</b> → bấm <b>+</b> → <b>Add custom MCP server</b>.
           </>,
           <>
-            Chọn <b>Create</b> / thêm <b>custom MCP server</b>, dán endpoint rồi lưu.
+            Đặt tên, dán endpoint → chọn xác thực <b>OAuth 2.0</b> → xác nhận cảnh báo →{' '}
+            <b>Create</b>.
           </>,
           <>
-            ChatGPT mở cửa sổ đăng nhập RESUFORGE — đăng nhập rồi bấm <b>Đồng ý kết nối</b>. Xong, hỏi ChatGPT về việc
-            làm của bạn như bình thường.
+            ChatGPT mở cửa sổ đăng nhập RESUFORGE — đăng nhập rồi bấm <b>Đồng ý kết nối</b>. Sau đó
+            vào <b>Personal plugins</b> bật plugin lên và gọi bằng <code className="rounded bg-muted px-1 font-mono text-xs">@</code> trong
+            chat.
           </>,
           <CodeBlock code={endpoint} />,
         ],
@@ -96,16 +171,16 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
     case 'claude':
       return {
         title: 'Kết nối Claude',
-        note: 'Cần gói Pro/Max trên claude.ai (hoặc Claude Desktop bản mới).',
+        note: 'Bấm Kết nối trên thẻ là Claude mở dialog đã điền sẵn — các bước dưới chỉ dùng khi đường tự động bị chặn.',
         steps: [
-          <>Copy endpoint RESUFORGE bên dưới.</>,
           <>
-            Mở <b>claude.ai</b> → <b>Settings</b> → <b>Connectors</b> → <b>Add custom connector</b>{' '}
+            Mở <b>claude.ai</b> → <b>Customize</b> → <b>Connectors</b> → <b>Add custom connector</b>{' '}
             <ExternalLinkIcon className="inline size-3" aria-hidden="true" />.
           </>,
           <>Dán endpoint → <b>Connect</b>.</>,
           <>
-            Cửa sổ đăng nhập RESUFORGE bật ra → đăng nhập → <b>Đồng ý kết nối</b>.
+            Cửa sổ đăng nhập RESUFORGE bật ra → đăng nhập → <b>Đồng ý kết nối</b>. Gói Free được
+            1 custom connector.
           </>,
           <CodeBlock code={endpoint} />,
         ],
@@ -141,38 +216,27 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
             luôn. Token tay vẫn dùng được nếu bạn thích kiểu cũ (thêm{' '}
             <code className="rounded bg-muted px-1 font-mono text-xs">--header</code>).
           </>,
-          <CodeBlock code={`claude mcp add resuforge --transport http ${endpoint}`} />,
+          <CodeBlock code={CLAUDE_CODE_COMMAND(endpoint)} />,
         ],
       };
     default:
       return {
         title: 'Kết nối Cursor & client MCP khác',
+        note: 'Bấm Kết nối trên thẻ là Cursor tự mở dialog cài (cần Cursor bản mới). Các bước dưới cho đường tay.',
         steps: [
-          <>Copy endpoint RESUFORGE bên dưới.</>,
+          <>Copy cấu hình bên dưới.</>,
           <>
             Cursor: <b>Settings → MCP → Add server</b>. Client khác (Cline, Windsurf, ZCode…): mở cấu hình MCP của
             ứng dụng.
           </>,
           <>
-            Dán đoạn cấu hình — khi client gặp 401 sẽ tự mở trình duyệt đăng nhập RESUFORGE, bạn bấm{' '}
+            Dán cấu hình — khi client gặp 401 sẽ tự mở trình duyệt đăng nhập RESUFORGE, bạn bấm{' '}
             <b>Đồng ý kết nối</b>.
           </>,
-          <CodeBlock code={JSON.stringify({ mcpServers: { resuforge: { url: endpoint } } }, null, 2)} />,
+          <CodeBlock code={cursorMcpJson(endpoint)} />,
         ],
       };
   }
-}
-
-/** Khớp client_name (đăng ký qua OAuth DCR) với tile AI — Claude Code phải
- *  check trước "claude" kẻo bị nuốt vào tile Claude. */
-export function matchClientId(clientName: string): string | null {
-  const n = clientName.toLowerCase();
-  if (n.includes('chatgpt') || n.includes('openai')) return 'chatgpt';
-  if (n.includes('claude code') || n.includes('claude-code')) return 'claude-code';
-  if (n.includes('claude')) return 'claude';
-  if (n.includes('gemini')) return 'gemini';
-  if (['cursor', 'cline', 'windsurf', 'zcode', 'vscode'].some((k) => n.includes(k))) return 'cursor';
-  return null;
 }
 
 /** Mở URL ngoài: thử tab mới; webview/popup-blocker chặn (window.open trả null)
@@ -183,26 +247,137 @@ function openExternal(url: string): void {
   else window.location.href = url;
 }
 
-export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endpoint: string; oauthClientNames?: string[] }) {
+const POLL_INTERVAL_MS = 5000;
+
+export default function ConnectPanel({
+  endpoint,
+  oauthClientNames = [],
+  userId,
+}: {
+  endpoint: string;
+  oauthClientNames?: string[];
+  userId: string;
+}) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [attempts, setAttempts] = useState<AttemptMap>({});
+  const [expiredIds, setExpiredIds] = useState<string[]>([]);
+  const [clientNames, setClientNames] = useState<string[]>(oauthClientNames);
   const active = CLIENTS.find((c) => c.id === openId);
   const guide = active ? guideFor(active.id, endpoint) : null;
-  const connectedIds = new Set(oauthClientNames.map(matchClientId).filter((id): id is string => id !== null));
+  const connectedIds = new Set(clientNames.map(matchClientId).filter((id): id is string => id !== null));
 
-  /** ADR-103/104: "kiểu proxy" — nút Kết nối CHỈ trỏ sang trang thêm connector
-   *  của client (tab mới, chặn thì forward tab hiện tại) + copy endpoint sẵn;
-   *  hướng dẫn nằm ở icon ? cạnh tên AI. Client không có connectUrl (CLI/editor)
-   *  thì nút mở dialog hướng dẫn — đó là flow connect của chúng. */
+  const persistAttempts = useCallback(
+    (next: AttemptMap) => {
+      setAttempts(next);
+      try {
+        localStorage.setItem(ATTEMPT_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // private mode — state chỉ còn trong tab này, vẫn hoạt động
+      }
+    },
+    []
+  );
+
+  // Đọc attempt còn hạn của user hiện tại (mount — tránh hydration mismatch)
+  useEffect(() => {
+    try {
+      setAttempts(loadAttempts(localStorage.getItem(ATTEMPT_STORAGE_KEY), userId));
+    } catch {
+      setAttempts({});
+    }
+  }, [userId]);
+
+  // Đồng bộ attempt giữa các tab đang mở /mcp
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ATTEMPT_STORAGE_KEY) setAttempts(loadAttempts(e.newValue, userId));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [userId]);
+
+  /** Đối chiếu server: token OAuth sống nào khớp platform đang chờ → thành công;
+   *  quá TTL → báo hết hạn. Chạy khi có attempt pending + tab visible. */
+  const checkConnections = useCallback(async () => {
+    const pending = Object.entries(attempts);
+    if (pending.length === 0) return;
+    let tokens: McpTokenInfo[];
+    try {
+      const res = await fetch('/api/mcp/tokens', { headers: { accept: 'application/json' } });
+      if (!res.ok) return;
+      tokens = ((await res.json()) as { tokens?: McpTokenInfo[] }).tokens ?? [];
+    } catch {
+      return; // offline — thử lại ở tick kế
+    }
+    const now = Date.now();
+    setClientNames(
+      tokens.filter((t) => t.via === 'oauth' && isMcpTokenAlive(t, now) && t.clientName).map((t) => t.clientName!)
+    );
+    const next = { ...attempts };
+    let changed = false;
+    for (const [platformId, attempt] of pending) {
+      if (findNewOAuthToken(tokens, platformId, attempt.startedAt, now)) {
+        const name = CLIENTS.find((c) => c.id === platformId)?.name ?? platformId;
+        toast.success(`${name} đã kết nối với RESUFORGE.`);
+        delete next[platformId];
+        changed = true;
+      } else if (now - attempt.startedAt > ATTEMPT_TTL_MS) {
+        delete next[platformId];
+        changed = true;
+        setExpiredIds((prev) => (prev.includes(platformId) ? prev : [...prev, platformId]));
+      }
+    }
+    if (changed) persistAttempts(next);
+  }, [attempts, persistAttempts]);
+
+  useEffect(() => {
+    if (Object.keys(attempts).length === 0) return;
+    const tick = () => {
+      if (document.visibilityState === 'visible') void checkConnections();
+    };
+    tick();
+    const interval = window.setInterval(tick, POLL_INTERVAL_MS);
+    const onVisible = () => tick();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [attempts, checkConnections]);
+
   function startConnect(client: ClientDef) {
-    if (!client.connectUrl) {
+    const now = Date.now();
+    persistAttempts({ ...attempts, [client.id]: { userId, startedAt: now } });
+    setExpiredIds((prev) => prev.filter((id) => id !== client.id));
+    if (client.kind === 'guide') {
       setOpenId(client.id);
+      if (client.clipboard) {
+        void (async () => {
+          try {
+            await navigator.clipboard.writeText(client.clipboard!(endpoint));
+            toast.info(`Đã copy lệnh — dán vào terminal và chạy, rồi hoàn tất đăng nhập RESUFORGE.`);
+          } catch {
+            toast.info('Không copy được tự động — copy tay trong hộp hướng dẫn vừa mở.');
+          }
+        })();
+      }
       return;
     }
-    openExternal(client.connectUrl);
+    openExternal(client.connectUrl(endpoint));
     void (async () => {
+      if (!client.clipboard) {
+        toast.info(client.waitHint);
+        return;
+      }
       try {
-        await navigator.clipboard.writeText(endpoint);
-        toast.success('Đã copy endpoint — dán vào trang vừa mở, rồi đăng nhập RESUFORGE khi được hỏi.');
+        await navigator.clipboard.writeText(client.clipboard(endpoint));
+        toast.info(
+          client.kind === 'paste'
+            ? `Đã copy endpoint — trong ${client.name}: bấm + → Add custom MCP server rồi dán vào.`
+            : `Cursor đang mở để cài RESUFORGE — bấm Install khi được hỏi. Đã copy cấu hình tay phòng khi Cursor không tự mở.`
+        );
       } catch {
         toast.info('Không copy được tự động — bấm icon ? để copy tay.');
       }
@@ -217,6 +392,8 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {CLIENTS.map((client) => {
           const connected = connectedIds.has(client.id);
+          const attempt = attempts[client.id];
+          const expired = !connected && !attempt && expiredIds.includes(client.id);
           const circle =
             client.id === 'claude'
               ? 'border-transparent bg-[#D97757] text-white'
@@ -255,6 +432,55 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
                   <Button variant="outline" size="sm" className="w-full rounded-full" asChild>
                     <a href="/mcp?tab=tokens">Quản lý token</a>
                   </Button>
+                ) : attempt ? (
+                  /* Đang chờ user hoàn tất bên nền tảng — chặn bấm lặp, hủy được */
+                  <div className="flex flex-col gap-1.5">
+                    <span className="flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
+                      <Spinner className="size-3.5" aria-hidden="true" />
+                      Đang chờ kết nối…
+                    </span>
+                    <p className="min-h-[32px] text-[12px] leading-4 text-muted-foreground">{client.waitHint}</p>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 rounded-full px-3 text-[12px]"
+                        onClick={() => {
+                          const next = { ...attempts };
+                          delete next[client.id];
+                          persistAttempts(next);
+                        }}
+                      >
+                        Hủy
+                      </Button>
+                      <button
+                        type="button"
+                        className="cursor-pointer text-[12px] text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground"
+                        onClick={() => setOpenId(client.id)}
+                      >
+                        Hướng dẫn tay
+                      </button>
+                    </div>
+                  </div>
+                ) : expired ? (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-semibold text-foreground">Chưa thấy kết nối sau 15 phút</span>
+                    <p className="min-h-[32px] text-[12px] leading-4 text-muted-foreground">
+                      Kiểm tra lại bên {client.name} — hoặc kết nối tay qua hướng dẫn.
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" className="h-7 rounded-full px-3 text-[12px]" onClick={() => startConnect(client)}>
+                        Thử lại
+                      </Button>
+                      <button
+                        type="button"
+                        className="cursor-pointer text-[12px] text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground"
+                        onClick={() => setExpiredIds((prev) => prev.filter((id) => id !== client.id))}
+                      >
+                        Đóng
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <Button variant="outline" size="sm" className="w-full rounded-full" onClick={() => startConnect(client)}>
                     Kết nối
@@ -287,15 +513,18 @@ export default function ConnectPanel({ endpoint, oauthClientNames = [] }: { endp
                 </DialogDescription>
               </DialogHeader>
               <div className="max-h-[60vh] overflow-y-auto px-1">
-                {active.connectUrl && (
+                {active.kind !== 'guide' && (
                   <Button
                     variant="outline"
                     size="sm"
                     className="mb-3 w-fit gap-1.5"
-                    onClick={() => openExternal(active.connectUrl!)}
+                    onClick={() => {
+                      persistAttempts({ ...attempts, [active.id]: { userId, startedAt: Date.now() } });
+                      openExternal(active.connectUrl(endpoint));
+                    }}
                   >
                     <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                    Mở trang kết nối {active.name}
+                    Mở {active.id === 'cursor' ? 'Cursor' : active.name} với cấu hình sẵn
                   </Button>
                 )}
                 <Steps items={guide.steps} />

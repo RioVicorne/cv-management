@@ -468,3 +468,30 @@ AC:
 - [ ] `/admin/users`: cột Trạng thái (Bị khóa danger chip) + filter `?status=active|locked` + tìm kiếm mở rộng qua `user_emails`.
 - [ ] KHÔNG xây trong MVP (minh bạch): quota per-user override, UI edit flag, impersonation, viewer nội dung ví, nút sync (ADR-045), revoke phiên admin stateless (TTL 8h).
 - [ ] Test: service audit/lock/unlock/revoke + guard (401/403) + aggregates llm_usage + getSessionUser reject locked — 28 test mới, toàn suite xanh; smoke thật: lock user đang login → API user 401 ngay, unlock → login lại được.
+
+## US-40 — Chiến lược phỏng vấn theo từng vòng của quy trình công ty đích (FDD 3.11, ADR-163)
+**Là** người dùng đã đưa một việc làm lên bảng theo dõi, **tôi muốn** mở thẻ là có ngay playbook chuẩn bị phỏng vấn bám theo đúng quy trình công ty đó đặt ra (JD nêu rõ thì theo JD, không thì dự kiến theo chuẩn vị trí và gõ nhãn rõ), **để** biết chính xác mình phải làm gì để PASS từng vòng cho tới thư mời.
+
+AC:
+- [ ] Mở `/dashboard/board/[id]`: chưa có playbook → tự sinh 1 lần (~10–30s, khối loading rõ), có rồi → hiện ngay từ cache; lỗi → khối lỗi inline + nút Thử lại (không toast spam).
+- [ ] Playbook theo JD: JD mô tả quy trình → đúng số vòng/tên/thứ tự đó (1–8 vòng, KHÔNG ép khung); JD không nêu → 3–5 vòng dự kiến theo chuẩn loại vị trí, `processOverview` nêu rõ "dự kiến".
+- [ ] Mỗi vòng có: mục tiêu vòng (kiểm tra gì/ai phỏng vấn), tiêu chí thắng, checklist chuẩn bị 2–4 mục, 1–3 câu hỏi trọng tâm kèm mẫu trả lời STAR (badge Kỹ thuật/Hành vi/Câu bẫy; câu bẫy luôn có cách hóa giải).
+- [ ] Chiến lược xuyên suốt: hiring manager đang tìm gì + đúng 3 USP, mỗi USP chỉ neo kỹ năng user THẬT có (chip kỹ năng làm bằng chứng — validator chặn kỹ năng bịa); 3 câu hỏi nên hỏi lại ở vòng cuối kèm lý do ghi điểm.
+- [ ] Lần đầu sinh playbook cũng seed lộ trình application_steps từ các vòng (+1 bước hệ thống "Kết quả cuối"); không seed đúp khi user bấm "Tạo lộ trình" song song.
+- [ ] Chi phí: cache 7 ngày theo input-hash (JD/đối chiếu/profile/label vòng đổi → sinh lại); cache hit không tốn call; rate limit 10 lần/15p + guard ngân sách chung.
+- [ ] Minh bạch: ghi chú "số liệu trong mẫu STAR là minh họa — thay số thật"; không URL, không ngày tuyệt đối ở timeline, không tên người/link bịa (validator).
+- [ ] Mobile có tab "Phỏng vấn" riêng; desktop nằm trên lộ trình; bản in CV không bị dính playbook.
+
+## US-41 — Kết nối trợ lý AI bằng một nút, tự biết khi kết nối thành công (FDD 3.8, ADR-164)
+**Là** người dùng muốn đưa trợ lý AI (Claude, ChatGPT, Cursor, Gemini CLI, Claude Code) vào dùng dữ liệu RESUFORGE, **tôi muốn** bấm một nút Kết nối trên trang /mcp là nền tảng đích mở ra với cấu hình RESUFORGE đã điền sẵn (hoặc gần nhất mà nền tảng đó hỗ trợ), **để** không phải tự tìm trang cài đặt, copy-dán URL theo hướng dẫn dài.
+
+AC:
+- [ ] Thẻ Claude: bấm Kết nối mở claude.ai với dialog Add custom connector đã điền sẵn tên RESUFORGE + endpoint (install link chính thức); user chỉ còn bấm Connect → đăng nhập RESUFORGE → Đồng ý.
+- [ ] Thẻ Cursor: bấm Kết nối mở Cursor với dialog cài server resuforge sẵn (deep link chính thức); user bấm Install; Cursor không mở (chưa cài/bản cũ) → toast báo đã copy cấu hình tay + hướng dẫn.
+- [ ] Thẻ ChatGPT: bấm Kết nối mở chatgpt.com/plugins + copy endpoint sẵn (OpenAI không hỗ trợ điền sẵn — UI nói rõ bước dán còn lại, không tạo cảm giác xong).
+- [ ] Thẻ Gemini CLI / Claude Code: bấm mở hướng dẫn, lệnh/cấu hình copy sẵn một chạm.
+- [ ] Trong lúc chờ: thẻ hiện "Đang chờ kết nối…" + việc cần làm bên nền tảng + nút Hủy; chặn bấm Kết nối lặp trên cùng thẻ; nhiều thẻ có thể chờ song song.
+- [ ] Tự xác minh: khi user hoàn tất OAuth bên nền tảng rồi quay lại tab /mcp (hoặc tab đang mở), trang đối chiếu server (token OAuth còn sống khớp nền tảng) → báo "đã kết nối" + dot xanh; KHÔNG bao giờ hiện đã kết nối chỉ vì user bấm nút hay quay lại.
+- [ ] Hết 15 phút không thấy kết nối → thông báo "Chưa thấy kết nối" + Thử lại + Hướng dẫn tay; lỗi mạng khi đối chiếu → thử lại thầm lặng, không báo lỗi spam.
+- [ ] Attempt chờ là dữ liệu local của từng tài khoản (đăng nhập user khác không thấy/kế thừa); không ghi token/secret vào URL, localStorage hay log; đồng bộ giữa các tab đang mở /mcp.
+- [ ] Kết nối thành công trước đó vẫn hiện dot xanh từ SSR (không cần chờ poll); nút "Quản lý token" dẫn tab Access tokens như cũ.

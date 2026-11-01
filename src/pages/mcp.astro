@@ -7,7 +7,8 @@ import Base from '@/layouts/Base.astro';
 import { KeyRoundIcon, PlugZapIcon, ServerIcon } from 'lucide-react';
 import { getEnv } from '@/lib/env';
 import { getFeatureFlags } from '@/lib/flags';
-import { listMcpTokens, type McpTokenInfo } from '@/lib/mcp/tokens';
+import { listMcpTokens } from '@/lib/mcp/tokens';
+import { isMcpTokenAlive } from '@/lib/mcp/connect-attempts';
 import ConnectPanel from '@/components/mcp/ConnectPanel';
 import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
 import CustomEndpoint from '@/components/mcp/CustomEndpoint';
@@ -22,20 +23,7 @@ const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
 
 // Đếm SSR cho pill "đang hoạt động" (token OAuth còn sống — ADR-089).
 const allTokens = await listMcpTokens(env.DB, user.id);
-const parseDbTime = (value: string): number => {
-  if (value.includes(' ')) {
-    const iso = value.replace(' ', 'T');
-    return new Date(/Z$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`).getTime();
-  }
-  return new Date(value).getTime();
-};
-const isAlive = (t: McpTokenInfo): boolean => {
-  if (t.revokedAt) return false;
-  if (!t.expiresAt) return true;
-  const exp = parseDbTime(t.expiresAt);
-  return !isNaN(exp) && exp > Date.now();
-};
-const activeTokens = allTokens.filter(isAlive);
+const activeTokens = allTokens.filter((t) => isMcpTokenAlive(t));
 const oauthCount = activeTokens.filter((t) => t.via === 'oauth').length;
 const oauthClientNames = [...new Set(activeTokens.filter((t) => t.via === 'oauth' && t.clientName).map((t) => t.clientName!))];
 
@@ -136,7 +124,7 @@ const section = SECTION_META[tab];
 
       {tab === 'connect' && (
         endpoint ? (
-          <ConnectPanel endpoint={endpoint} oauthClientNames={oauthClientNames} client:load />
+          <ConnectPanel endpoint={endpoint} oauthClientNames={oauthClientNames} userId={user.id} client:load />
         ) : (
           <p class="py-6 text-[13px] text-muted-foreground">
             Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="rounded bg-muted px-1 font-mono text-xs">MCP_PUBLIC_URL</code>.
