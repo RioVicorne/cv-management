@@ -496,3 +496,15 @@ AC:
 - [ ] Attempt chờ là dữ liệu local của từng tài khoản (đăng nhập user khác không thấy/kế thừa); không ghi token/secret vào URL, localStorage hay log; đồng bộ giữa các tab đang mở /mcp.
 - [ ] Endpoint khác môi trường với trang đang xem (vd. localhost dev dùng endpoint staging): hiện cảnh báo rõ + link trang /mcp của môi trường endpoint; thẻ đang chờ cũng nhắc — không để tôi chờ vô ích khi token thực ra ghi nhận ở môi trường khác.
 - [ ] Kết nối thành công trước đó vẫn hiện dot xanh từ SSR (không cần chờ poll); nút "Quản lý token" dẫn tab Access tokens như cũ.
+
+## US-42 — Dùng trang Lộ trình như một chuỗi vòng bấm được: bar ngang + panel chi tiết đúng vòng đang xem (FDD 3.9, ADR-172)
+**Là** ứng viên đang chuẩn bị theo từng vòng của một vị trí, **tôi muốn** trang Lộ trình là MỘT chuỗi vòng nằm ngang trên cùng (nhìn một cái thấy cả quy trình + tiến độ) rồi đọc chi tiết + thao tác ở đúng vòng tôi đang quan tâm, **để** không phải cuộn hai danh sách dọc riêng biệt (chiến lược + tracker) và tự ghép thông tin cùng một vòng từ hai nơi.
+
+AC:
+- [ ] Trên pane có MỘT bar ngang các vòng: mỗi vòng một tile trạng thái (Đậu = xanh emerald ✓ · Rớt = đỏ ✕ · đã xong = accent ✓ · đang chọn = đen · chưa tới = vòng nét đứt + số), nối bằng mũi tên nhỏ; tile/vòng bấm được để chọn, bàn phím ←/→ di chuyển.
+- [ ] Bar luôn hiện tiến bộ: chip n/N ở header + số vòng mono; vòng đã xử lý đổi màu tile ngay (optimistic, sai thì hoàn tác + toast).
+- [ ] Panel dưới bar chỉ chứa CHÍNH vòng đang chọn: "Vòng này kiểm tra" + khối "Tiêu chí thắng" (nền tint) + checklist + câu hỏi STAR, ĐÈNG CHỖ với nút hành động của vòng đó (Hoàn thành/Hoàn tác, Đặt lịch, Đậu/Rớt ở vòng cuối, đổi tên/xóa qua menu); Prev/Next ở đáy panel.
+- [ ] Pane hẹp (< ~36rem, mobile): tên vòng ở bar tự ẩn còn tile + số (panel vẫn đủ tên + chi tiết); bar không tràn ngang khi nhiều vòng.
+- [ ] Đang sinh chiến lược lần đầu: bar skeleton đúng hình kết quả, vòng 1 có vòng quay + dòng tiến trình tự đổi 9s/bước; lỗi → khối Thử lại, không mất bar các vòng đã có.
+- [ ] Khu phụ (phía dưới, hairline): tóm tắt đối chiếu + link phân tích đầy đủ, 3 USP + 3 câu hỏi ngược (gập/mở), thêm vòng tùy chỉnh, lịch đã đặt của vị trí.
+- [ ] Thang chữ 11/13/15/22 giữ nguyên; dark mode đúng token; focus-visible rõ trên mọi nút.

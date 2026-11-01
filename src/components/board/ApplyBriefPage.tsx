@@ -4,17 +4,19 @@ import {
   ArrowLeftIcon,
   CalendarPlusIcon,
   CheckIcon,
-  CircleIcon,
+  ClockIcon,
   ExternalLinkIcon,
   FileTextIcon,
   Loader2Icon,
   MoreVerticalIcon,
+  MoveRightIcon,
   PencilIcon,
   PlusIcon,
   RotateCwIcon,
   SparklesIcon,
   Trash2Icon,
   XCircleIcon,
+  XIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,7 +33,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import CoachPlaybook, { CoachSkeleton } from '@/components/board/CoachPlaybook';
+import { CoachReferences, CoachSkeleton, StageDetail, StageRing, type CoachStage } from '@/components/board/CoachPlaybook';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 import type { EventKind, InterviewCoachPrep } from '@/lib/schemas/application';
 import { EVENT_KIND_LABELS } from '@/lib/schemas/application';
@@ -39,11 +41,18 @@ import { cn } from '@/lib/utils';
 
 // Trang full-page "Lộ trình ứng tuyển" (ADR-096, thay dialog của ADR-094) —
 // click thẻ board / sự kiện lịch ĐIỀU HƯỚNG sang /dashboard/board/[id]. Một
-// cột FULL-WIDTH (ADR-166): chiến lược phỏng vấn (ADR-163) + stepper lộ trình
-// (tick/Đậu/Rớt, form Đặt lịch tự chứa). CV riêng CHUYỂN HẲN sang trang
-// /cv/[id] — nút ở header tạo rồi điều hướng thẳng; trang này không còn cột
-// CV (supersedes bố cục 2 cột của ADR-087/096). Fetch GET /api/applications/:id
-// — SSR chỉ truyền fallback header.
+// cột FULL-WIDTH (ADR-166). ADR-172 (pattern c-stepper-19 của Reui, trong hệ
+// token shadcn của app): MỘT framed stepper bar NGANG trên pane — mỗi vòng là
+// MỘT tile (check xanh khi thắng / accent khi xong / đen khi đang chọn /
+// dashed-ring khi chưa tới) nối bằng mũi tên; panel bên dưới chỉ hiện nội dung
+// VÒNG ĐANG CHỌN (round-centric walkthrough — thay segmented 2 tab của
+// ADR-167 + 2 stepper dọc của ADR-168): chiến lược phỏng vấn (goal/tiêu chí
+// thắng/câu hỏi STAR) + tracker của đúng vòng đó (tick/Đặt lịch/Đậu-Rớt) ghép
+// một chỗ. Steps là trục thao tác; stage coach khớp theo index (steps được seed
+// từ stages — ADR-163). CV riêng ở /cv/[id] (ADR-166). Fetch GET
+// /api/applications/:id — SSR chỉ truyền fallback header. Thang chữ 11/13/15/22
+// (ADR-167); label vòng ẩn thành sr-only khi pane hẹp < 36rem (container
+// query, theo c-stepper-19) — tile vẫn đủ đọc nhờ panel.
 
 interface StepData {
   id: string;
@@ -148,6 +157,48 @@ function defaultStartValue(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** Trạng thái tile của một vòng trong bar (ADR-172) — màu có việc: emerald =
+ *  thắng, đỏ = rớt, accent = xong, đen = đang chọn (đồng bộ segmented ADR-171). */
+type TileState = 'offer' | 'reject' | 'done' | 'active' | 'todo';
+
+function RoundTile({ state, n }: { state: TileState; n: number }) {
+  if (state === 'offer' || state === 'reject' || state === 'done') {
+    return (
+      <span
+        className={cn(
+          'grid size-8.5 shrink-0 place-items-center rounded-lg transition-colors',
+          state === 'offer' ? 'bg-emerald-600 text-white' : state === 'reject' ? 'bg-red-600 text-white' : 'bg-primary text-primary-foreground'
+        )}
+        aria-hidden="true"
+      >
+        {state === 'reject' ? <XIcon className="size-4" /> : <CheckIcon className="size-4" />}
+      </span>
+    );
+  }
+  if (state === 'active') {
+    return (
+      <span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-foreground font-mono text-[12px] font-bold text-background" aria-hidden="true">
+        {n}
+      </span>
+    );
+  }
+  return (
+    <span className="relative grid size-8.5 shrink-0 place-items-center rounded-lg" aria-hidden="true">
+      <StageRing />
+      <span className="absolute inset-0 grid place-items-center font-mono text-[12px] font-bold text-foreground/55">{n}</span>
+    </span>
+  );
+}
+
+/** Một vòng trong luồng ADR-172: step (tracker — nguồn thao tác, null khi chỉ
+ *  có coach) + stage (chiến lược phỏng vấn, null khi vòng do user tự thêm). */
+interface Round {
+  step: StepData | null;
+  stage: CoachStage | null;
+  label: string;
+  hint: string | null;
+}
+
 export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPageProps) {
   const [brief, setBrief] = useState<ApplyBrief | null>(null);
   const [loading, setLoading] = useState(true);
@@ -159,14 +210,16 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   // Auto-sinh chiến lược phỏng vấn đúng 1 lần mỗi application (ADR-163) —
   // ref chặn fire lại sau refetch/failed, tránh loop và double-spend quota.
   const autoCoachedFor = useRef<string | null>(null);
+  // Vòng đang mở trong framed stepper (ADR-172) + refs cho focus handoff.
+  const [roundIdx, setRoundIdx] = useState(0);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const prevRef = useRef<HTMLButtonElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
   const [busyStepId, setBusyStepId] = useState<string | null>(null);
   const [editingStepId, setEditingStepId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState('');
   const [addingStep, setAddingStep] = useState(false);
   const [newStepLabel, setNewStepLabel] = useState('');
-  // Tab mặc định = Chiến lược phỏng vấn (ADR-167): đó là điểm bắt đầu đọc —
-  // mở thẻ là thấy ngay khối "làm gì để thắng", lộ trình (tracker) là tab 2.
-  const [mobileTab, setMobileTab] = useState<'plan' | 'coach'>('coach');
   // Form "Đặt lịch" cho một bước (tự chứa trong trang).
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleKind, setScheduleKind] = useState<EventKind>('deadline');
@@ -198,9 +251,6 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       cancelled = true;
     };
   }, [applicationId]);
-
-  // ADR-166: CV tách hẳn sang /cv/[id] — trang này không còn vùng in CV, bỏ
-  // hiệu ứng body.cv-printing (trước đây cô lập Ctrl+P vào cột CV).
 
   async function refetchBrief(): Promise<void> {
     try {
@@ -339,9 +389,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
     setEditingStepId(null);
     const trimmed = label.trim();
     if (!trimmed || trimmed === step.label) return;
-    setBrief((prev) =>
-      prev ? { ...prev, steps: prev.steps.map((s) => (s.id === step.id ? { ...s, label: trimmed } : s)) } : prev
-    );
+    setBrief((prev) => (prev ? { ...prev, steps: prev.steps.map((s) => (s.id === step.id ? { ...s, label: trimmed } : s)) } : prev));
     try {
       const res = await fetch(`/api/steps/${step.id}`, {
         method: 'PATCH',
@@ -451,7 +499,48 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const isReady = !!match && match.score >= 70;
   const score = match?.score ?? app.score ?? null;
   const canRegen = steps.length > 0 && stepsDone === 0 && !hasOutcome;
-  const isFinal = (index: number) => index === steps.length - 1;
+  // Skeleton tự thân (ADR-169/170) chỉ chiếm chỗ khi CHƯA có gì để walkthrough —
+  // steps đã có (seed từ lần trước) thì bar hiện luôn, coach sinh xong補 sung stage.
+  const generating = !loading && !error && steps.length === 0 && !coachPrep && !coachError;
+
+  // Vòng của luồng ADR-172: steps làm trục (nguồn thao tác); stage coach khớp
+  // theo index (steps seed từ stages). Steps rỗng nhưng có coach → xem được
+  // (không thao tác). Clamp index render-time khi danh sách co lại.
+  const coachStages = coachPrep?.stages ?? null;
+  const rounds: Round[] =
+    steps.length > 0
+      ? steps.map((step, i) => ({
+          step,
+          stage: coachStages && i < coachStages.length ? coachStages[i] : null,
+          label: step.label,
+          hint: step.timelineHint,
+        }))
+      : coachStages
+        ? coachStages.map((stage) => ({ step: null, stage, label: stage.label, hint: stage.timelineHint }))
+        : [];
+  const idx = Math.min(roundIdx, Math.max(rounds.length - 1, 0));
+  const round = rounds[idx] ?? null;
+  const isFinalRound = idx === rounds.length - 1;
+
+  function tileStateFor(r: Round, i: number): TileState {
+    if (i === idx) return 'active';
+    const step = r.step;
+    if (!step || step.state !== 'done') return 'todo';
+    if (step.outcome === 'offer') return 'offer';
+    if (step.outcome === 'reject') return 'reject';
+    return 'done';
+  }
+
+  /** Chọn vòng — focus handoff như c-stepper-19: nút vừa bấmdisable ở đầu
+   *  chuỗi thì chuyển focus sang nút kia (không mất vòng focus). */
+  function selectRound(i: number, fromButtons = false): void {
+    const clamped = Math.max(0, Math.min(rounds.length - 1, i));
+    setRoundIdx(clamped);
+    if (fromButtons) {
+      if (clamped === 0) nextRef.current?.focus();
+      else if (clamped === rounds.length - 1) prevRef.current?.focus();
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -464,8 +553,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
           </Button>
           <div className="min-w-0">
             {/* Điểm bắt đầu đọc (ADR-167): TÊN VIỆC trước tiên — to nhất, đầu
-                dòng; công ty + chips trạng thái theo sau. Bỏ dòng kicker chữ
-                hoa (trùng label tab, thêm 1 cỡ chữ nữa gây rối). */}
+                dòng; công ty + chips trạng thái theo sau. */}
             <h1 className="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">{app.jobTitle}</h1>
             <p className="truncate text-[13px] text-foreground/70">{app.jobCompany}</p>
             {(steps.length > 0 || hasOutcome || (match && !hasOutcome)) && (
@@ -530,40 +618,61 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         </div>
       </div>
 
-      {/* Pane thống nhất (ADR-167) — MỘT khối chứa toàn bộ nội dung, segmented
-           control luôn hiện trên mọi viewport: điểm bắt đầu đọc rõ ràng — tab 1
-           "Chiến lược phỏng vấn", tab 2 "Lộ trình" kèm tiến độ n/N. Thang chữ
-           cả trang: 11 (meta) / 13 (body) / 15 (tiêu đề mục) / 22 (tên việc). */}
-      <div className="no-print overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-        {/* Segmented control mọi viewport (ADR-167) — selected = thumb đen
-            (ADR-171): nổi bật ngay so với track muted, đồng bộ ngôn ngữ
-            "đang chọn = đen" với node active của stepper. */}
-        <div className="flex gap-1 border-b border-border bg-muted/60 p-1.5" role="tablist" aria-label="Phần chi tiết">
-          {(
-            [
-              ['coach', 'Chiến lược phỏng vấn'],
-              ['plan', steps.length > 0 ? `Lộ trình · ${stepsDone}/${steps.length}` : 'Lộ trình'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={mobileTab === key}
-              onClick={() => setMobileTab(key)}
-              className={cn(
-                'flex-1 rounded-lg px-3 py-2 text-[13px] transition-colors',
-                mobileTab === key
-                  ? 'bg-foreground font-semibold text-background'
-                  : 'font-medium text-foreground/70 hover:text-foreground'
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      {/* Pane thống nhất (ADR-167/172) — MỘT khung chứa toàn bộ: bar vòng ngang
+           (frame header, nền muted) + panel vòng đang chọn + khu phụ hairline.
+           @container cho label vòng tự ẩn < 36rem (tile-only, theo c-stepper-19). */}
+      <div className="@container no-print overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        {/* Frame header — stepper bar các vòng */}
+        {generating || !round ? null : (
+          <div
+            className="border-b border-border bg-muted/60 p-1.5 dark:bg-input/50"
+            role="tablist"
+            aria-label="Các vòng ứng tuyển"
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+              e.preventDefault();
+              const dir = e.key === 'ArrowRight' ? 1 : -1;
+              const next = Math.max(0, Math.min(rounds.length - 1, idx + dir));
+              selectRound(next);
+              tabRefs.current[next]?.focus();
+            }}
+          >
+            <div className="flex items-center gap-0.5 overflow-x-auto">
+              {rounds.map((r, i) => {
+                const state = tileStateFor(r, i);
+                return (
+                  <div key={r.step?.id ?? `stage-${i}`} className={cn('flex min-w-0 shrink-0 items-center gap-0.5', i < rounds.length - 1 && 'flex-1')}>
+                    <button
+                      ref={(el) => {
+                        tabRefs.current[i] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      aria-selected={i === idx}
+                      onClick={() => selectRound(i)}
+                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-background/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <RoundTile state={state} n={i + 1} />
+                      <span className="flex min-w-0 flex-col items-start text-start @max-xl:sr-only">
+                        <span className="max-w-40 truncate text-[13px] font-semibold leading-5 text-foreground">{r.label}</span>
+                        {r.hint && <span className="max-w-40 truncate font-mono text-[11px] leading-4 text-foreground/60">{r.hint}</span>}
+                      </span>
+                      {state !== 'active' && (
+                        <span className="sr-only">{state === 'todo' ? ', chưa đến' : ', hoàn thành'}</span>
+                      )}
+                    </button>
+                    {i < rounds.length - 1 && (
+                      <MoveRightIcon className="mx-0.5 size-3.5 shrink-0 text-foreground/25 rtl:rotate-180" aria-hidden="true" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
-        <div className="p-4 sm:p-6">
+        {/* Frame panel — nội dung VÒNG ĐANG CHỌN */}
+        <div className="p-4 sm:p-6" role="tabpanel" aria-label="Nội dung vòng đang chọn">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
               <Loader2Icon className="size-4 animate-spin" /> Đang tải…
@@ -575,347 +684,308 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 <RotateCwIcon className="size-3.5" /> Thử lại
               </Button>
             </div>
+          ) : generating ? (
+            <CoachSkeleton />
+          ) : !round ? (
+            /* Chưa có gì: coach lỗi ngay khi chưa kịp seed steps */
+            <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+              <p className="text-[13px] text-foreground/80">{coachError ?? 'Chưa có dữ liệu cho vị trí này.'}</p>
+              <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void generateCoach()}>
+                <RotateCwIcon className="size-3.5" /> Thử lại
+              </Button>
+            </div>
           ) : (
-            <>
-              {/* ===== Chiến lược phỏng vấn — tự sinh khi mở thẻ, cache 7 ngày ===== */}
-              <section aria-label="Chiến lược phỏng vấn" className={mobileTab === 'coach' ? 'block' : 'hidden'}>
-                {!coachPrep && !coachError ? (
-                  /* ADR-169/170: chờ LLM 10–30s → skeleton chính là loading
-                     indicator — spinner nằm trong node vòng 1 + dòng trạng thái
-                     tiến trình tự chạy; KHÔNG khối heading/mô tả riêng. */
-                  <CoachSkeleton />
-                ) : coachError ? (
-                  <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-                    <p className="text-[13px] text-foreground/80">{coachError}</p>
-                    <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void generateCoach()}>
-                      <RotateCwIcon className="size-3.5" /> Thử lại
-                    </Button>
-                  </div>
-                ) : (
-                  <CoachPlaybook prep={coachPrep!} />
-                )}
-              </section>
-
-              {/* ===== Lộ trình từng bước ===== */}
-              <section aria-label="Lộ trình ứng tuyển" className={mobileTab === 'plan' ? 'block' : 'hidden'}>
             <div className="flex flex-col">
-              {/* Đối chiếu AI thu gọn — chi tiết đầy đủ ở trang việc làm */}
-              {match && (
-                <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-3 text-[13px] text-foreground/75">
-                  <span className="font-semibold text-foreground">{match.missingSkills.length} kỹ năng còn thiếu</span>
-                  <span aria-hidden="true" className="text-border">·</span>
-                  <span>{match.matchedSkills.length} đã sẵn sàng</span>
-                  {brief?.application.jobId && (
-                    <a
-                      href={`/jobs/${brief.application.jobId}`}
-                      className="ml-auto inline-flex items-center gap-1 font-medium text-foreground underline decoration-border underline-offset-2 transition-colors hover:text-primary"
-                    >
-                      Phân tích đầy đủ <ExternalLinkIcon className="size-3" />
-                    </a>
-                  )}
-                </div>
-              )}
-
-              {steps.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border py-12 text-center">
-                  <span className="grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground">
-                    <SparklesIcon className="size-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Chưa có lộ trình cho vị trí này</p>
-                    <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-foreground/75">
-                      AI sẽ phân tích JD + kết quả đối chiếu để gợi ý từng vòng tuyển dụng: nội dung phỏng vấn, kiến thức
-                      cần chuẩn bị, khung thời gian — minh bạch theo dữ liệu thật của vị trí.
-                    </p>
-                  </div>
-                  {coaching ? (
-                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-                      Chiến lược phỏng vấn đang được tạo — các vòng của nó sẽ thành lộ trình ngay sau đó.
-                    </p>
+              {/* Tiêu đề vòng + vị trí trong chuỗi (mono "x/N" — progress indicator) */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-foreground/55">
+                    Vòng {idx + 1}/{rounds.length}
+                    {round.step?.state === 'done' ? ' · đã xong' : ''}
+                  </p>
+                  {editingStepId === round.step?.id ? (
+                    <input
+                      autoFocus
+                      defaultValue={round.label}
+                      onChange={(e) => setEditLabel(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      onBlur={() => round.step && saveStepLabel(round.step, editLabel)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && round.step) saveStepLabel(round.step, editLabel);
+                        if (e.key === 'Escape') setEditingStepId(null);
+                      }}
+                      className="mt-1 h-8 min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-[15px] font-bold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                      aria-label={`Đổi tên bước ${round.label}`}
+                    />
                   ) : (
-                    <Button size="sm" className="h-9 gap-1.5 text-xs" onClick={() => void generatePlan(false)} disabled={planning}>
-                      {planning ? <Loader2Icon className="size-3.5 animate-spin" /> : <SparklesIcon className="size-3.5" />}
-                      {planning ? 'Đang phân tích vị trí… (~10 giây)' : 'Tạo lộ trình bằng AI'}
-                    </Button>
+                    <h2 className="text-[15px] font-bold leading-6 text-foreground">{round.label}</h2>
+                  )}
+                  {round.hint && (
+                    <p className="mt-1 flex items-center gap-1 font-mono text-[11px] uppercase tracking-wide text-foreground/60">
+                      <ClockIcon className="size-3" aria-hidden="true" />
+                      {round.hint}
+                    </p>
                   )}
                 </div>
-              ) : (
-                <div className="flex flex-col">
-                  {canRegen && (
-                    <div className="mb-2 flex justify-end">
+                {round.step && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        aria-label={`Tùy chọn bước ${round.label}`}
+                      >
+                        <MoreVerticalIcon className="size-4" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40">
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setEditingStepId(round.step!.id);
+                          setEditLabel(round.label);
+                        }}
+                      >
+                        <PencilIcon className="size-4" /> Đổi tên
+                      </DropdownMenuItem>
+                      <DropdownMenuItem variant="destructive" onClick={() => void removeStep(round.step!)}>
+                        <Trash2Icon className="size-4" /> Xóa bước
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
+
+              {/* Chiến lược vòng + nội dung tracker ghép một chỗ */}
+              <StageDetail
+                goal={round.stage?.goal ?? round.step?.focus ?? null}
+                prep={round.stage?.prep ?? round.step?.prep ?? []}
+                stage={round.stage}
+              />
+
+              {/* Hành động theo vòng */}
+              {round.step && (
+                <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                  {isFinalRound && round.step.state !== 'done' ? (
+                    <>
+                      <span className="text-[11px] font-medium text-foreground/60">Kết quả cuối:</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 gap-1 border-emerald-300 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-400/30 dark:text-emerald-300 dark:hover:bg-emerald-400/10"
+                        onClick={() => void chooseOutcome(round.step!, 'offer')}
+                        disabled={busyStepId === round.step.id}
+                      >
+                        {busyStepId === round.step.id ? <Loader2Icon className="size-3 animate-spin" /> : <CheckIcon className="size-3" />}
+                        Đậu — nhận offer
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 gap-1 border-red-300 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 hover:text-red-800 dark:border-red-400/30 dark:text-red-300 dark:hover:bg-red-400/10"
+                        onClick={() => void chooseOutcome(round.step!, 'reject')}
+                        disabled={busyStepId === round.step.id}
+                      >
+                        {busyStepId === round.step.id ? <Loader2Icon className="size-3 animate-spin" /> : <XCircleIcon className="size-3" />}
+                        Rớt
+                      </Button>
+                    </>
+                  ) : isFinalRound && round.step.outcome ? (
+                    <span className={cn('folio-stamp font-bold', round.step.outcome === 'offer' ? 'stamp-success' : 'stamp-warning')}>
+                      {round.step.outcome === 'offer' ? '[ĐẬU — CHÚC MỪNG!]' : '[RỚT]'}
+                      <button
+                        type="button"
+                        className="ml-2 cursor-pointer font-normal underline decoration-border underline-offset-2"
+                        onClick={() => {
+                          const stepId = round.step!.id;
+                          setBrief((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  steps: prev.steps.map((s) =>
+                                    s.id === stepId ? { ...s, outcome: null, state: 'pending', doneAt: null } : s
+                                  ),
+                                }
+                              : prev
+                          );
+                          void fetch(`/api/steps/${stepId}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ state: 'pending' }),
+                          });
+                        }}
+                      >
+                        hoàn tác
+                      </button>
+                    </span>
+                  ) : (
+                    <>
+                      <Button
+                        variant={round.step.state === 'done' ? 'ghost' : 'outline'}
+                        size="sm"
+                        className={cn('h-7 gap-1 px-2.5 text-[11px]', round.step.state !== 'done' && 'font-semibold')}
+                        onClick={() => void toggleStep(round.step!)}
+                        disabled={busyStepId === round.step.id}
+                      >
+                        {busyStepId === round.step.id ? (
+                          <Loader2Icon className="size-3 animate-spin" />
+                        ) : (
+                          <CheckIcon className="size-3" />
+                        )}
+                        {round.step.state === 'done' ? 'Hoàn tác' : 'Hoàn thành'}
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"
                         className="h-7 gap-1 px-2 text-[11px] text-muted-foreground"
-                        onClick={() => void generatePlan(true)}
-                        disabled={planning}
+                        onClick={() => openSchedule(round.step!)}
                       >
-                        {planning ? <Loader2Icon className="size-3 animate-spin" /> : <RotateCwIcon className="size-3" />}
-                        Tạo lại lộ trình
+                        <CalendarPlusIcon className="size-3" />
+                        Đặt lịch
                       </Button>
-                    </div>
-                  )}
-
-                  <ol className="flex flex-col">
-                    {steps.map((step, i) => {
-                      const done = step.state === 'done';
-                      const isLast = isFinal(i);
-                      const busy = busyStepId === step.id;
-                      return (
-                        <li key={step.id} className="flex gap-3">
-                          {/* Node + connector dọc */}
-                          <div className="flex flex-col items-center pt-0.5">
-                            <span
-                              className={cn(
-                                'grid size-6 shrink-0 place-items-center rounded-full transition-colors',
-                                done
-                                  ? step.outcome === 'reject'
-                                    ? 'bg-red-600 text-white'
-                                    : step.outcome === 'offer'
-                                      ? 'bg-emerald-600 text-white'
-                                      : 'bg-primary text-primary-foreground'
-                                  : 'border-2 border-border bg-card'
-                              )}
-                              aria-hidden="true"
-                            >
-                              {done && <CheckIcon className="size-3.5" />}
-                            </span>
-                            {!isLast && <span className="w-px min-h-6 flex-1 bg-border" aria-hidden="true" />}
-                          </div>
-
-                          <div className={cn('min-w-0 flex-1', !isLast && 'pb-7')}>
-                            <div className="flex items-start justify-between gap-2">
-                              {editingStepId === step.id ? (
-                                <input
-                                  autoFocus
-                                  defaultValue={step.label}
-                                  onChange={(e) => setEditLabel(e.target.value)}
-                                  onFocus={(e) => e.target.select()}
-                                  onBlur={() => saveStepLabel(step, editLabel)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') saveStepLabel(step, editLabel);
-                                    if (e.key === 'Escape') setEditingStepId(null);
-                                  }}
-                                  className="h-7 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-[13px] font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                                  aria-label={`Đổi tên bước ${step.label}`}
-                                />
-                              ) : (
-                                <p
-                                  className={cn(
-                                    'min-w-0 flex-1 text-[13px] font-semibold leading-snug text-foreground',
-                                    done && step.outcome === null && 'text-muted-foreground'
-                                  )}
-                                >
-                                  {step.label}
-                                  {done && step.doneAt && (
-                                    <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">
-                                      ✓ {step.doneAt.slice(5, 10).replaceAll('-', '/')}
-                                    </span>
-                                  )}
-                                </p>
-                              )}
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <button
-                                    type="button"
-                                    className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                    aria-label={`Tùy chọn bước ${step.label}`}
-                                  >
-                                    <MoreVerticalIcon className="size-3.5" />
-                                  </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-40">
-                                  <DropdownMenuItem
-                                    onClick={() => {
-                                      setEditingStepId(step.id);
-                                      setEditLabel(step.label);
-                                    }}
-                                  >
-                                    <PencilIcon className="size-4" /> Đổi tên
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem variant="destructive" onClick={() => void removeStep(step)}>
-                                    <Trash2Icon className="size-4" /> Xóa bước
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </div>
-
-                            {step.timelineHint && (
-                              <p className="mt-1 font-mono text-[11px] uppercase tracking-wide text-foreground/60">
-                                ⏱ {step.timelineHint}
-                              </p>
-                            )}
-                            {step.focus && (
-                              <p className="mt-1.5 text-[13px] leading-relaxed text-foreground/85">{step.focus}</p>
-                            )}
-                            {step.prep.length > 0 && (
-                              <ul className="mt-1.5 flex flex-col gap-1">
-                                {step.prep.map((item, j) => (
-                                  <li key={j} className="flex items-start gap-1.5 text-[13px] leading-relaxed text-foreground/75">
-                                    <CircleIcon className="mt-1 size-2.5 shrink-0 text-border" aria-hidden="true" />
-                                    <span>{item}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-
-                            {/* Hành động theo bước */}
-                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                              {isLast && !done ? (
-                                <>
-                                  <span className="text-[11px] font-medium text-foreground/60">Kết quả cuối:</span>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-7 gap-1 border-emerald-300 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-400/30 dark:text-emerald-300 dark:hover:bg-emerald-400/10"
-                                    onClick={() => void chooseOutcome(step, 'offer')}
-                                    disabled={busy}
-                                  >
-                                    {busy ? <Loader2Icon className="size-3 animate-spin" /> : <CheckIcon className="size-3" />}
-                                    Đậu — nhận offer
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-7 gap-1 border-red-300 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 hover:text-red-800 dark:border-red-400/30 dark:text-red-300 dark:hover:bg-red-400/10"
-                                    onClick={() => void chooseOutcome(step, 'reject')}
-                                    disabled={busy}
-                                  >
-                                    {busy ? <Loader2Icon className="size-3 animate-spin" /> : <XCircleIcon className="size-3" />}
-                                    Rớt
-                                  </Button>
-                                </>
-                              ) : isLast && done && step.outcome ? (
-                                <span
-                                  className={cn(
-                                    'folio-stamp font-bold',
-                                    step.outcome === 'offer' ? 'stamp-success' : 'stamp-warning'
-                                  )}
-                                >
-                                  {step.outcome === 'offer' ? '[ĐẬU — CHÚC MỪNG!]' : '[RỚT]'}
-                                  <button
-                                    type="button"
-                                    className="ml-2 font-normal underline decoration-border underline-offset-2"
-                                    onClick={() => {
-                                      setBrief((prev) =>
-                                        prev
-                                          ? {
-                                              ...prev,
-                                              steps: prev.steps.map((s) =>
-                                                s.id === step.id ? { ...s, outcome: null, state: 'pending', doneAt: null } : s
-                                              ),
-                                            }
-                                          : prev
-                                      );
-                                      void fetch(`/api/steps/${step.id}`, {
-                                        method: 'PATCH',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ state: 'pending' }),
-                                      });
-                                    }}
-                                  >
-                                    hoàn tác
-                                  </button>
-                                </span>
-                              ) : (
-                                <>
-                                  <Button
-                                    variant={done ? 'ghost' : 'outline'}
-                                    size="sm"
-                                    className={cn('h-7 gap-1 px-2.5 text-[11px]', !done && 'font-semibold')}
-                                    onClick={() => void toggleStep(step)}
-                                    disabled={busy}
-                                  >
-                                    {busy ? <Loader2Icon className="size-3 animate-spin" /> : <CheckIcon className="size-3" />}
-                                    {done ? 'Hoàn tác' : 'Hoàn thành'}
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 gap-1 px-2 text-[11px] text-muted-foreground"
-                                    onClick={() => openSchedule(step)}
-                                  >
-                                    <CalendarPlusIcon className="size-3" />
-                                    Đặt lịch
-                                  </Button>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ol>
-
-                  {/* Thêm bước tùy chỉnh */}
-                  <div className="pl-9">
-                    {addingStep ? (
-                      <div className="flex flex-col gap-1.5">
-                        <input
-                          autoFocus
-                          value={newStepLabel}
-                          onChange={(e) => setNewStepLabel(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') void addStep();
-                            if (e.key === 'Escape') setAddingStep(false);
-                          }}
-                          placeholder="Ví dụ: Phỏng vấn với CTO"
-                          maxLength={60}
-                          className="h-9 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
-                          aria-label="Tên bước mới"
-                        />
-                        <div className="flex items-center gap-2">
-                          <Button size="sm" className="h-7 gap-1 text-[11px]" onClick={() => void addStep()} disabled={!newStepLabel.trim()}>
-                            <PlusIcon className="size-3" /> Thêm
-                          </Button>
-                          <Button variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => setAddingStep(false)}>
-                            Hủy
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setAddingStep(true)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border/70 px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
-                      >
-                        <PlusIcon className="size-3.5" />
-                        Thêm bước
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Lịch đã đặt của vị trí này — thông tin thời gian THẬT */}
-                  {events.length > 0 && (
-                    <div className="mt-6 border-t border-border pt-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                        Lịch đã đặt ({events.length})
-                      </p>
-                      <div className="mt-2 flex flex-col gap-1.5">
-                        {events.map((ev) => (
-                          <div key={ev.id} className="flex items-center gap-2 text-[13px]">
-                            <span className={cn('size-1.5 shrink-0 rounded-full', EVENT_DOT[ev.kind] ?? 'bg-slate-400')} aria-hidden="true" />
-                            <span className="font-mono tabular-nums text-muted-foreground">{formatEventTime(ev.startsAt)}</span>
-                            <span className={cn('min-w-0 flex-1 truncate text-foreground', ev.done && 'line-through opacity-60')}>{ev.title}</span>
-                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                              {EVENT_KIND_LABELS[ev.kind as EventKind] ?? ev.kind}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                      <p className="mt-2 text-[11px] leading-relaxed text-foreground/60">
-                        Khung thời gian của AI chỉ là ước lượng quy trình thường gặp — mốc thật nằm ở đây và trên trang Lịch.
-                      </p>
-                    </div>
+                    </>
                   )}
                 </div>
               )}
+
+              {/* Prev/Next giữa (pattern c-stepper-19) — focus handoff khi disable */}
+              {rounds.length > 1 && (
+                <div className="mt-6 flex items-center justify-center gap-2">
+                  <Button
+                    ref={prevRef}
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-[13px]"
+                    disabled={idx === 0}
+                    onClick={() => selectRound(idx - 1, true)}
+                  >
+                    Vòng trước
+                  </Button>
+                  <Button
+                    ref={nextRef}
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-[13px]"
+                    disabled={idx === rounds.length - 1}
+                    onClick={() => selectRound(idx + 1, true)}
+                  >
+                    Vòng sau
+                  </Button>
+                </div>
+              )}
             </div>
-              </section>
-            </>
           )}
         </div>
+
+        {/* Khu phụ hairline — đối chiếu, tham chiếu coach, thêm bước, lịch đã đặt */}
+        {!loading && !error && !generating ? (
+          <div className="divide-y divide-border border-t border-border px-4 sm:px-6">
+            {match && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3.5 text-[13px] text-foreground/75">
+                <span className="font-semibold text-foreground">{match.missingSkills.length} kỹ năng còn thiếu</span>
+                <span aria-hidden="true" className="text-border">·</span>
+                <span>{match.matchedSkills.length} đã sẵn sàng</span>
+                {brief?.application.jobId && (
+                  <a
+                    href={`/jobs/${brief.application.jobId}`}
+                    className="ml-auto inline-flex items-center gap-1 font-medium text-foreground underline decoration-border underline-offset-2 transition-colors hover:text-primary"
+                  >
+                    Phân tích đầy đủ <ExternalLinkIcon className="size-3" />
+                  </a>
+                )}
+              </div>
+            )}
+
+            {coachError ? (
+              <div className="flex flex-wrap items-center gap-3 py-3.5">
+                <p className="min-w-0 flex-1 text-[13px] text-foreground/80">Chiến lược phỏng vấn chưa tạo được: {coachError}</p>
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void generateCoach()}>
+                  <RotateCwIcon className="size-3.5" /> Thử lại
+                </Button>
+              </div>
+            ) : coaching && !coachPrep ? (
+              <p className="flex items-center gap-1.5 py-3.5 text-[13px] text-muted-foreground">
+                <Loader2Icon className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                Chiến lược phỏng vấn cho từng vòng đang được viết — xong sẽ ghép vào các vòng ở trên.
+              </p>
+            ) : coachPrep ? (
+              <CoachReferences prep={coachPrep} />
+            ) : null}
+
+            {rounds.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3.5">
+                {addingStep ? (
+                  <div className="flex w-full flex-col gap-1.5">
+                    <input
+                      autoFocus
+                      value={newStepLabel}
+                      onChange={(e) => setNewStepLabel(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void addStep();
+                        if (e.key === 'Escape') setAddingStep(false);
+                      }}
+                      placeholder="Ví dụ: Phỏng vấn với CTO"
+                      maxLength={60}
+                      className="h-9 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                      aria-label="Tên bước mới"
+                    />
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" className="h-7 gap-1 text-[11px]" onClick={() => void addStep()} disabled={!newStepLabel.trim()}>
+                        <PlusIcon className="size-3" /> Thêm
+                      </Button>
+                      <Button variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => setAddingStep(false)}>
+                        Hủy
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAddingStep(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-border/70 px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                  >
+                    <PlusIcon className="size-3.5" />
+                    Thêm vòng
+                  </button>
+                )}
+                {canRegen && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 gap-1 px-2 text-[11px] text-muted-foreground"
+                    onClick={() => void generatePlan(true)}
+                    disabled={planning}
+                  >
+                    {planning ? <Loader2Icon className="size-3 animate-spin" /> : <RotateCwIcon className="size-3" />}
+                    Tạo lại lộ trình
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {events.length > 0 && (
+              <div className="py-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Lịch đã đặt ({events.length})
+                </p>
+                <div className="mt-2 flex flex-col gap-1.5">
+                  {events.map((ev) => (
+                    <div key={ev.id} className="flex items-center gap-2 text-[13px]">
+                      <span className={cn('size-1.5 shrink-0 rounded-full', EVENT_DOT[ev.kind] ?? 'bg-slate-400')} aria-hidden="true" />
+                      <span className="font-mono tabular-nums text-muted-foreground">{formatEventTime(ev.startsAt)}</span>
+                      <span className={cn('min-w-0 flex-1 truncate text-foreground', ev.done && 'line-through opacity-60')}>{ev.title}</span>
+                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                        {EVENT_KIND_LABELS[ev.kind as EventKind] ?? ev.kind}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-[11px] leading-relaxed text-foreground/60">
+                  Khung thời gian của AI chỉ là ước lượng quy trình thường gặp — mốc thật nằm ở đây và trên trang Lịch.
+                </p>
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {/* Dialog: Đặt lịch cho một bước (kind/tiêu đề gợi ý sẵn) */}

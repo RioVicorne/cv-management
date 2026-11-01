@@ -2064,3 +2064,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Quyết định:** tab đang chọn dùng `bg-foreground font-semibold text-background` (thumb đen, chữ trắng — bỏ shadow), tab kia `text-foreground/70 hover:text-foreground`. Đồng bộ ngôn ngữ "đang chọn = đen" đã có ở node active stepper (ADR-168) và mobile tab pill (ADR-166) — một quy tắc thị giác duy nhất cho selected state trên trang.
 
 **Kiểm chứng:** tsc + build pass, smoke 200.
+
+## ADR-172 — 2026-11-01 — accepted — Trang Lộ trình ứng tuyển theo pattern c-stepper-19 (Reui): MỘT framed stepper bar ngang các vòng + panel round-centric — supersedes phần segmented 2 tab của ADR-167 và stepper dọc của ADR-168
+
+**Bối cảnh:** chủ project yêu cầu thiết kế lại UI/UX trang /dashboard/board/[id] theo `@reui/c-stepper-19` ("Stepper with icon tiles in a frame") trong hệ token shadcn của app; kèm skills ui-ux-pro-max + hallmark + impeccable (đã có .impeccable.md: macOS System Settings, thang chữ 11/13/15/22, nguyên tắc round-centric walkthrough).
+
+**Quyết định:**
+- **Cấu trúc theo c-stepper-19** (giữ đúng DNA: Frame ghost header + tiles + connector + panel + Prev/Next + container query): pane trắng của trang thành 3 tầng — (1) **bar vòng ngang** trên cùng (nền muted/60, hairline bottom): mỗi vòng MỘT tile 34px nối bằng MoveRight mảnh, item `flex-auto` giãn đều; (2) **panel** nội dung CHỈ vòng đang chọn; (3) khu phụ hairline (đối chiếu, tham chiếu coach, thêm vòng, lịch đã đặt).
+- **Tile state — màu có việc của app** (không chép màu success-tint của Reui): Đậu = tile emerald-600 check · Rớt = red-600 X · xong = primary check · đang chọn = tile đen số trắng (đồng bộ "đang chọn = đen" ADR-171) · chưa tới = dashed-ring SVG (r=7, pathLength 44, dash 3 1 — đúng nguồn) + số mono. AI đang sinh = ring arc quay (17 27, offset 14.4, motion-safe) trong node 1 của skeleton bar (giữ tinh thần ADR-169/170: skeleton tự thân là loading indicator, dòng tiến trình 9s/bước nằm đầu panel).
+- **Round-centric walkthrough** (thay segmented 2 tab ADR-167 + 2 stepper dọc ADR-168): một vòng mở tại một thời điểm, panel ghép chiến lược phỏng vấn (goal + khối tint "Tiêu chí thắng" + prep + câu hỏi STAR — từ stage coach) với tracker của ĐÚNG vòng đó (tick/Đặt lịch/Đậu-Rớt/đổi tên/xóa). Steps là trục thao tác; stage khớp theo index (steps seed từ stages — ADR-163); vòng user tự thêm chỉ hiện tracker, rounds từ stages khi steps rỗng vẫn xem được.
+- **Đúng nguồn, đúng hệ token:** label vòng truncate + `@max-xl:sr-only` (ẩn khi pane < 36rem — container query `@container` trên pane, đúng c-stepper-19), số mono tabular "VÒNG x/N" đầu panel (UX progress indicator), Prev/Next outline giữa panel với focus handoff như nguồn, keyboard ←/→ trên tablist (WAI tabs pattern: role tablist/tab/tabpanel + aria-selected + sr-only ", hoàn thành"/", chưa đến"). Thang chữ giữ 11/13/15/22; icon đồng bộ lucide (⏱ thay ClockIcon); khối nhấn vẫn nền tint toàn phần (impeccable BAN 1 — không sọc viền trái); dark mode qua token.
+- **Module hoá:** CoachPlaybook.tsx giờ là module khối nội dung (StageDetail một vòng / CoachReferences blueprint + câu hỏi ngược / CoachSkeleton + StageRing); bar + panel + khu phụ ở ApplyBriefPage. Toàn bộ logic fetch/tick/Đậu-Rớt/đặt lịch KHÔNG đổi.
+
+**Hạn chế:** vòng thêm tay không có khối "chiến lược" (không có stage) — panel hiện tracker thuần; mapping stage↔step theo index có thể lệch nếu user đổi thứ tự/xóa bớt vòng (known-limit, hiếm).
+
+**Kiểm chứng:** tsc + vitest 513 pass + build; build CSS sinh đúng container queries (`@container (min-width:36rem)` / `not (min-width:36rem)`); smoke dev :4399 — trang 200 SSR tên việc, island compile chứa tablist/tiles; user duyệt trực tiếp trên :4321 (HMR).
