@@ -21,6 +21,34 @@ if (!getFeatureFlags(env).mcpEnabled) {
 }
 const endpoint = env.MCP_PUBLIC_URL?.trim() || '';
 
+// ADR-164 cross-env guard: dev localhost dùng endpoint staging (astro dev chạy
+// platformProxy environment 'staging' → kéo theo vars staging của wrangler.jsonc).
+// Consent khi đó diễn ra trên MÔI TRƯỜNG KHÁC (authorization server của worker)
+// → token vào DB bên kia; trang này không bao giờ thấy — nói rõ thay vì để thẻ
+// "Đang chờ" chờ đến hết hạn. App origin lấy từ well-known RFC 9728 của worker
+// (public, không tự bịa URL); lỗi mạng thì vẫn hiện note, chỉ thiếu link.
+let envNote = '';
+let envNoteUrl = '';
+if (endpoint) {
+  const endpointUrl = new URL(endpoint);
+  const isLocalHost = (h: string) => ['localhost', '127.0.0.1'].includes(h);
+  if (isLocalHost(Astro.url.hostname) !== isLocalHost(endpointUrl.hostname)) {
+    envNote = `Endpoint ${endpointUrl.host} thuộc môi trường khác trang này — kết nối qua endpoint được ghi nhận ở môi trường đó, tab này không theo dõi được trạng thái.`;
+    try {
+      const res = await fetch(`${endpointUrl.origin}/.well-known/oauth-protected-resource`, {
+        headers: { accept: 'application/json' },
+      });
+      if (res.ok) {
+        const meta = (await res.json()) as { authorization_servers?: string[] };
+        const appOrigin = meta.authorization_servers?.[0];
+        if (appOrigin) envNoteUrl = `${appOrigin.replace(/\/+$/, '')}/mcp`;
+      }
+    } catch {
+      // không lấy được metadata — note vẫn hiện, không kèm link
+    }
+  }
+}
+
 // Đếm SSR cho pill "đang hoạt động" (token OAuth còn sống — ADR-089).
 const allTokens = await listMcpTokens(env.DB, user.id);
 const activeTokens = allTokens.filter((t) => isMcpTokenAlive(t));
@@ -124,7 +152,7 @@ const section = SECTION_META[tab];
 
       {tab === 'connect' && (
         endpoint ? (
-          <ConnectPanel endpoint={endpoint} oauthClientNames={oauthClientNames} userId={user.id} client:load />
+          <ConnectPanel endpoint={endpoint} oauthClientNames={oauthClientNames} userId={user.id} envNote={envNote} envNoteUrl={envNoteUrl} client:load />
         ) : (
           <p class="py-6 text-[13px] text-muted-foreground">
             Endpoint sẽ hiển thị ở đây sau khi quản trị viên cấu hình <code class="rounded bg-muted px-1 font-mono text-xs">MCP_PUBLIC_URL</code>.

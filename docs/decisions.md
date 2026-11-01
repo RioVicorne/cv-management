@@ -1980,7 +1980,19 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Attempt client-side** (`src/lib/mcp/connect-attempts.ts`): localStorage `rf-mcp-connect-attempts` map `{platform: {userId, startedAt}}`, TTL 15 phút, lọc theo user hiện tại (chống bleed tài khoản), không chứa secret. Poll `GET /api/mcp/tokens` (session-scoped, đã có) mỗi 5s khi có attempt pending + tab visible, và ngay khi focus/visibilitychange; multi-tab đồng bộ qua `storage` event. Thành công = token OAuth sống có client_name khớp platform, created_at ≥ attempt.startedAt (grace 2 phút lệch đồng hồ) → toast + xanh; quá TTL → "Chưa thấy kết nối sau 15 phút" + Thử lại; Hủy bỏ attempt được. Fetch lỗi → im lặng thử lại tick sau.
 - **Bảo mật giữ nguyên phạm vi:** không đổi gì OAuth stack (DCR/PKCE/refresh/iss RFC 9207 đã đáp ứng yêu cầu cả 3 nền tảng — docs OpenAI còn yêu cầu root well-known mà worker đã trả cả 2 variant ADR-150); deep link chỉ mang endpoint công khai + tên hiển thị; không token/secret trong URL/localStorage/log; không can thiệp phiên đăng nhập bên thứ ba. Consent vẫn mặc định chỉ đọc (ADR-064/099).
 - UI thẻ: idle → nút Kết nối; pending → spinner + "việc còn phải làm bên nền tảng" + Hủy + Hướng dẫn tay (chặn bấm lặp); hết hạn → thông báo + Thử lại; connected → dot xanh + Quản lý token (như cũ). Dialog hướng dẫn giữ vai trò fallback, cập nhật theo flow mới từng nền tảng.
+- **Cross-env guard** (dính thật 01-11: user connect Claude từ localhost — token OAuth vào DB staging, thẻ localhost chờ đến hết hạn): endpoint khác môi trường trang đang xem (astro dev platformProxy environment 'staging' kéo MCP_PUBLIC_URL staging về localhost) → SSR so hostname localhost của trang vs endpoint, hiện banner cảnh báo + link trang /mcp của MÔI TRƯỜNG ENDPOINT (app origin lấy từ well-known RFC 9728 của worker — public, không tự bịa URL); thẻ đang chờ cũng nhắc lại dòng này.
 
 **Hạn chế còn lại (minh bạch):** ChatGPT phải dán tay 1 lần (giới hạn OpenAI); Claude/Cursor vẫn cần 1 lần xác nhận bên nền tảng (docs ghi rõ không bypass được); PAT đường tay không thể tự xác minh — trạng thái xanh chỉ dựa token OAuth thật.
 
 **Kiểm chứng:** tsc + vitest (thêm 20 test: connect-links 12 — format URL chốt ký tự, base64 round-trip, matchClientId dời từ connect-panel.test; connect-attempts 8 — TTL/user lọc, findNewOAuthToken chỉ nhận token OAuth sống cấp sau attempt); smoke local :4399 — login demo, /mcp SSR 5 thẻ + island props {endpoint, oauthClientNames, userId}, /api/mcp/tokens 200.
+
+## ADR-165 — 2026-11-01 — accepted — Gỡ nút "⇄" chuyển cột khỏi card board (lần 2) — supersedes phần "nút ⇄" của ADR-162
+
+**Bối cảnh:** chủ project yêu cầu gỡ nút "⇄" mở dialog chips ngay sau khi ADR-162 thêm nó. Lưu ý đây là lần THỨ HAI chủ project gỡ một nút chuyển cột khỏi thân thẻ (ADR-157 từng gỡ nút "Chuyển" cũ) — nguyên tắc rút ra: **không đặt nút chuyển cột trên thân thẻ board nữa**, kể cả khi bù cho mất peek/kéo-thả.
+
+**Quyết định:**
+- Xóa nút ⇄, state `moveApp` và dialog chips chuyển cột khỏi `ApplicationBoard.tsx` (mất trigger → dead code, gỡ sạch cùng icon `ArrowLeftRightIcon`).
+- Chuyển cột desktop: giữ nguyên kéo-thả HTML5 DnD (ADR-080/122); `moveCard` + `PATCH /api/applications/:id` không đổi. Nút thùng rác ADR-161 giữ nguyên.
+- **Known-limit mobile:** touch không chạy HTML5 DnD nên tạm KHÔNG có cách chuyển cột trên mobile (thêm/bớt cột, xóa, vào Lộ trình vẫn đủ). Hướng xử lý khi cần: thêm mục "Chuyển cột" vào trang chi tiết `/dashboard/board/[id]` — phải mở rộng `GET /api/applications/:id` trả `columnId` hiện tại + danh sách columns (hiện response chưa có).
+
+**Hệ quả:** hàng nút trên card chỉ còn thùng rác + link "Xem tin gốc" (link vẫn điều kiện theo jobUrl); mobile mất tạm năng lực chuyển cột — chấp nhận theo yêu cầu chủ project, ghi rõ ở trên để session sau không nhầm là đã có sẵn.

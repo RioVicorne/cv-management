@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { CheckIcon, CircleHelpIcon, CopyIcon, ExternalLinkIcon } from 'lucide-react';
+import { CheckIcon, CircleHelpIcon, CopyIcon, ExternalLinkIcon, TriangleAlertIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -253,10 +253,16 @@ export default function ConnectPanel({
   endpoint,
   oauthClientNames = [],
   userId,
+  envNote,
+  envNoteUrl,
 }: {
   endpoint: string;
   oauthClientNames?: string[];
   userId: string;
+  /** SSR: endpoint khác môi trường với trang đang xem (vd. localhost xem endpoint staging). */
+  envNote?: string;
+  /** Trang /mcp của môi trường endpoint (từ well-known RFC 9728) — có link thì note kèm nút mở. */
+  envNoteUrl?: string;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [attempts, setAttempts] = useState<AttemptMap>({});
@@ -402,10 +408,25 @@ export default function ConnectPanel({
 
   return (
     <>
+      {/* ADR-164: endpoint khác môi trường trang đang xem — token kết nối ghi
+          nhận bên kia, poll bên này vô nghĩa; nói rõ trước khi user bấm. */}
+      {envNote && (
+        <p className="mt-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-4 text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300">
+          <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            {envNote}{' '}
+            {envNoteUrl && (
+              <a href={envNoteUrl} className="font-medium underline underline-offset-2">
+                Mở trang Kết nối AI của môi trường đó
+              </a>
+            )}
+          </span>
+        </p>
+      )}
       {/* ADR-112/113: provider dạng GRID CARD responsive (mockup logo tròn +
           nút pill) — fill chiều rộng khả dụng: 1 cột mobile → 2 sm → 3 xl →
           4 màn rộng; không còn khung hẹp căn giữa. */}
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      <div className={cn(envNote ? 'mt-3' : 'mt-5', 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4')}>
         {CLIENTS.map((client) => {
           const connected = connectedIds.has(client.id);
           const attempt = attempts[client.id];
@@ -456,6 +477,9 @@ export default function ConnectPanel({
                       Đang chờ kết nối…
                     </span>
                     <p className="min-h-[32px] text-[12px] leading-4 text-muted-foreground">{client.waitHint}</p>
+                    {envNote && (
+                      <p className="text-[12px] leading-4 text-amber-600 dark:text-amber-400">{envNote}</p>
+                    )}
                     <div className="flex items-center gap-2">
                       <Button
                         variant="outline"
