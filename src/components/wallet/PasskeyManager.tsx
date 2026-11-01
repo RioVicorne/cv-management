@@ -170,7 +170,9 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
         </ul>
       )}
 
-      {/* Nhóm thêm Passkey: input (không bắt buộc) + CTA — cùng hàng desktop, xếp dọc mobile */}
+      {/* Nhóm thêm Passkey: input (không bắt buộc) + CTA — cùng hàng desktop, xếp dọc mobile.
+          flex-1 chỉ ở sm+: trong flex-col mobile, flex-basis 0% của flex-1 đè h-10
+          làm input co về ~20px (dính 2026-11-01, trang /security < 640px). */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
           value={label}
@@ -178,7 +180,7 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
           placeholder="Tên thiết bị (không bắt buộc) — vd: MacBook"
           maxLength={60}
           aria-label="Tên passkey"
-          className="h-10 w-full flex-1 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+          className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 sm:flex-1"
         />
         <Button
           type="button"
