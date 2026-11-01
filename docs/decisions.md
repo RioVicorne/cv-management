@@ -2186,3 +2186,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** mọi chữ trên mọi bề mặt (app UI, landing, CV in A4, PDF xuất browser) một font duy nhất, cross-platform đồng nhất (hết cảnh CV render Arial trên Windows). Đánh đổi: mất tương phản typography mono/sans (ADR-066 thiết kế ban đầu) và chất serif editorial của landing — chủ project chấp nhận bằng lời "không ngoại trừ thứ gì".
 
 **Kiểm chứng:** build pass, grep dist không còn Playfair/Space Mono/JetBrains, screenshot landing sau đổi font.
+
+## ADR-179 — 2026-11-01 — accepted — Overview Editorial SaaS rev 2: hero headline kể chuyện theo dữ liệu thật + gauge SVG bán nguyệt, feature tạp chí với dot-matrix điểm, cột phụ phân cấp bằng khoảng trắng — supersedes composition của ADR-176 (bị chủ project chê "vẫn dashboard KPI")
+
+**Bối cảnh:** rev ADR-176 vẫn bị nhận là dashboard thống kê cơ bản (title + rule + KPI strip + list chữ + card ink chứa %). Chủ project yêu cầu redesign composition thật sự: hero visual, bất đối xứng, nhiều hình thức trình bày dữ liệu, premium.
+
+**Quyết định (thay đổi composition, không phải CSS tweak):**
+- **Hero editorial**: headline 34→52px KỂ CHUYỆN THEO TRẠNG THÁT THẬT (3 nhánh: chưa có ví / đủ 7 nhóm / còn N nhóm trống — cụm accent tím), eyebrow mono ngày thu gọn, CTA ngay dưới headline. Bỏ rule-line 2px và stat strip KPI ngang.
+- **Gauge SVG bán nguyệt** (cung nền mờ + cung tím dash theo %, số % mono bên trong) nằm TRẦN trên canvas thay card ink — graphic thật làm điểm nhấn; trạng thái (đủ/missing links amber) + micro-stats 2×2 mono (giữ đủ 4 số liệu cũ, hạ cấp) ôm quanh gauge.
+- **Feature opportunity kiểu tạp chí**: kicker "CƠ HỘI HÀNG ĐẦU" + hairline co giãn, tiêu đề 22-27px, điểm 44-56px mono (emerald khi ≥70) + **dot-matrix 10 chấm** (1 chấm = 10 điểm — infographic thay bar), skill bar + "Còn thiếu …" amber, CTA text-link có arrow translate. Chiếm 8/12 cột.
+- **"Tiếp theo" = cột 4/12** với DUY NHẤT border trái, mỗi mục phân cấp bằng khoảng trắng (không divider từng dòng), rank mono mờ + tick bar 3px + điểm phải.
+- **Activity** mảnh cuối trang: label cột trái + feed gap-3 không divider.
+- Divider chỉ còn 3 chỗ có chủ đích (sau hero, trước spread, trước activity). Empty/no-profile/no-match giữ đủ nhánh. Mobile: gauge 150px cạnh trạng thái, micro-stats ẩn < lg, missing links inline.
+
+**Kiểm chứng:** tsc + build + 513 vitest; 5 viewport 1440/1024/768/390/360 không overflow ngang; ảnh 1440 + 390: hero editorial đạt, feature là tâm thị giác, cột phụ không cạnh tranh, không lỗi chồng/cắt.
