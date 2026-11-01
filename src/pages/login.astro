@@ -29,14 +29,15 @@ const asidePoints = [
       <div class="auth-halo absolute left-1/2 top-[-160px] size-[480px] -translate-x-1/2 rounded-full"></div>
     </div>
 
-    <!-- Aside giá trị (lg+): gradient indigo đậm + halo, tiết chế -->
-    <aside class="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-950 to-indigo-950 p-10 text-white lg:flex xl:p-14" aria-hidden="true">
+    <!-- Aside giá trị (lg+): gradient indigo đậm + halo, tiết chế — nội dung căn
+         giữa ngang (items-center) đối xứng với form đã căn giữa panel phải -->
+    <aside class="relative hidden w-[46%] flex-col items-center justify-between overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-950 to-indigo-950 p-10 text-white lg:flex xl:p-14" aria-hidden="true">
       <div class="pointer-events-none absolute inset-0">
         <div class="auth-halo absolute right-[-18%] top-[-12%] size-[560px] rounded-full opacity-80"></div>
         <div class="auth-halo bottom-[-30%] left-[-14%] size-[420px] rounded-full opacity-40 teal"></div>
       </div>
 
-      <a href="/" class="relative flex items-center gap-2.5">
+      <a href="/" class="relative flex w-fit items-center gap-2.5">
         <LogoMarkIcon className="size-9 shrink-0" />
         <span class="flex flex-col leading-none">
           <span class="block text-lg font-semibold tracking-tight">RESUFORGE</span>
@@ -44,15 +45,15 @@ const asidePoints = [
         </span>
       </a>
 
-      <div class="relative flex flex-col gap-8">
+      <div class="relative flex w-fit flex-col items-center gap-8 text-center">
         <h2 class="max-w-md text-[32px] font-bold leading-[1.2] tracking-[-0.025em] xl:text-[36px]">
           Hồ sơ nghề nghiệp của bạn,<br />
           <span class="text-indigo-300">đặt đúng việc.</span>
         </h2>
-        <ul class="flex max-w-md flex-col gap-4">
+        <ul class="flex max-w-md flex-col items-center gap-4">
           {asidePoints.map((point) => (
-            <li class="flex items-start gap-3 text-[14.5px] leading-6 text-white/80">
-              <span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-indigo-500/25 text-indigo-200">
+            <li class="flex items-center gap-3 text-center text-[14.5px] leading-6 text-white/80">
+              <span class="grid size-5 shrink-0 place-items-center rounded-full bg-indigo-500/25 text-indigo-200">
                 <CheckIcon className="size-3" />
               </span>
               {point}
@@ -61,7 +62,7 @@ const asidePoints = [
         </ul>
       </div>
 
-      <p class="relative border-t border-white/10 pt-5 font-mono text-[11px] uppercase tracking-[.08em] text-white/40">
+      <p class="relative w-fit border-t border-white/10 pt-5 text-center font-mono text-[11px] uppercase tracking-[.08em] text-white/40">
         Freelancer.com · vLance · RemoteOK · Remotive
       </p>
     </aside>
