@@ -82,9 +82,9 @@ export default function NavUser({ user }: NavUserProps) {
             </a>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <a href="/profiles" className="flex w-full cursor-pointer items-center gap-2.5">
+            <a href="/wallet/cv" className="flex w-full cursor-pointer items-center gap-2.5">
               <FileTextIcon className="size-4 opacity-75" />
-              <span>CV đã lưu</span>
+              <span>CV đã tạo</span>
             </a>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>

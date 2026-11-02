@@ -99,15 +99,22 @@ const secNum = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2
     </div>
   </div>
 
-  <!-- Chỉ dẫn khổ giấy (no-print) -->
-  <div class="no-print mx-auto flex w-full max-w-[210mm] items-center justify-between px-1 pb-2 pt-3 font-mono text-[11px] text-muted-foreground">
+  <!-- Chỉ dẫn khổ giấy (no-print) + zoom xem trước (ADR-180: chữ A4 quá nhỏ
+       trên mobile, không có cách phóng to) -->
+  <div class="no-print mx-auto flex w-full max-w-[210mm] flex-wrap items-center justify-between gap-2 px-1 pb-2 pt-3 font-mono text-[11px] text-muted-foreground">
     <span class="flex items-center gap-2">
       <span class="size-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
       <span>XEM TRƯỚC BẢN IN A4 (210 × 297 MM) · PADDING 18MM</span>
     </span>
-    <span class="hidden items-center gap-3 sm:flex">
-      <span>FONT: NOTO SANS VIETNAMESE</span>
-      <span>TỐI ĐA 2 CỘT</span>
+    <span class="flex items-center gap-3">
+      <span class="flex items-center gap-1 rounded-md border border-border bg-card" role="group" aria-label="Thu phóng bản xem trước">
+        <button type="button" id="cv-zoom-out" aria-label="Thu nhỏ bản xem trước" class="grid size-7 cursor-pointer place-items-center text-foreground transition-colors hover:bg-muted disabled:opacity-40">−</button>
+        <span id="cv-zoom-label" class="w-10 text-center tabular-nums text-foreground">100%</span>
+        <button type="button" id="cv-zoom-in" aria-label="Phóng to bản xem trước" class="grid size-7 cursor-pointer place-items-center text-foreground transition-colors hover:bg-muted disabled:opacity-40">+</button>
+      </span>
+      <span class="hidden items-center gap-3 sm:flex">
+        <span>TỐI ĐA 2 CỘT</span>
+      </span>
     </span>
   </div>
 
@@ -437,6 +444,8 @@ const secNum = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2
         margin: 0;
         border: none;
         box-shadow: none;
+        /* ADR-180: zoom chỉ dành cho xem trên màn — in luôn về 100% khổ A4. */
+        zoom: 1 !important;
       }
     }
   </style>
@@ -444,5 +453,25 @@ const secNum = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2
   <script>
     // US-11: export PDF bằng print dialog của trình duyệt (ADR-005 — không dùng thư viện PDF)
     document.getElementById('print-btn')?.addEventListener('click', () => window.print());
+
+    // ADR-180: zoom bản xem trước (CSS zoom reflow layout — canvas tự mở rộng,
+    // scroll tự nhiên; print reset 100% qua @media print ở style block).
+    const page = document.querySelector<HTMLElement>('.cv-page');
+    const zoomIn = document.getElementById('cv-zoom-in') as HTMLButtonElement | null;
+    const zoomOut = document.getElementById('cv-zoom-out') as HTMLButtonElement | null;
+    const zoomLabel = document.getElementById('cv-zoom-label');
+    const MIN_ZOOM = 0.6;
+    const MAX_ZOOM = 1.8;
+    const STEP = 0.15;
+    let zoom = 1;
+    function applyZoom(next: number): void {
+      zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(next * 100) / 100));
+      if (page) page.style.zoom = String(zoom);
+      if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+      if (zoomIn) zoomIn.disabled = zoom >= MAX_ZOOM;
+      if (zoomOut) zoomOut.disabled = zoom <= MIN_ZOOM;
+    }
+    zoomIn?.addEventListener('click', () => applyZoom(zoom + STEP));
+    zoomOut?.addEventListener('click', () => applyZoom(zoom - STEP));
   </script>
 </Base>

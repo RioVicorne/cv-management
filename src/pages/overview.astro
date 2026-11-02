@@ -13,7 +13,7 @@ import { walletReadiness } from '@/lib/wallet-readiness';
 import { getWalletBundle } from '@/lib/wallet';
 import { WALLET_SECTIONS, walletFilledCount, walletSectionFilled } from '@/lib/wallet-ui';
 import { getActiveProfileId } from '@/lib/profiles';
-import { formatBudget } from '@/lib/labels';
+import { formatBudget, formatSkillLabel } from '@/lib/labels';
 import { displayName } from '@/lib/utils';
 import { parseStringArray } from '@/lib/json';
 import {
@@ -129,7 +129,7 @@ if (matchRows.length > 0) {
     matchedCount: matched.length,
     skillTotal: total,
     matchWidthStyle: `width:${String(ratio)}%`,
-    missingNames: missing.slice(0, 3).join(', '),
+    missingNames: missing.slice(0, 3).map(formatSkillLabel).join(', '),
     missingSuffix: missingMore > 0 ? ` +${String(missingMore)}` : '',
     barClass: isStrong(top.score) ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-foreground/70 dark:bg-background/70',
   };
@@ -405,7 +405,7 @@ const microStats = [
                       </p>
                     )}
                   </div>
-                  <a href="/dashboard" class="group inline-flex shrink-0 items-center gap-1.5 rounded-md text-[14px] font-semibold text-primary transition-colors hover:text-primary/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <a href={`/jobs/${featured.jobId}`} class="group inline-flex shrink-0 items-center gap-1.5 rounded-md text-[14px] font-semibold text-primary transition-colors hover:text-primary/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                     Xem phân tích đầy đủ
                     <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                   </a>
@@ -424,7 +424,7 @@ const microStats = [
               <ol class="flex flex-col">
                 {nextMatches.map((m) => (
                   <li>
-                    <a href="/dashboard" class="group -mx-2 flex items-baseline gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+                    <a href={`/jobs/${m.jobId}`} class="group -mx-2 flex items-baseline gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
                       <span class="w-6 shrink-0 font-mono text-[12px] font-semibold tabular-nums text-muted-foreground/50">{m.indexLabel}</span>
                       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span class="truncate text-[14px] font-semibold leading-snug transition-colors group-hover:text-primary">{m.title}</span>

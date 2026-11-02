@@ -6,7 +6,7 @@ import { parseStringArray } from '@/lib/json';
 import { walletReadiness } from '@/lib/wallet-readiness';
 import { getWalletBundle } from '@/lib/wallet';
 import { walletFilledCount } from '@/lib/wallet-ui';
-import { formatBudget } from '@/lib/labels';
+import { formatBudget, formatSkillLabel } from '@/lib/labels';
 import { listApplications } from '@/lib/applications';
 import { Button } from '@/components/ui/button';
 import BatchApplyBar from '@/components/matching/BatchApplyBar';
@@ -134,6 +134,7 @@ function fmtMatchDate(s: string): string {
 interface PendingView {
   jobId: string;
   title: string;
+  company: string | null;
   meta: string;
   score: number;
   scoreClass: string;
@@ -142,9 +143,20 @@ interface PendingView {
   missingTop: string[];
   searchText: string;
   url: string;
+  /** >1 khi có N tin trùng nhau từ nhiều nguồn đã gộp hiển thị (ADR-180). */
+  dupCount: number;
 }
 
-const pendingViews: PendingView[] = allMatches
+// ADR-180: cùng vị trí đăng trên nhiều bảng tin (vd Lemon.io trên Remotive +
+// RemoteOK) từng thành nhiều hàng queue với điểm khác nhau gây rối. Gộp hiển
+// thị theo company + title chuẩn hoá — giữ bản ĐIỂM CAO nhất, đếm số bản trùng
+// (chỉ lớp hiển thị; dữ liệu matches/jobs giữ nguyên).
+function dupKey(title: string, company: string | null): string {
+  const norm = (s: string) => s.toLowerCase().replace(/[-/·]/g, ' ').replace(/\s+/g, ' ').trim();
+  return `${norm(company ?? '')}|${norm(title)}`;
+}
+
+const pendingRaw = allMatches
   .filter((m) => !decidedJobIds.has(m.jobId))
   .map((m) => {
     const totalSkills = m.matched.length + m.missing.length;
@@ -153,6 +165,7 @@ const pendingViews: PendingView[] = allMatches
     return {
       jobId: m.jobId,
       title: m.title,
+      company: m.company,
       meta,
       score: m.score,
       scoreClass: scorePillClass(m.score),
@@ -163,6 +176,26 @@ const pendingViews: PendingView[] = allMatches
       url: m.url,
     };
   });
+
+const pendingViews: PendingView[] = [];
+{
+  const byDup = new Map<string, PendingView & { _score: number }>();
+  for (const item of pendingRaw) {
+    const key = dupKey(item.title, item.company);
+    const kept = byDup.get(key);
+    // Bản sau trùng: chỉ đếm, không thay row (row đầu giữ thứ tự theo điểm).
+    if (kept) {
+      kept.dupCount += 1;
+      continue;
+    }
+    byDup.set(key, { ...item, dupCount: 1, _score: item.score });
+  }
+  // Sắp lại theo điểm giảm dần sau khi gộp (thứ tự gốc đã theo điểm nhưng
+  // gộp có thể đổi vị trí tương đối).
+  pendingViews.push(
+    ...[...byDup.values()].sort((a, b) => b._score - a._score).map(({ _score, ...view }) => view)
+  );
+}
 
 const dismissedViews = dismissedApps.map((a) => ({
   jobId: a.jobId,
@@ -353,8 +386,11 @@ const dismissedViews = dismissedApps.map((a) => ({
                   class="h-10 w-full rounded-lg border border-input bg-card pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
                 />
               </div>
-              <p class="shrink-0 px-1 text-xs tabular-nums text-muted-foreground lg:px-0" id="todo-count">
-                {pendingViews.length} việc chờ bạn quyết định
+              <p class="shrink-0 px-1 text-xs tabular-nums text-muted-foreground lg:px-0">
+                <span id="todo-count">{pendingViews.length} việc chờ bạn quyết định</span>
+                <a href="/jobs" class="ml-2 font-medium text-foreground underline decoration-border underline-offset-2 transition-colors hover:text-primary">
+                  Kho việc làm
+                </a>
               </p>
             </div>
 
@@ -417,11 +453,16 @@ const dismissedViews = dismissedApps.map((a) => ({
                           {item.title}
                         </a>
                         {item.meta && <p class="mt-0.5 truncate text-xs text-muted-foreground">{item.meta}</p>}
+                        {item.dupCount > 1 && (
+                          <p class="mt-0.5 text-[11px] font-medium text-muted-foreground/80">
+                            {String(item.dupCount)} tin trùng tên từ nhiều nguồn — đã gộp, giữ bản điểm cao
+                          </p>
+                        )}
                         <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                           {item.fitText && <span class="text-[11px] font-medium text-muted-foreground">{item.fitText}</span>}
                           {item.missingTop.map((skill) => (
                             <span class="rounded-md border border-dashed border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                              Thiếu: {skill}
+                              Thiếu: {formatSkillLabel(skill)}
                             </span>
                           ))}
                           {!item.ready && (

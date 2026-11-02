@@ -18,7 +18,7 @@ const PAGE_LABELS: ReadonlyArray<readonly [string, string]> = [
   ['/profiles', 'CV đã lưu'],
   ['/cv/', 'bản in CV'],
   ['/profile', 'ví hồ sơ'],
-  ['/jobs', 'chi tiết đối chiếu'],
+  ['/jobs', 'kho việc làm'],
 ];
 
 function labelFor(href: string): string {

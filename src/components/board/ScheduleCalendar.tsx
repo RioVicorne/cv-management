@@ -572,9 +572,11 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 {upcomingLabel}
               </span>
             </div>
-            <h1 className="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">
+            {/* ADR-180 a11y: trang /dashboard/calendar đã có h1 sr-only —
+                tiêu đề panel này hạ xuống h2 tránh 2 h1 "Lịch ứng tuyển". */}
+            <h2 className="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">
               Lịch ứng tuyển
-            </h1>
+            </h2>
           </div>
         </div>
 

@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/auth/session';
 import {
   deleteApplication,
   getApplication,
+  getBoardColumns,
   listEventsForApplication,
   listSteps,
   moveApplication,
@@ -27,24 +28,29 @@ export const GET: APIRoute = async ({ params, locals }) => {
   const app = await getApplication(env.DB, user.id, params.id!);
   if (!app) return apiError(404, 'application_not_found', 'Không tìm thấy vị trí trên bảng.');
 
-  const [match, tailoredCv, steps, events, coach] = await Promise.all([
+  const [match, tailoredCv, steps, events, coach, columns] = await Promise.all([
     getMatchByJob(env.DB, user.id, app.jobId),
     getTailoredCvByJob(env.DB, user.id, app.jobId),
     listSteps(env.DB, user.id, app.id),
     listEventsForApplication(env.DB, user.id, app.id),
     getCoachByApplication(env.DB, app.id),
+    // ADR-180: chips chuyển cột trên trang chi tiết (mobile không kéo thẻ được —
+    // HTML5 DnD chết trên touch, nút ⇄ đã gỡ ADR-165).
+    getBoardColumns(env.DB, user.id),
   ]);
 
   return Response.json({
     application: {
       id: app.id,
       jobId: app.jobId,
+      columnId: app.columnId,
       note: app.note,
       jobTitle: app.jobTitle,
       jobCompany: app.jobCompany,
       jobUrl: app.jobUrl,
       score: app.score,
     },
+    columns: columns.map((c) => ({ id: c.id, label: c.label })),
     match,
     tailoredCv,
     steps,

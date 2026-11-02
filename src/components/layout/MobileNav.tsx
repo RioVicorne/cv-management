@@ -54,7 +54,7 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
     label: 'Ví & hồ sơ',
     items: [
       { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
-      { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
+      { href: '/wallet/cv', label: 'CV đã tạo', icon: TiDocumentText, color: '#8b5cf6' },
     ],
   },
   {

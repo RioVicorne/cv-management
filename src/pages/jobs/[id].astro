@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { parseStringArray } from '@/lib/json';
 import { renderMarkdownLite } from '@/lib/markdown-lite';
-import { formatBudget } from '@/lib/labels';
+import { formatBudget, formatSkillLabel } from '@/lib/labels';
 import { isSafeHttpUrl } from '@/lib/url';
 import { getMatchByJob } from '@/lib/matches';
 import Roadmap from '@/components/roadmap/Roadmap';
@@ -122,6 +122,21 @@ const fitPct = match && matchTotal > 0 ? Math.round((match.matched.length / matc
 const isReady = !!match && match.score >= 70;
 const filledTicks = Math.round(fitPct / 10);
 const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500';
+
+// Nhãn kỹ năng chuẩn hoá hiển thị (ADR-180) — precompute ở frontmatter theo
+// ADR-072; data-skill gửi nhãn đã chuẩn hoá để tên skill trong ví khớp UI.
+const matchedChips = match ? match.matched.map(formatSkillLabel) : [];
+const missingChips = match ? match.missing.map(formatSkillLabel) : [];
+
+// Đã có application cho việc này chưa (ADR-180): CTA đổi từ "Sẽ ứng tuyển"
+// sang mở lộ trình trên bảng — quyết định trên trang chi tiết không phải quay
+// lại /dashboard tìm hàng tương ứng.
+const existingApp = await env.DB
+  .prepare(
+    `SELECT id FROM job_applications WHERE user_id = ? AND job_id = ? AND dismissed_at IS NULL LIMIT 1`
+  )
+  .bind(user.id, job.id)
+  .first<{ id: string }>();
 ---
 
 <Base title={`${job.title} — RESUFORGE`}>
@@ -316,8 +331,8 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
                 <span class="font-semibold text-emerald-700 dark:text-emerald-400">Match {fitPct}%</span>
               </div>
               <div class="flex flex-wrap gap-1.5">
-                {match.matched.length > 0 ? (
-                  match.matched.map((skill) => (
+                {matchedChips.length > 0 ? (
+                  matchedChips.map((skill) => (
                     <span class="inline-flex items-center gap-1 rounded border border-border bg-muted/40 px-2 py-1 text-[11px] text-foreground">
                       <CheckIcon className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                       {skill}
@@ -330,14 +345,14 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
             </div>
 
             <!-- Kỹ năng thiếu + nút +Ví (thêm thẳng vào ví, ADR-041 write-through) -->
-            {match.missing.length > 0 && (
+            {missingChips.length > 0 && (
               <div class="flex flex-col gap-2 pt-1">
                 <div class="flex items-center justify-between text-[11px]">
-                  <span class="font-bold uppercase text-foreground">Kỹ năng còn thiếu ({String(match.missing.length).padStart(2, '0')})</span>
+                  <span class="font-bold uppercase text-foreground">Kỹ năng còn thiếu ({String(missingChips.length).padStart(2, '0')})</span>
                   <span class="font-semibold text-amber-700 dark:text-amber-400">Cần bổ trợ</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
-                  {match.missing.map((skill) => (
+                  {missingChips.map((skill) => (
                     <span class="inline-flex items-center gap-1 rounded border border-dashed border-amber-600/50 bg-amber-100/40 px-2 py-1 text-[11px] text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200">
                       <span>{skill}</span>
                       <button
@@ -365,9 +380,37 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
               </div>
             )}
 
-            <!-- CTA -->
+            <!-- CTA (ADR-180): quyết định ứng tuyển ngay tại trang chi tiết —
+                 chưa lên bảng → "Sẽ ứng tuyển" (primary); đã rồi → mở lộ trình. -->
             <div class="flex flex-col gap-2 pt-1">
-              <Button type="button" id="tailor-generate" data-job-id={job.id} className="h-11 w-full gap-2 text-sm font-semibold">
+              {existingApp ? (
+                <Button
+                  variant="outline"
+                  type="button"
+                  href={`/dashboard/board/${existingApp.id}`}
+                  className="h-11 w-full gap-2 text-sm font-semibold"
+                >
+                  <CheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>Đang theo dõi — mở lộ trình ứng tuyển</span>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  id="shortlist-btn"
+                  data-job-id={job.id}
+                  className="h-11 w-full gap-2 text-sm font-semibold"
+                >
+                  <PlusIcon className="size-4" aria-hidden="true" />
+                  <span>Sẽ ứng tuyển — đưa lên bảng theo dõi</span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                id="tailor-generate"
+                data-job-id={job.id}
+                variant={existingApp ? 'default' : 'outline'}
+                className="h-10 w-full gap-2 text-sm font-semibold"
+              >
                 <ZapIcon className="size-4" aria-hidden="true" />
                 <span>Tạo CV riêng cho vị trí này</span>
               </Button>
@@ -404,6 +447,32 @@ const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500
 
 <script>
   import { toast } from 'sonner';
+
+  // ADR-180: "Sẽ ứng tuyển" ngay trên trang chi tiết — cùng contract với nút
+  // quyết định ở /dashboard (POST /api/applications action=shortlist), xong
+  // sang board kèm ?new để highlight thẻ vừa thêm.
+  const shortlistBtn = document.getElementById('shortlist-btn') as HTMLButtonElement | null;
+  shortlistBtn?.addEventListener('click', async () => {
+    const jobId = shortlistBtn.dataset.jobId;
+    if (!jobId) return;
+    shortlistBtn.disabled = true;
+    const originalHtml = shortlistBtn.innerHTML;
+    shortlistBtn.innerHTML = `<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent inline-block"></span>`;
+    try {
+      const res = await fetch('/api/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId, action: 'shortlist' }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !body.ok) throw new Error(body.message ?? body.error ?? 'Không lưu được quyết định.');
+      location.href = `/dashboard/board?new=${encodeURIComponent(jobId)}`;
+    } catch (err) {
+      toast.error((err as Error).message);
+      shortlistBtn.disabled = false;
+      shortlistBtn.innerHTML = originalHtml;
+    }
+  });
 
   const tailorBtn = document.getElementById('tailor-generate') as HTMLButtonElement | null;
   tailorBtn?.addEventListener('click', async () => {

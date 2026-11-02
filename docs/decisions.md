@@ -2200,3 +2200,21 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Divider chỉ còn 3 chỗ có chủ đích (sau hero, trước spread, trước activity). Empty/no-profile/no-match giữ đủ nhánh. Mobile: gauge 150px cạnh trạng thái, micro-stats ẩn < lg, missing links inline.
 
 **Kiểm chứng:** tsc + build + 513 vitest; 5 viewport 1440/1024/768/390/360 không overflow ngang; ảnh 1440 + 390: hero editorial đạt, feature là tâm thị giác, cột phụ không cạnh tranh, không lỗi chồng/cắt.
+
+## ADR-180 — 2026-11-03 — accepted — Batch fix UX audit end-user 11-03: chuyển cột board trên trang chi tiết (mobile), CTA "Sẽ ứng tuyển" ở job detail, /jobs kho việc làm (supersedes phần listing của ADR-044), chuẩn hoá hiển thị dữ liệu job + gộp tin trùng ở queue, nav "CV đã tạo"
+
+**Bối cảnh:** audit UX đóng vai người dùng cuối toàn flow (browser thật, mobile 390px + desktop 1280px) — không có P0, nhưng 4 P1 + nhiều P2 làm giảm khả năng hoàn thành việc: (1) mobile KHÔNG thể chuyển thẻ board giữa các cột (HTML5 DnD chết trên touch, nút ⇄ đã gỡ ADR-165, trang chi tiết chưa có thay thế), (2) /jobs/[id] không có CTA ứng tuyển — đọc JD xong phải quay lại queue, (3) dữ liệu job gây nhiễu: cùng vị trí Lemon.io ingest từ Remotive + RemoteOK thành 2 hàng queue/2 thẻ board 2 điểm khác nhau, budget 0 hiển thị "0 US$", skill chip nguyên văn lowercase lẫn hoa, (4) menu "CV đã lưu" trỏ /profiles legacy trong khi CV tailored nằm ở /wallet?tab=cv.
+
+**Quyết định:**
+- **Board mobile**: GET /api/applications/:id trả thêm `application.columnId` + `columns`; ApplyBriefPage có hàng chips "Cột" (role=group, aria-pressed) PATCH moveApplication optimistic + rollback. Desktop giữ nguyên kéo-thả.
+- **Job detail CTA**: /jobs/[id] thêm nút "Sẽ ứng tuyển — đưa lên bảng theo dõi" (POST /api/applications action=shortlist → /dashboard/board?new=, cùng contract queue); đã có application → nút outline "Đang theo dõi — mở lộ trình ứng tuyển" link /dashboard/board/[id]. Nút Tạo CV hạ xuống outline khi chưa ứng tuyển (một primary CTA duy nhất).
+- **/jobs listing trở lại** (supersedes quyết định "redirect /dashboard" của ADR-044 — user vẫn phải đăng nhập + onboarded): SSR thuần 100 tin mới nhất chưa hết hạn, link sang /jobs/[id] (khối match tự ẩn khi chưa đối chiếu). Lối vào: link "Kho việc làm" cạnh đếm queue (span riêng — JS search ghi đè textContent của #todo-count cũ).
+- **Chuẩn hoá hiển thị**: formatBudget coi min/max ≤ 0 là KHÔNG có (hết "0 US$"); formatSkillLabel viết hoa chữ đầu mỗi từ thuần lowercase ("react native"→"React Native", giữ nguyên iOS/AWS/node.js→Node.js) — áp ở queue + job detail + overview, dữ liệu matches JSON giữ nguyên; chips skill gửi nhãn đã chuẩn hoá vào ví.
+- **Gộp tin trùng ở queue (display-level)**: nhóm theo company+title chuẩn hoá (bỏ -/·, lowercase, collapse space), giữ bản điểm cao, ghi chú "N tin trùng tên từ nhiều nguồn — đã gộp". KHÔNG làm ingest-level fingerprint dedup: heuristic company+title có rủi ro gộp nhầm tin THẬT khác nhau (cặp Askable cùng tên nhưng budget 1.000 vs 10.000 US$ là 2 tin khác nhau) — nếu muốn dedup ở nguồn, mở ADR riêng chốt heuristic với owner.
+- **Nav**: "CV đã lưu" → "CV đã tạo" trỏ /wallet/cv (MobileNav + NavUser; /profiles giữ nguyên cho link cũ).
+- **P2 kèm theo**: addedAgoLabel trả chuỗi hoàn chỉnh ("Vừa thêm" / "Đã thêm N phút trước" — hết "Đã thêm vừa thêm"); ScheduleCalendar panel title h1→h2 (trang đã có h1 sr-only); overview "Xem phân tích đầy đủ" + hàng "Tiếp theo" deep-link /jobs/[id] thay vì /dashboard; preview CV A4 có zoom −/+ (CSS zoom, 60–180%, print reset 100%); bỏ nhãn font stale "NOTO SANS VIETNAMESE" (font thật là Be Vietnam Pro theo ADR-179).
+- **Không làm** (ghi nhận chủ đích): aria-label cho hidden input của Radix Checkbox (artifact nội bộ Radix, control có nhãn ngay trên); nút ⇄ trên thẻ board KHÔNG đặt lại (ADR-165, chủ project đã gỡ 2 lần).
+
+**Hệ quả:** mobile hoàn thành được vòng đời ứng tuyển end-to-end không cần desktop; người dùng quyết định ứng tuyển ngay nơi đọc JD. Gộp tin trùng chỉ ở lớp hiển thị queue — board/matches giữ nguyên mọi bản ghi (user tự xoá thẻ trùng thủ công). GET /api/applications/:id thêm trường — client cũ không break (chỉ thêm field).
+
+**Kiểm chứng:** tsc + build + 513 vitest pass; walkthrough browser mobile 390px + desktop (xem commit này kèm smoke log trong hội thoại).

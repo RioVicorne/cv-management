@@ -1,5 +1,120 @@
 ---
-// ADR-044: danh sách việc làm rời UI người dùng — kho job là database chạy ngầm
-// (cron ingest + API ops). User chỉ gặp kết quả đối chiếu ở /dashboard.
-return Astro.redirect('/dashboard');
+// Kho việc làm (ADR-180, supersede phần "không có trang danh sách" của ADR-044):
+// UX audit 11-03 phát hiện user KHÔNG có cách duyệt việc chưa đối chiếu — queue
+// /dashboard chỉ hiện job đã có match. Trang này là danh sách đơn giản, SSR thuần,
+// việc chưa đối chiếu vẫn xem được chi tiết (khối match tự ẩn khi không có).
+// Vẫn PRIVATE + ép onboarding (middleware prefix /jobs) — không quay lại public
+// listing thời sơ khai; đây là công cụ nội bộ cho user đã có ví.
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { formatBudget, sourceLabel } from '@/lib/labels';
+
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+
+interface KhoJobRow {
+  id: string;
+  source: string;
+  title: string;
+  company: string | null;
+  location: string | null;
+  remote: number;
+  budget_min: number | null;
+  budget_max: number | null;
+  currency: string | null;
+  posted_at: string | null;
+  fetched_at: string;
+}
+
+const { results: khoRows } = await env.DB
+  .prepare(
+    `SELECT id, source, title, company, location, remote, budget_min, budget_max, currency,
+            posted_at, fetched_at
+     FROM jobs
+     WHERE expired_at IS NULL
+     ORDER BY posted_at DESC, fetched_at DESC
+     LIMIT 100`
+  )
+  .all<KhoJobRow>();
+
+// Precompute view thuần template (ADR-072).
+function formatDate(value: string): string {
+  const d = new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric' });
+}
+
+interface KhoView {
+  id: string;
+  title: string;
+  meta: string;
+  source: string;
+  dateText: string;
+}
+
+const khoViews: KhoView[] = khoRows.map((row) => {
+  const budget = formatBudget(row.budget_min, row.budget_max, row.currency);
+  const place = row.location || (row.remote ? 'Remote' : null);
+  const meta = [row.company ?? null, place, budget].filter(Boolean).join(' · ');
+  return {
+    id: row.id,
+    title: row.title,
+    meta,
+    source: sourceLabel(row.source),
+    dateText: formatDate(row.posted_at ?? row.fetched_at),
+  };
+});
 ---
+
+<Base title="Kho việc làm — RESUFORGE">
+  <div class="flex flex-col gap-5">
+    <header class="flex flex-col gap-1 border-b border-border pb-4">
+      <p class="font-mono text-[11px] font-semibold tracking-[.14em] text-muted-foreground uppercase">
+        Ứng tuyển · Kho dữ liệu
+      </p>
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 class="text-[22px] font-bold tracking-[-0.015em] text-foreground">Kho việc làm</h1>
+        <p class="text-xs text-muted-foreground">
+          {khoViews.length} tin đang mở · danh sách mới nhất trước
+        </p>
+      </div>
+      <p class="max-w-xl text-[13px] leading-relaxed text-muted-foreground">
+        Toàn bộ tin tuyển dụng hệ thống thu thập từ các bảng việc freelance. Việc chưa đối chiếu vẫn mở được
+        chi tiết —{' '}
+        <a href="/dashboard" class="font-medium text-foreground underline decoration-border underline-offset-2 hover:text-primary">
+          quay lại Quyết định ứng tuyển
+        </a>{' '}
+        để xem điểm phù hợp của bạn với từng tin.
+      </p>
+    </header>
+
+    {khoViews.length === 0 ? (
+      <section class="folio-panel border-dashed p-6 text-center sm:p-10">
+        <h2 class="text-base font-semibold text-foreground">Kho đang trống</h2>
+        <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+          Chưa có tin tuyển dụng nào được thu thập. Kho được làm mới tự động định kỳ — hãy quay lại sau.
+        </p>
+      </section>
+    ) : (
+      <ol class="flex flex-col border-t border-border md:rounded-xl md:border md:border-border md:bg-card md:shadow-xs">
+        {khoViews.map((job) => (
+          <li class="border-b border-border last:border-b-0 md:first:rounded-t-xl md:last:rounded-b-xl">
+            <a
+              href={`/jobs/${job.id}`}
+              class="flex flex-col gap-1 px-1 py-4 transition-colors hover:bg-muted/40 md:flex-row md:items-center md:gap-4 md:px-4"
+            >
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[14px] font-semibold text-foreground">{job.title}</span>
+                {job.meta && <span class="mt-0.5 block truncate text-xs text-muted-foreground">{job.meta}</span>}
+              </span>
+              <span class="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
+                <span class="rounded border border-border px-1.5 py-0.5 font-medium">{job.source}</span>
+                <span class="tabular-nums">{job.dateText}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    )}
+  </div>
+</Base>

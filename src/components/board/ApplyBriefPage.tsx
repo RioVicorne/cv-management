@@ -82,12 +82,14 @@ interface ApplyBrief {
   application: {
     id: string;
     jobId: string;
+    columnId: string | null;
     note: string | null;
     jobTitle: string;
     jobCompany: string;
     jobUrl: string;
     score: number | null;
   };
+  columns: Array<{ id: string; label: string }>;
   match: {
     id: string;
     score: number;
@@ -233,6 +235,8 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const [scheduleTitle, setScheduleTitle] = useState('');
   const [scheduleAt, setScheduleAt] = useState('');
   const [savingEvent, setSavingEvent] = useState(false);
+  // ADR-180: chip cột đang chuyển tới (null = rảnh) — mobile không kéo thẻ được.
+  const [movingColumn, setMovingColumn] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -267,6 +271,33 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       setBrief(data);
     } catch (err) {
       setError((err as Error).message);
+    }
+  }
+
+  // ADR-180: chuyển cột ngay trên trang chi tiết — mobile không kéo thẻ được
+  // (HTML5 DnD chết trên touch, nút ⇄ gỡ theo ADR-165). Optimistic update,
+  // lỗi thì rollback về snapshot.
+  async function switchColumn(columnId: string): Promise<void> {
+    if (!brief || brief.application.columnId === columnId || movingColumn) return;
+    setMovingColumn(columnId);
+    const snapshot = brief;
+    setBrief((prev) =>
+      prev ? { ...prev, application: { ...prev.application, columnId } } : prev
+    );
+    try {
+      const res = await fetch(`/api/applications/${applicationId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ columnId, position: 0 }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !data.ok) throw new Error(data.message ?? data.error ?? `Lỗi ${res.status}`);
+      toast.success('Đã chuyển cột trên bảng tiến độ.');
+    } catch (err) {
+      setBrief(snapshot);
+      toast.error((err as Error).message);
+    } finally {
+      setMovingColumn(null);
     }
   }
 
@@ -627,6 +658,34 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
           )}
         </div>
       </div>
+
+      {/* Chips chuyển cột (ADR-180) — thay kéo-thả cho mobile; flush theo #12. */}
+      {brief && brief.columns.length > 1 && (
+        <div className="no-print flex flex-wrap items-center gap-1.5" role="group" aria-label="Cột bảng tiến độ">
+          <span className="mr-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Cột</span>
+          {brief.columns.map((col) => {
+            const current = brief.application.columnId === col.id;
+            return (
+              <button
+                key={col.id}
+                type="button"
+                aria-pressed={current}
+                disabled={movingColumn !== null}
+                onClick={() => void switchColumn(col.id)}
+                className={cn(
+                  'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors disabled:opacity-60',
+                  current
+                    ? 'border-transparent bg-foreground text-background'
+                    : 'border-border bg-card text-foreground hover:bg-muted'
+                )}
+              >
+                {movingColumn === col.id ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+                {col.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Pane thống nhất (ADR-167/172) — MỘT khung chứa toàn bộ: bar vòng ngang
            (frame header, nền muted) + panel vòng đang chọn + khu phụ hairline.

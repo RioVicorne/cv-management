@@ -510,3 +510,15 @@ AC:
 - [ ] Đang sinh chiến lược lần đầu: bar skeleton đúng hình kết quả, vòng 1 có vòng quay + dòng tiến trình tự đổi 9s/bước; lỗi → khối Thử lại, không mất bar các vòng đã có.
 - [ ] Khu phụ (phía dưới, hairline): tóm tắt đối chiếu + link phân tích đầy đủ, 3 USP + 3 câu hỏi ngược (gập/mở), thêm vòng tùy chỉnh, lịch đã đặt của vị trí.
 - [ ] Thang chữ 11/13/15/22 giữ nguyên; dark mode đúng token; focus-visible rõ trên mọi nút.
+
+## US-43 — UX audit end-user 11-03 — batch fix (ADR-180)
+
+Là người tìm việc dùng điện thoại, tôi muốn hoàn thành trọn vòng đời ứng tuyển (quyết định → theo dõi → tiến độ) mà không cần desktop, và các trang tự dẫn tôi tới bước kế tiếp đúng nơi tôi đang đứng.
+
+AC:
+- [ ] Trên /dashboard/board/[id] (mọi viewport): có hàng chips "Cột" liệt kê cột board của tôi; cột hiện tại nền tối aria-pressed; chạm chip khác → thẻ chuyển cột (optimistic, lỗi rollback + toast); kéo-thả desktop giữ nguyên.
+- [ ] Trên /jobs/[id]: khi việc CHƯA trên bảng → nút primary "Sẽ ứng tuyển — đưa lên bảng theo dõi" (bấm → thêm + sang board ?new= highlight); khi ĐÃ trên bảng → nút "Đang theo dõi — mở lộ trình ứng tuyển"; "Tạo CV riêng" chỉ là primary khi việc đã được theo dõi.
+- [ ] /jobs là trang "Kho việc làm" (đăng nhập + onboarded): tối đa 100 tin chưa hết hạn, mới nhất trước, mỗi hàng link chi tiết + nguồn + ngày; trống thì có empty state; vào được từ link "Kho việc làm" cạnh đếm hàng chờ ở /dashboard (link không biến mất khi tìm kiếm).
+- [ ] Queue /dashboard: không còn 2 hàng cùng vị trí từ nhiều nguồn — hiển thị 1 hàng (điểm cao nhất) kèm dòng "N tin trùng tên từ nhiều nguồn — đã gộp"; budget không công bố không hiển thị "0 US$" nữa; chip kỹ năng viết hoa chuẩn ("React Native" thay "react native").
+- [ ] Menu (mobile + desktop): mục "CV đã tạo" dẫn /wallet/cv (danh sách CV tailored); /profiles vẫn mở được cho link cũ.
+- [ ] Thẻ board mới thêm < 1 phút hiện "Vừa thêm" (không còn "Đã thêm vừa thêm"); trang Lịch chỉ còn MỘT h1; Overview: "Xem phân tích đầy đủ" + các hàng "Tiếp theo" mở đúng /jobs/[id] của việc đó; preview CV A4 có nút zoom −/+ (60–180%, luôn 100% khi in).
