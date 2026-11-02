@@ -152,7 +152,7 @@ interface PendingView {
 // thị theo company + title chuẩn hoá — giữ bản ĐIỂM CAO nhất, đếm số bản trùng
 // (chỉ lớp hiển thị; dữ liệu matches/jobs giữ nguyên).
 function dupKey(title: string, company: string | null): string {
-  const norm = (s: string) => s.toLowerCase().replace(/[-/·]/g, ' ').replace(/\s+/g, ' ').trim();
+  const norm = (s: string) => s.toLowerCase().replace(/[-/·,]/g, ' ').replace(/\s+/g, ' ').trim();
   return `${norm(company ?? '')}|${norm(title)}`;
 }
 
