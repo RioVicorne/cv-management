@@ -437,19 +437,12 @@ export default function ConnectPanel({
               : 'border-border bg-white text-black';
           return (
             <div key={client.id} className="flex flex-col gap-3 rounded-xl border border-border/80 bg-card p-4 transition-colors hover:border-foreground/20">
-              <div className="flex items-start justify-between gap-2">
-                <span className={cn('grid size-12 shrink-0 place-items-center rounded-full border', circle)}>
+              {/* Logo trái + tên phải cùng một hàng (owner 07/11 — thay logo trên/tên dưới) */}
+              <div className="flex min-w-0 items-center gap-3">
+                <span className={cn('grid size-11 shrink-0 place-items-center rounded-full border', circle)}>
                   <ProviderLogo provider={client.id} size={22} />
                 </span>
-                {connected && (
-                  <span className="relative flex size-2 shrink-0 pt-1" title="Đã kết nối" aria-label="Đã kết nối">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-                  </span>
-                )}
-              </div>
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="flex items-center gap-1.5">
+                <span className="flex min-w-0 flex-1 items-center gap-1.5">
                   <span className="truncate text-[15px] font-semibold tracking-[-0.01em]">{client.name}</span>
                   {/* ADR-104: hướng dẫn từng bước — icon ? cạnh tên */}
                   <button
@@ -462,8 +455,14 @@ export default function ConnectPanel({
                     <CircleHelpIcon className="size-3.5" aria-hidden="true" />
                   </button>
                 </span>
-                <span className="text-[13px] leading-4 text-muted-foreground">{client.hint}</span>
+                {connected && (
+                  <span className="relative ml-auto flex size-2 shrink-0" title="Đã kết nối" aria-label="Đã kết nối">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                  </span>
+                )}
               </div>
+              <p className="text-[13px] leading-4 text-muted-foreground">{client.hint}</p>
               <div className="mt-auto pt-1">
                 {connected ? (
                   <Button variant="outline" size="sm" className="w-full rounded-full" asChild>
