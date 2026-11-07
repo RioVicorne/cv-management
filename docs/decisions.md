@@ -2422,3 +2422,11 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - OpenAI theo doc chính thức (developers.openai.com/ads/measurement-pixel): pixel KHÔNG tự gửi `page_viewed` → gọi `oaiq('measure','page_viewed',{type:'contents',contents:[{id:pathname,name:title,content_type:'page'}]})` sau init; hoàn tất onboarding → `oaiq('measure','registration_completed',{type:'customer_action'})`. Không gửi user data (hash email) — /privacy chưa khai báo.
 
 **Hệ quả:** chuyển đổi bắn tin cậy trên cả 3 nền tảng; owner chỉ dùng GTM cho tag mới (CSP đã mở Google Ads conversion). Vận hành: AD-013.
+
+## ADR-195 — 2026-11-07 — accepted — GA4 `page_location` giữ tham số chiến dịch `utm_*` (allowlist) khi bỏ query string (mở rộng ADR-190)
+
+**Bối cảnh:** ADR-190 bỏ toàn bộ query khỏi `page_location`/`page_referrer` để không lộ redirect/token. Chạy quảng cáo G1 (AD-017) với link đích gắn UTM → GA4 đọc nguồn chiến dịch từ query của `page_location`, bỏ hết thì GA4 không phân biệt được lượt từ Meta/ChatGPT ads.
+
+**Quyết định:** `loadGa4` trong `MarketingPixels.astro` dựng `page_location = origin + pathname + ?<chỉ utm_source|utm_medium|utm_campaign|utm_content|utm_term|utm_id>`; mọi tham số khác vẫn bị bỏ; `page_referrer` giữ nguyên cách bỏ query. Meta/OpenAI tự đọc URL (fbclid/oppref) nên không đổi.
+
+**Hệ quả:** báo cáo nguồn/chiến dịch GA4 đúng cho link quảng cáo; quy ước UTM ghi ở AD-017.

@@ -13,22 +13,29 @@
 - Số liệu ghi theo dạng **sự kiện / giả thuyết / dữ liệu thiếu**; thiếu thì ghi `MISSING`, không tự ước lượng.
 - **Sự thật gốc** cho chuyển đổi = số user hoàn tất onboarding trong D1 (pixel chỉ đo người bấm "Đồng ý" cookie → số nền tảng báo luôn thấp hơn thực tế).
 
-## G1 — draft — Launch viecnhanhai.com: tối đa lượt hoàn tất onboarding
+## G1 — approved (2026-11-07) — Launch viecnhanhai.com: thu baseline lượt hoàn tất onboarding
 
 | Trường | Giá trị |
 |---|---|
 | Chuyển đổi chính | Hoàn tất onboarding 4 field = GA4 `sign_up` (key event) · Meta `CompleteRegistration` · OpenAI `registration_completed` (ADR-188/190/194) |
-| Kênh | MISSING — owner chốt kênh chạy trước (sẵn sàng đo: Meta, ChatGPT ads, Google) |
-| Thị trường / ngôn ngữ | MISSING — giả định Việt Nam, tiếng Việt |
-| Ngân sách | MISSING — /ngày và tổng đợt |
-| KPI mục tiêu | MISSING — CPA mục tiêu (VND / sign_up) hoặc số sign_up / tuần |
-| Ngưỡng tắt ad | MISSING — đề xuất: chi ≥ 2–3× CPA mục tiêu mà 0 chuyển đổi |
-| Cửa sổ đánh giá | MISSING — đề xuất 7 ngày / iteration, hoặc tới khi đủ ~50 chuyển đổi / ad set (pha học của Meta) |
-| Đối soát | Hằng tuần: chuyển đổi nền tảng vs `users` onboarded trong D1 |
+| Kênh | Meta (Facebook/Instagram) + ChatGPT ads (OpenAI). KHÔNG Google Ads (AD-016) |
+| Thị trường | Việt Nam — TP.HCM, Hà Nội, Đà Nẵng (owner, AD-017) |
+| Ngân sách | TỔNG đợt đầu: Meta 200.000 VND · OpenAI 300.000 VND (owner) |
+| Thời gian | 08-11-2026 07:00 → 21-11-2026 23:59 (GMT+7), 2 tuần (owner, AD-018) |
+| KPI | Baseline: CPA thật/kênh (VND/đăng ký, đối soát D1), CTR, chi phí/lượt xem trang đích. CPA mục tiêu đặt ở G2 từ baseline (agent) |
+| Ngưỡng tắt | Kênh chi ≥ 50% ngân sách mà 0 đăng ký → tạm dừng, mở iteration mới đổi 1 nhóm tham số (agent) |
+| Checkpoint | D+3 phân phối + tracking · D+7 kết thúc I1 · D+14 kết luận G1 (agent) |
+| Đối soát | Chuyển đổi nền tảng vs `users` onboarded trong D1 |
 
 ## Nhật ký iteration
 
-_(chưa có — iteration đầu tiên mở sau khi G1 `approved`)_
+### G1.I1 — 08-11 → 15-11-2026 — planned
+- Giả thuyết: người tìm việc ở 3 thành phố lớn click quảng cáo dùng đúng thông điệp landing ("Từ tin tuyển dụng đến ngày làm việc chính thức") sẽ hoàn tất onboarding; tỷ lệ chuyển đổi = MISSING (đây là baseline).
+- Meta: Lưu lượng truy cập → tối ưu lượt xem trang đích; TP.HCM + Hà Nội + Đà Nẵng; 20–40 tuổi; Advantage+ audience + vị trí Advantage+; 1 nhóm quảng cáo; creative dùng copy sẵn có của landing (không viết hoa mỹ) + ảnh chia sẻ og.jpg.
+- OpenAI: 1 campaign theo khả năng của Ads Manager (ngữ cảnh hội thoại ChatGPT), cùng thông điệp.
+- Chỉ số + ngưỡng: CTR, chi phí/lượt xem trang đích, số `sign_up` (D1); ngưỡng tắt theo G1.
+- I2 (D+7): đổi đúng 1 nhóm — creative nếu CTR thấp; đối tượng nếu CTR ổn mà không chuyển đổi.
+- Kết quả / kết luận: _(điền ở D+7)_
 
 Mẫu:
 

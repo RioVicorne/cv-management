@@ -756,10 +756,13 @@ const dismissedViews = dismissedApps.map((a) => ({
         const w = window as unknown as {
           gtag?: (...args: unknown[]) => void;
           fbq?: (...args: unknown[]) => void;
+          oaiq?: (...args: unknown[]) => void;
           dataLayer?: unknown[];
         };
         w.gtag?.('event', 'sign_up', { method: 'onboarding' });
         w.fbq?.('track', 'CompleteRegistration');
+        // ADR-194: sự kiện chuẩn OpenAI Ads cho đăng ký (doc measurement-pixel).
+        w.oaiq?.('measure', 'registration_completed', { type: 'customer_action' });
         // ADR-193 (AD-010): GTM bắt bằng trigger Custom Event "sign_up" — dataLayer
         // chỉ tồn tại khi GTM/GA đã nạp sau consent nên chưa đồng ý = no-op.
         w.dataLayer?.push({ event: 'sign_up', method: 'onboarding' });

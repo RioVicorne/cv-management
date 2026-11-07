@@ -111,7 +111,18 @@ const active = flags.marketingPixelsEnabled && hasAnyPixel && !excluded;
           window.dataLayer = window.dataLayer || [];
           function gtag() { window.dataLayer.push(arguments); }
           window.gtag = gtag;
-          var cfg = { page_location: window.location.origin + window.location.pathname };
+          // ADR-195: bỏ query nhưng GIỮ tham số chiến dịch utm_* (allowlist) —
+          // GA4 đọc nguồn quảng cáo từ page_location; tham số khác (redirect,
+          // token…) vẫn bị bỏ như ADR-190.
+          var KEEP = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id'];
+          var campaign = '';
+          try {
+            var src = new URLSearchParams(window.location.search);
+            var kept = new URLSearchParams();
+            KEEP.forEach(function (k) { var v = src.get(k); if (v) kept.set(k, v); });
+            campaign = kept.toString() ? '?' + kept.toString() : '';
+          } catch (_) {}
+          var cfg = { page_location: window.location.origin + window.location.pathname + campaign };
           var ref = document.referrer ? document.referrer.split(/[?#]/)[0] : '';
           if (ref) cfg.page_referrer = ref;
           gtag('js', new Date());
@@ -162,6 +173,12 @@ const active = flags.marketingPixelsEnabled && hasAnyPixel && !excluded;
 
           window.oaiq('init', {
             pixelId: id,
+          });
+          // ADR-194: pixel OpenAI KHÔNG tự gửi page_viewed — gọi tường minh theo
+          // doc (id = pathname, không query → không lộ token/redirect).
+          window.oaiq('measure', 'page_viewed', {
+            type: 'contents',
+            contents: [{ id: window.location.pathname, name: document.title, content_type: 'page' }],
           });
         }
 

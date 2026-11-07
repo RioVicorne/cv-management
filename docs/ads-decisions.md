@@ -117,3 +117,33 @@
 - **Quyết định (owner):** trước khi dựng campaign phải chốt Goal có phiên bản trong `docs/ads-goals.md` (G1 đang `draft`, chờ owner duyệt các trường MISSING). Sau đó cải tiến tham số quảng cáo liên tục theo iteration `G<n>.I<m>` — kế hoạch viết trước khi chạy, mỗi lần đổi một nhóm tham số, ngưỡng giữ/tắt/scale định sẵn, có kết luận. Đổi định nghĩa thành công = Goal phiên bản mới, không sửa phiên bản cũ.
 - **Phạm vi hiện tại:** pixel/đo lường (GA4, Meta Pixel, OpenAI Pixel) là hạ tầng — được làm trước; CHƯA tạo campaign nào cho tới khi G1 `approved`.
 - **Ai quyết:** owner ("trước khi setup ads campaigns, phải set version cho goal, sau đó liên tục cải tiến ads params, phải nhớ plan kỹ").
+
+## AD-016 — 2026-11-07 — accepted — Kênh & ngân sách đợt đầu: Meta 200.000 VND + OpenAI (ChatGPT ads) 300.000 VND; KHÔNG chạy Google Ads
+
+- **Quyết định (owner):** "ko chạy google ads, giờ chạy meta ads 200k vnd budget và openai ads 300k ads budget".
+- **Hệ quả:** G1 (`docs/ads-goals.md`) điền trường Kênh = Meta + ChatGPT ads, Ngân sách = Meta 200k VND + OpenAI 300k VND. Google: chỉ giữ GA4 để đo (không chi tiền quảng cáo); CSP host Google Ads (ADR-193) để nguyên, không dùng.
+- **Còn thiếu để G1 `approved`:** ngân sách theo ngày hay tổng đợt, thời gian chạy, mục tiêu tối ưu, đối tượng — hỏi owner ngay.
+
+## AD-017 — 2026-11-07 — accepted — G1 approved: ngân sách TỔNG, chạy 2 tuần, 3 thành phố; phần còn lại owner giao agent plan
+
+- **Owner chốt:** ngân sách là TỔNG cho đợt đầu (Meta 200.000 VND, OpenAI 300.000 VND); chạy **2 tuần**; thị trường **TP.HCM, Hà Nội, Đà Nẵng**; "plan đi bạn" → agent lập kế hoạch các tham số còn lại.
+- **Agent quyết (giả thuyết G1.I1, owner có thể đảo bằng entry mới):**
+  - Meta: objective Lưu lượng truy cập, tối ưu **lượt xem trang đích** (ngân sách nhỏ không đủ ~50 chuyển đổi/tuần để tối ưu đăng ký; pixel vẫn đo `CompleteRegistration` để tính CPA); tuổi 20–40; Advantage+ audience + vị trí quảng cáo Advantage+; 1 nhóm quảng cáo.
+  - KPI G1 = thu **baseline** (CPA thật/kênh đối soát D1, CTR, chi phí/lượt xem trang đích); chưa đặt CPA mục tiêu — G2 đặt từ baseline.
+  - Ngưỡng tắt: kênh nào chi ≥ 50% ngân sách mà 0 đăng ký (D1 + pixel) → tạm dừng, mở iteration mới đổi đúng 1 nhóm tham số (creative trước).
+  - Checkpoint: D+3 (phân phối + tracking đúng), D+7 (kết thúc I1, quyết I2), D+14 (kết luận G1).
+  - Link đích gắn UTM `utm_source=<meta|openai>&utm_medium=paid&utm_campaign=g1_launch&utm_content=<creative>`.
+  - Ràng buộc: Meta có ngân sách tối thiểu/ngày — kiểm tra khi dựng; nếu 200k/14 ngày dưới mức tối thiểu sẽ báo owner chọn rút ngắn hay tăng ngân sách (không tự quyết).
+
+## AD-018 — 2026-11-07 — accepted — Lịch chạy G1: bắt đầu sáng 08-11-2026, 2 tuần
+
+- **Owner:** "ads sẽ chạy bắt đầu từ sáng ngày mai" + đã tự đăng nhập Meta Ads và OpenAI Ads trong browser cho agent thao tác.
+- **Quyết định:** cả 2 campaign đặt lịch **bắt đầu 08-11-2026 07:00 (GMT+7)**, **kết thúc 21-11-2026 23:59** (14 ngày, AD-017). Dựng + duyệt tối 07-11 nhưng không chi tiền trước giờ bắt đầu.
+- **Checkpoint theo G1:** D+3 = 11-11, D+7 = 15-11 (kết thúc I1, quyết I2), D+14 = 21-11 (kết luận G1).
+- **Ai quyết:** owner (ngày bắt đầu); agent (giờ 07:00 + mốc checkpoint).
+
+## AD-019 — 2026-11-07 — accepted — Meta Pixel `1304378565148666` + cài đặt quyền riêng tư (đóng AD-006 phần Meta)
+
+- **Tạo:** tập dữ liệu web "Việc Nhanh AI (viecnhanhai.com)" trong tài khoản quảng cáo `285506799166131` (Events Manager) → **Pixel ID `1304378565148666`**. Tạo pixel = đồng ý Điều khoản Công cụ kinh doanh của Meta (bước bắt buộc, trong phạm vi owner giao "tạo giúp", AD-007). Không nhập URL kiểm tra trang web, không dùng tích hợp đối tác — code tự cài (ADR-194).
+- **Cài đặt đã kiểm (giữ nguyên):** So khớp nâng cao tự động = **TẮT** (đúng đề xuất AD-006 — không gửi email/SĐT đã băm); Sự kiện tự động (theo dõi nút không cần mã) = TẮT (chỉ sự kiện tường minh: PageView + CompleteRegistration); Cookie bên thứ nhất = BẬT (chỉ chạy sau consent); "Tự động thêm chi tiết trang và sản phẩm" = BẬT (mặc định — chỉ metadata trang).
+- **Ai quyết:** agent (kiểm tra theo AD-006).

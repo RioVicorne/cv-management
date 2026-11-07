@@ -152,8 +152,8 @@
         "MCP_PUBLIC_URL": "https://mcp.viecnhanhai.com",
         // ADR-190 — marketing pixels (GA4/Meta/OpenAI Ads), chỉ tải sau consent banner.
         // ID rỗng = pixel đó không tải (no-op an toàn).
-        "GA4_MEASUREMENT_ID": "",
-        "META_PIXEL_ID": "",
+        "GA4_MEASUREMENT_ID": "G-DFK5GZMTDP",
+        "META_PIXEL_ID": "1304378565148666",
         "OPENAI_ADS_PIXEL_ID": "",
         "GTM_CONTAINER_ID": "GTM-WFD4LSPK",  // AD-010/AD-011: chỉ production đo lường
         "MARKETING_PIXELS_ENABLED": "true"
