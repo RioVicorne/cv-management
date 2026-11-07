@@ -88,6 +88,7 @@ Notes:
 11. **LLM output integrity (ADR-005 enforced in code)** — task modules in `src/lib/llm/` pass a `validate` hook to `chatJson` (see `fabrication.ts`); claimed skills must reconcile with the profile and `resourceHint` must never contain a URL. New LLM task = new validate hook, not just prompt text.
 12. **Mobile: NO card wrappers around forms/components** — chủ project ghét form bị nhốt trong Card (`border` + `rounded` + `bg-card` shell) trên mobile. Ở mobile view (< `sm`/`md`), form và component phải nằm flush trên canvas: full-width, không viền bao, không bo góc khung ngoài, phân tách bằng spacing/`border-b` hairline. Card/panel (viền + nền khác) chỉ dùng cho desktop rộng (`md:` trở lên) hoặc cho các panel dữ liệu (stat, table, chart) — không dùng để "đóng khung" form/input. Khi viết UI mới: kiểm tra breakpoint mobile trước, dùng `border-0 md:border` / `rounded-none md:rounded-lg` (hoặc bỏ shell hẳn) thay vì bọc Card quanh form.
 13. **`.astro` templates render THUẦN — precompute mọi logic ở frontmatter** (ADR-072, sau 2 lần dính): expression phức tạp trong template `.astro` (nested ternary + hàm gọi như `Math.round` trong `class:list`, template literal `` `…${x}…` `` lồng trong expression, fragment `<>`) làm astro-compiler sinh TSX hỏng → esbuild/dev 500 "Expected ) but found }" ở vị trí SAI (stale qua nhiều edit), còn `tsc --noEmit` KHÔNG bắt (không check `.astro`) và lỗi compile khi build khác lỗi runtime của constraint cũ. Nguyên tắc: mọi phép tính/ghép chuỗi/class điều kiện tính sẵn trong frontmatter rồi map thuần trong template; nhiều phần tử con dùng `<Fragment>` (KHÔNG dùng `<>`); mỗi trang/branches render `.astro` mới phải runtime smoke (curl từng nhánh) — undefined identifier & syntax vẫn qua được tsc + build.
+14. **PRODUCTION là deploy-gated bởi owner (2026-11-01)** — mọi thao tác lên môi trường production CHỈ được chạy khi user yêu cầu rõ ràng trong hội thoại ("deploy production", "lên production"...). Mặc định của agent luôn nhắm `--env staging`. Bao gồm: `npx wrangler deploy --env production` (mọi config: `wrangler.jsonc`, `wrangler.ingest.jsonc`, `wrangler.mcp.jsonc`), `wrangler d1 migrations apply cvmatch-production ... --remote` và mọi lệnh `--remote` đụng DB/bucket production (`d1 execute`, `r2 object put/delete`), `wrangler secret put ... --env production`, `wrangler rollback` trên production, và `gh workflow run Deploy` (job `deploy-production` trong `.github/workflows/deploy.yml`). CI: push lên main tự deploy STAGING (theo thiết kế, không cần hỏi) — production chỉ chạy qua `workflow_dispatch` + GitHub environment `production` required reviewers (agent không tự trigger). Task cần đụng production (vd. bug chỉ gặp ở prod, verify data prod) → đọc/GET thoải mái, nhưng ghi/deploy phải hỏi user trước. Ghi chú: rule này chặn agent; rào kỹ thuật duy nhất đối với CI là environment protection — đừng tự gỡ required reviewers.
 
 ## Git rules
 
@@ -119,3 +120,9 @@ This repo is maintained by AI agents that must **keep their own knowledge curren
 - [ ] Code implemented, `npm run build` and `npx vitest` pass.
 - [ ] Docs updated (FDD leaf nodes, user stories, ADR if decisions changed).
 - [ ] Committed as its own commit with a conventional message.
+
+<!-- vn-law-check:start -->
+## Audit pháp lý website theo luật Việt Nam (vn-law-check)
+
+Khi được yêu cầu audit/rà soát pháp lý website theo luật Việt Nam, đọc và làm theo `.vn-law-check/AGENTS.md`. Mọi đường dẫn trong file đó tính từ thư mục `.vn-law-check/`.
+<!-- vn-law-check:end -->

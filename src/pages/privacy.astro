@@ -1,0 +1,342 @@
+---
+// Chính sách bảo vệ dữ liệu cá nhân (trang công khai, không cần đăng nhập).
+// Nội dung khớp luồng dữ liệu thật của code (audit vn-law-check 07/11/2026):
+// auth email/OAuth/passkey, CV vào R2, hồ sơ gửi LLM providers qua gateway,
+// ứng tuyển, coach, llm_usage, Cloudflare Web Analytics cookieless, Resend.
+// TODO: điền email tiếp nhận yêu cầu khi chủ dự án chuyển sang tên miền/email
+// mới (đã ghi chú ở mục 1 và mục 7 — sửa 1 chỗ là đủ).
+// Bản NHÁP theo kit vn-law-check — nên nhờ người làm luật xem lại trước khi
+// coi là văn bản chính thức. Các comment "Căn cứ:..." để đối chiếu, xoá khi đăng chính thức.
+// Quy tắc trình bày (07/11/2026, theo yêu cầu chủ dự án): KHÔNG đích danh
+// vendor/hạ tầng (Cloudflare, Gemini/Groq/..., Resend...) trong nội dung render
+// lẫn HTML comment — mô tả theo LOẠI bên thứ ba để không lộ stack; danh sách
+// cụ thể chỉ cung cấp khi người dùng yêu cầu theo mục 8. Comment TS ở
+// frontmatter là bản đối chiếu nội bộ, không xuất hiện trong HTML trả về.
+import '../styles/global.css';
+import BrandChip from '@/components/BrandChip.astro';
+import LogoMark from '@/components/LogoMark.astro';
+
+const POLICY_VERSION = '1.0';
+const POLICY_DATE = '07/11/2026';
+
+// Mục 2: dữ liệu thu thập — mỗi dòng phải truy được về code thật.
+const dataRows = [
+  {
+    data: 'Email, mật khẩu (chỉ lưu dạng băm không đọc được)',
+    when: 'Khi bạn tạo tài khoản bằng email',
+    purpose: 'Tạo và đăng nhập tài khoản',
+  },
+  {
+    data: 'Email và tên cơ bản từ Google hoặc GitHub',
+    when: 'Khi bạn đăng nhập bằng Google/GitHub',
+    purpose: 'Xác thực và tạo tài khoản',
+  },
+  {
+    data: 'Khóa công khai của passkey',
+    when: 'Khi bạn đăng ký passkey',
+    purpose: 'Đăng nhập không cần mật khẩu. Sinh trắc học (vân tay, khuôn mặt) chỉ dùng ngay trên thiết bị của bạn — chúng tôi không nhận',
+  },
+  {
+    data: 'Tệp CV bạn tải lên (PDF/DOCX)',
+    when: 'Khi bạn thêm CV vào Ví hồ sơ',
+    purpose: 'Đọc để trích xuất hồ sơ nghề nghiệp, tạo CV riêng cho từng vị trí',
+  },
+  {
+    data: 'Nội dung hồ sơ trích từ CV: họ tên, thông tin liên hệ, học vấn, kinh nghiệm, kỹ năng…',
+    when: 'Khi hệ thống đọc CV của bạn',
+    purpose: 'Đối chiếu với tin tuyển dụng, chấm độ phù hợp, tạo lộ trình học và CV tailored',
+  },
+  {
+    data: 'Thông tin bạn nhập để quản lý ứng tuyển: công ty, vòng phỏng vấn, ghi chú, sự kiện lịch',
+    when: 'Khi bạn dùng bảng Ứng tuyển',
+    purpose: 'Lưu và hiển thị lộ trình ứng tuyển của chính bạn',
+  },
+  {
+    data: 'Nội dung bạn nhập khi dùng tính năng chuẩn bị phỏng vấn',
+    when: 'Khi bạn hỏi trợ lý chuẩn bị phỏng vấn',
+    purpose: 'Sinh gợi ý và dự đoán cho vòng phỏng vấn của bạn',
+  },
+  {
+    data: 'Bản ghi kỹ thuật về lần dùng tính năng AI: thời điểm, tính năng, lượng sử dụng, kết quả thành công/lỗi',
+    when: 'Mỗi khi một tính năng AI chạy',
+    purpose: 'Kiểm soát chi phí và hạn mức sử dụng. Không dùng để quảng cáo',
+  },
+  {
+    data: 'Số liệu truy cập ẩn danh, không dùng cookie',
+    when: 'Khi bạn mở website',
+    purpose: 'Thống kê lượng truy cập tổng hợp, không nhận dạng từng người dùng',
+  },
+];
+
+// Mục 5: bên thứ ba — mô tả theo LOẠI, không đích danh vendor/hạ tầng
+// (quy tắc 07/11/2026 ở đầu file). Luật 91/2025 yêu cầu công khai loại dữ liệu
+// + mục đích chuyển cho bên thứ ba; đích danh từng pháp nhân không bắt buộc,
+// cung cấp theo yêu cầu ở mục 8 là đủ.
+const thirdParties = [
+  {
+    party: 'Nhà cung cấp hạ tầng điện toán đám mây',
+    data: 'Toàn bộ dữ liệu nêu trên',
+    reason: 'Vận hành website: máy chủ, cơ sở dữ liệu, lưu tệp CV, thống kê truy cập',
+  },
+  {
+    party: 'Các nhà cung cấp dịch vụ AI bên thứ ba',
+    data: 'Nội dung hồ sơ trích từ CV, tin tuyển dụng cần đối chiếu, nội dung bạn nhập khi chuẩn bị phỏng vấn',
+    reason: 'Sinh kết quả đối chiếu việc làm, lộ trình học, CV tailored, gợi ý phỏng vấn. Danh sách nhà cung cấp có thể thay đổi — bản cập nhật sẽ phản ánh tại đây',
+  },
+  {
+    party: 'Dịch vụ đăng nhập bằng tài khoản có sẵn (Google, GitHub)',
+    data: 'Phạm vi trao đổi theo quy trình đăng nhập chuẩn của họ',
+    reason: 'Đăng nhập theo yêu cầu của bạn',
+  },
+  {
+    party: 'Dịch vụ gửi email tự động',
+    data: 'Địa chỉ email của bạn',
+    reason: 'Gửi email xác thực tài khoản và khôi phục mật khẩu',
+  },
+];
+
+// Mục 7: quyền + thời hạn xử lý yêu cầu (đúng Điều 5 NĐ 356/2025, không rút ngắn/kéo dài).
+const rightsTimeline = [
+  { action: 'Xác nhận đã nhận yêu cầu và hướng dẫn thủ tục', days: '2 ngày làm việc' },
+  { action: 'Cho xem, chỉnh sửa, cung cấp dữ liệu', days: '10 ngày (15 ngày nếu cần bên thứ ba cùng thực hiện)' },
+  { action: 'Xử lý yêu cầu rút đồng ý, hạn chế, phản đối xử lý', days: '15 ngày (20 ngày nếu cần bên thứ ba ngừng xử lý)' },
+  { action: 'Xóa dữ liệu', days: '20 ngày (30 ngày nếu cần bên thứ ba cùng xóa)' },
+];
+
+const contactNote = 'Email tiếp nhận yêu cầu đang được cập nhật — dự án sắp chuyển sang tên miền và email mới. Trong thời gian chờ, bạn vẫn xem và chỉnh sửa dữ liệu trực tiếp trong Ví hồ sơ sau khi đăng nhập.';
+---
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chính sách bảo vệ dữ liệu cá nhân · Việc Nhanh AI</title>
+    <meta name="description" content="Việc Nhanh AI thu thập dữ liệu gì, dùng để làm gì, gửi cho ai, lưu bao lâu và bạn có quyền gì." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Việc Nhanh AI" />
+    <meta property="og:title" content="Chính sách bảo vệ dữ liệu cá nhân · Việc Nhanh AI" />
+    <meta property="og:description" content="Chúng tôi thu thập dữ liệu gì, dùng để làm gì, gửi cho ai, lưu bao lâu và bạn có quyền gì." />
+    <meta property="og:image" content="https://viecnhanhai.com/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body class="min-h-svh bg-background font-sans text-foreground antialiased">
+    <header class="border-b border-border/60">
+      <div class="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-4 sm:px-6">
+        <BrandChip logo />
+        <a href="/" class="text-[13px] text-muted-foreground transition-colors hover:text-foreground">Về trang chủ</a>
+      </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+      <p class="font-mono text-[11px] uppercase tracking-[.12em] text-muted-foreground">Pháp lý</p>
+      <h1 class="mt-2 text-[26px] font-bold leading-tight tracking-[-.02em] sm:text-[32px]">Chính sách bảo vệ dữ liệu cá nhân</h1>
+      <p class="mt-3 text-[13px] text-muted-foreground">Cập nhật lần cuối: {POLICY_DATE} · Phiên bản: {POLICY_VERSION}</p>
+
+      <!-- Căn cứ: điểm b khoản 2 Điều 9 Luật 91/2025/QH15 — người dùng phải biết rõ bên kiểm soát dữ liệu. -->
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">1. Chúng tôi là ai</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Việc Nhanh AI (dưới đây gọi là "chúng tôi") là dịch vụ web giúp bạn quản lý hồ sơ nghề nghiệp, đối chiếu hồ sơ
+          với tin tuyển dụng và chuẩn bị phỏng vấn. Dự án do cá nhân vận hành, chưa đăng ký doanh nghiệp.
+        </p>
+        <p class="mt-3 text-[14px] leading-7">
+          Chúng tôi là bên kiểm soát dữ liệu cá nhân thu thập qua website này. {contactNote}
+        </p>
+      </section>
+
+      <!-- Căn cứ: Điều 9 khoản 2 điểm a, khoản 4 điểm a Luật 91/2025 — biết rõ loại dữ liệu, mục đích; đồng ý theo từng mục đích. -->
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">2. Dữ liệu chúng tôi thu thập và mục đích</h2>
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full min-w-[560px] border-collapse text-left text-[13.5px]">
+            <thead>
+              <tr class="border-b border-border text-[12px] uppercase tracking-[.06em] text-muted-foreground">
+                <th class="py-2.5 pr-4 font-medium">Dữ liệu</th>
+                <th class="py-2.5 pr-4 font-medium">Khi nào thu</th>
+                <th class="py-2.5 font-medium">Dùng để làm gì</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dataRows.map((row) => (
+                <tr class="border-b border-border/60 align-top">
+                  <td class="py-3 pr-4 font-medium">{row.data}</td>
+                  <td class="py-3 pr-4 text-muted-foreground">{row.when}</td>
+                  <td class="py-3 text-muted-foreground">{row.purpose}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-4 text-[14px] leading-7">
+          Chúng tôi không dùng dữ liệu của bạn cho mục đích khác ngoài bảng trên nếu chưa hỏi ý kiến bạn, và không
+          bán dữ liệu cá nhân.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">3. Dữ liệu nhạy cảm và CV của bạn</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          CV là trọng tâm dịch vụ nên có thể chứa nhiều thông tin riêng tư của bạn. Chúng tôi chỉ đọc CV để làm đúng
+          các việc nêu ở mục 2: trích hồ sơ, đối chiếu việc làm, tạo CV tailored cho bạn.
+        </p>
+        <p class="mt-3 text-[14px] leading-7">
+          Mật khẩu chỉ được lưu dạng băm một chiều — kể cả chúng tôi cũng không đọc được. Passkey chỉ gửi cho chúng
+          tôi khóa công khai; dữ liệu sinh trắc học của bạn ở lại trên thiết bị.
+        </p>
+        <!-- [KIỂM TRA] NĐ 356/2025 xếp "dữ liệu theo dõi hành vi" vào nhóm nhạy cảm; cơ chế thống kê
+             truy cập thu số liệu ẩn danh không cookie — có tính là xử lý dữ liệu nhạy cảm hay không:
+             chưa có hướng dẫn, cần hỏi người làm luật (đã ghi trong báo cáo audit 07/11/2026). -->
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">4. Về tính năng AI</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Một số tính năng dùng AI (mô hình do bên thứ ba cung cấp): chấm độ phù hợp hồ sơ với tin tuyển dụng, gợi ý
+          kỹ năng cần học, tạo CV tailored, dự đoán vòng phỏng vấn.
+        </p>
+        <p class="mt-3 text-[14px] leading-7">
+          Khi các tính năng này chạy, nội dung hồ sơ và tin tuyển dụng liên quan được gửi tới nhà cung cấp AI (xem
+          mục 5). Với CV tailored, AI chỉ diễn giải và nhấn mạnh thông tin đã có trong hồ sơ của bạn — kỹ năng chưa
+          có được ghi vào phần "cần bổ sung", không bịa thêm vào nội dung CV.
+        </p>
+        <p class="mt-3 text-[14px] leading-7">
+          Kết quả do AI hỗ trợ tạo mang tính gợi ý. Riêng phần dự đoán phỏng vấn, giao diện có ghi rõ "Dự đoán do AI
+          sinh theo JD và hồ sơ của bạn".
+        </p>
+      </section>
+
+      <!-- Căn cứ: Điều 7 khoản 6 Luật 91/2025 cấm mua bán dữ liệu cá nhân. -->
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">5. Bên thứ ba nhận dữ liệu</h2>
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full min-w-[560px] border-collapse text-left text-[13.5px]">
+            <thead>
+              <tr class="border-b border-border text-[12px] uppercase tracking-[.06em] text-muted-foreground">
+                <th class="py-2.5 pr-4 font-medium">Bên nhận</th>
+                <th class="py-2.5 pr-4 font-medium">Dữ liệu</th>
+                <th class="py-2.5 font-medium">Lý do</th>
+              </tr>
+            </thead>
+            <tbody>
+              {thirdParties.map((row) => (
+                <tr class="border-b border-border/60 align-top">
+                  <td class="py-3 pr-4 font-medium">{row.party}</td>
+                  <td class="py-3 pr-4 text-muted-foreground">{row.data}</td>
+                  <td class="py-3 text-muted-foreground">{row.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-4 text-[14px] leading-7">
+          Chúng tôi không bán dữ liệu cá nhân của bạn. Danh sách cụ thể các nhà cung cấp đang phối hợp được cung
+          cấp khi bạn yêu cầu theo mục 8.
+        </p>
+      </section>
+
+      <!-- Căn cứ: Điều 20 khoản 1 Luật 91/2025 (3 trường hợp chuyển xuyên biên giới, gồm dùng nền tảng
+           đặt ngoài Việt Nam); Điều 14 khoản 1 điểm b (xóa khi hoàn thành mục đích).
+           Việc lập hồ sơ đánh giá tác động chuyển dữ liệu (khoản 2 Điều 20) là nghĩa vụ của chủ site,
+           không thay thế được bằng nội dung chính sách — xem báo cáo audit phần giấy tờ. -->
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">6. Lưu trữ và chuyển dữ liệu ra nước ngoài</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Dữ liệu được lưu và xử lý trên hạ tầng của các bên nêu ở mục 5, đặt tại hoặc vận hành mạng lưới ngoài
+          Việt Nam. Việc này là chuyển dữ liệu cá nhân xuyên biên giới theo luật Việt Nam.
+        </p>
+        <p class="mt-3 text-[14px] leading-7">
+          Phiên đăng nhập hết hạn sau 30 ngày. Dữ liệu tài khoản, hồ sơ và tệp CV được lưu cho tới khi bạn yêu cầu
+          xóa. Bản ghi kỹ thuật (log vận hành) được giữ trong thời gian cần thiết để vận hành dịch vụ, sau đó xóa
+          hoặc khử nhận dạng, trừ khi pháp luật yêu cầu lưu lâu hơn.
+        </p>
+      </section>
+
+      <!-- Căn cứ: Điều 9 khoản 4 điểm d Luật 91/2025; site không dùng cookie quảng cáo/thống kê nên
+           không cần banner đồng ý — chỉ có cookie phiên cần thiết (Điều 29 chỉ bắt "từ chối cookie"
+           với mạng xã hội/dịch vụ truyền thông, dùng ở đây như chuẩn tham khảo). -->
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">7. Cookie</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Website chỉ dùng một cookie cần thiết: cookie phiên đăng nhập (tự hết hạn sau 30 ngày) — thiếu nó bạn
+          không thể giữ trạng thái đăng nhập. Chúng tôi không dùng cookie quảng cáo hay cookie theo dõi của bên
+          thứ ba; số liệu thống kê truy cập được thu qua cơ chế không dùng cookie và không nhận dạng bạn.
+        </p>
+      </section>
+
+      <!-- Căn cứ: Điều 4 khoản 1 Luật 91/2025 (danh sách quyền); Điều 10 khoản 2 (rút đồng ý dạng điện tử);
+           Điều 5 khoản 2, 3, 4 NĐ 356/2025 (thời hạn; gia hạn 1 lần tối đa 15/10/20 ngày tương ứng). -->
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">8. Quyền của bạn</h2>
+        <p class="mt-3 text-[14px] leading-7">Bạn có quyền:</p>
+        <ul class="mt-3 flex flex-col gap-2 text-[14px] leading-7">
+          <li class="flex gap-2.5"><span class="mt-[.65em] size-1.5 shrink-0 rounded-full bg-foreground/40" aria-hidden="true" />biết chúng tôi đang xử lý dữ liệu nào của bạn</li>
+          <li class="flex gap-2.5"><span class="mt-[.65em] size-1.5 shrink-0 rounded-full bg-foreground/40" aria-hidden="true" />đồng ý, không đồng ý, hoặc rút lại sự đồng ý</li>
+          <li class="flex gap-2.5"><span class="mt-[.65em] size-1.5 shrink-0 rounded-full bg-foreground/40" aria-hidden="true" />xem, chỉnh sửa hoặc yêu cầu chỉnh sửa dữ liệu</li>
+          <li class="flex gap-2.5"><span class="mt-[.65em] size-1.5 shrink-0 rounded-full bg-foreground/40" aria-hidden="true" />yêu cầu cung cấp, xóa, hạn chế xử lý dữ liệu, phản đối việc xử lý</li>
+          <li class="flex gap-2.5"><span class="mt-[.65em] size-1.5 shrink-0 rounded-full bg-foreground/40" aria-hidden="true" />khiếu nại, tố cáo, khởi kiện, yêu cầu bồi thường theo quy định pháp luật</li>
+        </ul>
+        <p class="mt-4 text-[14px] leading-7">
+          Xem và chỉnh sửa dữ liệu: bạn tự làm trực tiếp trong Ví hồ sơ sau khi đăng nhập. Yêu cầu khác (cung cấp
+          bản dữ liệu, xóa dữ liệu, rút đồng ý): gửi yêu cầu tới email tiếp nhận nêu ở mục 1.
+        </p>
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full min-w-[480px] border-collapse text-left text-[13.5px]">
+            <thead>
+              <tr class="border-b border-border text-[12px] uppercase tracking-[.06em] text-muted-foreground">
+                <th class="py-2.5 pr-4 font-medium">Yêu cầu</th>
+                <th class="py-2.5 font-medium">Thời hạn xử lý</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rightsTimeline.map((row) => (
+                <tr class="border-b border-border/60 align-top">
+                  <td class="py-3 pr-4 font-medium">{row.action}</td>
+                  <td class="py-3 text-muted-foreground">{row.days}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-4 text-[14px] leading-7">
+          Yêu cầu phức tạp có thể được gia hạn một lần — chúng tôi sẽ báo lý do cho bạn.
+        </p>
+      </section>
+
+      <!-- Căn cứ: Điều 23 khoản 1 Luật 91/2025 (báo cơ quan chuyên trách chậm nhất 72 giờ).
+           Câu báo người dùng là cam kết tự nguyện của chủ site (luật không bắt buộc chung,
+           riêng dữ liệu vị trí/sinh trắc học mới bắt buộc báo user trong 72 giờ — hiện site
+           không thu hai loại này). -->
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">9. Khi có sự cố</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Nếu xảy ra lộ hoặc mất dữ liệu cá nhân, chúng tôi thông báo cho cơ quan chuyên trách bảo vệ dữ liệu cá
+          nhân chậm nhất 72 giờ kể từ khi phát hiện, và cũng sẽ thông báo cho bạn nếu sự cố ảnh hưởng tới dữ liệu
+          của bạn.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">10. Thay đổi chính sách</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Khi thay đổi mục đích hoặc loại dữ liệu xử lý, chúng tôi thông báo trên website và xin lại sự đồng ý nếu
+          cần. Danh sách nhà cung cấp AI ở mục 5 có thể thay đổi theo thời gian — bản cập nhật của chính sách sẽ
+          phản ánh danh sách mới.
+        </p>
+      </section>
+    </main>
+
+    <footer class="border-t border-border/60">
+      <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div class="flex items-center gap-2">
+          <LogoMark class="size-5" />
+          <span class="text-[13px] font-semibold tracking-[-.01em]">Việc Nhanh<span class="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
+        </div>
+        <div class="flex items-center gap-4 text-[13px] text-muted-foreground">
+          <a href="/" class="transition-colors hover:text-foreground">Trang chủ</a>
+          <span class="font-mono text-[10px] uppercase tracking-[.1em]">© 2026</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
