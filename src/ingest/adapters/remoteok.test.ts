@@ -28,6 +28,25 @@ const FIXTURE_JOB_MINIMAL = {
   tags: [],
 };
 
+// ADR-181: employmentType đoán từ title (regex \b), category đoán từ tags+title
+const FIXTURE_JOB_FREELANCE = {
+  id: 789,
+  position: 'Freelance Designer',
+  company: 'Gamma Studio',
+  description: '<div>Design work</div>',
+  url: 'https://remoteok.com/remote-jobs/789',
+  tags: ['design', 'figma'],
+};
+
+const FIXTURE_JOB_CONTRACT_MANAGER = {
+  id: 890,
+  position: 'Contract Manager',
+  company: 'Delta Corp',
+  description: '<div>Manage contracts</div>',
+  url: 'https://remoteok.com/remote-jobs/890',
+  tags: ['legal'],
+};
+
 describe('mapRemoteOkJob', () => {
   it('map đủ trường từ job đầy đủ', () => {
     const job: NormalizedJob = mapRemoteOkJob(FIXTURE_JOB_FULL);
@@ -67,5 +86,17 @@ describe('mapRemoteOkJob', () => {
   it('postedAt undefined khi date sai định dạng', () => {
     const job = mapRemoteOkJob({ ...FIXTURE_JOB_FULL, date: 'khong-phai-ngay' });
     expect(job.postedAt).toBeUndefined();
+  });
+
+  it('employmentType: "Freelance Designer" → freelance; "Contract Manager" → full_time; title thường → full_time (ADR-181)', () => {
+    expect(mapRemoteOkJob(FIXTURE_JOB_FREELANCE).employmentType).toBe('freelance');
+    expect(mapRemoteOkJob(FIXTURE_JOB_CONTRACT_MANAGER).employmentType).toBe('full_time');
+    expect(mapRemoteOkJob(FIXTURE_JOB_FULL).employmentType).toBe('full_time');
+  });
+
+  it('category: đoán từ tags trước ("design" → design), tags trống → từ title ("Backend Developer"/"Senior Frontend Engineer" → software)', () => {
+    expect(mapRemoteOkJob(FIXTURE_JOB_FREELANCE).category).toBe('design');
+    expect(mapRemoteOkJob(FIXTURE_JOB_MINIMAL).category).toBe('software');
+    expect(mapRemoteOkJob(FIXTURE_JOB_FULL).category).toBe('software'); // "frontend" khớp \bfrontend\b
   });
 });

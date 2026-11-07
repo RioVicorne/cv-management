@@ -27,6 +27,21 @@ const FIXTURE_JOBS = {
       publication_date: '2026-10-05T08:30:00Z',
       candidate_required_location: 'Worldwide',
       salary: '',
+      category: 'Customer Service',
+      job_type: 'full_time',
+    },
+    {
+      id: 99001,
+      url: 'https://remotive.com/remote-jobs/writing/freelance-copywriter',
+      title: 'Freelance Copywriter',
+      company_name: 'Echo Media',
+      description: '<p>Write articles.</p>',
+      tags: ['copywriting'],
+      category: 'Writing',
+      job_type: 'freelance',
+      publication_date: '2026-10-06T08:00:00Z',
+      candidate_required_location: 'Worldwide',
+      salary: '',
     },
   ],
 };
@@ -59,6 +74,26 @@ describe('mapRemotiveJob', () => {
     expect(job.budgetMax).toBeUndefined();
     expect(job.currency).toBeUndefined();
     expect(job.externalId).toBe('789');
+  });
+
+  it('employmentType + category map thẳng từ job_type/category của API (ADR-181)', () => {
+    const full = mapRemotiveJob(FIXTURE_JOBS.jobs[0]);
+    // jobs[0] khai báo category nhưng KHÔNG có job_type → employmentType undefined
+    // (COALESCE giữ giá trị cũ), category lấy từ API
+    expect(full.employmentType).toBeUndefined();
+    expect(full.category).toBe('software');
+    const qa = mapRemotiveJob(FIXTURE_JOBS.jobs[1]);
+    expect(qa.employmentType).toBe('full_time');
+    expect(qa.category).toBe('support');
+    const freelance = mapRemotiveJob(FIXTURE_JOBS.jobs[2]);
+    expect(freelance.employmentType).toBe('freelance');
+    expect(freelance.category).toBe('writing');
+  });
+
+  it('job_type/category giá trị lạ → full_time/other', () => {
+    const weird = mapRemotiveJob({ ...FIXTURE_JOBS.jobs[1], job_type: 'gig_something', category: 'Quantum Physics' });
+    expect(weird.employmentType).toBe('full_time');
+    expect(weird.category).toBe('other');
   });
 });
 

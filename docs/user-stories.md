@@ -55,6 +55,7 @@ AC:
 - [ ] ~~Nút "Làm mới" trên `/jobs` chỉ reload danh sách từ D1 (ADR-035 supersedes ADR-031)~~ — gỡ hẳn khỏi UI theo ADR-044; ingest chỉ qua cron 6h hoặc `POST /api/jobs/sync` (`INGEST_TOKEN`, ops).
 - [ ] Mô tả job lưu rút gọn (giới hạn an toàn cho D1 ~1MB/row).
 - [ ] Skills mỗi job = tag nguồn + kỹ năng bóc từ JD bằng từ điển (ADR-051) — không tốn LLM, sync sau tự làm giàu job cũ.
+- [ ] Mỗi job có `employment_type` (freelance/full_time/contract/part_time) + `category` (11 bucket) — ADR-181: remotive map thẳng job_type/category API, remoteok đoán từ title/tags, freelancer/vlance = freelance, manual không điền → full_time; upsert COALESCE không ghi đè backfill bằng NULL; backfill idempotent trong migration 0020.
 
 ## US-06 — Chạy matching (FDD 3.1–3.2)
 **Là** người tìm việc, **tôi muốn** nhấn một nút để hệ thống đối chiếu profile của tôi với các job đang có, **để** biết mình phù hợp với vị trí nào nhất.
@@ -522,3 +523,16 @@ AC:
 - [ ] Queue /dashboard: không còn 2 hàng cùng vị trí từ nhiều nguồn — hiển thị 1 hàng (điểm cao nhất) kèm dòng "N tin trùng tên từ nhiều nguồn — đã gộp"; budget không công bố không hiển thị "0 US$" nữa; chip kỹ năng viết hoa chuẩn ("React Native" thay "react native").
 - [ ] Menu (mobile + desktop): mục "CV đã tạo" dẫn /wallet/cv (danh sách CV tailored); /profiles vẫn mở được cho link cũ.
 - [ ] Thẻ board mới thêm < 1 phút hiện "Vừa thêm" (không còn "Đã thêm vừa thêm"); trang Lịch chỉ còn MỘT h1; Overview: "Xem phân tích đầy đủ" + các hàng "Tiếp theo" mở đúng /jobs/[id] của việc đó; preview CV A4 có nút zoom −/+ (60–180%, luôn 100% khi in).
+
+## US-44 — Tách kho việc làm 2 tab Freelance | Full-time + phân ngành (ADR-181)
+
+Là người tìm việc, tôi muốn kho việc làm tách riêng việc freelance (gig/dự án) và việc làm toàn thời gian (xin việc + phỏng vấn), và lọc theo ngành, để duyệt đúng loại cơ hội mình cần.
+
+AC:
+- [ ] /jobs có 2 tab SSR "Freelance" | "Full-time" (mặc định Full-time): Freelance = employment_type IN (freelance, contract) — gộp contract vì hình thức ngắn hạn, gần nhu cầu freelance; Full-time = IN (full_time, part_time) HOẶC NULL (tin cũ/manual).
+- [ ] Giá trị lạ của `tab`/`category` trên URL/API → bỏ qua filter, không 500.
+- [ ] Chips ngành (11 bucket + "Tất cả ngành") đếm bằng 1 query GROUP BY theo tab hiện tại, chỉ hiện ngành có ≥1 tin, chuyển ngành giữ nguyên tab.
+- [ ] Tab Freelance rỗng → empty state kèm link sang tab Full-time; chip employment/category NULL không render.
+- [ ] Mỗi job có employment_type + category: remotive map thẳng job_type + category API (nguồn duy nhất có sẵn), remoteok đoán từ title/tags (regex `\b` nguyên vẹn — "Contract Manager" vẫn full_time), freelancer/vlance = freelance, manual không điền employment_type → full_time.
+- [ ] Sync lại nhiều lần không ghi đè phân loại đã backfill bằng NULL (upsert COALESCE) — verify bằng sync 2 lần liên tiếp.
+- [ ] Matching (prefilter + LLM) giữ nguyên quét cả 2 loại; chỉ thêm chip employment trên queue /dashboard, overview, /jobs/[id]; GET /api/jobs nhận tab/category; MCP list_jobs filter employmentType; /admin/jobs thêm 2 dropdown.

@@ -9,6 +9,7 @@
 
 import type { NormalizedJob } from '../types';
 import { fnv1aHex, toIsoDate } from '../normalize';
+import { guessCategoryFromText } from '../category';
 
 const LIST_URL = 'https://www.vlance.vn/viec-lam-freelance';
 // Crawler cần UA trình duyệt thật; vLance chặn UA bot/undici ở tầng WAF.
@@ -106,6 +107,10 @@ export function mapVlancePosting(p: VlanceJobPosting): NormalizedJob {
     source: 'vlance',
     externalId,
     title,
+    // ADR-181: vLance crawl đúng trang /viec-lam-freelance — toàn bộ là freelance;
+    // JSON-LD không có category → đoán từ title
+    employmentType: 'freelance',
+    category: guessCategoryFromText(title),
     company,
     url,
     description: String(p.description ?? ''), // raw — normalize chuyển markdown-lite (ADR-052)

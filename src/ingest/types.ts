@@ -6,11 +6,37 @@ import { z } from 'zod';
 export const JOB_SOURCES = ['freelancer', 'vlance', 'remoteok', 'remotive', 'manual'] as const;
 export type JobSource = (typeof JOB_SOURCES)[number];
 
+// Phân loại job (ADR-181): employment_type + category. Adapter có tín hiệu riêng
+// (remotive trả job_type + category) thì map thẳng; không có thì đoán từ title/tags
+// (src/ingest/category.ts). Optional trong schema — normalize ghi COALESCE để sync
+// lại không ghi đè backfill bằng NULL.
+export const EMPLOYMENT_TYPES = ['freelance', 'full_time', 'contract', 'part_time'] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+
+// Thứ tự ƯU TIÊN khi đoán category (bucket hẹp trước bucket rộng):
+// ai_data > software > design > marketing > sales > support > finance > writing > ops_admin > product_pm
+export const JOB_CATEGORIES = [
+  'software',
+  'ai_data',
+  'design',
+  'marketing',
+  'sales',
+  'support',
+  'finance',
+  'writing',
+  'ops_admin',
+  'product_pm',
+  'other',
+] as const;
+export type JobCategory = (typeof JOB_CATEGORIES)[number];
+
 export const normalizedJobSchema = z.object({
   source: z.enum(JOB_SOURCES),
   externalId: z.string().min(1),
   title: z.string().min(1),
   company: z.string().optional(),
+  employmentType: z.enum(EMPLOYMENT_TYPES).optional(),
+  category: z.enum(JOB_CATEGORIES).optional(),
   // z.string().url() dùng new URL() nên javascript:… vẫn "hợp lệ" — chặn scheme
   // tại ingest để không bao giờ trồng URL có thể thực thi khi render vào href (ADR-054).
   // Chuỗi không parse được URL thì để check .url() báo lỗi — refine chỉ lo scheme.

@@ -4,8 +4,11 @@
 //   lẫn camelCase (externalId, budgetMin, …); `source` luôn bị ép về 'manual'.
 // CSV: dòng đầu là header. Cột bắt buộc: title,url,description. Cột tùy chọn:
 //   external_id, company, skills (phân tách ';'), budget_min, budget_max,
-//   currency, location, posted_at. Thiếu/để trống external_id (JSON lẫn CSV) →
-//   tự sinh từ hash url để upsert dedupe được.
+//   currency, location, posted_at, employment_type (freelance | full_time |
+//   contract | part_time — thiếu → mặc định full_time, ADR-181), category
+//   (bucket ADR-181; thiếu → NULL, không đoán).
+//   Thiếu/để trống external_id (JSON lẫn CSV) → tự sinh từ hash url để upsert
+//   dedupe được.
 //
 // KHÔNG thêm dependency: parser CSV tối thiểu tự viết (hỗ trợ ngoặc kép,
 // dấu phẩy/xuống dòng nằm trong ngoặc kép, CRLF). Mỗi dòng lỗi được báo kèm
@@ -36,6 +39,7 @@ function normalizeKeys(item: Record<string, unknown>): Record<string, unknown> {
     budget_max: 'budgetMax',
     posted_at: 'postedAt',
     company_name: 'company',
+    employment_type: 'employmentType',
   };
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(item)) {
@@ -69,8 +73,14 @@ function buildJob(input: Record<string, unknown>): { job?: NormalizedJob; messag
     delete cleaned.postedAt;
   }
   // chuỗi rỗng ở trường tùy chọn → undefined thay vì để '' lỗi schema
-  for (const key of ['company', 'currency', 'location'] as const) {
+  for (const key of ['company', 'currency', 'location', 'category'] as const) {
     if (typeof cleaned[key] === 'string' && (cleaned[key] as string).trim() === '') delete cleaned[key];
+  }
+  // ADR-181: import thủ công không điền employment_type → mặc định full_time
+  // (bảng import chủ yếu là tin tuyển dụng chính thức); category để undefined
+  // (COALESCE giữ giá trị cũ, không đoán bừa)
+  if (typeof cleaned.employmentType !== 'string' || cleaned.employmentType.trim() === '') {
+    cleaned.employmentType = 'full_time';
   }
 
   const parsed = normalizedJobSchema.safeParse(cleaned);
@@ -174,6 +184,8 @@ function parseCsv(text: string): ManualImportResult {
       postedAt: cell('posted_at'),
       // external_id để trống/thiếu → buildJob tự sinh từ hash url
       externalId: cell('external_id'),
+      employmentType: cell('employment_type'), // trống → buildJob mặc định full_time (ADR-181)
+      category: cell('category'), // trống → buildJob bỏ qua (không đoán)
       skills: cell('skills')
         ? cell('skills').split(';').map((s) => s.trim()).filter(Boolean)
         : undefined,

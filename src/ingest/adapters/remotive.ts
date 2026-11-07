@@ -4,6 +4,7 @@
 
 import type { NormalizedJob } from '../types';
 import { toIsoDate } from '../normalize';
+import { mapRemotiveCategory, mapRemotiveJobType } from '../category';
 
 const API_URL = 'https://remotive.com/api/remote-jobs';
 // Giống RemoteOK: tránh bị chặn vì User-Agent mặc định của runtime fetch.
@@ -15,7 +16,8 @@ interface RemotiveJob {
   url?: string;
   title?: string;
   company_name?: string;
-  category?: string;
+  category?: string; // vd "Software Development", "Customer Service" — ADR-181 map qua mapRemotiveCategory
+  job_type?: string; // vd "freelance" | "full_time" | "contract" — tín hiệu employment_type gốc
   tags?: unknown[];
   description?: string;
   publication_date?: string;
@@ -90,6 +92,10 @@ export function mapRemotiveJob(j: RemotiveJob): NormalizedJob {
     externalId: String(j.id ?? '').trim(),
     title: String(j.title ?? '').trim(),
     company: j.company_name ? String(j.company_name).trim() : undefined,
+    // ADR-181: Remotive là nguồn duy nhất có sẵn cả 2 tín hiệu phân loại → map thẳng.
+    // Thiếu tín hiệu → undefined (normalize COALESCE giữ giá trị cũ, không ghi đè NULL/'other').
+    employmentType: j.job_type ? mapRemotiveJobType(j.job_type) : undefined,
+    category: j.category ? mapRemotiveCategory(j.category) : undefined,
     url: String(j.url ?? '').trim(),
     description: String(j.description ?? ''), // raw — normalize chuyển markdown-lite (ADR-052)
     skills: (j.tags ?? []).map((t) => String(t).trim()).filter(Boolean),

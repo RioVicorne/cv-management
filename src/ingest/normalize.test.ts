@@ -39,3 +39,33 @@ describe('upsertJobs — guard url http(s) (ADR-054)', () => {
     expect(row?.url).toBe('https://remoteok.com/job/1');
   });
 });
+
+describe('upsertJobs — COALESCE phân loại (ADR-181)', () => {
+  it('upsert lần 2 KHÔNG truyền employmentType/category → giá trị cũ giữ nguyên (không ghi đè NULL)', async () => {
+    const db = createAuthDb();
+    await upsertJobs(db, [
+      job({ employmentType: 'freelance', category: 'design' }),
+    ]);
+    // lần 2: cùng (source, external_id), KHÔNG có employmentType/category (undefined)
+    await upsertJobs(db, [job({ title: 'Freelance Designer (updated)' })]);
+    const row = await db
+      .prepare('SELECT title, employment_type, category FROM jobs WHERE source = ? AND external_id = ?')
+      .bind('remoteok', 'ext-1')
+      .first<{ title: string; employment_type: string | null; category: string | null }>();
+    expect(row?.title).toBe('Freelance Designer (updated)');
+    expect(row?.employment_type).toBe('freelance');
+    expect(row?.category).toBe('design');
+  });
+
+  it('upsert lần 2 CÓ giá trị mới → ghi đè bình thường', async () => {
+    const db = createAuthDb();
+    await upsertJobs(db, [job({ employmentType: 'full_time', category: 'software' })]);
+    await upsertJobs(db, [job({ employmentType: 'contract', category: 'writing' })]);
+    const row = await db
+      .prepare('SELECT employment_type, category FROM jobs WHERE source = ? AND external_id = ?')
+      .bind('remoteok', 'ext-1')
+      .first<{ employment_type: string | null; category: string | null }>();
+    expect(row?.employment_type).toBe('contract');
+    expect(row?.category).toBe('writing');
+  });
+});

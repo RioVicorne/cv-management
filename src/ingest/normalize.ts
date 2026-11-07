@@ -43,8 +43,8 @@ function n(value: string | number | undefined | null): string | number | null {
 
 const UPSERT_SQL = `INSERT INTO jobs (
   id, source, external_id, title, company, url, description, skills_json,
-  budget_min, budget_max, currency, location, remote, posted_at, fetched_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+  budget_min, budget_max, currency, location, remote, posted_at, employment_type, category, fetched_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
 ON CONFLICT(source, external_id) DO UPDATE SET
   title = excluded.title,
   company = excluded.company,
@@ -57,6 +57,10 @@ ON CONFLICT(source, external_id) DO UPDATE SET
   location = excluded.location,
   remote = excluded.remote,
   posted_at = excluded.posted_at,
+  -- ADR-181: phân loại KHÔNG ghi đè bằng NULL — sync lại khi adapter không đoán được
+  -- (employmentType/category undefined → NULL) phải giữ giá trị đã có (backfill 0020).
+  employment_type = COALESCE(excluded.employment_type, jobs.employment_type),
+  category = COALESCE(excluded.category, jobs.category),
   fetched_at = datetime('now')`;
 
 /** D1 giới hạn 100 bind params/query — truy vấn existing theo chunk 90 id (còn 1 slot cho source). */
@@ -146,6 +150,8 @@ export async function upsertJobs(db: D1Database, jobs: NormalizedJob[]): Promise
         n(job.location),
         job.remote ? 1 : 0,
         n(job.postedAt),
+        n(job.employmentType),
+        n(job.category),
       ),
   );
   await db.batch(statements);

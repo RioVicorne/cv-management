@@ -33,6 +33,27 @@ describe('parseManualImport — JSON', () => {
     // schema điền default cho trường tùy chọn thiếu
     expect(jobs[1].skills).toEqual([]);
     expect(jobs[1].remote).toBe(false);
+    // ADR-181: import thủ công không điền employment_type → mặc định full_time;
+    // category không đoán → undefined
+    expect(jobs[0].employmentType).toBe('full_time');
+    expect(jobs[0].category).toBeUndefined();
+    expect(jobs[1].employmentType).toBe('full_time');
+  });
+
+  it('employment_type/category khai báo tường minh được giữ nguyên (ADR-181)', () => {
+    const text = JSON.stringify([
+      {
+        title: 'Freelance Designer',
+        url: 'https://example.com/fd',
+        description: 'Thiết kế',
+        employment_type: 'freelance',
+        category: 'design',
+      },
+    ]);
+    const { jobs, errors } = parseManualImport(text);
+    expect(errors).toEqual([]);
+    expect(jobs[0].employmentType).toBe('freelance');
+    expect(jobs[0].category).toBe('design');
   });
 
   it('nhận cả key camelCase', () => {

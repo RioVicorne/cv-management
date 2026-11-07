@@ -4,6 +4,7 @@
 
 import type { NormalizedJob } from '../types';
 import { toIsoDate } from '../normalize';
+import { classifyEmploymentType, guessCategoryFromText } from '../category';
 
 const API_URL = 'https://remoteok.com/api';
 // RemoteOK trả 403 với User-Agent mặc định của runtime fetch (workerd/undici)
@@ -44,17 +45,23 @@ export function mapRemoteOkJob(p: RemoteOkJob): NormalizedJob {
   const externalId = (p.slug ?? String(p.id ?? '')).trim();
   const budgetMin = numOrUndefined(p.salary_min);
   const budgetMax = numOrUndefined(p.salary_max);
+  const title = String(p.position ?? '').trim();
+  const tags = (p.tags ?? []).map((t) => String(t).trim()).filter(Boolean);
   return {
     source: 'remoteok',
     externalId,
-    title: String(p.position ?? '').trim(),
+    title,
+    // ADR-181: RemoteOK không có trường employment/category → đoán từ title (regex
+    // dùng chung EMPLOYMENT_FREELANCE_RE) và tags+title (thứ tự ưu tiên category.ts)
+    employmentType: classifyEmploymentType(title),
+    category: guessCategoryFromText(`${tags.join(' ')}\n${title}`),
     company: p.company ? String(p.company).trim() : undefined,
     // url đôi khi thiếu → dựng từ slug/id (vẫn dẫn đúng trang job của RemoteOK)
     url: p.url ?? `https://remoteok.com/remote-jobs/${externalId}`,
     // Description trả THÔ (RemoteOK hay escape-kép HTML) — normalize lo chuyển
     // markdown-lite + cắt 8k tập trung (ADR-052), adapter không flatten nữa.
     description: String(p.description ?? ''),
-    skills: (p.tags ?? []).map((t) => String(t).trim()).filter(Boolean),
+    skills: tags,
     budgetMin,
     budgetMax,
     currency: budgetMin !== undefined || budgetMax !== undefined ? 'USD' : undefined, // salary RemoteOK tính bằng USD
