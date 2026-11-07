@@ -46,7 +46,13 @@ const pixels = {
 
 // Trang nhạy cảm không chạy pixel (console quản trị + flow kết nối MCP agent).
 const pathname = Astro.url.pathname;
-const excluded = pathname.startsWith('/admin') || pathname.startsWith('/mcp/connect');
+// ADR-196: trang mang tham số nhạy cảm cũng không chạy pixel — `redirect` chứa
+// path + query nội bộ (có thể kèm tham số OAuth), `token` là link reset cũ. Đã
+// kiểm chứng: tag GA4 trong GTM của owner + Meta đọc URL đầy đủ, bỏ qua mọi ghi
+// đè page_location phía code → chỉ chặn tại nguồn mới chắc chắn.
+const SENSITIVE_PARAMS = ['redirect', 'token'];
+const hasSensitiveQuery = SENSITIVE_PARAMS.some((key) => Astro.url.searchParams.has(key));
+const excluded = pathname.startsWith('/admin') || pathname.startsWith('/mcp/connect') || hasSensitiveQuery;
 
 const hasAnyPixel = Boolean(pixels.gtm || pixels.ga4 || pixels.meta || pixels.openai);
 const active = flags.marketingPixelsEnabled && hasAnyPixel && !excluded;

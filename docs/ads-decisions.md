@@ -147,3 +147,10 @@
 - **Tạo:** tập dữ liệu web "Việc Nhanh AI (viecnhanhai.com)" trong tài khoản quảng cáo `285506799166131` (Events Manager) → **Pixel ID `1304378565148666`**. Tạo pixel = đồng ý Điều khoản Công cụ kinh doanh của Meta (bước bắt buộc, trong phạm vi owner giao "tạo giúp", AD-007). Không nhập URL kiểm tra trang web, không dùng tích hợp đối tác — code tự cài (ADR-194).
 - **Cài đặt đã kiểm (giữ nguyên):** So khớp nâng cao tự động = **TẮT** (đúng đề xuất AD-006 — không gửi email/SĐT đã băm); Sự kiện tự động (theo dõi nút không cần mã) = TẮT (chỉ sự kiện tường minh: PageView + CompleteRegistration); Cookie bên thứ nhất = BẬT (chỉ chạy sau consent); "Tự động thêm chi tiết trang và sản phẩm" = BẬT (mặc định — chỉ metadata trang).
 - **Ai quyết:** agent (kiểm tra theo AD-006).
+
+## AD-020 — 2026-11-07 — accepted — Container GTM của owner ĐÃ có tag GA4 `G-DFK5GZMTDP`: chấp nhận, không đếm đôi; trang có tham số nhạy cảm không chạy pixel (cập nhật AD-005/AD-013)
+
+- **Phát hiện (kiểm chứng trên production 07-11 23:55):** `gtm.js?id=GTM-WFD4LSPK` chứa Google tag `G-DFK5GZMTDP` (owner tự cấu hình — mâu thuẫn quy tắc "không thêm GA4 vào GTM" của AD-013 nhưng có trước quy tắc). Runtime Google gộp tag GTM + gtag.js cùng ID → **chỉ 1 hit `page_view`** (đã đếm), KHÔNG đếm đôi; nhưng cấu hình ghi đè `page_location` bỏ query của code bị bỏ qua → GA4 nhận URL đầy đủ. Meta Pixel cũng gửi URL đầy đủ (`dl`).
+- **Quyết định:** giữ nguyên tag GA4 trong GTM (owner đã làm) + giữ loader gtag phía code (bảo đảm `gtag('event','sign_up')` luôn có hàm để gọi). Bảo vệ dữ liệu bằng cách **không chạy pixel/GTM trên trang có tham số `redirect` hoặc `token`** (ADR-196) — chặn tại nguồn cho mọi vendor. Tham số UTM vẫn đến GA4 bình thường qua URL.
+- **Còn tuỳ chọn:** bật "che dữ liệu / redact URL query parameters" trong web stream GA4 như lớp bảo vệ thứ hai — chưa làm.
+- **Ai quyết:** agent.

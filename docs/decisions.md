@@ -2430,3 +2430,11 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Quyết định:** `loadGa4` trong `MarketingPixels.astro` dựng `page_location = origin + pathname + ?<chỉ utm_source|utm_medium|utm_campaign|utm_content|utm_term|utm_id>`; mọi tham số khác vẫn bị bỏ; `page_referrer` giữ nguyên cách bỏ query. Meta/OpenAI tự đọc URL (fbclid/oppref) nên không đổi.
 
 **Hệ quả:** báo cáo nguồn/chiến dịch GA4 đúng cho link quảng cáo; quy ước UTM ghi ở AD-017.
+
+## ADR-196 — 2026-11-07 — accepted — Không chạy pixel/GTM trên trang có tham số nhạy cảm (`redirect`, `token`) — mở rộng ADR-190/195
+
+**Bối cảnh:** kiểm chứng production: container GTM của owner có sẵn Google tag GA4 cùng ID với loader trong code → runtime gộp làm một và dùng cấu hình GTM, bỏ qua `page_location` đã bỏ query (ADR-190/195); Meta Pixel luôn gửi URL đầy đủ. Trang `/login?redirect=<path+query nội bộ, có thể kèm tham số OAuth>` và link reset cũ `?token=` vì vậy lộ query sang bên thứ ba.
+
+**Quyết định:** `MarketingPixels.astro` coi trang có `redirect` hoặc `token` trong query là vùng loại trừ (như `/admin`, `/mcp/connect`): không render banner, không nạp GTM/GA4/Meta/OpenAI. Danh sách tham số là hằng `SENSITIVE_PARAMS` trong frontmatter (SSR, không phụ thuộc vendor).
+
+**Hệ quả:** mất đo trang đăng nhập khi user bị đá về từ trang riêng tư (không thuộc funnel quảng cáo: ad → `/` → `/login?mode=register` → onboarding → `/dashboard?welcome=1` vẫn đo đủ). Không tin vào ghi đè URL phía client nữa khi có tag do console bên thứ ba quản lý.
