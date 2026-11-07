@@ -1,7 +1,7 @@
 ---
 import '../styles/global.css';
 
-const { title = 'Đăng nhập · VIECNHANHAI' } = Astro.props;
+const { title = 'Đăng nhập · Việc Nhanh AI' } = Astro.props;
 ---
 
 <!doctype html>
@@ -13,6 +13,13 @@ const { title = 'Đăng nhập · VIECNHANHAI' } = Astro.props;
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
+    <meta name="description" content="Đăng nhập Việc Nhanh AI — Ví hồ sơ nghề nghiệp, đối chiếu CV với tin tuyển dụng bằng AI." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Việc Nhanh AI" />
+    <meta property="og:title" content="Việc Nhanh AI — Đăng nhập" />
+    <meta property="og:description" content="Ví hồ sơ nghề nghiệp, đối chiếu CV với tin tuyển dụng bằng AI." />
+    <meta property="og:image" content="https://viecnhanhai.com/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script is:inline>
       (function() {
         try {

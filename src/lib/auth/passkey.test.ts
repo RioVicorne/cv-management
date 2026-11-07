@@ -42,7 +42,7 @@ describe('passkey — rp suy từ request URL (ADR-059, origin qua effectiveOrig
     const db = createAuthDb();
     const challenge = await createPasskeyChallenge(db, 'register', 'user-1');
     const options = await generateRegistrationOptions({
-      rpName: 'VIECNHANHAI',
+      rpName: 'Việc Nhanh AI',
       rpID: 'localhost',
       userID: new TextEncoder().encode('user-1'),
       userName: 'a@example.com',

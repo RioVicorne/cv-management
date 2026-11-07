@@ -27,7 +27,7 @@ interface Props {
   title?: string;
 }
 
-const { title = 'Quản trị — VIECNHANHAI' } = Astro.props;
+const { title = 'Quản trị — Việc Nhanh AI' } = Astro.props;
 
 // Middleware đã chặn /admin* chưa có cookie quản trị; guard này là defense-in-depth
 // cho trường hợp tương lai có route ngoài /admin dùng nhầm layout này.
@@ -154,7 +154,7 @@ const MOBILE_NAV_ITEMS = [
           <div class="flex items-center gap-2 text-[13px] text-muted-foreground">
             <span>Quản trị hệ thống</span>
             <span aria-hidden="true" class="text-border">/</span>
-            <span class="font-semibold text-foreground">VIECNHANHAI</span>
+            <span class="font-semibold text-foreground">Việc Nhanh AI</span>
             <span class="folio-stamp stamp-outline ml-2">Console</span>
           </div>
           <div class="flex items-center gap-2.5">

@@ -167,7 +167,7 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
                   </Button>
                 </SheetClose>
                 <p className="pt-1 text-center text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">
-                  VIECNHANHAI · Ví hồ sơ nghề nghiệp
+                  Việc Nhanh AI · Ví hồ sơ nghề nghiệp
                 </p>
               </div>
             )}

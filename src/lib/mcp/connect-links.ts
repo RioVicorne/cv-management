@@ -13,7 +13,7 @@
 // cho thấy Cursor đọc giá trị query qua URL-decode.
 
 /** Tên hiển thị connector bên nền tảng đích. */
-export const CONNECTOR_NAME = 'VIECNHANHAI';
+export const CONNECTOR_NAME = 'Việc Nhanh AI';
 
 /** Khớp client_name (đăng ký qua OAuth DCR) với tile AI — Claude Code phải
  *  check trước "claude" kẻo bị nuốt vào tile Claude. */

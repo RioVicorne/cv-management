@@ -275,7 +275,7 @@ export default function CvDocument({ cv, className }: CvDocumentProps) {
             <footer className="cv-gapnote">
               <p className="cv-gapnote-title">Ghi chú phát triển theo vị trí (targeted upskilling plan)</p>
               <p style={{ margin: 0 }}>{cv.gapNote}</p>
-              <p className="cv-gapnote-foot">VIECNHANHAI SYSTEM GENERATED · CHỈ DỰA TRÊN DỮ LIỆU THẬT TRONG VÍ HỒ SƠ</p>
+              <p className="cv-gapnote-foot">Việc Nhanh AI SYSTEM GENERATED · CHỈ DỰA TRÊN DỮ LIỆU THẬT TRONG VÍ HỒ SƠ</p>
             </footer>
           )}
         </div>

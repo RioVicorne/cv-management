@@ -13,7 +13,7 @@ AUTH_SECRET=
 # Resend gửi email xác minh và đặt lại mật khẩu; sender phải thuộc domain đã xác minh.
 # Local dev có thể bỏ trống cả 3 biến — link xác minh/đặt lại được in ra console dev server (ADR-039).
 RESEND_API_KEY=
-AUTH_EMAIL_FROM=VIECNHANHAI <no-reply@example.com>
+AUTH_EMAIL_FROM=Việc Nhanh AI <no-reply@example.com>
 AUTH_BASE_URL=http://localhost:4321
 
 # LLM tier bulk — free tier rotation (ADR-007). Điền ít nhất 1.
@@ -47,7 +47,8 @@ INGEST_TOKEN=
 # Đăng nhập quản trị riêng (ADR-046/047) — LỐI VÀO DUY NHẤT của /admin qua
 # /admin/login với username + mật khẩu này. Phiên user thường không bao giờ mở
 # được /admin. Bỏ trống ADMIN_PASSWORD_HASH = console tắt hoàn toàn.
-# Hash cùng format users.password_hash (pbkdf2-sha256$600000$salt$hash). Sinh bằng:
-#   node -e "const c=require('crypto');const s=c.randomBytes(16);const d=c.pbkdf2Sync(process.argv[1],s,600000,32,'sha256');const b=u=>Buffer.from(u).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');console.log(\`pbkdf2-sha256\$600000\${b(s)}\${b(d)}\`)" 'MẬT-KHẨU-MẠNH'
+# Hash cùng format users.password_hash. QUAN TRỌNG: đúng 100000 vòng (cap
+# PBKDF2 của workerd — password.ts từ chối mọi hash khác số vòng). Sinh bằng:
+#   node -e "const c=require('crypto');const s=c.randomBytes(16);const d=c.pbkdf2Sync(process.argv[1],s,100000,32,'sha256');const b=u=>Buffer.from(u).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');console.log(\`pbkdf2-sha256\$100000\$\${b(s)}\$\${b(d)}\`)" 'MẬT-KHẨU-MẠNH'
 ADMIN_USERNAME=
 ADMIN_PASSWORD_HASH=

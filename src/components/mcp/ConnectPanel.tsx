@@ -1,7 +1,7 @@
 // Panel "Kết nối nhanh" trên /mcp — one-click theo mức nền tảng hỗ trợ (ADR-163):
 //   • prefill (Claude, Cursor): deep link CHÍNH THỨC của nền tảng chèn sẵn
 //     endpoint (Claude install link / Cursor mcp install) — user chỉ xác nhận
-//     thêm bên đó rồi hoàn tất OAuth consent VIECNHANHAI.
+//     thêm bên đó rồi hoàn tất OAuth consent Việc Nhanh AI.
 //   • paste (ChatGPT): mở chatgpt.com/plugins + copy endpoint — docs OpenAI
 //     (11/2026) không có deep link pre-fill, dán tay là bước tối thiểu.
 //   • guide (Gemini CLI, Claude Code): terminal/config — mở dialog hướng dẫn.
@@ -64,7 +64,7 @@ const CLIENTS: ClientDef[] = [
     kind: 'paste',
     connectUrl: () => CHATGPT_PLUGINS_URL,
     clipboard: (endpoint) => endpoint,
-    waitHint: 'Trong ChatGPT: bấm + → Add custom MCP server → dán endpoint đã copy → Create, rồi đăng nhập VIECNHANHAI khi được hỏi.',
+    waitHint: 'Trong ChatGPT: bấm + → Add custom MCP server → dán endpoint đã copy → Create, rồi đăng nhập Việc Nhanh AI khi được hỏi.',
   },
   {
     id: 'claude',
@@ -72,7 +72,7 @@ const CLIENTS: ClientDef[] = [
     hint: 'Trợ lý AI của Anthropic — web & app',
     kind: 'prefill',
     connectUrl: claudeInstallUrl,
-    waitHint: 'Claude mở sẵn dialog Add custom connector (đã điền VIECNHANHAI) — bấm Connect, rồi đăng nhập VIECNHANHAI và Đồng ý.',
+    waitHint: 'Claude mở sẵn dialog Add custom connector (đã điền Việc Nhanh AI) — bấm Connect, rồi đăng nhập Việc Nhanh AI và Đồng ý.',
   },
   {
     id: 'gemini',
@@ -80,7 +80,7 @@ const CLIENTS: ClientDef[] = [
     hint: 'Agent của Google chạy trong terminal',
     kind: 'guide',
     connectUrl: () => '',
-    waitHint: 'Chạy lệnh gemini rồi gõ /mcp và approve — trình duyệt mở đăng nhập VIECNHANHAI.',
+    waitHint: 'Chạy lệnh gemini rồi gõ /mcp và approve — trình duyệt mở đăng nhập Việc Nhanh AI.',
   },
   {
     id: 'claude-code',
@@ -89,7 +89,7 @@ const CLIENTS: ClientDef[] = [
     kind: 'guide',
     connectUrl: () => '',
     clipboard: CLAUDE_CODE_COMMAND,
-    waitHint: 'Chạy lệnh đã copy trong terminal — lần đầu Claude Code mở trình duyệt đăng nhập VIECNHANHAI.',
+    waitHint: 'Chạy lệnh đã copy trong terminal — lần đầu Claude Code mở trình duyệt đăng nhập Việc Nhanh AI.',
   },
   {
     id: 'cursor',
@@ -98,7 +98,7 @@ const CLIENTS: ClientDef[] = [
     kind: 'prefill',
     connectUrl: cursorInstallUrl,
     clipboard: cursorMcpJson,
-    waitHint: 'Cursor hỏi có cài server không — bấm Install, rồi đăng nhập VIECNHANHAI khi được hỏi.',
+    waitHint: 'Cursor hỏi có cài server không — bấm Install, rồi đăng nhập Việc Nhanh AI khi được hỏi.',
   },
 ];
 
@@ -152,7 +152,7 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
         title: 'Kết nối ChatGPT',
         note: 'ChatGPT chưa hỗ trợ điền sẵn URL (giới hạn của OpenAI) — cần dán endpoint một lần. Full MCP cần gói Business/Enterprise/Edu (Pro: chỉ đọc); web, không mobile.',
         steps: [
-          <>Endpoint VIECNHANHAI đã copy sẵn vào clipboard (copy lại bên dưới nếu cần).</>,
+          <>Endpoint Việc Nhanh AI đã copy sẵn vào clipboard (copy lại bên dưới nếu cần).</>,
           <>
             Mở <b>ChatGPT</b> → <b>Plugins</b> → bấm <b>+</b> → <b>Add custom MCP server</b>.
           </>,
@@ -161,7 +161,7 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
             <b>Create</b>.
           </>,
           <>
-            ChatGPT mở cửa sổ đăng nhập VIECNHANHAI — đăng nhập rồi bấm <b>Đồng ý kết nối</b>. Sau đó
+            ChatGPT mở cửa sổ đăng nhập Việc Nhanh AI — đăng nhập rồi bấm <b>Đồng ý kết nối</b>. Sau đó
             vào <b>Personal plugins</b> bật plugin lên và gọi bằng <code className="rounded bg-muted px-1 font-mono text-xs">@</code> trong
             chat.
           </>,
@@ -179,7 +179,7 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
           </>,
           <>Dán endpoint → <b>Connect</b>.</>,
           <>
-            Cửa sổ đăng nhập VIECNHANHAI bật ra → đăng nhập → <b>Đồng ý kết nối</b>. Gói Free được
+            Cửa sổ đăng nhập Việc Nhanh AI bật ra → đăng nhập → <b>Đồng ý kết nối</b>. Gói Free được
             1 custom connector.
           </>,
           <CodeBlock code={endpoint} />,
@@ -190,7 +190,7 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
         title: 'Kết nối Gemini CLI',
         note: 'App Gemini (web/mobile) chưa cho thêm MCP server riêng — dùng Gemini CLI trên máy.',
         steps: [
-          <>Copy endpoint VIECNHANHAI bên dưới.</>,
+          <>Copy endpoint Việc Nhanh AI bên dưới.</>,
           <>
             Cài Gemini CLI nếu chưa có: <code className="rounded bg-muted px-1 font-mono text-xs">npm i -g @google/gemini-cli</code>.
           </>,
@@ -201,7 +201,7 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
           <>
             Chạy <code className="rounded bg-muted px-1 font-mono text-xs">gemini</code>, gõ{' '}
             <code className="rounded bg-muted px-1 font-mono text-xs">/mcp</code> rồi approve — trình duyệt mở đăng nhập
-            VIECNHANHAI, bấm <b>Đồng ý kết nối</b>.
+            Việc Nhanh AI, bấm <b>Đồng ý kết nối</b>.
           </>,
         ],
       };
@@ -212,7 +212,7 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
           <>Copy lệnh bên dưới (endpoint đã sẵn trong lệnh).</>,
           <>Chạy trong terminal.</>,
           <>
-            Lần đầu dùng, Claude Code mở trình duyệt đăng nhập VIECNHANHAI — bấm <b>Đồng ý kết nối</b> một lần là nhớ
+            Lần đầu dùng, Claude Code mở trình duyệt đăng nhập Việc Nhanh AI — bấm <b>Đồng ý kết nối</b> một lần là nhớ
             luôn. Token tay vẫn dùng được nếu bạn thích kiểu cũ (thêm{' '}
             <code className="rounded bg-muted px-1 font-mono text-xs">--header</code>).
           </>,
@@ -230,7 +230,7 @@ function guideFor(id: string, endpoint: string): { title: string; note?: string;
             ứng dụng.
           </>,
           <>
-            Dán cấu hình — khi client gặp 401 sẽ tự mở trình duyệt đăng nhập VIECNHANHAI, bạn bấm{' '}
+            Dán cấu hình — khi client gặp 401 sẽ tự mở trình duyệt đăng nhập Việc Nhanh AI, bạn bấm{' '}
             <b>Đồng ý kết nối</b>.
           </>,
           <CodeBlock code={cursorMcpJson(endpoint)} />,
@@ -324,7 +324,7 @@ export default function ConnectPanel({
     for (const [platformId, attempt] of pending) {
       if (findNewOAuthToken(tokens, platformId, attempt.startedAt, now)) {
         const name = CLIENTS.find((c) => c.id === platformId)?.name ?? platformId;
-        toast.success(`${name} đã kết nối với VIECNHANHAI.`);
+        toast.success(`${name} đã kết nối với Việc Nhanh AI.`);
         delete next[platformId];
         changed = true;
       } else if (now - attempt.startedAt > ATTEMPT_TTL_MS) {
@@ -379,7 +379,7 @@ export default function ConnectPanel({
         void (async () => {
           try {
             await navigator.clipboard.writeText(client.clipboard!(endpoint));
-            toast.info(`Đã copy lệnh — dán vào terminal và chạy, rồi hoàn tất đăng nhập VIECNHANHAI.`);
+            toast.info(`Đã copy lệnh — dán vào terminal và chạy, rồi hoàn tất đăng nhập Việc Nhanh AI.`);
           } catch {
             toast.info('Không copy được tự động — copy tay trong hộp hướng dẫn vừa mở.');
           }
@@ -398,7 +398,7 @@ export default function ConnectPanel({
         toast.info(
           client.kind === 'paste'
             ? `Đã copy endpoint — trong ${client.name}: bấm + → Add custom MCP server rồi dán vào.`
-            : `Cursor đang mở để cài VIECNHANHAI — bấm Install khi được hỏi. Đã copy cấu hình tay phòng khi Cursor không tự mở.`
+            : `Cursor đang mở để cài Việc Nhanh AI — bấm Install khi được hỏi. Đã copy cấu hình tay phòng khi Cursor không tự mở.`
         );
       } catch {
         toast.info('Không copy được tự động — bấm icon ? để copy tay.');
@@ -548,7 +548,7 @@ export default function ConnectPanel({
                   {guide.title}
                 </DialogTitle>
                 <DialogDescription className="text-left">
-                  {guide.note ?? 'Kết nối bằng tài khoản VIECNHANHAI của bạn — AI chỉ thấy dữ liệu của bạn.'}
+                  {guide.note ?? 'Kết nối bằng tài khoản Việc Nhanh AI của bạn — AI chỉ thấy dữ liệu của bạn.'}
                 </DialogDescription>
               </DialogHeader>
               <div className="max-h-[60vh] overflow-y-auto px-1">

@@ -242,7 +242,7 @@ const LIST_META: Record<ListKind, ListMeta> = {
   },
   project: {
     fields: [
-      { key: 'name', label: 'Tên dự án', placeholder: 'VIECNHANHAI' },
+      { key: 'name', label: 'Tên dự án', placeholder: 'Việc Nhanh AI' },
       { key: 'url', label: 'Liên kết', placeholder: 'https://github.com/user/repo' },
       { key: 'description', label: 'Mô tả', type: 'textarea' },
       { key: 'tech', label: 'Công nghệ', hint: 'Phân tách bởi dấu phẩy', placeholder: 'Astro, React, D1' },

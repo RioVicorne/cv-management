@@ -76,14 +76,14 @@ const SECTION_META: Record<McpTab, { title: string; sub: string; note?: string }
 const section = SECTION_META[tab];
 ---
 
-<Base title="Kết nối AI — VIECNHANHAI">
+<Base title="Kết nối AI — Việc Nhanh AI">
   <!-- ADR-184: desktop chỉ dùng popup Cài đặt (mục Kết nối AI) — trang page này chỉ cho mobile -->
   <DesktopPopupRedirect section="integrations" />
   <!-- ADR-113: full-width theo yêu cầu — bỏ mx-auto/max-w-1080 của mockup
        (ADR-112); card lớn trải toàn khung main (main Base vốn đã full-width
        từ ADR-101, padding ngang do px-4/6/8 của shell lo). -->
   <div class="flex w-full flex-col py-2 lg:py-6">
-    <SettingsSubpageShell title="Kết nối AI" subtitle="Kết nối trợ lý AI với dữ liệu VIECNHANHAI." pill={oauthCount > 0 ? `${oauthCount} đang hoạt động` : undefined} />
+    <SettingsSubpageShell title="Kết nối AI" subtitle="Kết nối trợ lý AI với dữ liệu Việc Nhanh AI." pill={oauthCount > 0 ? `${oauthCount} đang hoạt động` : undefined} />
     <div class="flex flex-col lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:p-8 lg:p-10">
       <!-- Header card: icon badge + tiêu đề + pill trạng thái (mockup ADR-112) -->
       <header class="hidden flex-wrap items-start justify-between gap-3 lg:flex">
@@ -93,7 +93,7 @@ const section = SECTION_META[tab];
           </span>
           <div class="flex min-w-0 flex-col">
             <h1 class="text-[20px] font-bold leading-7 tracking-[-0.02em] sm:text-[22px]">Kết nối AI</h1>
-            <p class="text-sm text-muted-foreground">Kết nối trợ lý AI với dữ liệu VIECNHANHAI.</p>
+            <p class="text-sm text-muted-foreground">Kết nối trợ lý AI với dữ liệu Việc Nhanh AI.</p>
           </div>
         </div>
         {oauthCount > 0 && (

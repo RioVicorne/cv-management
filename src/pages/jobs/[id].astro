@@ -73,7 +73,7 @@ const job = await env.DB
 
 if (!job) {
   return new Response(
-    `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>404 — VIECNHANHAI</title></head>
+    `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>404 — Việc Nhanh AI</title></head>
      <body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;color:#0a0a0a;background:#fafafa">
        <div style="text-align:center;padding:2rem">
          <p style="font-size:4rem;font-weight:900;margin:0;color:#0a0a0a;letter-spacing:-0.05em">404</p>
@@ -144,7 +144,7 @@ const existingApp = await env.DB
   .first<{ id: string }>();
 ---
 
-<Base title={`${job.title} — VIECNHANHAI`}>
+<Base title={`${job.title} — Việc Nhanh AI`}>
   <div class="flex flex-col gap-5">
     <!-- Breadcrumb -->
     <nav class="flex items-center gap-1.5 text-xs text-muted-foreground" aria-label="Breadcrumb">
@@ -256,7 +256,7 @@ const existingApp = await env.DB
             <span class="folio-stamp stamp-success">Đã chuẩn hoá</span>
           </div>
           <!-- ADR-048: JD cào từ nguồn ngoài — nội dung do bên đăng tin kiểm soát,
-               không phải văn bản của VIECNHANHAI; nhắc user cảnh giác link/chỉ dẫn bên trong -->
+               không phải văn bản của Việc Nhanh AI; nhắc user cảnh giác link/chỉ dẫn bên trong -->
           <p class="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
             <ShieldAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             Nội dung này được thu thập từ nguồn bên ngoài và do người đăng tin kiểm soát. Cẩn trọng với yêu cầu chuyển tiền, tin nhắn lạ hoặc liên kết không đáng tin trong nội dung.

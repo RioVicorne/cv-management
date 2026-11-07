@@ -43,7 +43,7 @@ export default function CustomEndpoint({ endpoint }: { endpoint: string }) {
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-[13px] font-medium">Endpoint máy chủ</span>
-          <span className="text-[12px] text-muted-foreground">Địa chỉ MCP của VIECNHANHAI — dán vào chỗ client yêu cầu URL</span>
+          <span className="text-[12px] text-muted-foreground">Địa chỉ MCP của Việc Nhanh AI — dán vào chỗ client yêu cầu URL</span>
         </div>
         <div className="flex items-center gap-2">
           <code className="flex h-9 min-w-0 flex-1 items-center overflow-hidden rounded-lg bg-muted px-2.5 font-mono text-xs">
@@ -79,7 +79,7 @@ export default function CustomEndpoint({ endpoint }: { endpoint: string }) {
       </div>
 
       <p className="text-[12px] text-muted-foreground">
-        Client gặp 401 sẽ tự mở cửa sổ đăng nhập VIECNHANHAI. Cần token dán tay?{' '}
+        Client gặp 401 sẽ tự mở cửa sổ đăng nhập Việc Nhanh AI. Cần token dán tay?{' '}
         <a href="/mcp?tab=tokens" className="font-medium text-foreground underline decoration-dotted underline-offset-4">
           Tab Token truy cập
         </a>

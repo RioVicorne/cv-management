@@ -19,7 +19,7 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
 
   const challenge = await createPasskeyChallenge(env.DB, 'register', user.id);
   const options = await generateRegistrationOptions({
-    rpName: 'VIECNHANHAI',
+    rpName: 'Việc Nhanh AI',
     rpID: passkeyRp(request, url).rpID,
     userID: new TextEncoder().encode(user.id),
     userName: user.email,

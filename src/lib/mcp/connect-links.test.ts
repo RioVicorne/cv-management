@@ -11,9 +11,11 @@ import {
 
 describe('claudeInstallUrl', () => {
   it('đúng format install link chính thức (connectorUrl percent-encoded)', () => {
+    // connectorName có dấu tiếng Việt → URLSearchParams percent-encode, space thành '+'
+    const encodedName = encodeURIComponent('Việc Nhanh AI').replaceAll('%20', '+');
     expect(claudeInstallUrl('https://mcp.khoa.engineer')).toBe(
       'https://claude.ai/customize/connectors?modal=add-custom-connector' +
-        '&connectorName=VIECNHANHAI' +
+        `&connectorName=${encodedName}` +
         '&connectorUrl=https%3A%2F%2Fmcp.khoa.engineer'
     );
   });
@@ -21,7 +23,7 @@ describe('claudeInstallUrl', () => {
   it('endpoint có path cũng encode an toàn', () => {
     const url = new URL(claudeInstallUrl('https://host.example/mcp'));
     expect(url.searchParams.get('modal')).toBe('add-custom-connector');
-    expect(url.searchParams.get('connectorName')).toBe('VIECNHANHAI');
+    expect(url.searchParams.get('connectorName')).toBe('Việc Nhanh AI');
     expect(url.searchParams.get('connectorUrl')).toBe('https://host.example/mcp');
   });
 });

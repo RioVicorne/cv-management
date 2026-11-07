@@ -67,7 +67,7 @@ const BASE_ENV = {
   AUTH_BASE_URL: 'https://app.example.com',
   AUTH_SECRET: 'test-secret-0123456789abcdef0123456789abcdef',
   RESEND_API_KEY: 're_test_key',
-  AUTH_EMAIL_FROM: 'VIECNHANHAI <no-reply@example.com>',
+  AUTH_EMAIL_FROM: 'Việc Nhanh AI <no-reply@example.com>',
 } as CloudflareEnv;
 
 /** Env cho code đọc env.DB (email-flow, rate-limit…) — override qua object. */
