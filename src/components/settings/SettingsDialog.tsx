@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Dialog,
   DialogClose,
@@ -17,6 +17,42 @@ import { cn, displayName } from '@/lib/utils';
 // ADR-184: mục "Kết nối AI" render đủ UI MCP ngay trong popup (thay RowLink
 // sang trang /mcp — desktop đã redirect /mcp về popup). Lazy import để 3 island
 // này KHÔNG vào bundle khởi đầu của dialog (dialog client:load trên mọi trang).
+//
+// ADR-185 (bắt từ bug thật): lazy chunk fail (504 "Outdated Optimize Dep" của
+// Vite dev khi thêm dynamic import mới lúc server đang chạy, hoặc 404 chunk sau
+// deploy mới trong khi user đang mở app) từng làm SỤP TOÀN BỘ island — popup
+// mở xong tự biến mất (~1s sau click). Error boundary chặn lỗi render; "Thử
+// lại" load lại tài liệu với ?popup=integrations (deep-link ADR-185) để popup
+// tự mở lại đúng mục — vì browser module-map ghi vĩnh viễn module fetch fail
+// theo URL, tạo lazy mới/chạy lại import() trong cùng tài liệu đều vô hiệu
+// (verify playwright: retry sinh 0 network request), chỉ có reload mới sạch.
+class ChunkErrorBoundary extends Component<
+  { children: ReactNode; onRetry: () => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed) {
+      return (
+        <p className="px-1 text-[13px] text-muted-foreground">
+          Không tải được khu vực này.{' '}
+          <button
+            type="button"
+            onClick={this.props.onRetry}
+            className="font-medium text-foreground underline underline-offset-2"
+          >
+            Thử lại
+          </button>
+        </p>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const ConnectPanel = lazy(() => import('@/components/mcp/ConnectPanel'));
 const CustomEndpoint = lazy(() => import('@/components/mcp/CustomEndpoint'));
 const TokenManager = lazy(() => import('@/components/mcp/TokenManager'));
@@ -208,6 +244,15 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
   const [integLoading, setIntegLoading] = useState(false);
   const [integError, setIntegError] = useState(false);
   const [integTab, setIntegTab] = useState<IntegrationTab>('connect');
+
+  // Chunk fail → module-map của browser đầu độc URL vĩnh viễn trong tài liệu
+  // hiện tại — chỉ reload tài liệu mới import lại được. Reload kèm deep-link
+ // ?popup=integrations để SidebarUserMenu tự mở lại popup đúng mục này.
+  const retryIntegrationsChunk = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('popup', 'integrations');
+    window.location.replace(url.pathname + url.search + url.hash);
+  };
 
   const loadIntegrations = useCallback(async () => {
     setIntegLoading(true);
@@ -509,19 +554,21 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
                       })}
                     </div>
                     <div className="mt-3">
-                      <Suspense fallback={<p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>}>
-                        {integTab === 'connect' && (
-                          <ConnectPanel
-                            endpoint={integData.endpoint ?? ''}
-                            oauthClientNames={integData.oauthClientNames ?? []}
-                            userId={integData.userId ?? ''}
-                            envNote={integData.envNote ?? ''}
-                            envNoteUrl={integData.envNoteUrl ?? ''}
-                          />
-                        )}
-                        {integTab === 'custom' && <CustomEndpoint endpoint={integData.endpoint ?? ''} />}
-                        {integTab === 'tokens' && <TokenManager />}
-                      </Suspense>
+                      <ChunkErrorBoundary onRetry={retryIntegrationsChunk}>
+                        <Suspense fallback={<p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>}>
+                          {integTab === 'connect' && (
+                            <ConnectPanel
+                              endpoint={integData.endpoint ?? ''}
+                              oauthClientNames={integData.oauthClientNames ?? []}
+                              userId={integData.userId ?? ''}
+                              envNote={integData.envNote ?? ''}
+                              envNoteUrl={integData.envNoteUrl ?? ''}
+                            />
+                          )}
+                          {integTab === 'custom' && <CustomEndpoint endpoint={integData.endpoint ?? ''} />}
+                          {integTab === 'tokens' && <TokenManager />}
+                        </Suspense>
+                      </ChunkErrorBoundary>
                     </div>
                   </>
                 )}
