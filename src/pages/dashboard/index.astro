@@ -16,6 +16,7 @@ import {
   CheckCircle2Icon,
   ChevronDownIcon,
   CircleIcon,
+  Clock3Icon,
   KanbanIcon,
   ListTodoIcon,
   RotateCcwIcon,
@@ -115,6 +116,9 @@ const dismissedApps = applications.filter((a) => a.dismissedAt !== null);
 // Ngưỡng "đủ điều kiện nộp" (ADR-044)
 const APPLY_THRESHOLD = 70;
 const readyCount = allMatches.filter((m) => m.score >= APPLY_THRESHOLD).length;
+// Precompute chuỗi giải nghĩa cho stat strip (ADR-072: template render thuần)
+const readyHint = `điểm đối chiếu ≥ ${APPLY_THRESHOLD}`;
+const readyTitle = `Việc có điểm đối chiếu từ ${APPLY_THRESHOLD}/100 trở lên — ngưỡng khuyên nộp hồ sơ.`;
 
 // ---- Auto-run đúng thời điểm (ADR-044) ----
 const latestMatchAt = allMatches.reduce((max, m) => (m.createdAt > max ? m.createdAt : max), '');
@@ -209,7 +213,7 @@ const dismissedViews = dismissedApps.map((a) => ({
 }));
 ---
 
-<Base title="Quyết định ứng tuyển — VIECNHANHAI">
+<Base title="Quyết định ứng tuyển — Việc Nhanh AI">
   <script is:inline>
     // Bật reveal stagger trước paint (ADR-074); CSS tôn trọng prefers-reduced-motion.
     document.documentElement.classList.add('js-reveal');
@@ -330,15 +334,15 @@ const dismissedViews = dismissedApps.map((a) => ({
             </div>
           )}
 
-          <!-- Header: Hành trình ứng tuyển -->
-          <section class="folio-panel flex flex-col gap-4 p-5 xl:flex-row xl:items-center xl:justify-between">
-            <div class="flex min-w-0 items-center gap-3.5">
+          <!-- Header: Hành trình ứng tuyển — stat strip gộp 1 thanh, 3 ô số lớn kèm giải nghĩa -->
+          <section class="folio-panel flex flex-col gap-4 p-5">
+            <div class="flex items-center gap-3.5">
               <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
                 <ListTodoIcon className="size-5" aria-hidden="true" />
               </div>
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Ứng tuyển</span>
+                  <span class="folio-kicker">Ứng tuyển</span>
                   <span class="size-1 rounded-full bg-border" aria-hidden="true" />
                   <span class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                     <span class="size-1.5 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
@@ -348,34 +352,61 @@ const dismissedViews = dismissedApps.map((a) => ({
                 <h1 class="text-[22px] font-bold leading-8 tracking-[-0.015em] text-foreground">Quyết định ứng tuyển</h1>
               </div>
             </div>
-            <div class="flex shrink-0 flex-col gap-2.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 text-[13px] font-semibold text-primary">
-                  <ListTodoIcon className="size-4" aria-hidden="true" />
-                  {pendingViews.length} chờ quyết định
+
+            <div class="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border shadow-xs">
+              <div
+                title="Kết quả đối chiếu phù hợp nhưng bạn chưa quyết — thêm lên board Tiến độ hoặc bỏ qua."
+                class="flex flex-col gap-2.5 bg-gradient-to-b from-amber-50/90 to-transparent p-3 dark:from-amber-400/[0.08] sm:p-4"
+              >
+                <span class="grid size-8 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
+                  <Clock3Icon className="size-4" aria-hidden="true" />
                 </span>
-                <span class="inline-flex items-center gap-1.5 rounded-lg bg-card px-3 py-1.5 text-[13px] font-semibold text-foreground">
+                <span class="text-[26px] font-bold leading-none tabular-nums text-amber-600 dark:text-amber-400">{pendingViews.length}</span>
+                <span class="flex flex-col gap-0.5">
+                  <span class="text-xs font-semibold leading-4 text-foreground">Chờ quyết định</span>
+                  <span class="text-[11px] leading-4 text-muted-foreground">từ kết quả đối chiếu</span>
+                </span>
+              </div>
+              <div
+                title="Việc đã thêm vào board Tiến độ (Sẽ ứng tuyển / Đã nộp / Phỏng vấn…) và chưa bị bỏ qua."
+                class="flex flex-col gap-2.5 bg-gradient-to-b from-indigo-50/90 to-transparent p-3 dark:from-indigo-400/[0.08] sm:p-4"
+              >
+                <span class="grid size-8 place-items-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300">
                   <KanbanIcon className="size-4" aria-hidden="true" />
-                  {boardApps.length} đang theo dõi
                 </span>
-                <span class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-100/80 px-3 py-1.5 text-[13px] font-semibold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300">
+                <span class="text-[26px] font-bold leading-none tabular-nums text-indigo-600 dark:text-indigo-400">{boardApps.length}</span>
+                <span class="flex flex-col gap-0.5">
+                  <span class="text-xs font-semibold leading-4 text-foreground">Đang theo dõi</span>
+                  <span class="text-[11px] leading-4 text-muted-foreground">trên board Tiến độ</span>
+                </span>
+              </div>
+              <div
+                title={readyTitle}
+                class="flex flex-col gap-2.5 bg-gradient-to-b from-emerald-50/90 to-transparent p-3 dark:from-emerald-400/[0.08] sm:p-4"
+              >
+                <span class="grid size-8 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
                   <CheckCircle2Icon className="size-4" aria-hidden="true" />
-                  {readyCount} đủ điều kiện nộp
+                </span>
+                <span class="text-[26px] font-bold leading-none tabular-nums text-emerald-600 dark:text-emerald-400">{readyCount}</span>
+                <span class="flex flex-col gap-0.5">
+                  <span class="text-xs font-semibold leading-4 text-foreground">Đủ điều kiện nộp</span>
+                  <span class="text-[11px] leading-4 text-muted-foreground">{readyHint}</span>
                 </span>
               </div>
-              <div class="flex flex-wrap items-center justify-end gap-2">
-                {latestMatchAt && (
-                  <span class="hidden items-center gap-1.5 text-[11px] tabular-nums text-muted-foreground lg:inline-flex">
-                    Đối chiếu gần nhất: {fmtMatchDate(latestMatchAt)}
-                  </span>
-                )}
-                <Button type="button" size="default" className="run-match-btn h-10 gap-2 px-4 font-semibold">
-                  <SparklesIcon className="size-4" />
-                  <span>Chạy đối chiếu mới</span>
-                </Button>
-              </div>
-              <p id="match-status" class="hidden w-full max-w-xs break-words text-right text-xs leading-relaxed text-muted-foreground" role="status" />
             </div>
+
+            <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+              {latestMatchAt && (
+                <span class="inline-flex items-center gap-1.5 text-[11px] tabular-nums text-muted-foreground">
+                  Đối chiếu gần nhất: {fmtMatchDate(latestMatchAt)}
+                </span>
+              )}
+              <Button type="button" size="default" className="run-match-btn h-10 w-full gap-2 px-4 font-semibold sm:w-auto">
+                <SparklesIcon className="size-4" />
+                <span>Chạy đối chiếu mới</span>
+              </Button>
+            </div>
+            <p id="match-status" class="hidden w-full break-words text-left text-xs leading-relaxed text-muted-foreground sm:max-w-xs sm:text-right" role="status" />
           </section>
 
           <!-- ============ DANH SÁCH CHỜ QUYẾT ĐỊNH (todo list) ============ -->
