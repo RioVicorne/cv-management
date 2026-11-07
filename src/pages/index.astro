@@ -318,7 +318,7 @@ const jrOffer = {
                       <LogoMark class="size-[26px]" />
                       <span class="jr-hub-name">Việc Nhanh<span class="jr-hub-ai">AI</span></span>
                       <span class="jr-hub-cta">
-                        Khám phá hành trình
+                        <span class="jr-hub-cta-t">Khám phá hành trình</span>
                         <svg class="jr-hub-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
                       </span>
                     </span>
@@ -1092,6 +1092,21 @@ const jrOffer = {
         width: 11px;
         height: 11px;
         flex-shrink: 0;
+      }
+      /* Mobile: card tối đa bằng track, ẩn text CTA (giữ chevron làm chỉ báo
+          mở) — card không còn cố 381px max-content mà tràn ra khỏi màn hình
+          (audit responsive 320–390px, ADR-187). */
+      @media (max-width: 479px) {
+        .jr-hub-btn {
+          max-width: 100%;
+        }
+        .jr-hub-cta-t {
+          display: none;
+        }
+        .jr-hub-cta {
+          padding-left: 0;
+          border-left: 0;
+        }
       }
       /* Mở: brand trượt lên mượt, rồi card rút lui hẳn (delay 280ms chờ
           các chặng 02–04 bắt đầu hiện) — margin âm bù đúng 1 gap 4.6cqw. */
