@@ -2335,3 +2335,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** curl `/` 200 chứa `data-jr-state`/`jr-hub-btn`; CDP headless (Chrome 156, reduced-motion): collapsed đúng 01→logo→05, click → open + `aria-expanded=true` + step2/4 opacity 1, screenshot desktop/mobile expanded đúng thứ tự 01→02→logo→03→04→05; mobile 390px `scrollWidth == clientWidth` (không tràn ngang); 3 click nhanh parity đúng (closed→open), 10 click liên tiếp không kẹt state, đóng xong `gridTemplateRows = 0px` + item opacity 0.
 
+
+## ADR-191 — 2026-11-07 — accepted — Sửa text hỏng feed RemoteOK tại adapter (literal \n + mojibake UTF-8→Latin-1 + HTML entity) + endpoint dọn data cũ
+
+**Bối cảnh:** owner báo "dữ liệu crawl đang lẫn ký tự escape". Chẩn đoán bằng dữ liệu D1 thật (staging 2026-11-07, 109 row remoteok + feed trực tiếp remoteok.com/api): chỉ RemoteOK hỏng — Remotive sạch, Freelancer/vLance không có dữ liệu: (A) description chứa cặp `\n` LITERAL (feed nhúng đoạn đã bị JSON.stringify-kép; sau `res.json()` vẫn còn backslash+n thật — 19/109 row); (B) mojibake UTF-8 bị đọc Latin-1 từ phía backend RemoteOK ("Telefondienst fÃ¼r", "What Youâll Do" — 90/109 row description, 6 title, 2 company, 2 location); (C) title/company/location chứa HTML entity (`&amp;`) vì chỉ description đi qua `htmlToMarkdownLite` (ADR-052). Đường HIỂN THỊ (renderMarkdownLite escape-first) sạch — bug nằm nguyên trong dữ liệu lưu.
+
+**Quyết định:**
+- **`src/lib/text-repair.ts` (pure, Workers-safe):** `repairMojibake` — chỉ khi MỌI ký tự ≤0xFF mới encode Latin-1 → `TextDecoder('utf-8',{fatal:true})`, fail trả nguyên (chuỗi tiếng Việt thật như "Ngã Tư" chứa ký tự >0xFF hoặc không giải mã được → không sửa oan); `unescapeLiteralNewlines` — `\r\n|\n|\r` literal → newline thật; `decodeHtmlEntitiesLite` — entity thường + numeric, MỘT lượt (không decode đệ quy `&amp;lt;` thành `<`). Pipeline: `repairRemoteOkText` (description: mojibake → newline; entity cứ để htmlToMarkdownLite lo như cũ, không decode kép) và `repairRemoteOkMeta` (title/company/location: mojibake → entity).
+- **Adapter `remoteok.ts` sửa tại nguồn:** description qua `repairRemoteOkText`, title/company/location qua `repairRemoteOkMeta`. KHÔNG sửa ở normalize.ts dùng chung — JD manual hợp lệ chứa backslash thật sẽ bị phá.
+- **normalize.ts:** thêm guard title <2 ký tự sau trim = dòng rác (feed có row title "z").
+- **`POST /api/admin/jobs/repair`** (adminApiGuard + assertSameOrigin, ADR-046/037): dọn row ĐÃ LƯU — đọc mọi job source=remoteok, áp đúng pipeline đó, chỉ UPDATE dòng thay đổi (idempotent: chạy lần 2 repaired=0), chunk 50/batch. Không làm bằng SQL migration thuần vì vòng qua-lại mojibake (byte C1-điều khiển + multi-byte) không diễn đạt được bằng REPLACE() xâu chuỗi.
+- Sync kế tiếp tự sạch phần lớn row nhờ UPSERT theo slug; endpoint dọn nốt row đã rời feed. Staging chạy sau deploy; production chỉ khi owner ra lệnh (ràng buộc #14 AGENTS.md).
+
+**Hệ quả:** JD hiển thị đúng ký tự (– ü ’ 。) + xuống dòng thật; các adapter khác không đổi. Gotcha fixture: sau "â"/"ã" trong chuỗi hỏng là ký tự C1 VÔ HÌNH (\u0080\u0099…) — thiếu nó byte kế tiếp làm fatal decode fail và hàm đúng phép từ chối sửa.
+
+**Kiểm chứng:** 41 vitest pass (30 text-repair mới + 7 remoteok + 4 normalize cũ giữ xanh) — fixture NGUYÊN VĂN từ D1/feed thật 07-11; idempotency được assert (pipeline là fixed point).

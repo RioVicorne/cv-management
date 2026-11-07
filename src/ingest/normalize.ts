@@ -94,7 +94,8 @@ export async function upsertJobs(db: D1Database, jobs: NormalizedJob[]): Promise
     const title = (job.title ?? '').trim();
     const url = (job.url ?? '').trim();
     const externalId = (job.externalId ?? '').trim();
-    if (!title || !url || !externalId || !description || !isSafeHttpUrl(url)) {
+    // title <2 ký tự sau trim = dòng rác (kiểu "z" từ feed RemoteOK) → bỏ
+    if (title.length < 2 || !url || !externalId || !description || !isSafeHttpUrl(url)) {
       console.warn(`[ingest] bỏ qua job rác (thiếu trường hoặc url ngoài http(s)): source=${job.source} externalId=${externalId} title="${title}"`);
       continue;
     }

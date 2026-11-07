@@ -536,3 +536,13 @@ AC:
 - [ ] Mỗi job có employment_type + category: remotive map thẳng job_type + category API (nguồn duy nhất có sẵn), remoteok đoán từ title/tags (regex `\b` nguyên vẹn — "Contract Manager" vẫn full_time), freelancer/vlance = freelance, manual không điền employment_type → full_time.
 - [ ] Sync lại nhiều lần không ghi đè phân loại đã backfill bằng NULL (upsert COALESCE) — verify bằng sync 2 lần liên tiếp.
 - [ ] Matching (prefilter + LLM) giữ nguyên quét cả 2 loại; chỉ thêm chip employment trên queue /dashboard, overview, /jobs/[id]; GET /api/jobs nhận tab/category; MCP list_jobs filter employmentType; /admin/jobs thêm 2 dropdown.
+
+## US-48 — Job crawl hiển thị đúng chữ, không còn ký tự escape (ADR-191)
+
+Là người tìm việc, tôi muốn mô tả việc làm crawl về hiển thị đúng chữ (en-dash, ü, ’, xuống dòng thật) thay vì `\n` literal hay "fÃ¼r", để đọc hiểu JD đúng mà không nghi ngờ chất lượng dữ liệu.
+
+AC:
+- [ ] Job remoteok mới sync: description không còn cặp `\n` literal; mojibake kiểu "fÃ¼r"/"Youâll" sửa về "für"/"You’ll"; title/company/location không còn `&amp;`.
+- [ ] Chuỗi hợp lệ chứa ký tự Latin-1 thật (tiếng Việt "Ngã Tư Ngã Sáu") KHÔNG bị sửa oan — guard >0xFF + fatal decode; text thuần ASCII bất biến.
+- [ ] `POST /api/admin/jobs/repair` dọn row cũ: chỉ UPDATE dòng đổi (chạy lần 2 repaired=0), guard admin session + same-origin.
+- [ ] Adapter khác (remotive, manual) không đổi hành vi; test cũ remoteok/normalize vẫn xanh.

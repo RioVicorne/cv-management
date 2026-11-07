@@ -5,6 +5,7 @@
 import type { NormalizedJob } from '../types';
 import { toIsoDate } from '../normalize';
 import { classifyEmploymentType, guessCategoryFromText } from '../category';
+import { repairRemoteOkMeta, repairRemoteOkText } from '@/lib/text-repair';
 
 const API_URL = 'https://remoteok.com/api';
 // RemoteOK trả 403 với User-Agent mặc định của runtime fetch (workerd/undici)
@@ -41,11 +42,15 @@ function numOrUndefined(value: unknown): number | undefined {
 
 /** Tách mapping khỏi fetch để unit test được với fixture JSON thuần (pattern freelancer.ts). */
 export function mapRemoteOkJob(p: RemoteOkJob): NormalizedJob {
+  // Feed RemoteOK hay hỏng text (xác minh bằng dữ liệu D1 thật, 2026-11):
+  // description chứa "\n" literal (payload bị stringify-kép) + mojibake
+  // UTF-8→Latin-1; title/company/location chứa HTML entity (&amp;) vì không
+  // đi qua htmlToMarkdownLite — sửa tại nguồn bằng text-repair.ts.
   // externalId ưu tiên slug (ổn định, đọc được), fallback id số
   const externalId = (p.slug ?? String(p.id ?? '')).trim();
   const budgetMin = numOrUndefined(p.salary_min);
   const budgetMax = numOrUndefined(p.salary_max);
-  const title = String(p.position ?? '').trim();
+  const title = repairRemoteOkMeta(String(p.position ?? '')).trim();
   const tags = (p.tags ?? []).map((t) => String(t).trim()).filter(Boolean);
   return {
     source: 'remoteok',
@@ -55,17 +60,17 @@ export function mapRemoteOkJob(p: RemoteOkJob): NormalizedJob {
     // dùng chung EMPLOYMENT_FREELANCE_RE) và tags+title (thứ tự ưu tiên category.ts)
     employmentType: classifyEmploymentType(title),
     category: guessCategoryFromText(`${tags.join(' ')}\n${title}`),
-    company: p.company ? String(p.company).trim() : undefined,
+    company: p.company ? repairRemoteOkMeta(String(p.company)).trim() : undefined,
     // url đôi khi thiếu → dựng từ slug/id (vẫn dẫn đúng trang job của RemoteOK)
     url: p.url ?? `https://remoteok.com/remote-jobs/${externalId}`,
-    // Description trả THÔ (RemoteOK hay escape-kép HTML) — normalize lo chuyển
-    // markdown-lite + cắt 8k tập trung (ADR-052), adapter không flatten nữa.
-    description: String(p.description ?? ''),
+    // Description sửa text hỏng (literal \n + mojibake) rồi trả THÔ — normalize
+    // lo htmlToMarkdownLite (entity) + cắt 8k tập trung (ADR-052).
+    description: repairRemoteOkText(String(p.description ?? '')),
     skills: tags,
     budgetMin,
     budgetMax,
     currency: budgetMin !== undefined || budgetMax !== undefined ? 'USD' : undefined, // salary RemoteOK tính bằng USD
-    location: p.location ? String(p.location).trim() || undefined : undefined,
+    location: p.location ? repairRemoteOkMeta(String(p.location)).trim() || undefined : undefined,
     remote: true, // toàn bộ job trên RemoteOK là remote
     postedAt: toIsoDate(p.date),
   };

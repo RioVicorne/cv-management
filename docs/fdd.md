@@ -92,7 +92,7 @@ CV-Match
 │   ├── 2.2 Adapter vLance crawler
 │   ├── 2.3 Adapter RemoteOK/Remotive (parse lương hiểu separator EU/US, bỏ token năm — ADR-054)
 │   ├── 2.4 Manual import (JSON/CSV)
-│   ├── 2.5 Chuẩn hóa + dedupe → D1 (làm giàu skills bằng từ điển — ADR-051; url chỉ nhận http(s) — ADR-054; phân loại employment_type + category — ADR-181: remotive map thẳng job_type/category, remoteok đoán từ title/tags, freelancer/vlance = freelance, manual mặc định full_time; upsert COALESCE không ghi đè backfill bằng NULL)
+│   ├── 2.5 Chuẩn hóa + dedupe → D1 (làm giàu skills bằng từ điển — ADR-051; url chỉ nhận http(s) — ADR-054; phân loại employment_type + category — ADR-181: remotive map thẳng job_type/category, remoteok đoán từ title/tags, freelancer/vlance = freelance, manual mặc định full_time; upsert COALESCE không ghi đè backfill bằng NULL; sửa text hỏng feed RemoteOK tại adapter qua text-repair.ts — literal \n + mojibake UTF-8→Latin-1 + HTML entity, endpoint dọn data cũ POST /api/admin/jobs/repair — ADR-191)
 │   └── 2.6 Cron sync (ingest worker) + purge session/token auth hết hạn
 ├── 3. Matching
 │   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N
@@ -151,7 +151,7 @@ CV-Match
 | 1.9 | US-24 | F1 — CV Ingestion (ví tài liệu gốc, ADR-056) |
 | 1.10 | US-25 | F1 — CV Ingestion (xác nhận kỹ năng + cảnh báo hạn, ADR-056) |
 | 2.1, 2.2, 2.3, 2.4 | US-04 (admin/ops) | F2 — Job Ingestion |
-| 2.5, 2.6 | US-05 | F2 — Job Ingestion |
+| 2.5, 2.6 | US-05, US-48 | F2 — Job Ingestion (sửa text RemoteOK + endpoint dọn data cũ — ADR-191) |
 | 3.1, 3.2 | US-06 | F3 — Matching |
 | 3.3 | US-07, US-20 | F3 — Matching (band 70 + readiness gate ADR-044; layout ADR-074) |
 | 3.4 | US-22 | F3 — Matching (batch tailor, ADR-044) |
