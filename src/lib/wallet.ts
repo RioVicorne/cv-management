@@ -185,6 +185,33 @@ export async function ensureWalletSeededFromProfile(db: D1Database, userId: stri
   if (statements.length > 0) await db.batch(statements);
 }
 
+/**
+ * Merge basic_info CÓ CHỦ ĐÍCH (ADR-188): chỉ bảo toàn những trường mà payload
+ * KHÔNG nhắc tới và thuộc "sở hữu onboarding" (yearsExperience, jobInterest) hoặc
+ * đã được seed từ CV upload (summary). KHÔNG merge toàn object: BasicInfoEditor gửi
+ * `phone: s('phone') || undefined` — JSON bỏ key — merge toàn phần sẽ khiến user
+ * không bao giờ xóa được phone/email/location; trường vắng mặt ngoài danh sách
+ * bảo toàn đồng nghĩa "xóa" như cũ. Trường gửi kèm (kể cả rỗng '') vẫn ghi đè.
+ */
+const BASIC_INFO_PRESERVED_KEYS = ['yearsExperience', 'jobInterest', 'summary'] as const;
+
+function mergeBasicInfo(existingJson: string, incoming: unknown): unknown {
+  if (typeof incoming !== 'object' || incoming === null || Array.isArray(incoming)) return incoming;
+  try {
+    const existing = JSON.parse(existingJson);
+    if (typeof existing !== 'object' || existing === null || Array.isArray(existing)) return incoming;
+    const merged: Record<string, unknown> = { ...(incoming as Record<string, unknown>) };
+    for (const key of BASIC_INFO_PRESERVED_KEYS) {
+      if (merged[key] === undefined && existing[key] !== undefined) {
+        merged[key] = existing[key];
+      }
+    }
+    return merged;
+  } catch {
+    return incoming; // data_json hỏng → dùng nguyên payload gửi lên
+  }
+}
+
 /** Thêm mục mới (basic_info = upsert singleton). Xong tự chiếu sang active profile. */
 export async function saveWalletItem(
   db: D1Database,
@@ -203,13 +230,17 @@ export async function saveWalletItem(
 
   if (kind === 'basic_info') {
     const existing = await db
-      .prepare("SELECT id FROM wallet_items WHERE user_id = ? AND kind = 'basic_info'")
+      .prepare("SELECT id, data_json FROM wallet_items WHERE user_id = ? AND kind = 'basic_info'")
       .bind(userId)
-      .first<{ id: string }>();
+      .first<{ id: string; data_json: string }>();
     if (existing) {
+      // ADR-188: merge để client gửi MỘT NHÁNH trường (vd MCP add_wallet_item)
+      // không làm mất các trường onboarding đã lưu sẵn.
+      const mergedValidated = validateItemData(kind, mergeBasicInfo(existing.data_json, data));
+      const finalJson = mergedValidated.ok ? JSON.stringify(mergedValidated.data) : json;
       await db
         .prepare("UPDATE wallet_items SET data_json = ?, updated_at = datetime('now') WHERE id = ?")
-        .bind(json, existing.id)
+        .bind(finalJson, existing.id)
         .run();
       await rebuildActiveProfile(db, userId);
       return { ok: true, id: existing.id };
@@ -245,12 +276,14 @@ export async function updateWalletItem(
   data: unknown
 ): Promise<WalletMutationResult> {
   const row = await db
-    .prepare('SELECT kind FROM wallet_items WHERE id = ? AND user_id = ?')
+    .prepare('SELECT kind, data_json FROM wallet_items WHERE id = ? AND user_id = ?')
     .bind(itemId, userId)
-    .first<{ kind: string }>();
+    .first<{ kind: string; data_json: string }>();
   if (!row) return { ok: false, status: 404, code: 'item_not_found', message: 'Không tìm thấy mục ví.' };
 
-  const validated = validateItemData(row.kind, data);
+  // ADR-188: basic_info merge — editor PATCH danh sách trường cố định không làm
+  // mất yearsExperience/jobInterest đã lưu từ onboarding.
+  const validated = validateItemData(row.kind, row.kind === 'basic_info' ? mergeBasicInfo(row.data_json, data) : data);
   if (!validated.ok) {
     return {
       ok: false,

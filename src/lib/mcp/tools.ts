@@ -17,6 +17,12 @@ import { parseStringArray } from '@/lib/json';
 import { isSafeHttpUrl } from '@/lib/url';
 import { EMPLOYMENT_TYPES } from '@/ingest/types';
 import { ensureWalletSeededFromProfile, getWalletBundle, saveWalletItem } from '@/lib/wallet';
+import {
+  consumeMatchCredit,
+  getMatchCredits,
+  hasSuccessfulMatchRun,
+  CREDITS_EXHAUSTED_MESSAGE,
+} from '@/lib/credits';
 import { WALLET_KINDS } from '@/lib/schemas/wallet';
 import type { AuthenticatedMcpToken } from '@/lib/mcp/tokens';
 import { RUN_MATCH_SCOPE, WALLET_WRITE_SCOPE } from '@/lib/mcp/tokens';
@@ -389,7 +395,7 @@ const MAX_JOBS_PER_RUN = 10;
 const runMatch: McpTool = {
   name: 'run_match',
   description:
-    'Chạy đối chiếu mới: chọn tối đa 25 việc phù hợp nhất (prefilter) rồi LLM chấm điểm từng việc cho hồ sơ active. Kết quả lưu lại — list_matches đọc được sau đó. Tốn quota LLM nên bị giới hạn tần suất.',
+    'Chạy đối chiếu mới: chọn tối đa 25 việc phù hợp nhất (prefilter) rồi LLM chấm điểm từng việc cho hồ sơ active. Kết quả lưu lại — list_matches đọc được sau đó. Tốn quota LLM nên bị giới hạn tần suất; mỗi tài khoản có 20 lượt (lượt đầu miễn phí).',
   scope: RUN_MATCH_SCOPE,
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   run: async ({ env, auth }) => {
@@ -404,11 +410,23 @@ const runMatch: McpTool = {
     }
     const budget = await guardLlmBudget(env.DB, env as unknown as CloudflareEnv);
     if (!budget.ok) throw new McpToolError(budget.code, budget.message);
+    // ADR-189: credit tài khoản dùng chung với web — lượt đầu miễn phí, từ lượt
+    // thứ hai cần ≥1 credit (một user một pool, không nhân đôi qua kênh MCP).
+    const firstMatchRun = !(await hasSuccessfulMatchRun(env.DB, auth.userId));
+    const credits = await getMatchCredits(env.DB, auth.userId);
+    if (!firstMatchRun && credits <= 0) {
+      throw new McpToolError('credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
+    }
     const owned = await getOwnedParsedProfile(env.DB, auth.userId, null);
     if (!owned.ok) throw new McpToolError(owned.code, owned.message ?? 'Chưa có hồ sơ hợp lệ.');
     const { profileId, profile } = owned;
 
-    const candidates = await selectCandidateJobs(env.DB, profile, { limit: MAX_JOBS_PER_RUN });
+    // ADR-188: lọc pool theo loại hình việc user quan tâm (onboarding basic_info.jobInterest)
+    const bundle = await getWalletBundle(env.DB, auth.userId);
+    const interest = bundle.basicInfo?.data.jobInterest ?? null;
+    const employmentType = interest === 'freelance' || interest === 'full_time' ? interest : null;
+
+    const candidates = await selectCandidateJobs(env.DB, profile, { limit: MAX_JOBS_PER_RUN, employmentType });
     const recentJobIds = await filterRecentlyMatched(
       env.DB,
       profileId,
@@ -429,12 +447,18 @@ const runMatch: McpTool = {
         provider: m.provider,
       }))
     );
+    // ADR-189: trừ credit sau khi chạy xong — chỉ trừ khi có gọi LLM và chấm được ≥1 việc.
+    let creditsLeft = credits;
+    if (!firstMatchRun && toMatch.length > 0 && matches.length > 0) {
+      if (await consumeMatchCredit(env.DB, auth.userId)) creditsLeft -= 1;
+    }
     return {
       processed: candidates.length,
       updated: matches.length,
       skipped: candidates.length - toMatch.length,
       failed,
       provider: matches[0]?.provider ?? null,
+      creditsLeft,
     };
   },
 };

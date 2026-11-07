@@ -57,6 +57,13 @@ interface CloudflareEnv {
   MARKET_ENABLED?: string; // Phase 3: market benchmarks
   COMPENSATION_ENABLED?: string; // Phase 4/5: kịch bản lương + báo giá
 
+  // ADR-190 — marketing pixels, chỉ tải sau khi visitor đồng ý banner consent.
+  // ID rỗng/sai định dạng = pixel đó không tải; flag 'true'/'1' bật cả cụm.
+  GA4_MEASUREMENT_ID?: string; // dạng G-XXXXXXX
+  META_PIXEL_ID?: string; // chuỗi số
+  OPENAI_ADS_PIXEL_ID?: string; // pixelId tạo trong Ads Manager (tab conversions)
+  MARKETING_PIXELS_ENABLED?: string;
+
   // Audit LLM 2026-10-31 — quota/budget backend (mặc định trong code, env override)
   LLM_MATCH_15M_LIMIT?: string; // mặc định 3 lượt/15p
   LLM_ROADMAP_15M_LIMIT?: string; // mặc định 5 lượt/15p
@@ -87,8 +94,9 @@ interface Runtime {
 declare namespace App {
   interface Locals {
     runtime: Runtime;
-    // set bởi src/middleware.ts sau khi xác thực session (ADR-006)
-    user?: { id: string; email: string; name: string | null; avatarUrl: string | null; onboarded: boolean };
+    // set bởi src/middleware.ts sau khi xác thực session (ADR-006);
+    // matchCredits = số lượt AI tìm việc còn lại (ADR-189)
+    user?: { id: string; email: string; name: string | null; avatarUrl: string | null; onboarded: boolean; matchCredits: number };
     // set bởi middleware khi request /admin* mang cookie phiên quản trị hợp lệ (ADR-046)
     adminAuthed?: boolean;
   }

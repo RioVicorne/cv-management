@@ -1,13 +1,17 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Loader2Icon, PlusIcon, XIcon } from 'lucide-react';
+import { useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
+import { Loader2Icon, XIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import type { JobInterest } from '@/lib/schemas/wallet';
 
-// ADR-044: onboarding ví gộp 1 màn — Hồ sơ cơ bản + Kỹ năng + Học vấn để ví đủ
-// điều kiện đối chiếu (wallet-readiness) ngay sau bước đầu tiên. Vẫn lưu tuần tự
-// qua POST /api/wallet/items có sẵn (mỗi lần ghi tự rebuildActiveProfile — chỉ D1).
+// ADR-188 (thu gọn onboarding ADR-044): MỘT màn 5 ô — họ tên, vai trò, kỹ năng
+// chính, số năm kinh nghiệm, loại hình việc — đủ để chạy đối chiếu ngay sau khi
+// lưu (/dashboard?welcome=1). Học vấn/kinh nghiệm chi tiết bổ sung sau ở Ví. Vẫn
+// lưu tuần tự qua POST /api/wallet/items (mỗi lần ghi tự rebuildActiveProfile —
+// chỉ D1, không LLM).
 export interface BasicInfoDefaults {
   fullName: string;
   email: string;
@@ -21,273 +25,392 @@ interface OnboardingBoardProps {
   next: string;
 }
 
-interface EducationDraft {
-  school: string;
-  degree: string;
-  field: string;
-  start: string;
-  end: string;
+type Field = 'fullName' | 'role' | 'skills' | 'years';
+export type OnboardingErrors = Partial<Record<Field, string>>;
+
+export interface OnboardingDraft {
+  fullName: string;
+  role: string;
+  skills: string[];
+  years: string;
 }
 
-const emptyEducation: EducationDraft = { school: '', degree: '', field: '', start: '', end: '' };
+export const MAX_SKILLS = 20;
+const MAX_SKILL_LENGTH = 60;
+const MAX_YEARS = 45;
+// Dấu phẩy để thêm kỹ năng; chấm phẩy/xuống dòng cho trường hợp dán cả danh sách.
+const SKILL_SEPARATOR = /[,;\n]/;
+const FIELD_ORDER: readonly Field[] = ['fullName', 'role', 'skills', 'years'];
+
+const JOB_INTEREST_OPTIONS: ReadonlyArray<{ value: JobInterest; label: string }> = [
+  { value: 'freelance', label: 'Freelance' },
+  { value: 'full_time', label: 'Full-time' },
+  { value: 'any', label: 'Cả hai' },
+];
 
 function safeNext(next: string): string {
   return next.startsWith('/') && !next.startsWith('//') ? next : '';
 }
 
-async function postItem(kind: string, data: Record<string, unknown>): Promise<void> {
-  const res = await fetch('/api/wallet/items', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ kind, data }),
-  });
-  const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-  if (!res.ok) throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
+function optional(value: string | undefined): string | undefined {
+  return value?.trim() || undefined;
+}
+
+/** Gộp kỹ năng mới: chuẩn hoá khoảng trắng, bỏ rỗng/trùng (không phân biệt hoa thường), tối đa MAX_SKILLS. */
+export function mergeSkills(current: readonly string[], incoming: readonly string[]): string[] {
+  const merged = [...current];
+  const seen = new Set(current.map((skill) => skill.toLowerCase()));
+  for (const raw of incoming) {
+    if (merged.length >= MAX_SKILLS) break;
+    const name = raw.replace(/\s+/g, ' ').trim().slice(0, MAX_SKILL_LENGTH).trim();
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(name);
+  }
+  return merged;
+}
+
+/** '' → undefined (bỏ trống); số nguyên 0–45 → số; còn lại → null (không hợp lệ). */
+export function parseYears(raw: string): number | undefined | null {
+  const value = raw.trim();
+  if (value === '') return undefined;
+  if (!/^\d+$/.test(value)) return null;
+  const years = Number(value);
+  return years <= MAX_YEARS ? years : null;
+}
+
+export function validateOnboarding(draft: OnboardingDraft): OnboardingErrors {
+  const errors: OnboardingErrors = {};
+  if (!draft.fullName.trim()) errors.fullName = 'Nhập họ tên.';
+  if (!draft.role.trim()) errors.role = 'Nhập vai trò bạn muốn làm.';
+  if (draft.skills.length === 0) errors.skills = 'Thêm ít nhất 1 kỹ năng.';
+  if (parseYears(draft.years) === null) errors.years = `Nhập số từ 0 đến ${MAX_YEARS}.`;
+  return errors;
+}
+
+async function postItem(kind: 'basic_info' | 'skill', data: Record<string, unknown>): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch('/api/wallet/items', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind, data }),
+    });
+  } catch {
+    throw new Error('Không kết nối được máy chủ. Hãy thử lại.');
+  }
+  const body = (await res.json().catch(() => ({}))) as { message?: string };
+  if (!res.ok) {
+    if (body.message) throw new Error(body.message);
+    throw new Error(res.status === 401 ? 'Phiên đăng nhập đã hết hạn — hãy đăng nhập lại.' : `Không lưu được (lỗi ${res.status}).`);
+  }
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-xs leading-5 text-destructive">
+      {message}
+    </p>
+  );
 }
 
 export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps) {
-  const [basic, setBasic] = useState({
-    fullName: defaults.fullName,
-    headline: '',
-    email: defaults.email,
-    location: defaults.location,
-    githubUrl: defaults.githubUrl,
-    website: defaults.website,
-  });
+  const [fullName, setFullName] = useState(defaults.fullName);
+  const [role, setRole] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
   const [skillInput, setSkillInput] = useState('');
-  const [education, setEducation] = useState<EducationDraft[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [years, setYears] = useState('');
+  const [jobInterest, setJobInterest] = useState<JobInterest>('any');
+  const [errors, setErrors] = useState<OnboardingErrors>({});
+  const [pending, setPending] = useState<'save' | 'skip' | null>(null);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
+  // Kỹ năng đã lưu ở lần bấm trước bị lỗi giữa chừng — bấm lại không tạo bản trùng.
+  const savedSkills = useRef(new Set<string>());
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const roleRef = useRef<HTMLInputElement>(null);
+  const skillRef = useRef<HTMLInputElement>(null);
+  const yearsRef = useRef<HTMLInputElement>(null);
+  const fieldRefs: Record<Field, RefObject<HTMLInputElement | null>> = {
+    fullName: fullNameRef,
+    role: roleRef,
+    skills: skillRef,
+    years: yearsRef,
+  };
 
-  const skillReady = skills.length >= 3;
-  const backgroundReady = education.some((e) => e.school.trim() || e.degree.trim());
-  const set = (key: keyof typeof basic) => (event: ChangeEvent<HTMLInputElement>) =>
-    setBasic((prev) => ({ ...prev, [key]: event.currentTarget.value }));
+  const busy = pending !== null;
+  const skillsFull = skills.length >= MAX_SKILLS;
+  const errorId = (field: Field): string | undefined => (errors[field] ? `ob-${field}-error` : undefined);
+  const clearError = (field: Field) => setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
 
-  const addSkill = () => {
-    const name = skillInput.trim();
-    if (!name) return;
-    if (skills.some((s) => s.toLowerCase() === name.toLowerCase())) {
-      setSkillInput('');
+  const addSkills = (parts: readonly string[]) => {
+    setSkills((prev) => mergeSkills(prev, parts));
+    clearError('skills');
+  };
+
+  const onSkillChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const value = event.currentTarget.value;
+    if (!SKILL_SEPARATOR.test(value)) {
+      setSkillInput(value);
       return;
     }
-    setSkills((prev) => [...prev, name]);
+    // Bắt dấu phẩy ở onChange thay vì keydown — bàn phím Android không báo phím ','.
+    // Phần trước dấu phẩy thành chip, phần sau giữ lại để gõ tiếp (dán cả danh sách cũng được).
+    const parts = value.split(SKILL_SEPARATOR);
+    const rest = parts.pop() ?? '';
+    addSkills(parts);
+    setSkillInput(rest.trimStart());
+  };
+
+  const commitSkillInput = () => {
+    if (skillInput.trim()) addSkills(skillInput.split(SKILL_SEPARATOR));
     setSkillInput('');
   };
 
-  const updateEducation = (index: number, key: keyof EducationDraft, value: string) => {
-    setEducation((prev) => prev.map((e, i) => (i === index ? { ...e, [key]: value } : e)));
+  const onSkillKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter chốt bộ gõ tiếng Việt (IME) thì bỏ qua — Safari báo keyCode 229.
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    event.preventDefault(); // Enter ở ô kỹ năng = thêm chip, không submit form
+    commitSkillInput();
   };
 
-  const save = async () => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     if (busy) return;
-    setError('');
-    if (!basic.fullName.trim()) {
-      setError('Họ tên là bắt buộc — đây là định danh của Ví hồ sơ.');
+    // Chữ đang gõ dở trong ô kỹ năng cũng được tính (bấm nút luôn mà chưa Enter).
+    const allSkills = mergeSkills(skills, skillInput.split(SKILL_SEPARATOR));
+    const found = validateOnboarding({ fullName, role, skills: allSkills, years });
+    flushSync(() => {
+      setSkills(allSkills);
+      setSkillInput('');
+      setErrors(found);
+      setError('');
+    });
+    const firstInvalid = FIELD_ORDER.find((field) => found[field]);
+    if (firstInvalid) {
+      fieldRefs[firstInvalid].current?.focus();
       return;
     }
-    const invalidEdu = education.find((e) => !e.school.trim() && !e.degree.trim());
-    if (invalidEdu) {
-      setError('Mỗi mục học vấn cần ít nhất Trường hoặc Bằng cấp/Chuyên ngành.');
-      return;
-    }
-    setBusy(true);
+
+    setPending('save');
+    const toSave = allSkills.filter((name) => !savedSkills.current.has(name.toLowerCase()));
+    const steps = 1 + toSave.length;
     try {
-      const steps = 1 + skills.length + education.length;
-      let done = 0;
       setProgress(`Đang lưu (0/${steps})…`);
       await postItem('basic_info', {
-        fullName: basic.fullName.trim(),
-        headline: basic.headline.trim() || undefined,
-        email: basic.email.trim() || undefined,
-        location: basic.location.trim() || undefined,
-        githubUrl: basic.githubUrl.trim() || undefined,
-        website: basic.website.trim() || undefined,
+        fullName: fullName.trim(),
+        headline: role.trim(),
+        email: optional(defaults.email),
+        location: optional(defaults.location),
+        githubUrl: optional(defaults.githubUrl),
+        website: optional(defaults.website),
+        yearsExperience: parseYears(years) ?? undefined,
+        jobInterest,
       });
-      done += 1;
-      for (const name of skills) {
-        setProgress(`Đang lưu (${done}/${steps})…`);
+      for (const [index, name] of toSave.entries()) {
+        setProgress(`Đang lưu (${index + 1}/${steps})…`);
         await postItem('skill', { name });
-        done += 1;
-      }
-      for (const edu of education) {
-        setProgress(`Đang lưu (${done}/${steps})…`);
-        await postItem('education', {
-          school: edu.school.trim() || undefined,
-          degree: edu.degree.trim() || undefined,
-          field: edu.field.trim() || undefined,
-          start: edu.start.trim() || undefined,
-          end: edu.end.trim() || undefined,
-        });
-        done += 1;
+        savedSkills.current.add(name.toLowerCase());
       }
       window.location.href = safeNext(next) || '/dashboard?welcome=1';
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Không thể lưu. Hãy thử lại.');
-      setBusy(false);
+      setPending(null);
       setProgress('');
     }
   };
 
   const skip = async () => {
     if (busy) return;
-    setBusy(true);
+    setPending('skip');
+    setError('');
     try {
-      await fetch('/api/wallet/skip', { method: 'POST', credentials: 'same-origin' });
+      const res = await fetch('/api/wallet/skip', { method: 'POST', credentials: 'same-origin' });
+      if (!res.ok) throw new Error(`skip_failed_${res.status}`);
       window.location.href = safeNext(next) || '/dashboard';
     } catch {
       setError('Không bỏ qua được. Hãy thử lại.');
-      setBusy(false);
+      setPending(null);
     }
   };
 
-  const gateHint = useMemo(() => {
-    if (!skillReady || !backgroundReady) {
-      const missing = [!skillReady && '≥3 kỹ năng', !backgroundReady && '≥1 mục học vấn'].filter(Boolean).join(' · ');
-      return `Đủ điều kiện đối chiếu khi có: ${missing}. Có thể bỏ qua và bổ sung sau.`;
-    }
-    return 'Ví đã đủ điều kiện đối chiếu — bấm Lưu & bắt đầu.';
-  }, [skillReady, backgroundReady]);
+  const skillDescribedBy = ['ob-skills-hint', errorId('skills')].filter(Boolean).join(' ');
 
   return (
-    <div className="space-y-4">
-      {/* 01 · Hồ sơ cơ bản */}
-      <section className="rounded-lg border border-border bg-card p-5 sm:p-6" aria-labelledby="ob-basic">
-        <div className="flex items-baseline gap-3">
-          <span className="font-mono text-xs text-muted-foreground">01</span>
-          <h2 id="ob-basic" className="text-sm font-semibold">Hồ sơ cơ bản</h2>
-          <span className="ml-auto text-xs text-muted-foreground">Bắt buộc: họ tên</span>
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="ob-fullname">Họ tên *</Label>
-            <Input id="ob-fullname" value={basic.fullName} onChange={set('fullName')} className="h-10 bg-background" maxLength={120} placeholder="Nguyễn Văn A" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ob-headline">Vị trí chuyên môn</Label>
-            <Input id="ob-headline" value={basic.headline} onChange={set('headline')} className="h-10 bg-background" maxLength={120} placeholder="Frontend Developer" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ob-email">Email</Label>
-            <Input id="ob-email" type="email" value={basic.email} onChange={set('email')} className="h-10 bg-background" placeholder="ban@email.com" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ob-location">Địa chỉ</Label>
-            <Input id="ob-location" value={basic.location} onChange={set('location')} className="h-10 bg-background" placeholder="Hà Nội" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ob-github">GitHub</Label>
-            <Input id="ob-github" value={basic.githubUrl} onChange={set('githubUrl')} className="h-10 bg-background" placeholder="github.com/…" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ob-website">Website</Label>
-            <Input id="ob-website" value={basic.website} onChange={set('website')} className="h-10 bg-background" placeholder="https://…" />
-          </div>
-        </div>
-      </section>
-
-      {/* 02 · Kỹ năng */}
-      <section className="rounded-lg border border-border bg-card p-5 sm:p-6" aria-labelledby="ob-skills">
-        <div className="flex items-baseline gap-3">
-          <span className="font-mono text-xs text-muted-foreground">02</span>
-          <h2 id="ob-skills" className="text-sm font-semibold">Kỹ năng hiện có</h2>
-          <span className={`ml-auto text-xs ${skillReady ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
-            {skills.length}/3 tối thiểu
-          </span>
-        </div>
-        <div className="mt-4 flex gap-2">
+    <form
+      onSubmit={save}
+      noValidate
+      aria-busy={busy}
+      className="flex flex-col gap-5 md:rounded-lg md:border md:border-border md:bg-card md:p-6"
+    >
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="ob-fullname">Họ tên</Label>
           <Input
-            value={skillInput}
-            onChange={(event) => setSkillInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                addSkill();
-              }
+            ref={fullNameRef}
+            id="ob-fullname"
+            value={fullName}
+            onChange={(event) => {
+              setFullName(event.currentTarget.value);
+              clearError('fullName');
             }}
+            required
+            autoComplete="name"
+            maxLength={120}
+            placeholder="Nguyễn Văn A"
+            disabled={busy}
+            aria-invalid={errors.fullName ? true : undefined}
+            aria-describedby={errorId('fullName')}
             className="h-10 bg-background"
-            placeholder="VD: React, Figma, SQL…"
-            aria-label="Thêm kỹ năng"
           />
-          <Button type="button" variant="outline" onClick={addSkill} className="h-10 gap-1.5 px-3">
-            <PlusIcon className="size-4" />
-            <span>Thêm</span>
-          </Button>
+          <FieldError id="ob-fullName-error" message={errors.fullName} />
         </div>
-        {skills.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {skills.map((skill) => (
-              <Badge key={skill} variant="secondary" className="gap-1 py-1 pl-2.5 text-xs">
-                {skill}
-                <button
-                  type="button"
-                  aria-label={`Xóa ${skill}`}
-                  className="ml-0.5 rounded-sm opacity-60 transition-opacity hover:opacity-100"
-                  onClick={() => setSkills((prev) => prev.filter((s) => s !== skill))}
-                >
-                  <XIcon className="size-3" />
-                </button>
-              </Badge>
-            ))}
-          </div>
-        )}
-      </section>
+        <div className="space-y-1.5">
+          <Label htmlFor="ob-role">Vai trò bạn muốn làm</Label>
+          <Input
+            ref={roleRef}
+            id="ob-role"
+            value={role}
+            onChange={(event) => {
+              setRole(event.currentTarget.value);
+              clearError('role');
+            }}
+            required
+            autoComplete="organization-title"
+            maxLength={120}
+            placeholder="VD: Frontend Developer"
+            disabled={busy}
+            aria-invalid={errors.role ? true : undefined}
+            aria-describedby={errorId('role')}
+            className="h-10 bg-background"
+          />
+          <FieldError id="ob-role-error" message={errors.role} />
+        </div>
+      </div>
 
-      {/* 03 · Học vấn */}
-      <section className="rounded-lg border border-border bg-card p-5 sm:p-6" aria-labelledby="ob-education">
-        <div className="flex items-baseline gap-3">
-          <span className="font-mono text-xs text-muted-foreground">03</span>
-          <h2 id="ob-education" className="text-sm font-semibold">Học vấn / Chuyên ngành</h2>
-          <span className={`ml-auto text-xs ${backgroundReady ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
-            {education.length} mục
-          </span>
-        </div>
-        {education.length > 0 && (
-          <div className="mt-4 space-y-3">
-            {education.map((edu, index) => (
-              <div key={index} className="rounded-md border border-border bg-muted/25 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs text-muted-foreground">{String(index + 1).padStart(2, '0')}</span>
+      <div className="space-y-1.5">
+        <Label htmlFor="ob-skill">Kỹ năng chính</Label>
+        <Input
+          ref={skillRef}
+          id="ob-skill"
+          value={skillInput}
+          onChange={onSkillChange}
+          onKeyDown={onSkillKeyDown}
+          onBlur={commitSkillInput}
+          autoComplete="off"
+          enterKeyHint="enter"
+          placeholder={skillsFull ? `Tối đa ${MAX_SKILLS} kỹ năng` : 'VD: React, SQL — Enter để thêm'}
+          disabled={busy || skillsFull}
+          aria-required="true"
+          aria-invalid={errors.skills ? true : undefined}
+          aria-describedby={skillDescribedBy}
+          className="h-10 bg-background"
+        />
+        {skills.length > 0 && (
+          <ul aria-label="Kỹ năng đã thêm" className="flex flex-wrap gap-1.5 pt-1">
+            {skills.map((skill) => (
+              <li key={skill}>
+                <Badge variant="secondary" className="gap-1 py-1 pl-2.5 text-xs">
+                  {skill}
                   <button
                     type="button"
-                    aria-label={`Xóa mục học vấn ${index + 1}`}
-                    className="text-muted-foreground transition-colors hover:text-destructive"
-                    onClick={() => setEducation((prev) => prev.filter((_, i) => i !== index))}
+                    aria-label={`Xóa ${skill}`}
+                    disabled={busy}
+                    onClick={() => setSkills((prev) => prev.filter((s) => s !== skill))}
+                    className="ml-0.5 rounded-sm opacity-60 transition-opacity hover:opacity-100 disabled:pointer-events-none"
                   >
-                    <XIcon className="size-4" />
+                    <XIcon className="size-3" />
                   </button>
-                </div>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <Input value={edu.school} onChange={(e) => updateEducation(index, 'school', e.currentTarget.value)} className="h-9 bg-background" placeholder="Trường học" aria-label="Trường học" />
-                  <Input value={edu.degree} onChange={(e) => updateEducation(index, 'degree', e.currentTarget.value)} className="h-9 bg-background" placeholder="Bằng cấp / Chuyên ngành" aria-label="Bằng cấp" />
-                  <Input value={edu.start} onChange={(e) => updateEducation(index, 'start', e.currentTarget.value)} className="h-9 bg-background" placeholder="Từ (2019)" aria-label="Bắt đầu" />
-                  <Input value={edu.end} onChange={(e) => updateEducation(index, 'end', e.currentTarget.value)} className="h-9 bg-background" placeholder="Đến (2023)" aria-label="Kết thúc" />
-                </div>
-              </div>
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p id="ob-skills-hint" className="text-xs leading-5 text-muted-foreground">
+          Thêm từ 3 kỹ năng để gợi việc chính xác hơn
+        </p>
+        <FieldError id="ob-skills-error" message={errors.skills} />
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="ob-years">
+            Số năm kinh nghiệm
+            <span className="text-xs font-normal text-muted-foreground">(không bắt buộc)</span>
+          </Label>
+          <div className="flex items-center gap-2">
+            <Input
+              ref={yearsRef}
+              id="ob-years"
+              value={years}
+              onChange={(event) => {
+                setYears(event.currentTarget.value.replace(/\D/g, '').slice(0, 2));
+                clearError('years');
+              }}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={2}
+              autoComplete="off"
+              placeholder="0"
+              disabled={busy}
+              aria-invalid={errors.years ? true : undefined}
+              aria-describedby={errorId('years')}
+              className="h-10 w-20 bg-background tabular-nums"
+            />
+            <span className="text-sm text-muted-foreground">năm</span>
+          </div>
+          <FieldError id="ob-years-error" message={errors.years} />
+        </div>
+        <fieldset disabled={busy} className="min-w-0">
+          <legend className="text-sm leading-none font-medium">Loại hình việc quan tâm</legend>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {JOB_INTEREST_OPTIONS.map((option) => (
+              <label key={option.value} className="relative cursor-pointer">
+                <input
+                  type="radio"
+                  name="ob-job-interest"
+                  value={option.value}
+                  checked={jobInterest === option.value}
+                  onChange={() => setJobInterest(option.value)}
+                  className="peer sr-only"
+                />
+                <span className="inline-flex h-10 items-center rounded-full border border-border bg-background px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground peer-checked:border-primary/20 peer-checked:bg-primary/10 peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
+                  {option.label}
+                </span>
+              </label>
             ))}
           </div>
-        )}
-        <Button type="button" variant="outline" onClick={() => setEducation((prev) => [...prev, { ...emptyEducation }])} className="mt-3 h-9 gap-1.5 text-xs">
-          <PlusIcon className="size-3.5" />
-          Thêm mục học vấn
-        </Button>
-      </section>
+        </fieldset>
+      </div>
 
-      {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm leading-5 text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm leading-5 text-destructive">
+          {error}
+        </p>
+      )}
 
       <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
-        <Button type="button" onClick={save} disabled={busy} className="h-11 gap-2 px-6 font-semibold sm:w-fit">
-          {busy && <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />}
-          {busy ? (progress || 'Đang lưu…') : 'Lưu & bắt đầu'}
+        <Button type="submit" disabled={busy} className="h-11 gap-2 px-6 font-semibold sm:w-fit">
+          {pending === 'save' && <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />}
+          {pending === 'save' ? progress || 'Đang lưu…' : 'Tìm việc phù hợp ngay'}
         </Button>
-        <Button type="button" variant="ghost" onClick={skip} disabled={busy} className="h-11 text-muted-foreground hover:text-foreground">
-          Bỏ qua lúc này
+        <Button
+          type="button"
+          variant="link"
+          onClick={skip}
+          disabled={busy}
+          className="h-11 gap-2 text-muted-foreground hover:text-foreground"
+        >
+          {pending === 'skip' && <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />}
+          Bỏ qua
         </Button>
-        <p className="text-xs leading-5 text-muted-foreground sm:ml-auto sm:max-w-64 sm:text-right">{gateHint}</p>
+        <p className="text-xs leading-5 text-muted-foreground sm:ml-auto sm:text-right">
+          Học vấn, kinh nghiệm bổ sung sau trong Ví.
+        </p>
       </div>
-    </div>
+    </form>
   );
 }

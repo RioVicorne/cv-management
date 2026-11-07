@@ -17,6 +17,7 @@ import { guardLlmBudget, llmLimits } from '@/lib/llm/quota';
 import { getFeatureFlags } from '@/lib/flags';
 import { getOccupationSkillNames, getPrimaryContext } from '@/lib/careers';
 import { getWalletBundle } from '@/lib/wallet';
+import { consumeMatchCredit, hasSuccessfulMatchRun, CREDITS_EXHAUSTED_MESSAGE } from '@/lib/credits';
 
 // Giới hạn CỨNG số job gửi LLM mỗi lần chạy — không nhận giá trị lớn hơn từ client
 // 10 việc/lần: gói Free Workers cap 50 subrequest/invocation — mỗi việc 1 lượt LLM
@@ -39,6 +40,13 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
 
+  // ADR-189: credit tài khoản — lượt chạy ĐẦU miễn phí (auto-run sau onboarding),
+  // từ lượt thứ hai cần ≥1 credit còn lại.
+  const firstMatchRun = !(await hasSuccessfulMatchRun(env.DB, user.id));
+  if (!firstMatchRun && user.matchCredits <= 0) {
+    return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
+  }
+
   // body optional { profileId } — thiếu/không parse được thì dùng active profile
   const parsed = await parseJsonBody<{ profileId?: unknown }>(request);
   const profileIdRaw = parsed.ok ? parsed.body.profileId : undefined;
@@ -52,11 +60,16 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   // nghề + prompt nhận level tự khai (chiết giảm theo tier evidence).
   let careerContext: CareerPromptContext | undefined;
   let prefilterSkills = profile.skills;
+  let bundleCache: Awaited<ReturnType<typeof getWalletBundle>> | null = null;
+  const loadBundle = async () => {
+    bundleCache ??= await getWalletBundle(env.DB, user.id);
+    return bundleCache;
+  };
   if (getFeatureFlags(env).careerIntelEnabled) {
     const context = await getPrimaryContext(env.DB, user.id);
     if (context) {
       const [bundle, occupationSkillNames] = await Promise.all([
-        getWalletBundle(env.DB, user.id),
+        loadBundle(),
         getOccupationSkillNames(env.DB, context.occupationId),
       ]);
       const known = new Set(prefilterSkills.map((s) => s.toLowerCase()));
@@ -80,8 +93,13 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     }
   }
 
+  // ADR-188: onboarding hỏi "loại hình việc quan tâm" (basic_info.jobInterest) —
+  // lọc pool prefilter theo employment_type của job (ADR-181); 'any'/chưa chọn → không lọc.
+  const interest = (await loadBundle()).basicInfo?.data.jobInterest ?? null;
+  const employmentType = interest === 'freelance' || interest === 'full_time' ? interest : null;
+
   // FDD 3.1: prefilter trước khi gọi LLM (AGENTS.md constraint #3)
-  const candidates = await selectCandidateJobs(env.DB, { ...profile, skills: prefilterSkills }, { limit: MAX_JOBS_PER_RUN });
+  const candidates = await selectCandidateJobs(env.DB, { ...profile, skills: prefilterSkills }, { limit: MAX_JOBS_PER_RUN, employmentType });
 
   // Bỏ qua job đã match trong 7 ngày qua
   const recentJobIds = await filterRecentlyMatched(env.DB, profileId, candidates.map((c) => c.id));
@@ -108,6 +126,13 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   await recordUsage(env.DB, user.id, usage); // mọi attempt (kể cả job fail) — tiền thật
 
+  // ADR-189: trừ credit SAU khi chạy xong — chỉ trừ khi đã gọi LLM (có job mới
+  // cần chấm) và chấm được ≥1 việc; chạy toàn cache (TTL reuse) hoặc hỏng hết → không trừ.
+  let creditsLeft = user.matchCredits;
+  if (!firstMatchRun && toMatch.length > 0 && matches.length > 0) {
+    if (await consumeMatchCredit(env.DB, user.id)) creditsLeft -= 1;
+  }
+
   // skipped = job đã match gần đây; failed = job bị bỏ qua do LLM lỗi
   const skipped = candidates.length - toMatch.length;
   return Response.json({
@@ -116,6 +141,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     skipped,
     failed,
     provider: matches[0]?.provider ?? null,
+    creditsLeft,
     durationMs: Date.now() - startedAt,
   });
 };

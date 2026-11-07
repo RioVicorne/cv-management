@@ -28,9 +28,11 @@ type ReadinessProfile = Pick<
   'fullName' | 'skills' | 'experiences' | 'education' | 'projects'
 >;
 
-// Điều kiện mở khóa đối chiếu (ADR-044): fullName + ≥3 kỹ năng + ≥1 mục
-// education/experience/project. Tính từ projection của Ví (ADR-041) — pure function
-// để /dashboard và test dùng chung, không đụng DB.
+// Điều kiện mở khóa đối chiếu (ADR-044, chỉnh bởi ADR-188): fullName + ≥1 kỹ năng —
+// đúng bằng dữ liệu onboarding 4 field thu thập, user mới xong onboarding thấy match
+// liền. Mục "background" (kinh nghiệm/học vấn/dự án) và ngưỡng 3 kỹ năng chỉ còn là
+// GỢI Ý nâng chất lượng — không chặn. Tính từ projection của Ví (ADR-041) — pure
+// function để /dashboard và test dùng chung, không đụng DB.
 export function walletReadiness(profile: ReadinessProfile | null): WalletReadiness {
   const checks: ReadinessCheck[] = [
     {
@@ -41,14 +43,14 @@ export function walletReadiness(profile: ReadinessProfile | null): WalletReadine
     },
     {
       id: 'skills',
-      label: 'Ít nhất 3 kỹ năng',
+      label: 'Ít nhất 1 kỹ năng (nên có 3+ để match chính xác hơn)',
       detail: profile ? `hiện có ${profile.skills.length}` : undefined,
-      done: (profile?.skills.length ?? 0) >= 3,
+      done: (profile?.skills.length ?? 0) >= 1,
       href: '/wallet/skill',
     },
     {
       id: 'background',
-      label: 'Tối thiểu 1 mục kinh nghiệm, học vấn hoặc dự án',
+      label: 'Nên thêm 1 mục kinh nghiệm, học vấn hoặc dự án (match chính xác hơn)',
       done:
         (profile?.experiences.length ?? 0) +
           (profile?.education.length ?? 0) +
@@ -57,5 +59,6 @@ export function walletReadiness(profile: ReadinessProfile | null): WalletReadine
       href: '/wallet/experience',
     },
   ];
-  return { ready: checks.every((c) => c.done), checks };
+  // Chỉ 2 check đầu là BẮT BUỘC (ADR-188) — background là bonus.
+  return { ready: checks[0].done && checks[1].done, checks };
 }

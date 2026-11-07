@@ -30,15 +30,21 @@ describe('walletReadiness', () => {
     expect(r.checks.find((c) => c.id === 'basic_info')?.done).toBe(false);
   });
 
-  it('2 kỹ năng + học vấn → chưa ready (thiếu 1 kỹ năng)', () => {
+  it('ADR-188: 2 kỹ năng + tên → đã ready (ngưỡng skills hạ còn ≥1)', () => {
     const r = walletReadiness({
       ...base,
       fullName: 'A',
       skills: ['react', 'ts'],
       education: [{ school: 'ĐH', degree: 'Cử nhân' }],
     });
-    expect(r.ready).toBe(false);
+    expect(r.ready).toBe(true);
     expect(r.checks.find((c) => c.id === 'skills')?.detail).toBe('hiện có 2');
+  });
+
+  it('tên + đúng 1 kỹ năng, chưa có nền → ready (tối thiểu onboarding)', () => {
+    const r = walletReadiness({ ...base, fullName: 'A', skills: ['react'] });
+    expect(r.ready).toBe(true);
+    expect(r.checks.find((c) => c.id === 'background')?.done).toBe(false);
   });
 
   it('đủ tên + 3 kỹ năng + 1 dự án → ready', () => {
@@ -50,6 +56,16 @@ describe('walletReadiness', () => {
     });
     expect(r.ready).toBe(true);
     expect(r.checks.every((c) => c.done)).toBe(true);
+  });
+
+  it('ADR-188: tên + 3 kỹ năng, CHƯA có nền tảng → vẫn ready (background chỉ là bonus)', () => {
+    const r = walletReadiness({
+      ...base,
+      fullName: 'A',
+      skills: ['react', 'ts', 'css'],
+    });
+    expect(r.ready).toBe(true);
+    expect(r.checks.find((c) => c.id === 'background')?.done).toBe(false);
   });
 
   it('kinh nghiệm hoặc học vấn đều tính là nền', () => {

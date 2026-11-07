@@ -19,6 +19,9 @@ export interface PrefilterOptions {
   limit?: number;
   /** Số job mới nhất lấy từ D1 làm pool chấm điểm. */
   poolSize?: number;
+  /** Chỉ lấy job loại hình này (ADR-188: lựa chọn từ onboarding, cột
+   * employment_type ADR-181) — null/undefined = không lọc. */
+  employmentType?: 'freelance' | 'full_time' | null;
 }
 
 // Token giữ nguyên dấu chấm/+/# bên trong để "node.js", "c++", "c#" không vỡ;
@@ -75,17 +78,19 @@ export async function selectCandidateJobs(
   profile: CVProfile,
   options: PrefilterOptions = {}
 ): Promise<CandidateJob[]> {
-  const { limit = 25, poolSize = 200 } = options;
+  const { limit = 25, poolSize = 200, employmentType = null } = options;
 
+  // Điều kiện dựng theo chuỗi (không `? IS NULL OR`) để giữ được index
+  // idx_jobs_employment(employment_type, expired_at, fetched_at DESC).
   const { results } = await db
     .prepare(
       `SELECT id, title, skills_json, description
        FROM jobs
-       WHERE expired_at IS NULL
+       WHERE expired_at IS NULL${employmentType ? ' AND employment_type = ?' : ''}
        ORDER BY fetched_at DESC
        LIMIT ?`
     )
-    .bind(poolSize)
+    .bind(...(employmentType ? [employmentType, poolSize] : [poolSize]))
     .all<{ id: string; title: string; skills_json: string; description: string }>();
 
   // profile → skills + headline + summary (FDD 3.1: keyword/skills trước khi gọi LLM)

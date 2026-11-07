@@ -2350,3 +2350,34 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** JD hiển thị đúng ký tự (– ü ’ 。) + xuống dòng thật; các adapter khác không đổi. Gotcha fixture: sau "â"/"ã" trong chuỗi hỏng là ký tự C1 VÔ HÌNH (\u0080\u0099…) — thiếu nó byte kế tiếp làm fatal decode fail và hàm đúng phép từ chối sửa.
 
 **Kiểm chứng:** 41 vitest pass (30 text-repair mới + 7 remoteok + 4 normalize cũ giữ xanh) — fixture NGUYÊN VĂN từ D1/feed thật 07-11; idempotency được assert (pipeline là fixed point).
+
+## ADR-188 — 2026-11-07 — accepted — Onboarding sau đăng ký tinh gọn 4 field: thấy việc phù hợp ngay (~60%) rồi mới khuyến khích bổ sung (sửa một phần ADR-044)
+
+**Bối cảnh:** launch thương mại tối 07-11 — funnel phải là: tạo account → onboarding NHANH (3-4 field) → vào app THẤY JOB MATCH NGAY (~60%) → được mời bổ sung dữ liệu để match chính xác hơn. OnboardingBoard cũ (Hồ sơ cơ bản + kỹ năng + giáo dục 3 khối) nặng; walletReadiness của ADR-044 (fullName + ≥3 kỹ năng + ≥1 kinh nghiệm/học vấn/dự án) chặn mất nút "Chạy đối chiếu" — user mới không thấy việc.
+
+**Quyết định:**
+- **OnboardingBoard 1 màn 4 field** (giữ route /wallet + gate middleware có sẵn, ADR-041): Họ tên (prefill), Vai trò muốn làm (headline, bắt buộc), Kỹ năng chính (chip, tối thiểu 1 — gợi ý 3+), Số năm kinh nghiệm (0-45, tuỳ chọn), Loại hình việc quan tâm (chips Freelance/Full-time/Cả hai). BỎ block giáo dục khỏi onboarding (sửa sau ở /wallet). Nút chính "Tìm việc phù hợp ngay" → `/dashboard?welcome=1` (auto-match giữ nguyên cơ chế ADR-044); "Bỏ qua" giữ flow skip cũ.
+- **Schema:** walletBasicSchema thêm `yearsExperience` (0-45) + `jobInterest` ('freelance'|'full_time'|'any'); projection `walletBundleToProfile` nhúng "· X năm kinh nghiệm" / "Mong muốn việc freelance|full-time" vào `summary` để LLM đọc (profile schema không có trường riêng).
+- **basic_info ghi MERGE trường** (saveWalletItem + updateWalletItem): editor PATCH danh sách trường cố định / MCP add_wallet_item gửi một nhánh trường không làm mất yearsExperience/jobInterest đã lưu.
+- **walletReadiness nới (sửa ADR-044):** ready = fullName + ≥1 kỹ năng (đúng dữ liệu onboarding thu được); background (kinh nghiệm/học vấn/dự án) + mốc 3 kỹ năng hạ thành GỢI Ý — dashboard thêm banner "Hồ sơ còn sơ lược — bổ sung để gợi ý chính xác hơn" (dismissible, localStorage cvm_encourage_hidden).
+- **Prefilter theo loại hình:** selectCandidateJobs nhận `employmentType`; /api/match + MCP run_match đọc basic_info.jobInterest lọc pool theo jobs.employment_type (ADR-181) — 'any'/chưa chọn = không lọc; điều kiện SQL dựng theo chuỗi để giữ index idx_jobs_employment.
+- **Calibrate điểm cho hồ sơ sơ lược (SYSTEM_PROMPT rule 1 mở rộng):** hồ sơ chưa có kinh nghiệm chi tiết → chấm theo mức khớp VAI TRÒ + tỷ lệ kỹ năng khớp; cùng vai trò + khớp ≥40% kỹ năng → 55-70; không phạt điểm chỉ vì thiếu mục kinh nghiệm. matchedSkills vẫn bị fabrication gate chặn ⊆ profile.skills (ADR-005) — chỉ score/reasons nới.
+- **Auto-run:** ?welcome=1 click nút match (hiện diện luôn vì readiness đã nới); lần đầu miễn phí credit theo ADR-189.
+
+**Hệ quả:** user mới ~30 giây thấy match. Known-limit: các từ tiếng Việt nhúng vào summary ("năm", "kinh", "nghiệp"…) tăng denominator điểm overlap prefilter (JD chủ yếu tiếng Anh) → prefilter hơi nén, chấp nhận vì pool nhỏ (≤200) + LLM mới là ranker hiển thị. Mảnh summary ("Mong muốn việc freelance") cũng là input của tailor CV — là dữ liệu user TỰ KHAI nên không vi phạm ADR-005, nhưng có thể lọt vào CV dạng văn xuôi; nếu xấu thì lọc ở input tailor sau launch. Years/jobInterest chỉ sống trong wallet basic_info + summary text — chưa có trường riêng trong cvProfileSchema (làm nếu Career Intel bật ADR-148 cần cấu trúc). Lỗi cũ "POST/PATCH basic_info ghi đè mất trường seed từ CV upload" đóng bằng merge CÓ CHỦ ĐÍCH ở saveWalletItem/updateWalletItem — chỉ bảo toàn yearsExperience/jobInterest/summary khi payload không nhắc tới (merge toàn object sẽ khiến user không xóa được phone/email vì editor gửi `|| undefined` bị JSON bỏ key).
+
+**Kiểm chứng:** vitest wallet schema + readiness (case mới: 1 kỹ năng + tên → ready); build + smoke /dashboard?welcome=1; E2E onboarding → match xem kết quả điểm 55-70 cho job cùng vai trò.
+
+## ADR-189 — 2026-11-07 — accepted — 20 credit AI tìm việc mỗi tài khoản, lượt đầu miễn phí (web + MCP chung pool)
+
+**Bối cảnh:** owner chốt "limit mỗi account 20 credits (20 lần sử dụng AI để tìm thêm job)" — kiểm soát chi phí LLM theo TÀI KHOẢN bên cạnh rate-limit 3/15p + budget tháng (ADR quota cũ). Lần chạy đầu (auto-run sau onboarding, ADR-188) phải miễn phí để user mới thấy job ngay.
+
+**Quyết định:**
+- **Migration 0021:** `users.match_credits INTEGER NOT NULL DEFAULT 20` (backfill tự nhiên mọi user hiện có).
+- **`src/lib/credits.ts`:** `hasSuccessfulMatchRun` — tồn tại llm_usage (user, task='match', status='ok', cache_hit=0) → KHÔNG phải lượt đầu → free; account-level nên user đổi profile không được free thêm. `consumeMatchCredit` — `UPDATE users SET match_credits = match_credits - 1 WHERE id = ? AND match_credits > 0` (atomic, không âm kể cả chạy song song).
+- **Enforce ở CẢ /api/match lẫn MCP run_match** (một user một pool — cùng bucket llm-match như cũ): hết credit + không phải lượt đầu → 429 `credits_exhausted` (web, envelope ADR-037) / McpToolError (MCP). **Trừ SAU khi chạy xong**, chỉ khi có gọi LLM (toMatch > 0) VÀ chấm được ≥1 việc (matches > 0) — chạy toàn cache TTL-reuse hoặc hỏng hết provider → không trừ.
+- **UI:** SessionUser thêm matchCredits (SELECT session JOIN users) → chip "Còn X/20 lượt AI" cạnh nút match + disable nút khi hết; response API thêm `creditsLeft` → toast sau chạy. Rate limit 3/15m + guardLlmBudget GIỮ NGUYÊN (credit là tầng tài khoản, không thay thế).
+
+**Hệ quả:** một user mới tiêu tối đa 20 credit sau lần đầu (mỗi credit = 1 run tới 10 job); tài khoản cũ tiêu dần 20 lượt kể từ deploy. Chưa có lượt nạp thêm/topup — admin có thể UPDATE SQL khi cần đối xử riêng. Lỗ hổng nhỏ chấp nhận: 2 request song song lúc còn 1 credit → một run không bị trừ (rate limit 3/15m hãm sẵn).
+
+**Kiểm chứng:** migration apply local + staging (0021 ✅); vitest session (matchCredits: 20) + readiness; smoke 429 khi set match_credits=0.

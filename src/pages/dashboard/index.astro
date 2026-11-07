@@ -8,6 +8,7 @@ import { getWalletBundle } from '@/lib/wallet';
 import { walletFilledCount } from '@/lib/wallet-ui';
 import { formatBudget, formatSkillLabel, employmentLabel } from '@/lib/labels';
 import { listApplications } from '@/lib/applications';
+import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
 import { Button } from '@/components/ui/button';
 import BatchApplyBar from '@/components/matching/BatchApplyBar';
 import SelectCheckbox from '@/components/matching/SelectCheckbox';
@@ -103,6 +104,16 @@ const isWalletReady = readiness.ready;
 const walletBundle = await getWalletBundle(env.DB, user.id);
 const walletFilled = walletFilledCount(walletBundle);
 const walletPct = Math.round((walletFilled.filled / walletFilled.total) * 100);
+
+// ---- Credit AI tìm việc (ADR-189) + khuyến khích bổ sung hồ sơ (ADR-188) ----
+const matchCredits = user.matchCredits;
+const creditsExhausted = matchCredits <= 0;
+const creditsLabel = `${matchCredits}/${MATCH_CREDITS_DEFAULT} lượt AI`;
+const creditsTitle = `Mỗi lần chạy đối chiếu mới dùng 1 lượt AI (tổng ${MATCH_CREDITS_DEFAULT}, lượt đầu miễn phí). Lượt không tiêu khi chạy lại không có việc mới.`;
+const backgroundDone = readiness.checks.find((c) => c.id === 'background')?.done ?? false;
+// Đã đủ điều kiện match nhưng hồ sơ còn sơ lược (chưa có kinh nghiệm/học vấn/dự án)
+// → banner mời bổ sung để gợi ý việc chính xác hơn — ẩn được, nhớ bằng localStorage.
+const showEncourage = isWalletReady && !backgroundDone;
 
 // ---- Dữ liệu hành trình ứng tuyển (ADR-080, migration 0010) ----
 // Trang Quyết định chỉ cần danh sách application để biết việc nào đã quyết
@@ -334,6 +345,32 @@ const dismissedViews = dismissedApps.map((a) => ({
             </div>
           )}
 
+          {showEncourage && (
+            <section
+              id="encourage-banner"
+              class="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-border px-4 py-2.5"
+            >
+              <SparklesIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <p class="min-w-0 flex-1 text-[13px] leading-5 text-muted-foreground">
+                Hồ sơ của bạn còn sơ lược — bổ sung kinh nghiệm, học vấn hoặc dự án để gợi ý việc chính xác hơn.
+              </p>
+              <a
+                href="/wallet"
+                class="shrink-0 text-[12px] font-semibold text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
+              >
+                Bổ sung ngay
+              </a>
+              <button
+                type="button"
+                id="encourage-dismiss"
+                class="shrink-0 text-[12px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground"
+                aria-label="Ẩn gợi ý bổ sung hồ sơ"
+              >
+                Ẩn
+              </button>
+            </section>
+          )}
+
           <!-- Header: Hành trình ứng tuyển — stat strip gộp 1 thanh, 3 ô số lớn kèm giải nghĩa -->
           <section class="folio-panel flex flex-col gap-4 p-5">
             <div class="flex items-center gap-3.5">
@@ -401,7 +438,25 @@ const dismissedViews = dismissedApps.map((a) => ({
                   Đối chiếu gần nhất: {fmtMatchDate(latestMatchAt)}
                 </span>
               )}
-              <Button type="button" size="default" className="run-match-btn h-10 w-full gap-2 px-4 font-semibold sm:w-auto">
+              {creditsExhausted ? (
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                  Hết lượt AI tìm việc
+                </span>
+              ) : (
+                <span
+                  class="inline-flex items-center gap-1.5 text-[11px] tabular-nums text-muted-foreground"
+                  title={creditsTitle}
+                >
+                  <SparklesIcon className="size-3" aria-hidden="true" />
+                  Còn {creditsLabel}
+                </span>
+              )}
+              <Button
+                type="button"
+                size="default"
+                disabled={creditsExhausted}
+                className="run-match-btn h-10 w-full gap-2 px-4 font-semibold sm:w-auto"
+              >
                 <SparklesIcon className="size-4" />
                 <span>Chạy đối chiếu mới</span>
               </Button>
@@ -440,7 +495,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                   Bấm "Chạy đối chiếu" để hệ thống so khớp hồ sơ hiện hành với các vị trí đang có và chấm điểm
                   phù hợp.
                 </p>
-                <Button type="button" className="run-match-btn mt-4 gap-2">
+                <Button type="button" disabled={creditsExhausted} className="run-match-btn mt-4 gap-2">
                   <SparklesIcon className="size-4" />
                   Chạy đối chiếu ngay
                 </Button>
@@ -455,7 +510,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                   Mọi kết quả đối chiếu đã được xử lý. Việc làm mới sẽ xuất hiện ở đây sau lần đối chiếu tiếp
                   theo.
                 </p>
-                <Button type="button" variant="outline" className="run-match-btn mt-4 gap-2">
+                <Button type="button" variant="outline" disabled={creditsExhausted} className="run-match-btn mt-4 gap-2">
                   <SparklesIcon className="size-4" />
                   Chạy đối chiếu mới
                 </Button>
@@ -657,6 +712,7 @@ const dismissedViews = dismissedApps.map((a) => ({
             message?: string;
             updated?: number;
             failed?: number;
+            creditsLeft?: number;
           };
           if (!res.ok) {
             toast.error(data.message ?? data.error ?? 'Không thể đối chiếu lúc này — vui lòng thử lại sau.');
@@ -676,7 +732,8 @@ const dismissedViews = dismissedApps.map((a) => ({
             if (status) status.textContent = 'AI provider gặp lỗi tạm thời.';
             return;
           }
-          toast.success(`Đã đối chiếu ${data.updated ?? 0} việc làm.`);
+          const creditsNote = typeof data.creditsLeft === 'number' ? ` Còn ${data.creditsLeft} lượt AI.` : '';
+          toast.success(`Đã đối chiếu ${data.updated ?? 0} việc làm.${creditsNote}`);
           setTimeout(() => location.reload(), 600);
         } catch {
           toast.error('Lỗi kết nối tới máy chủ — hãy kiểm tra mạng rồi thử lại.');
@@ -696,6 +753,19 @@ const dismissedViews = dismissedApps.map((a) => ({
       const rest = welcomeParams.toString();
       window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));
       buttons[0]?.click();
+    }
+
+    // Banner khuyến khích bổ sung hồ sơ (ADR-188) — ẩn được, nhớ lựa chọn.
+    const encourage = document.getElementById('encourage-banner');
+    if (encourage) {
+      if (localStorage.getItem('cvm_encourage_hidden') === '1') {
+        encourage.remove();
+      } else {
+        document.getElementById('encourage-dismiss')?.addEventListener('click', () => {
+          localStorage.setItem('cvm_encourage_hidden', '1');
+          encourage.remove();
+        });
+      }
     }
 
     // ADR-044 auto-run đúng thời điểm — guard sessionStorage chống lặp vô hạn.

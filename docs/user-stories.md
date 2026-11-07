@@ -546,3 +546,25 @@ AC:
 - [ ] Chuỗi hợp lệ chứa ký tự Latin-1 thật (tiếng Việt "Ngã Tư Ngã Sáu") KHÔNG bị sửa oan — guard >0xFF + fatal decode; text thuần ASCII bất biến.
 - [ ] `POST /api/admin/jobs/repair` dọn row cũ: chỉ UPDATE dòng đổi (chạy lần 2 repaired=0), guard admin session + same-origin.
 - [ ] Adapter khác (remotive, manual) không đổi hành vi; test cũ remoteok/normalize vẫn xanh.
+
+## US-45 — Onboarding 4 field xong là thấy việc phù hợp ngay (ADR-188)
+
+Là người tìm việc mới tạo tài khoản, tôi muốn trả lời 4 câu hỏi ngắn (vai trò, kỹ năng, năm kinh nghiệm, loại hình việc) rồi vào app là thấy ngay danh sách việc phù hợp ~60%, để không phải dựng hồ sơ đầy đủ trước khi biết sản phẩm có giá trị.
+
+AC:
+- [ ] Sau đăng ký/đăng nhập lần đầu: 1 màn onboarding với 4 input (Họ tên prefill, Vai trò bắt buộc, Kỹ năng chip ≥1, Số năm KN tuỳ chọn 0-45) + chips Loại hình (Freelance/Full-time/Cả hai, mặc định Cả hai); KHÔNG block giáo dục.
+- [ ] Bấm "Tìm việc phù hợp ngay" → lưu ví → /dashboard?welcome=1 tự chạy đối chiếu → thấy danh sách việc có điểm; job cùng vai trò + khớp kỹ năng thường ở dải ~55-70.
+- [ ] Loại hình việc chọn Freelance/Full-time → pool đối chiếu chỉ gồm job loại đó; "Cả hai" → không lọc.
+- [ ] Trong app có banner mời bổ sung kinh nghiệm/học vấn ("Bổ sung ngay" → /wallet), ẩn được và không quay lại sau khi ẩn.
+- [ ] "Bỏ qua" onboarding → vẫn vào được app (không tự chạy match, thấy hướng dẫn bổ sung).
+
+## US-46 — 20 lượt AI tìm việc mỗi tài khoản, lượt đầu miễn phí (ADR-189)
+
+Là chủ sản phẩm, tôi muốn mỗi tài khoản chỉ được dùng AI "tìm thêm việc" tối đa 20 lần sau lần đầu, để chi phí LLM không tăng theo tài khoản ảo; là người dùng, tôi muốn thấy rõ còn bao nhiêu lượt.
+
+AC:
+- [ ] Lần chạy match ĐẦU TIÊN của tài khoản (đủ điều kiện hồ sơ) không trừ credit; từ lần sau mỗi lần chạy có gọi LLM và chấm được ≥1 việc trừ đúng 1.
+- [ ] Chạy lại khi mọi việc còn trong TTL 7 ngày (không gọi LLM) hoặc hỏng hết provider → KHÔNG trừ credit.
+- [ ] Hết 20 lượt: nút "Chạy đối chiếu" disabled + nhãn "Hết lượt AI tìm việc"; gọi thẳng API → 429 credits_exhausted kèm thông báo tiếng Việt; MCP run_match cũng bị chặn như web.
+- [ ] Dashboard hiện "Còn X/20 lượt AI"; toast sau lần chạy nêu số lượt còn lại.
+- [ ] Rate limit 3 lần/15 phút + guard ngân sách tháng vẫn hoạt động song song.

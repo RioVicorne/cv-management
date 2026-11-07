@@ -28,6 +28,24 @@ const requiredString = z.preprocess(
   z.string().min(1)
 );
 
+// Loại hình việc user quan tâm (onboarding nhanh, ADR-188) — 'any' = không lọc.
+export const JOB_INTERESTS = ['freelance', 'full_time', 'any'] as const;
+export type JobInterest = (typeof JOB_INTERESTS)[number];
+
+// Số năm kinh nghiệm (ADR-188): số nguyên 0–45, tùy chọn. Cùng chuẩn hoá với
+// optionalString: null/'' → undefined; chuỗi số (form/MCP) trim rồi ép kiểu —
+// chuỗi không phải số thành NaN và bị z.number() từ chối.
+const optionalYears = z.preprocess((v) => {
+  if (v == null) return undefined;
+  if (typeof v === 'string') return v.trim() === '' ? undefined : Number(v.trim());
+  return v;
+}, z.number().int().min(0).max(45).optional());
+
+const optionalJobInterest = z.preprocess(
+  (v) => (v == null || String(v).trim() === '' ? undefined : typeof v === 'string' ? v.trim() : v),
+  z.enum(JOB_INTERESTS).optional()
+);
+
 // Thông tin cơ bản (mục đơn — singleton trong wallet_items). UI ví không hỏi
 // dateOfBirth nhưng schema giữ trường để không mất dữ liệu backfill.
 export const walletBasicSchema = z.object({
@@ -40,6 +58,8 @@ export const walletBasicSchema = z.object({
   githubUrl: optionalString,
   website: optionalString,
   dateOfBirth: optionalString,
+  yearsExperience: optionalYears,
+  jobInterest: optionalJobInterest,
 });
 
 // Kỹ năng (ADR-056): mở rộng trường ngay trong wallet_items — không bảng riêng.
@@ -130,6 +150,28 @@ export function parseWalletItemData(kind: WalletKind, json: string): unknown | n
   }
 }
 
+const JOB_INTEREST_HINTS: Record<JobInterest, string> = {
+  freelance: '· Mong muốn việc freelance',
+  full_time: '· Mong muốn việc full-time',
+  any: '',
+};
+
+/**
+ * Summary của bản chiếu + tín hiệu onboarding (ADR-188: số năm kinh nghiệm, loại
+ * hình việc) để LLM matching thấy. Chỉ ghép lúc chiếu — không ghi ngược vào ví;
+ * mảnh đã có sẵn trong summary thì không lặp. Không có tín hiệu → summary giữ
+ * nguyên từng byte (projection của user cũ không đổi).
+ */
+function projectedSummary(basic: WalletBasic | undefined): string {
+  const summary = basic?.summary ?? '';
+  const hints = [
+    basic?.yearsExperience !== undefined ? `· ${basic.yearsExperience} năm kinh nghiệm` : '',
+    basic?.jobInterest ? JOB_INTEREST_HINTS[basic.jobInterest] : '',
+  ].filter((hint) => hint !== '' && !summary.includes(hint));
+  if (hints.length === 0) return summary;
+  return [summary.trim(), ...hints].filter(Boolean).join(' ');
+}
+
 /**
  * Bản chiếu ví → CVProfile (ADR-041): wallet là nguồn sự thật, active profile
  * sinh lại từ đây sau mỗi mutation — matching/roadmap/tailoring không đổi.
@@ -145,7 +187,7 @@ export function walletBundleToProfile(bundle: WalletBundle): CVProfile {
     location: basic?.location,
     githubUrl: basic?.githubUrl,
     website: basic?.website,
-    summary: basic?.summary ?? '',
+    summary: projectedSummary(basic),
     skills: bundle.skills.map((s) => s.data.name),
     experiences: bundle.experiences.map((e) => e.data),
     education: bundle.education.map((e) => e.data),

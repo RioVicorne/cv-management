@@ -80,7 +80,7 @@ CV-Match
 │   ├── 1.2 Parse text (unpdf/mammoth)
 │   ├── 1.3 LLM trích xuất structured profile → D1
 │   ├── 1.4 Quản lý profile (xem/sửa/xóa)
-│   ├── 1.5 Onboarding wallet-first: /wallet điền Hồ sơ cơ bản, thay wizard 4 bước (ADR-041; US-15 → US-17)
+│   ├── 1.5 Onboarding wallet-first: /wallet điền Hồ sơ cơ bản, thay wizard 4 bước (ADR-041; US-15 → US-17; ADR-188: tinh gọn 1 màn 4 field — họ tên/vai trò/kỹ năng ≥1/năm KN + chips loại hình việc (basic_info.yearsExperience + jobInterest, basic_info merge có chủ đích), bỏ block giáo dục, /wallet onboarding mode ẩn accordion + cột phụ)
 │   ├── 1.6 /profile redirect sang /wallet (ADR-041; US-16 → US-17)
 │   ├── 1.7 Ví hồ sơ (wallet): CRUD wallet_items + chiếu sang active profile (US-17, ADR-041; UI tab theo chức năng ?tab=ho-so|cv|tai-lieu ADR-119; tab Hồ sơ = ACCORDION 7 nhóm + cột tiến độ phụ ADR-121, supersedes compact-list ADR-120 & mockup ADR-067; [slug]/cv/documents là redirect shim)
 │   ├── 1.8 Nhập CV file vào ví: LLM extract → planWalletImport điền phần trống (US-23, ADR-049; rate limit wallet-import 5/15p/user riêng với cv-upload — ADR-054/056)
@@ -95,8 +95,8 @@ CV-Match
 │   ├── 2.5 Chuẩn hóa + dedupe → D1 (làm giàu skills bằng từ điển — ADR-051; url chỉ nhận http(s) — ADR-054; phân loại employment_type + category — ADR-181: remotive map thẳng job_type/category, remoteok đoán từ title/tags, freelancer/vlance = freelance, manual mặc định full_time; upsert COALESCE không ghi đè backfill bằng NULL; sửa text hỏng feed RemoteOK tại adapter qua text-repair.ts — literal \n + mojibake UTF-8→Latin-1 + HTML entity, endpoint dọn data cũ POST /api/admin/jobs/repair — ADR-191)
 │   └── 2.6 Cron sync (ingest worker) + purge session/token auth hết hạn
 ├── 3. Matching
-│   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N
-│   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do (tái sử dụng match khi còn TTL 7 ngày VÀ profile chưa đổi — ADR-054)
+│   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N (lọc pool theo loại hình việc user quan tâm basic_info.jobInterest → employment_type, ADR-188)
+│   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do (tái sử dụng match khi còn TTL 7 ngày VÀ profile chưa đổi — ADR-054; ADR-188: prompt chấm hồ sơ sơ lược theo vai trò + tỷ lệ khớp ~55–70; ADR-189: credit 20 lượt/tài khoản, lượt đầu miễn phí, web + MCP chung pool, trừ sau chạy thành công)
 │   ├── 3.3 UI kết quả match (readiness gate + tabs band 70 — ADR-044; layout rail + featured + ledger + motion — ADR-074; ADR-180 audit UX: budget ≤0 hiển thị như không có, skill chip chuẩn hoá formatSkillLabel, gộp hiển thị tin trùng company+title giữ bản điểm cao + chú thích; trang /jobs KHO VIỆC LÀM trở lại — SSR 100 tin mới nhất + lối vào link cạnh đếm queue, supersedes redirect ADR-044; /jobs/[id] có CTA Sẽ ứng tuyển → board, đã ứng tuyển → link lộ trình, ADR-180; ADR-181: /jobs 2 tab Freelance | Full-time theo employment_type (mặc định fulltime, nhận cả NULL) + chips ngành category đếm 1 GROUP BY, chip employment trên queue/overview/job detail, matching vẫn quét cả 2 loại)
 │   ├── 3.4 Batch tailor: chọn nhiều vị trí → bộ CV + link nộp, cap 8 (ADR-054; /api/tailor rate limit llm-tailor 10/15p/user)
 │   ├── 3.5 MCP server worker cv-match-mcp: JSON-RPC Streamable HTTP stateless + PAT mcp_tokens (hash SHA-256, scope tách bậc, mặc định chỉ đọc) + tools list_jobs/get_job/list_matches/get_profile/run_match — chạy đúng chuỗi 3.1→3.2, rate limit riêng mcp-run-match 5/15p/user; UI /mcp theo mockup chủ project nhưng FULL-WIDTH (ADR-112+113: bỏ max-w-1080 mx-auto): 1 card lớn trải toàn khung main — header icon-badge + pill "n đang hoạt động" + 3 tile lựa chọn (SSR ?tab=) + divider + section; Kết nối nhanh = grid card provider responsive 1/2/3/4 cột, logo tròn (Claude vòng brand #D97757, còn lại vòng trắng) + nút pill — card provider logo THẬT qua ProviderLogo (Simple Icons; OpenAI dùng "OpenAI logo 2025 (symbol).svg" từ Wikimedia Commons đóng gói local + dark:invert — ADR-110/111), hover card trung tính + nút Kết nối secondary (ADR-111), nền app bỏ lưới toàn trang (ADR-111 supersedes ADR-073), icon ? hướng dẫn, nút Kết nối trỏ thẳng trang connector + copy endpoint (ADR-103/104), đã kết nối badge dot xanh + nút "Quản lý token" (ADR-110); Custom endpoint tab riêng (ADR-105); tab Quyền & phạm vi đã xóa (ADR-108)
@@ -144,7 +144,7 @@ CV-Match
 |---|---|---|
 | 1.1, 1.2, 1.3 | US-01, US-02 | F1 — CV Ingestion |
 | 1.4 | US-03 | F1 — CV Ingestion |
-| 1.5 | US-15 (→ US-17, ADR-041) | F1 — CV Ingestion (onboarding wallet-first) |
+| 1.5 | US-15 (→ US-17, ADR-041), US-45 | F1 — CV Ingestion (onboarding wallet-first; tinh gọn 4 field + auto-match — ADR-188) |
 | 1.6 | US-16 (→ US-17, ADR-041) | F1 — CV Ingestion (redirect /profile → /wallet) |
 | 1.7 | US-17 | F1 — CV Ingestion (ví hồ sơ, ADR-041) |
 | 1.8 | US-23 | F1 — CV Ingestion (nhập CV vào ví, ADR-049) |
@@ -152,7 +152,7 @@ CV-Match
 | 1.10 | US-25 | F1 — CV Ingestion (xác nhận kỹ năng + cảnh báo hạn, ADR-056) |
 | 2.1, 2.2, 2.3, 2.4 | US-04 (admin/ops) | F2 — Job Ingestion |
 | 2.5, 2.6 | US-05, US-48 | F2 — Job Ingestion (sửa text RemoteOK + endpoint dọn data cũ — ADR-191) |
-| 3.1, 3.2 | US-06 | F3 — Matching |
+| 3.1, 3.2 | US-06, US-45, US-46 | F3 — Matching (prefilter theo loại hình + prompt hồ sơ sơ lược — ADR-188; credit 20 lượt — ADR-189) |
 | 3.3 | US-07, US-20 | F3 — Matching (band 70 + readiness gate ADR-044; layout ADR-074) |
 | 3.4 | US-22 | F3 — Matching (batch tailor, ADR-044) |
 | 3.5 | US-28 | F3 — Matching (MCP server, ADR-064) |
@@ -178,7 +178,7 @@ CV-Match
 | 6.8 | US-27, US-37, US-38 | F6 — Nền tảng UI: trang Bảo mật riêng /security (ADR-062; panel dùng chung với modal — ADR-115; Passkey redesign — ADR-117; vỏ mockup /mcp + bỏ mục menu user — ADR-125) |
 | 6.9 | US-29, US-37, US-38 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065; shell navbar supersede ADR-066; modal Cài đặt cấp 2 Bảo mật — ADR-115; mobile full-screen — ADR-117) |
 | 6.10 | US-30 | F6 — Nền tảng UI: redesign toàn diện Studio Velocity — sidebar toàn chiều cao ADR-065 khôi phục (ADR-066/067/069), Be Vietnam Pro, indigo/emerald; font một-nhất Be Vietnam Pro toàn project bỏ mono/serif (ADR-179 supersedes quy tắc font ADR-066/067); dashboard tách 3 trang Ứng tuyển + badge nav (ADR-080 supersedes layout ADR-074/075, view-switcher ADR-079); /pipeline ĐÃ BỎ (ADR-080) |
-| 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072; UI dựng lại Modern Minimal SaaS 2 cột 60/40 + bỏ nền lưới toàn trang — ADR-116; landing EDITORIAL theo mockup Figma: kem #F4F1EC — ADR-177, supersedes composition dashboard ADR-152; font một-nhất Be Vietnam Pro — ADR-179; hero WORKFLOW-FIRST ADR-184: hành trình 5 chặng tin tuyển dụng → thư mời làm nhân vật chính — job card fit 87/100 → gap/lộ trình → tờ CV trắng thu nhỏ làm chặng phụ → phỏng vấn → tem thư mời, #quy-trinh lên vị trí 02 mở 5 bước, #mau-cv hạ 03; journey thành Interactive Journey Timeline ADR-187 — brand card "Việc Nhanh AI" làm hub trung tâm giữa 01 và 05 (mở thì ẩn brand, chỉ còn điều khiển thu gọn), bấm card unfold 02·03·04 stagger CSS thuần) |; Overview Editorial SaaS ADR-179 (rev 2 của 176): hero headline kể chuyện theo dữ liệu thật + gauge SVG bán nguyệt tím + micro-stats 2×2, feature tạp chí (điểm lớn + dot-matrix 10 chấm + skills thật), cột "tiếp theo" phân cấp khoảng trắng, activity mảnh — thay ADR-116/176
+| 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072; UI dựng lại Modern Minimal SaaS 2 cột 60/40 + bỏ nền lưới toàn trang — ADR-116; landing EDITORIAL theo mockup Figma: kem #F4F1EC — ADR-177, supersedes composition dashboard ADR-152; font một-nhất Be Vietnam Pro — ADR-179; hero WORKFLOW-FIRST ADR-184: hành trình 5 chặng tin tuyển dụng → thư mời làm nhân vật chính — job card fit 87/100 → gap/lộ trình → tờ CV trắng thu nhỏ làm chặng phụ → phỏng vấn → tem thư mời, #quy-trinh lên vị trí 02 mở 5 bước, #mau-cv hạ 03; journey thành Interactive Journey Timeline ADR-187 — brand card "Việc Nhanh AI" làm hub trung tâm giữa 01 và 05 (mở thì ẩn brand, chỉ còn điều khiển thu gọn), bấm card unfold 02·03·04 stagger CSS thuần) |; Overview Editorial SaaS ADR-179 (rev 2 của 176): hero headline kể chuyện theo dữ liệu thật + gauge SVG bán nguyệt tím + micro-stats 2×2, feature tạp chí (điểm lớn + dot-matrix 10 chấm + skills thật), cột "tiếp theo" phân cấp khoảng trắng, activity mảnh — thay ADR-116/176 |
 
 ## F8 — Career Intelligence & Compensation (ADR-134→148)
 
