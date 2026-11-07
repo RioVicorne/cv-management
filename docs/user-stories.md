@@ -568,3 +568,14 @@ AC:
 - [ ] Hết 20 lượt: nút "Chạy đối chiếu" disabled + nhãn "Hết lượt AI tìm việc"; gọi thẳng API → 429 credits_exhausted kèm thông báo tiếng Việt; MCP run_match cũng bị chặn như web.
 - [ ] Dashboard hiện "Còn X/20 lượt AI"; toast sau lần chạy nêu số lượt còn lại.
 - [ ] Rate limit 3 lần/15 phút + guard ngân sách tháng vẫn hoạt động song song.
+## US-47 — Pixel đo lường & quảng cáo chỉ chạy sau khi tôi đồng ý (ADR-190)
+
+Là khách truy cập, tôi muốn được hỏi trước khi trang tải script đo lường của Google/Meta/OpenAI, để dữ liệu của tôi không bị thu khi tôi chưa đồng ý — và là chủ sản phẩm, tôi cần GA4 + Meta Pixel + OpenAI Ads hoạt động ngay khi điền ID để đo chiến dịch launch.
+
+AC:
+- [ ] Banner consent hiện lần đầu (bar đáy, mobile flush hairline), 2 nút Đồng ý/Không + link /privacy; lựa chọn nhớ theo trình duyệt, không hỏi lại; có nút "Đặt lại lựa chọn cookie" ở /privacy.
+- [ ] Chưa đồng ý: KHÔNG request nào tới googletagmanager/connect.facebook/bzrcdn trong Network. Đồng ý: các pixel có ID được nạp + sự kiện PageView.
+- [ ] MARKETING_PIXELS_ENABLED=false hoặc cả 3 ID rỗng → không banner, không script. /admin + /mcp/connect không bao giờ có pixel; ID sai định dạng bị bỏ qua.
+- [ ] /privacy 1.1 nêu rõ nhóm cookie này + cách rút lại đồng ý; CSP đủ host 3 vendor (không lỗi violation console).
+- [ ] ID cấu hình qua wrangler.jsonc vars (đủ local/staging/production), không bị deploy xoá (không dùng dashboard vars).
+

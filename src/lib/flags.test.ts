@@ -14,6 +14,7 @@ describe('getFeatureFlags — env-level (ADR-053 mục 8)', () => {
       careerIntelEnabled: false,
       marketEnabled: false,
       compensationEnabled: false,
+      marketingPixelsEnabled: false, // ADR-190: mặc định tắt — bật qua MARKETING_PIXELS_ENABLED
     });
   });
 
@@ -27,6 +28,7 @@ describe('getFeatureFlags — env-level (ADR-053 mục 8)', () => {
         MULTI_APPLY_ENABLED: '0',
         CAREER_INTEL_ENABLED: 'true',
         MARKET_ENABLED: 'junk',
+        MARKETING_PIXELS_ENABLED: '1',
       })
     );
     expect(flags).toEqual({
@@ -38,6 +40,7 @@ describe('getFeatureFlags — env-level (ADR-053 mục 8)', () => {
       careerIntelEnabled: true,
       marketEnabled: false, // rác → mặc định false
       compensationEnabled: false,
+      marketingPixelsEnabled: true,
     });
   });
 });

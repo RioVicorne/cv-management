@@ -3,6 +3,10 @@
 // Nội dung khớp luồng dữ liệu thật của code (audit vn-law-check 07/11/2026):
 // auth email/OAuth/passkey, CV vào R2, hồ sơ gửi LLM providers qua gateway,
 // ứng tuyển, coach, llm_usage, Cloudflare Web Analytics cookieless, Resend.
+// Bản 1.1 (ADR-190): thêm pixel đo lường/quảng cáo GA4 + Meta + OpenAI Ads — chỉ
+// tải SAU khi visitor đồng ý banner consent (src/components/MarketingPixels.astro).
+// Đây là nhóm DUY NHẤT được đích danh vendor trong nội dung render (owner yêu cầu
+// 3 pixel này 07/11/2026 — người dùng cần biết ai đặt cookie khi họ bấm "Đồng ý").
 // TODO: điền email tiếp nhận yêu cầu khi chủ dự án chuyển sang tên miền/email
 // mới (đã ghi chú ở mục 1 và mục 7 — sửa 1 chỗ là đủ).
 // Bản NHÁP theo kit vn-law-check — nên nhờ người làm luật xem lại trước khi
@@ -15,8 +19,9 @@
 import '../styles/global.css';
 import BrandChip from '@/components/BrandChip.astro';
 import LogoMark from '@/components/LogoMark.astro';
+import MarketingPixels from '@/components/MarketingPixels.astro';
 
-const POLICY_VERSION = '1.0';
+const POLICY_VERSION = '1.1';
 const POLICY_DATE = '07/11/2026';
 
 // Mục 2: dữ liệu thu thập — mỗi dòng phải truy được về code thật.
@@ -66,6 +71,12 @@ const dataRows = [
     when: 'Khi bạn mở website',
     purpose: 'Thống kê lượng truy cập tổng hợp, không nhận dạng từng người dùng',
   },
+  {
+    // ADR-190: chỉ thu khi visitor bấm "Đồng ý" ở banner (MarketingPixels.astro).
+    data: 'Hành vi truy cập do nền tảng đo lường & quảng cáo bên thứ ba ghi nhận: trang đã xem, thời điểm, nguồn truy cập, thông tin thiết bị/trình duyệt',
+    when: 'Chỉ sau khi bạn bấm "Đồng ý" ở banner cookie',
+    purpose: 'Đo lượt truy cập và hiệu quả quảng cáo để cải thiện gợi ý việc làm. Bấm "Không" thì không thu',
+  },
 ];
 
 // Mục 5: bên thứ ba — mô tả theo LOẠI, không đích danh vendor/hạ tầng
@@ -92,6 +103,12 @@ const thirdParties = [
     party: 'Dịch vụ gửi email tự động',
     data: 'Địa chỉ email của bạn',
     reason: 'Gửi email xác thực tài khoản và khôi phục mật khẩu',
+  },
+  {
+    // ADR-190: nhóm duy nhất được đích danh vendor (xem ghi chú đầu file).
+    party: 'Nền tảng đo lường & quảng cáo bên thứ ba (chỉ hoạt động sau khi bạn đồng ý qua banner)',
+    data: 'Hành vi truy cập: trang đã xem, thời điểm, nguồn truy cập, thông tin thiết bị/trình duyệt, cookie của chính nền tảng',
+    reason: 'Đo lượt truy cập và hiệu quả quảng cáo (Google Analytics, quảng cáo Meta, OpenAI Ads). Bấm "Không" ở banner thì không có dữ liệu nào trong nhóm này được gửi',
   },
 ];
 
@@ -124,6 +141,7 @@ const contactNote = 'Email tiếp nhận yêu cầu đang được cập nhật 
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Việc Nhanh AI — Từ tin tuyển dụng đến ngày làm việc chính thức" />
     <meta name="twitter:card" content="summary_large_image" />
+    <MarketingPixels />
   </head>
   <body class="min-h-svh bg-background font-sans text-foreground antialiased">
     <header class="border-b border-border/60">
@@ -191,7 +209,10 @@ const contactNote = 'Email tiếp nhận yêu cầu đang được cập nhật 
         </p>
         <!-- [KIỂM TRA] NĐ 356/2025 xếp "dữ liệu theo dõi hành vi" vào nhóm nhạy cảm; cơ chế thống kê
              truy cập thu số liệu ẩn danh không cookie — có tính là xử lý dữ liệu nhạy cảm hay không:
-             chưa có hướng dẫn, cần hỏi người làm luật (đã ghi trong báo cáo audit 07/11/2026). -->
+             chưa có hướng dẫn, cần hỏi người làm luật (đã ghi trong báo cáo audit 07/11/2026).
+             Từ bản 1.1: pixel đo lường/quảng cáo bên thứ ba ghi nhận hành vi truy cập, CHỈ sau khi
+             người dùng đồng ý qua banner — nếu bị xếp nhạy cảm, cần người làm luật xác nhận nội dung
+             banner + mục 2/5/7 đã đủ điều kiện đồng ý cho dữ liệu nhạy cảm chưa. -->
       </section>
 
       <section class="mt-10">
@@ -257,16 +278,51 @@ const contactNote = 'Email tiếp nhận yêu cầu đang được cập nhật 
         </p>
       </section>
 
-      <!-- Căn cứ: Điều 9 khoản 4 điểm d Luật 91/2025; site không dùng cookie quảng cáo/thống kê nên
-           không cần banner đồng ý — chỉ có cookie phiên cần thiết (Điều 29 chỉ bắt "từ chối cookie"
-           với mạng xã hội/dịch vụ truyền thông, dùng ở đây như chuẩn tham khảo). -->
+      <!-- Căn cứ: Điều 9 khoản 4 điểm d Luật 91/2025 + NĐ 356/2025 — script đo lường/quảng cáo bên thứ ba
+           chỉ tải SAU khi người dùng bấm "Đồng ý" ở banner cookie (mặc định không tải gì); bấm "Không" thì
+           không cookie nào trong nhóm này được đặt. Cookie phiên đăng nhập là cookie cần thiết, hoạt động
+           không cần banner. Điều 29 chỉ bắt "từ chối cookie" với mạng xã hội/dịch vụ truyền thông — dùng ở
+           đây như chuẩn tham khảo cho nút "Không"; nút đặt lại lựa chọn bên dưới = rút đồng ý dạng điện tử
+           (Điều 10 khoản 2 Luật 91/2025). -->
       <section class="mt-10">
         <h2 class="text-[18px] font-semibold tracking-[-.01em]">7. Cookie</h2>
         <p class="mt-3 text-[14px] leading-7">
-          Website chỉ dùng một cookie cần thiết: cookie phiên đăng nhập (tự hết hạn sau 30 ngày) — thiếu nó bạn
-          không thể giữ trạng thái đăng nhập. Chúng tôi không dùng cookie quảng cáo hay cookie theo dõi của bên
-          thứ ba; số liệu thống kê truy cập được thu qua cơ chế không dùng cookie và không nhận dạng bạn.
+          Cookie chính của website là cookie phiên đăng nhập (tự hết hạn sau 30 ngày) — cookie cần thiết, thiếu
+          nó bạn không thể giữ trạng thái đăng nhập. Số liệu thống kê truy cập tổng hợp của chúng tôi được thu
+          qua cơ chế không dùng cookie và không nhận dạng bạn.
         </p>
+        <p class="mt-3 text-[14px] leading-7">
+          Lần đầu bạn mở website, một banner sẽ hỏi bạn về cookie đo lường. Nếu bạn bấm "Đồng ý", các nền tảng
+          đo lường và quảng cáo bên thứ ba (Google Analytics, quảng cáo Meta, OpenAI Ads) có thể đặt cookie của
+          chính họ trên trình duyệt để đo lượt truy cập và hiệu quả quảng cáo. Nếu bạn bấm "Không", không cookie
+          nào trong nhóm này được đặt và các công cụ đo lường đó không được tải.
+        </p>
+        <p class="mt-3 text-[14px] leading-7">
+          Lựa chọn của bạn được ghi nhớ trên trình duyệt này. Muốn đổi ý hoặc rút lại sự đồng ý, bạn xóa dữ liệu
+          trang web này trong cài đặt trình duyệt rồi tải lại trang để banner hỏi lại. Cookie đo lường đã đặt
+          trước đó tự hết hạn theo thời hạn của từng nền tảng, hoặc bạn có thể xóa ngay trong cài đặt trình duyệt.
+        </p>
+        <p id="cvm-consent-reset-wrap" hidden class="mt-3 text-[14px] leading-7">
+          <button type="button" id="cvm-consent-reset" class="cursor-pointer font-medium text-foreground underline underline-offset-2 transition-colors hover:text-primary">Đặt lại lựa chọn cookie</button>
+          <span class="text-muted-foreground"> — banner sẽ hỏi lại ngay khi trang tải lại.</span>
+        </p>
+        <!-- Nút đặt lại chỉ hiện khi trình duyệt đã lưu lựa chọn (key phải khớp banner consent). -->
+        <script is:inline>
+          (function () {
+            var KEY = 'cvm_consent';
+            var wrap = document.getElementById('cvm-consent-reset-wrap');
+            var btn = document.getElementById('cvm-consent-reset');
+            if (!wrap || !btn) return;
+            var choice = null;
+            try { choice = localStorage.getItem(KEY); } catch (_) {}
+            if (choice !== 'granted' && choice !== 'denied') return;
+            wrap.removeAttribute('hidden');
+            btn.addEventListener('click', function () {
+              try { localStorage.removeItem(KEY); } catch (_) {}
+              window.location.reload();
+            });
+          })();
+        </script>
       </section>
 
       <!-- Căn cứ: Điều 4 khoản 1 Luật 91/2025 (danh sách quyền); Điều 10 khoản 2 (rút đồng ý dạng điện tử);

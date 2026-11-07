@@ -26,19 +26,25 @@ function withSecurityHeaders(response: Response): Response {
       "default-src 'self'",
       // ADR-098: static.cloudflareinsights.com = beacon Web Analytics mà zone
       // Cloudflare tự inject vào mọi trang (không có trong code app).
-      "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
+      // ADR-190: marketing pixels (GA4/Meta/OpenAI) — consent-gated: các host
+      // googletagmanager / facebook / openai bên dưới chỉ được gọi SAU khi visitor
+      // bấm "Đồng ý" ở banner (src/components/MarketingPixels.astro).
+      "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://www.googletagmanager.com https://connect.facebook.net https://bzrcdn.openai.com",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' https://lh3.googleusercontent.com https://avatars.githubusercontent.com data:",
+      "img-src 'self' https://lh3.googleusercontent.com https://avatars.githubusercontent.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com https://www.facebook.com https://bzr.openai.com data:",
       // ADR-098: Vite inline mọi asset < 4KB thành data URI — subset woff2 nhỏ
       // của Fontsource (vd Be Vietnam Pro subset ~2KB) nằm ngay trong CSS.
       "font-src 'self' data:",
       // ADR-098: beacon Web Analytics POST số liệu RUM về cloudflareinsights.com.
-      "connect-src 'self' https://cloudflareinsights.com",
+      // ADR-190: endpoint thu số liệu của GA4/Meta/OpenAI Ads (consent-gated).
+      "connect-src 'self' https://cloudflareinsights.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com https://www.facebook.com https://connect.facebook.net https://bzr.openai.com https://bzrcdn.openai.com https://pagead2.googlesyndication.com",
       // Form consent OAuth POST /api/oauth/authorize — liệt kê tường minh origin
       // staging: popup connector (claude.ai…) từng bị chặn form-action dù cùng
       // origin (console "violates form-action 'self'") — thêm URL tuyệt đối
       // chống biến thể origin của popup; 'self' vẫn lo phần local/dev.
       "form-action 'self' https://app.khoa.engineer https://mcp.khoa.engineer https://staging.viecnhanhai.com https://mcp-staging.viecnhanhai.com https://viecnhanhai.com https://mcp.viecnhanhai.com",
+      // ADR-190: iframe phụ trợ của GA4 (googletagmanager) / Meta Pixel (facebook) — consent-gated.
+      "frame-src 'self' https://www.googletagmanager.com https://www.facebook.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "object-src 'none'",

@@ -1,0 +1,193 @@
+---
+// Marketing pixels (GA4 / Meta / OpenAI Ads) — ADR-190. Chỉ tải SAU khi visitor
+// bấm "Đồng ý" ở banner consent (Luật 91/2025 + NĐ 356/2025: đồng ý TRƯỚC khi
+// chạy script tracking không thiết yếu). No-op an toàn khi flag tắt, cả 3 ID
+// rỗng, hoặc trang nằm trong vùng loại trừ (/admin, /mcp/connect) — khi đó
+// component không render gì cả. Lựa chọn consent lưu localStorage 'cvm_consent'
+// ('granted'/'denied'): lần ghé sau đã 'granted' → tự nạp pixel không hỏi lại.
+//
+// Vị trí đặt: ngay trước đóng head của các layout/page. Vì vậy output CHỈ gồm
+// phần tử hợp lệ trong head: một template (inert) và một thẻ script. Banner nằm
+// trong template rồi được script mount vào body khi chưa có lựa chọn — KHÔNG đặt
+// div trực tiếp: Astro render CSS ($$renderHead) SAU component này, một div trong
+// head khiến parser đóng head sớm và đẩy toàn bộ CSS xuống body.
+// (Gotcha: đừng viết tên thẻ script bằng cú pháp tag trong comment .astro —
+// vite dep-scanner quét file bằng regex thô và tưởng đó là script thật.)
+//
+// Banner: bar đáy full-width, mobile FLUSH theo constraint 12 — hairline
+// border-t, KHÔNG card shell/rounded quanh cả bar. Mount ở trạng thái `hidden`
+// rồi mới bỏ attribute; người đã chọn (granted/denied) không bao giờ thấy banner.
+import { getEnv } from '@/lib/env';
+import { getFeatureFlags } from '@/lib/flags';
+
+const env = getEnv(Astro.locals);
+const flags = getFeatureFlags(env);
+
+// ID được validate bằng regex TRƯỚC khi xuống inline script — giá trị env sai
+// định dạng không bao giờ tới document (chống injected markup qua config).
+const GA4_ID_RE = /^G-[A-Z0-9]{6,12}$/;
+const META_ID_RE = /^[0-9]{5,25}$/;
+const OPENAI_ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
+
+const rawGa4 = (env.GA4_MEASUREMENT_ID ?? '').trim();
+const rawMeta = (env.META_PIXEL_ID ?? '').trim();
+const rawOpenai = (env.OPENAI_ADS_PIXEL_ID ?? '').trim();
+
+const pixels = {
+  ga4: GA4_ID_RE.test(rawGa4) ? rawGa4 : '',
+  meta: META_ID_RE.test(rawMeta) ? rawMeta : '',
+  openai: OPENAI_ID_RE.test(rawOpenai) ? rawOpenai : '',
+};
+
+// Trang nhạy cảm không chạy pixel (console quản trị + flow kết nối MCP agent).
+const pathname = Astro.url.pathname;
+const excluded = pathname.startsWith('/admin') || pathname.startsWith('/mcp/connect');
+
+const hasAnyPixel = Boolean(pixels.ga4 || pixels.meta || pixels.openai);
+const active = flags.marketingPixelsEnabled && hasAnyPixel && !excluded;
+---
+
+{active && (
+  <Fragment>
+    <template id="cvm-consent-tpl">
+      <div
+        id="cvm-consent"
+        hidden
+        role="region"
+        aria-label="Thông báo cookie đo lường"
+        class="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 text-foreground backdrop-blur-md"
+      >
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
+          <p class="text-[13px] leading-6 text-muted-foreground">
+            Trang dùng cookie đo lường của bên thứ ba để cải thiện gợi ý việc làm.{' '}
+            <a href="/privacy" class="font-medium text-foreground underline underline-offset-2 hover:text-primary">Xem chính sách.</a>
+          </p>
+          <div class="flex shrink-0 items-center gap-2">
+            <button type="button" data-consent-accept class="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90">Đồng ý</button>
+            <button type="button" data-consent-deny class="inline-flex h-8 items-center justify-center rounded-md px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">Không</button>
+          </div>
+        </div>
+      </div>
+    </template>
+    <script is:inline define:vars={{ pixels }}>
+      (function () {
+        // Chống chạy 2 lần nếu component lỡ render trùng trên một trang
+        // (tránh nạp pixel đôi → đếm trùng pageview).
+        if (window.__cvmConsentInit) return;
+        window.__cvmConsentInit = true;
+
+        var KEY = 'cvm_consent';
+
+        function readConsent() {
+          try { return localStorage.getItem(KEY); } catch (_) { return null; }
+        }
+        function saveConsent(value) {
+          try { localStorage.setItem(KEY, value); } catch (_) {}
+        }
+
+        // GA4 (gtag.js): dựng dataLayer queue trước rồi mới gắn script async.
+        // STRIP query string + hash — query có thể chứa path riêng/token của user
+        // (vd /login?redirect=… mang tham số OAuth, ADR-089). page_path giữ theo
+        // spec ADR-190, nhưng GA4 thực tế thu page_location/page_referrer (URL
+        // đầy đủ) nên phải ghi đè cả hai trong config.
+        function loadGa4(id) {
+          window.dataLayer = window.dataLayer || [];
+          function gtag() { window.dataLayer.push(arguments); }
+          window.gtag = gtag;
+          var cfg = { page_location: window.location.origin + window.location.pathname };
+          var ref = document.referrer ? document.referrer.split(/[?#]/)[0] : '';
+          if (ref) cfg.page_referrer = ref;
+          gtag('js', new Date());
+          gtag('set', 'page_path', window.location.pathname);
+          gtag('config', id, cfg);
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+          document.head.appendChild(s);
+        }
+
+        // Meta Pixel (fbevents.js). Meta tự đọc document.location (URL đầy đủ, kể
+        // cả query) + title — theo quyết định ADR-190 để mặc định, KHÔNG thêm
+        // plumbing strip query riêng cho Meta (Meta không có API chính thức).
+        function loadMeta(id) {
+          var fbq = function () { fbq.queue.push(arguments); };
+          fbq.queue = [];
+          fbq.loaded = true;
+          fbq.version = '2.0';
+          window.fbq = fbq;
+          window._fbq = fbq;
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+          document.head.appendChild(s);
+          fbq('init', id);
+          fbq('track', 'PageView');
+        }
+
+        // OpenAI Ads pixel — snippet gốc NGUYÊN VĂN từ developers.openai.com/ads/
+        // measurement-pixel (.md): oaiq queue + SDK bzrcdn.openai.com/sdk/oaiq.min.js,
+        // event gửi về bzr.openai.com. Chỉ nạp sau consent nên không cần
+        // oaiq('consent', ...). Conversion cần gọi oaiq('measure', ...) riêng.
+        function loadOpenai(id) {
+          (function (w, d, s, u) {
+            if (w.oaiq) return;
+            var q = function () {
+              q.q.push(arguments);
+            };
+            q.q = [];
+            w.oaiq = q;
+            var js = d.createElement(s);
+            js.async = true;
+            js.src = u;
+            var f = d.getElementsByTagName(s)[0];
+            f.parentNode.insertBefore(js, f);
+          })(window, document, 'script', 'https://bzrcdn.openai.com/sdk/oaiq.min.js');
+
+          window.oaiq('init', {
+            pixelId: id,
+          });
+        }
+
+        function injectAll() {
+          if (pixels.ga4) loadGa4(pixels.ga4);
+          if (pixels.meta) loadMeta(pixels.meta);
+          if (pixels.openai) loadOpenai(pixels.openai);
+        }
+
+        var consent = readConsent();
+        if (consent === 'granted') { injectAll(); return; }
+        if (consent === 'denied') return;
+
+        // Chưa có lựa chọn: mount banner từ <template> vào cuối <body>.
+        function mountBanner() {
+          var tpl = document.getElementById('cvm-consent-tpl');
+          if (!tpl || !tpl.content || !document.body) return;
+          document.body.appendChild(document.importNode(tpl.content, true));
+          var bar = document.getElementById('cvm-consent');
+          if (!bar) return;
+          bar.removeAttribute('hidden');
+          var acceptBtn = bar.querySelector('[data-consent-accept]');
+          var denyBtn = bar.querySelector('[data-consent-deny]');
+          if (acceptBtn) {
+            acceptBtn.addEventListener('click', function () {
+              saveConsent('granted');
+              bar.hidden = true;
+              injectAll();
+            });
+          }
+          if (denyBtn) {
+            denyBtn.addEventListener('click', function () {
+              saveConsent('denied');
+              bar.hidden = true;
+            });
+          }
+        }
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', mountBanner);
+        } else {
+          mountBanner();
+        }
+      })();
+    </script>
+  </Fragment>
+)}

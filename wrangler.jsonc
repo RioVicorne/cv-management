@@ -26,6 +26,12 @@
     "GAP_ROADMAP_ENABLED": "false",
     "MCP_ENABLED": "true",
     "MULTI_APPLY_ENABLED": "false",
+    // ADR-190 — marketing pixels (GA4/Meta/OpenAI Ads), chỉ tải sau consent banner.
+    // ID rỗng = pixel đó không tải (no-op an toàn); điền ID thật theo từng env.
+    "GA4_MEASUREMENT_ID": "",
+    "META_PIXEL_ID": "",
+    "OPENAI_ADS_PIXEL_ID": "",
+    "MARKETING_PIXELS_ENABLED": "true",
     // ADR-064 — URL worker MCP hiển thị trên /mcp (wrangler dev mặc định 8787)
     "MCP_PUBLIC_URL": "http://127.0.0.1:8787"
   },
@@ -79,7 +85,13 @@
         // ADR-089 — endpoint worker MCP qua custom domain mcp-staging.viecnhanhai.com
         "MCP_PUBLIC_URL": "https://mcp-staging.viecnhanhai.com",
         // ADR-039: origin dùng trong link xác thực email (đủ cùng 2 secrets Resend mới gửi thật được)
-        "AUTH_BASE_URL": "https://staging.viecnhanhai.com"
+        "AUTH_BASE_URL": "https://staging.viecnhanhai.com",
+        // ADR-190 — marketing pixels (GA4/Meta/OpenAI Ads), chỉ tải sau consent banner.
+        // ID rỗng = pixel đó không tải (no-op an toàn).
+        "GA4_MEASUREMENT_ID": "",
+        "META_PIXEL_ID": "",
+        "OPENAI_ADS_PIXEL_ID": "",
+        "MARKETING_PIXELS_ENABLED": "true"
       },
       "d1_databases": [
         {
@@ -135,7 +147,13 @@
         // domain thương mại viecnhanhai.com (runbook docs/runbook-domain-migration.md)
         "AUTH_BASE_URL": "https://viecnhanhai.com",
         // ADR-089 — endpoint worker MCP production qua mcp.viecnhanhai.com
-        "MCP_PUBLIC_URL": "https://mcp.viecnhanhai.com"
+        "MCP_PUBLIC_URL": "https://mcp.viecnhanhai.com",
+        // ADR-190 — marketing pixels (GA4/Meta/OpenAI Ads), chỉ tải sau consent banner.
+        // ID rỗng = pixel đó không tải (no-op an toàn).
+        "GA4_MEASUREMENT_ID": "",
+        "META_PIXEL_ID": "",
+        "OPENAI_ADS_PIXEL_ID": "",
+        "MARKETING_PIXELS_ENABLED": "true"
       },
       "d1_databases": [
         {

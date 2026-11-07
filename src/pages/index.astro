@@ -7,6 +7,7 @@
 // Standalone — KHÔNG dùng Base/sidebar. Trang cố định light editorial (không dark).
 import '../styles/global.css';
 import LogoMark from '@/components/LogoMark.astro';
+import MarketingPixels from '@/components/MarketingPixels.astro';
 import { ArrowDownIcon, ArrowRightIcon, FileTextIcon, ShieldCheckIcon, TriangleAlertIcon } from 'lucide-react';
 
 const authError = Astro.url.searchParams.get('auth_error');
@@ -171,6 +172,8 @@ const jrOffer = {
         .jr-hub { display: none !important; }
       </style>
     </noscript>
+    <!-- ADR-190: pixel đo lường consent-gated (no-op khi chưa có ID/flag tắt) -->
+    <MarketingPixels />
   </head>
   <body class="min-h-svh bg-[#F4F1EC] font-sans text-[#1A1815] antialiased selection:bg-[#4318E0] selection:text-white">
     <!-- Header editorial (ADR-177): kem mờ + hairline, CTA tím đặc -->

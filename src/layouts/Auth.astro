@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import MarketingPixels from '@/components/MarketingPixels.astro';
 
 const { title = 'Đăng nhập · Việc Nhanh AI' } = Astro.props;
 ---
@@ -34,6 +35,8 @@ const { title = 'Đăng nhập · Việc Nhanh AI' } = Astro.props;
         } catch (_) {}
       })();
     </script>
+    <!-- ADR-190: pixel đo lường consent-gated (no-op khi chưa có ID/flag tắt) -->
+    <MarketingPixels />
   </head>
   <body class="min-h-svh bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary">
     <slot />
