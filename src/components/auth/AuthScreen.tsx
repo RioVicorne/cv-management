@@ -177,7 +177,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
       <a href="/" className="mb-7 flex items-center gap-2.5 lg:hidden" aria-label="VIECNHANHAI — Trang chủ">
         <LogoMarkIcon className="size-8 shrink-0" />
         <span className="flex flex-col leading-none">
-          <span className="block text-[17px] font-semibold tracking-tight">VIECNHANHAI</span>
+          <span className="block text-[17px] font-semibold tracking-tight">VIECNHANH<span className="text-primary">AI</span></span>
           <span className="mt-0.5 block text-[11px] font-medium text-muted-foreground">Ví hồ sơ nghề nghiệp</span>
         </span>
       </a>
