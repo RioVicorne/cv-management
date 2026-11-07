@@ -749,6 +749,19 @@ const dismissedViews = dismissedApps.map((a) => ({
     // Sau khi lưu ví lần đầu (?welcome=1) → tự chạy matching đầu tiên.
     const welcomeParams = new URLSearchParams(window.location.search);
     if (welcomeParams.get('welcome') === '1') {
+      // ADR-190: conversion "hoàn tất onboarding" — bắn TRƯỚC khi strip ?welcome.
+      // Chỉ gửi khi pixel đã nạp sau consent; chưa consent/chưa cấu hình ID thì
+      // window.gtag/fbq không tồn tại → no-op an toàn.
+      try {
+        const w = window as unknown as {
+          gtag?: (...args: unknown[]) => void;
+          fbq?: (...args: unknown[]) => void;
+        };
+        w.gtag?.('event', 'sign_up', { method: 'onboarding' });
+        w.fbq?.('track', 'CompleteRegistration');
+      } catch {
+        /* tracking không được phép làm hỏng app */
+      }
       welcomeParams.delete('welcome');
       const rest = welcomeParams.toString();
       window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));
