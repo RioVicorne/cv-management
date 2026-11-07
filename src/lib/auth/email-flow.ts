@@ -1,25 +1,31 @@
 import type { AstroCookies } from 'astro';
 import { sendAuthEmail } from '@/lib/auth/email';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
-import { newAuthToken, hashAuthToken } from '@/lib/auth/tokens';
+import { hashAuthToken, newOtpCode } from '@/lib/auth/tokens';
 import { allowAuthAttempt, clearAuthBucket, isAuthBlocked, recordAuthFailure } from '@/lib/auth/rate-limit';
 import { sanitizeRedirect } from '@/lib/auth/index';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
 
-export type EmailAction = 'register' | 'login' | 'forgot' | 'reset';
+export type EmailAction = 'register' | 'verify-otp' | 'check-otp' | 'login' | 'forgot' | 'reset';
 
 // Chính sách rate limit theo action (bảng auth_rate_limits, cửa sổ 15 phút — rate-limit.ts)
-const ACTION_LIMITS: Record<EmailAction, number> = { login: 10, reset: 8, register: 4, forgot: 4 };
+const ACTION_LIMITS: Record<EmailAction, number> = { login: 10, 'verify-otp': 10, 'check-otp': 10, reset: 8, register: 4, forgot: 4 };
 // ADR-058: sau 5 lần sai liên tiếp, email bị khóa 15 phút bất kể IP — chống
 // brute-force 1 tài khoản bằng cách xoay IP. Đăng nhập đúng sẽ xóa bucket fail.
 const LOGIN_FAIL_EMAIL_LIMIT = 5;
+// ADR-186: cùng cơ chế cho nhập sai mã OTP (verify-otp, reset) — 5 lần đoán trên
+// 1.000.000 mã rồi khóa 15 phút; gửi mã mới không mở khóa sớm.
+const OTP_FAIL_EMAIL_LIMIT = 5;
 const RATE_LIMITED_BODY = { error: 'rate_limited', message: 'Bạn thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.' };
-// Chính sách mật khẩu dùng chung mọi luồng (register + reset)
+const ACCOUNT_LOCKED_BODY = { error: 'account_locked', message: 'Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.' };
+// Sai mã, mã hết hạn hay email không có mã chờ đều trả cùng một câu — không lộ lý do
+const INVALID_CODE_BODY = { error: 'invalid_code', message: 'Mã xác minh không đúng hoặc đã hết hạn.' };
+// Chính sách mật khẩu dùng chung mọi luồng (register + verify-otp + reset)
 const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 128;
-// TTL token xác minh/đặt lại mật khẩu —bind modifier qua param (convention của cleanup.ts)
-const TOKEN_TTL_MINUTES = 30;
-const TOKEN_TTL_MODIFIER = `+${TOKEN_TTL_MINUTES} minutes`;
+// TTL mã OTP xác minh/đặt lại mật khẩu (ADR-186) — bind modifier qua param (convention của cleanup.ts)
+const OTP_TTL_MINUTES = 10;
+const OTP_TTL_MODIFIER = `+${OTP_TTL_MINUTES} minutes`;
 
 export interface EmailActionResult {
   status: number;
@@ -27,7 +33,8 @@ export interface EmailActionResult {
   body: { message?: string; error?: string; redirect?: string };
 }
 
-type Payload = { email?: unknown; password?: unknown; redirect?: unknown; token?: unknown };
+type Payload = { email?: unknown; password?: unknown; redirect?: unknown; code?: unknown };
+type OtpPurpose = 'verify_email' | 'reset_password';
 
 function normalizedEmail(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -42,28 +49,14 @@ function passwordValue(value: unknown): string | null {
     : null;
 }
 
-function tokenValue(value: unknown): string | null {
-  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value) ? value : null;
+function codeValue(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const code = value.trim();
+  return /^\d{6}$/.test(code) ? code : null;
 }
 
-function configuredBaseUrl(env: CloudflareEnv): string {
-  if (!env.AUTH_BASE_URL) throw new Error('Thiếu AUTH_BASE_URL');
-  const url = new URL(env.AUTH_BASE_URL);
-  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-  if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-    throw new Error('AUTH_BASE_URL phải là origin HTTPS hợp lệ (localhost có thể dùng HTTP)');
-  }
-  return url.origin;
-}
-
-function configuredEmailOrigin(env: CloudflareEnv): string {
-  const origin = configuredBaseUrl(env);
-  if (!env.RESEND_API_KEY || !env.AUTH_EMAIL_FROM) throw new Error('Thiếu cấu hình gửi email');
-  return origin;
-}
-
-// Delivery mode cho token email: 'resend' khi đã cấu hình đủ, 'console' chỉ dành cho
-// dev local chưa cấu hình Resend (link in ra console dev server thay vì gửi thật).
+// Delivery mode cho email mã OTP: 'resend' khi đã cấu hình đủ, 'console' chỉ dành cho
+// dev local chưa cấu hình Resend (mã in ra console dev server thay vì gửi thật).
 type EmailDelivery = 'resend' | 'console';
 
 function isLocalRequest(request: Request): boolean {
@@ -72,44 +65,52 @@ function isLocalRequest(request: Request): boolean {
 }
 
 function emailDelivery(env: CloudflareEnv, request: Request): EmailDelivery {
-  if (env.RESEND_API_KEY && env.AUTH_EMAIL_FROM && env.AUTH_BASE_URL) return 'resend';
-  if (isLocalRequest(request)) return 'console';
+  // Email OTP không chứa link nên không cần AUTH_BASE_URL (ADR-186)
+  if (env.RESEND_API_KEY && env.AUTH_EMAIL_FROM) return 'resend';
+  // Dev server (astro dev, MODE='development') — kể cả khi vào qua tunnel
+  // cloudflared (localhost.viecnhanhai.com): mã in ra console thay vì 503.
+  // Dùng MODE chứ không phải DEV vì vitest cũng có DEV=true nhưng MODE='test',
+  // còn build production MODE='production' → staging/prod không bao giờ vào đây.
+  if (isLocalRequest(request) || import.meta.env.MODE === 'development') return 'console';
   throw new Error('Thiếu cấu hình gửi email (RESEND_API_KEY, AUTH_EMAIL_FROM)');
 }
 
-// Console mode dùng AUTH_BASE_URL nếu có, không thì dùng origin của request (http://localhost:4321).
-function tokenLinkOrigin(env: CloudflareEnv, request: Request): string {
-  return env.AUTH_BASE_URL ? configuredBaseUrl(env) : new URL(request.url).origin;
+// Mã 6 số dễ trùng giữa các user mà token_hash là PRIMARY KEY → gắn user id vào
+// trước khi hash. D1 vẫn chỉ lưu hash, mã thô chỉ nằm trong email (ADR-016/186).
+function otpHash(userId: string, code: string): Promise<string> {
+  return hashAuthToken(`${userId}:${code}`);
 }
 
-async function sendTokenEmail(options: {
+// Mốc tiêu thụ token: vừa ghi used_at vừa làm khóa EXISTS cho các UPDATE cùng
+// batch — chỉ lần gọi thực sự tiêu thụ token mới được đổi dữ liệu.
+function consumedStamp(): string {
+  return new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, 'Z');
+}
+
+async function sendOtpEmail(options: {
   db: D1Database;
   env: CloudflareEnv;
-  request: Request;
   delivery: EmailDelivery;
   email: string;
   userId: string;
-  purpose: 'verify_email' | 'reset_password';
+  purpose: OtpPurpose;
 }): Promise<void> {
-  const baseUrl = options.delivery === 'resend' ? configuredEmailOrigin(options.env) : tokenLinkOrigin(options.env, options.request);
-  const token = newAuthToken();
-  const tokenHash = await hashAuthToken(token);
+  const code = newOtpCode();
+  const tokenHash = await otpHash(options.userId, code);
+  // Mỗi user + purpose chỉ 1 mã còn hiệu lực — gửi lại mã thì mã cũ hết tác dụng
   await options.db
     .prepare('DELETE FROM auth_tokens WHERE user_id = ? AND purpose = ?')
     .bind(options.userId, options.purpose)
     .run();
   await options.db
     .prepare('INSERT INTO auth_tokens (token_hash, user_id, purpose, expires_at) VALUES (?, ?, ?, datetime(\'now\', ?))')
-    .bind(tokenHash, options.userId, options.purpose, TOKEN_TTL_MODIFIER)
+    .bind(tokenHash, options.userId, options.purpose, OTP_TTL_MODIFIER)
     .run();
 
-  const url = options.purpose === 'verify_email'
-    ? `${baseUrl}/api/auth/email/verify?token=${token}`
-    : `${baseUrl}/login?mode=reset&token=${token}`;
+  const verify = options.purpose === 'verify_email';
   if (options.delivery === 'console') {
-    const label = options.purpose === 'verify_email' ? 'xác minh email' : 'đặt lại mật khẩu';
     console.log(
-      `[auth:dev] Chưa cấu hình Resend (RESEND_API_KEY) — link ${label} cho ${options.email} (hết hạn sau ${TOKEN_TTL_MINUTES} phút):\n  ${url}`,
+      `[auth:dev] Chưa cấu hình Resend (RESEND_API_KEY) — mã ${verify ? 'xác minh email' : 'đặt lại mật khẩu'} cho ${options.email} (hết hạn sau ${OTP_TTL_MINUTES} phút): ${code}`,
     );
     return;
   }
@@ -117,18 +118,28 @@ async function sendTokenEmail(options: {
     await sendAuthEmail({
       env: options.env,
       to: options.email,
-      subject: options.purpose === 'verify_email' ? 'Xác minh email VIECNHANHAI' : 'Đặt lại mật khẩu VIECNHANHAI',
-      title: options.purpose === 'verify_email' ? 'Xác minh email của bạn' : 'Đặt lại mật khẩu',
-      message: options.purpose === 'verify_email'
-        ? 'Xác minh địa chỉ email để hoàn tất tạo tài khoản VIECNHANHAI.'
-        : 'Bạn vừa yêu cầu đặt lại mật khẩu. Liên kết này có hiệu lực trong 30 phút.',
-      actionLabel: options.purpose === 'verify_email' ? 'Xác minh email' : 'Đặt lại mật khẩu',
-      actionUrl: url,
+      subject: verify ? 'Mã xác minh Việc Nhanh AI' : 'Mã đặt lại mật khẩu Việc Nhanh AI',
+      title: verify ? 'Xác minh email của bạn' : 'Đặt lại mật khẩu',
+      message: verify
+        ? `Nhập mã dưới đây vào màn hình đăng ký để hoàn tất tạo tài khoản Việc Nhanh AI. Mã có hiệu lực trong ${OTP_TTL_MINUTES} phút.`
+        : `Bạn vừa yêu cầu đặt lại mật khẩu. Nhập mã dưới đây cùng mật khẩu mới — mã có hiệu lực trong ${OTP_TTL_MINUTES} phút.`,
+      code,
     });
   } catch (error) {
     await options.db.prepare('DELETE FROM auth_tokens WHERE token_hash = ?').bind(tokenHash).run();
     throw error;
   }
+}
+
+// Mã còn hiệu lực (đúng user + purpose, chưa dùng, chưa hết hạn) → trả hash để
+// bước tiêu thụ khóa đúng dòng đó; không khớp → null.
+async function findOtp(db: D1Database, userId: string, code: string, purpose: OtpPurpose): Promise<string | null> {
+  const tokenHash = await otpHash(userId, code);
+  const row = await db.prepare(
+    `SELECT 1 AS found FROM auth_tokens WHERE token_hash = ? AND user_id = ? AND purpose = ?
+     AND used_at IS NULL AND expires_at > datetime('now')`
+  ).bind(tokenHash, userId, purpose).first<{ found: number }>();
+  return row ? tokenHash : null;
 }
 
 export async function handleEmailAction(options: {
@@ -148,7 +159,7 @@ export async function handleEmailAction(options: {
       return { status: 503, body: { error: 'email_not_configured', message: 'Đăng nhập email chưa được cấu hình. Vui lòng dùng Google hoặc GitHub.' } };
     }
   } else {
-    delivery = 'resend'; // login/reset không gửi email — giá trị không được dùng
+    delivery = 'resend'; // verify-otp/login/reset không gửi email — giá trị không được dùng
   }
   const email = normalizedEmail(payload.email);
   if (!(await allowAuthAttempt(env.DB, action, request, ACTION_LIMITS[action]))) {
@@ -168,8 +179,9 @@ export async function handleEmailAction(options: {
 
     if (existing) {
       if (existing.password_hash && !existing.verified_at) {
-        await sendTokenEmail({ db: env.DB, env, request, delivery, email, userId: existing.id, purpose: 'verify_email' });
-        return { status: 202, body: { message: 'Nếu có thể xác minh tài khoản này, chúng tôi đã gửi email hướng dẫn.' } };
+        // Chưa xác minh → gửi mã mới (cũng là đường "Gửi lại mã" của form OTP)
+        await sendOtpEmail({ db: env.DB, env, delivery, email, userId: existing.id, purpose: 'verify_email' });
+        return { status: 202, body: { message: 'Nếu có thể xác minh tài khoản này, chúng tôi đã gửi mã xác minh đến hộp thư.' } };
       }
       return { status: 409, body: { error: 'email_exists', message: 'Email đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.' } };
     }
@@ -184,8 +196,82 @@ export async function handleEmailAction(options: {
       env.DB.prepare('INSERT INTO user_emails (email, user_id) VALUES (?, ?)')
         .bind(email, id),
     ]);
-    await sendTokenEmail({ db: env.DB, env, request, delivery, email, userId: id, purpose: 'verify_email' });
-    return { status: 202, body: { message: 'Đã gửi email xác minh. Mở hộp thư và xác minh để hoàn tất đăng ký.' } };
+    await sendOtpEmail({ db: env.DB, env, delivery, email, userId: id, purpose: 'verify_email' });
+    return { status: 202, body: { message: `Đã gửi mã xác minh đến hộp thư. Nhập mã để hoàn tất đăng ký (mã hết hạn sau ${OTP_TTL_MINUTES} phút).` } };
+  }
+
+  if (action === 'verify-otp') {
+    const code = codeValue(payload.code);
+    const password = passwordValue(payload.password);
+    if (!email || !code || !password) {
+      return { status: 400, body: { error: 'invalid_input', message: 'Nhập đủ mã xác minh 6 số.' } };
+    }
+    const failBucket = `otp-fail:${email}`;
+    if (await isAuthBlocked(env.DB, failBucket, OTP_FAIL_EMAIL_LIMIT)) {
+      return { status: 429, body: RATE_LIMITED_BODY };
+    }
+    const user = await env.DB.prepare(
+      `SELECT u.id, u.onboarded FROM user_emails e JOIN users u ON u.id = e.user_id
+       WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NULL`
+    ).bind(email).first<{ id: string; onboarded: number }>();
+    const tokenHash = user ? await findOtp(env.DB, user.id, code, 'verify_email') : null;
+    if (!user || !tokenHash) {
+      await recordAuthFailure(env.DB, failBucket);
+      return { status: 400, body: INVALID_CODE_BODY };
+    }
+
+    const passwordHash = await hashPassword(password);
+    const consumedAt = consumedStamp();
+    const results = await env.DB.batch([
+      env.DB.prepare("UPDATE auth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now')")
+        .bind(consumedAt, tokenHash),
+      env.DB.prepare(
+        `UPDATE user_emails SET verified_at = COALESCE(verified_at, ?)
+         WHERE user_id = ? AND EXISTS (SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?)`
+      ).bind(consumedAt, user.id, tokenHash, consumedAt),
+      // Mật khẩu chốt theo người chứng minh sở hữu email (nhập đúng mã): kẻ đăng ký
+      // trước bằng email người khác không giữ được mật khẩu của mình (chặn chiếm trước tài khoản)
+      env.DB.prepare(
+        `UPDATE users SET password_hash = ?
+         WHERE id = ? AND EXISTS (SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?)`
+      ).bind(passwordHash, user.id, tokenHash, consumedAt),
+    ]);
+    if (!results[0]?.meta.changes) return { status: 400, body: INVALID_CODE_BODY };
+    await clearAuthBucket(env.DB, failBucket);
+
+    const sessionId = await createSession(env.DB, user.id);
+    if (!sessionId) return { status: 403, body: ACCOUNT_LOCKED_BODY }; // ADR-153
+    cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
+    const target = sanitizeRedirect(typeof payload.redirect === 'string' ? payload.redirect : null);
+    return {
+      status: 200,
+      body: { redirect: user.onboarded ? target : `/wallet?next=${encodeURIComponent(target)}` },
+    };
+  }
+
+  // check-otp: CỬA KIỂM MÃ trước khi hiện form đặt mật khẩu mới (owner yêu cầu tách
+  // bước — ADR-186 bổ sung). Chỉ KIỂM TRA mã reset_password, KHÔNG tiêu thụ —
+  // bước reset (mã + mật khẩu mới) mới tiêu thụ như cũ. Sai mã đếm chung bucket
+  // reset-fail với reset để không dò mã qua 2 cửa.
+  if (action === 'check-otp') {
+    const code = codeValue(payload.code);
+    if (!email || !code) {
+      return { status: 400, body: { error: 'invalid_input', message: 'Nhập email và mã xác minh 6 số.' } };
+    }
+    const failBucket = `reset-fail:${email}`;
+    if (await isAuthBlocked(env.DB, failBucket, OTP_FAIL_EMAIL_LIMIT)) {
+      return { status: 429, body: RATE_LIMITED_BODY };
+    }
+    const user = await env.DB.prepare(
+      `SELECT u.id FROM user_emails e JOIN users u ON u.id = e.user_id
+       WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NOT NULL`
+    ).bind(email).first<{ id: string }>();
+    const tokenHash = user ? await findOtp(env.DB, user.id, code, 'reset_password') : null;
+    if (!user || !tokenHash) {
+      await recordAuthFailure(env.DB, failBucket);
+      return { status: 400, body: INVALID_CODE_BODY };
+    }
+    return { status: 200, body: { message: 'Mã hợp lệ.' } };
   }
 
   if (action === 'login') {
@@ -212,7 +298,7 @@ export async function handleEmailAction(options: {
     const sessionId = await createSession(env.DB, user.id);
     if (!sessionId) {
       // ADR-153: tài khoản bị quản trị viên khóa
-      return { status: 403, body: { error: 'account_locked', message: 'Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.' } };
+      return { status: 403, body: ACCOUNT_LOCKED_BODY };
     }
     cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
     const target = sanitizeRedirect(typeof payload.redirect === 'string' ? payload.redirect : null);
@@ -229,27 +315,33 @@ export async function handleEmailAction(options: {
        WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NOT NULL LIMIT 1`
     ).bind(email).first<{ id: string }>();
     if (user) {
-      await sendTokenEmail({ db: env.DB, env, request, delivery, email, userId: user.id, purpose: 'reset_password' });
+      await sendOtpEmail({ db: env.DB, env, delivery, email, userId: user.id, purpose: 'reset_password' });
     }
-    return { status: 202, body: { message: 'Nếu email thuộc tài khoản đã xác minh, hướng dẫn đặt lại mật khẩu sẽ được gửi đến hộp thư.' } };
+    return { status: 202, body: { message: 'Nếu email thuộc tài khoản đã xác minh, mã đặt lại mật khẩu đã được gửi đến hộp thư.' } };
   }
 
-  const token = tokenValue(payload.token);
+  // reset: email + mã OTP (purpose reset_password) + mật khẩu mới (ADR-186)
+  const code = codeValue(payload.code);
   const password = passwordValue(payload.password);
-  if (!token || !password) {
-    return { status: 400, body: { error: 'invalid_input', message: 'Liên kết không hợp lệ hoặc mật khẩu chưa đạt 12 ký tự.' } };
+  if (!email || !code || !password) {
+    return { status: 400, body: { error: 'invalid_input', message: 'Nhập email, mã 6 số và mật khẩu mới từ 12 đến 128 ký tự.' } };
   }
-  const tokenHash = await hashAuthToken(token);
-  const row = await env.DB.prepare(
-    `SELECT user_id FROM auth_tokens WHERE token_hash = ? AND purpose = 'reset_password'
-     AND used_at IS NULL AND expires_at > datetime('now')`
-  ).bind(tokenHash).first<{ user_id: string }>();
-  if (!row) {
-    return { status: 400, body: { error: 'invalid_token', message: 'Liên kết đã hết hạn hoặc đã được sử dụng. Hãy yêu cầu liên kết mới.' } };
+  const failBucket = `reset-fail:${email}`;
+  if (await isAuthBlocked(env.DB, failBucket, OTP_FAIL_EMAIL_LIMIT)) {
+    return { status: 429, body: RATE_LIMITED_BODY };
+  }
+  const user = await env.DB.prepare(
+    `SELECT u.id FROM user_emails e JOIN users u ON u.id = e.user_id
+     WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NOT NULL`
+  ).bind(email).first<{ id: string }>();
+  const tokenHash = user ? await findOtp(env.DB, user.id, code, 'reset_password') : null;
+  if (!user || !tokenHash) {
+    await recordAuthFailure(env.DB, failBucket);
+    return { status: 400, body: INVALID_CODE_BODY };
   }
 
   const passwordHash = await hashPassword(password);
-  const consumedAt = new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, 'Z');
+  const consumedAt = consumedStamp();
   const results = await env.DB.batch([
     env.DB.prepare("UPDATE auth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now')")
       .bind(consumedAt, tokenHash),
@@ -257,35 +349,17 @@ export async function handleEmailAction(options: {
       `UPDATE users SET password_hash = ? WHERE id = ? AND EXISTS (
         SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?
       )`
-    ).bind(passwordHash, row.user_id, tokenHash, consumedAt),
+    ).bind(passwordHash, user.id, tokenHash, consumedAt),
     env.DB.prepare(
       `DELETE FROM sessions WHERE user_id = ? AND EXISTS (
         SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?
       )`
-    ).bind(row.user_id, tokenHash, consumedAt),
+    ).bind(user.id, tokenHash, consumedAt),
   ]);
-  if (!results[0]?.meta.changes) {
-    return { status: 400, body: { error: 'invalid_token', message: 'Liên kết đã được sử dụng. Hãy yêu cầu liên kết mới.' } };
-  }
+  if (!results[0]?.meta.changes) return { status: 400, body: INVALID_CODE_BODY };
+  // Đặt lại xong → gỡ luôn khóa đăng nhập do gõ sai (ADR-058): người vừa reset vì
+  // quên mật khẩu thường đã bị khóa, không bắt họ đợi thêm 15 phút.
+  await clearAuthBucket(env.DB, failBucket);
+  await clearAuthBucket(env.DB, `login-fail:${email}`);
   return { status: 200, body: { message: 'Đã đặt lại mật khẩu. Bạn có thể đăng nhập.' } };
-}
-
-export async function verifyEmailToken(db: D1Database, token: string): Promise<string | null> {
-  const tokenHash = await hashAuthToken(token);
-  const row = await db.prepare(
-    `SELECT user_id FROM auth_tokens WHERE token_hash = ? AND purpose = 'verify_email'
-     AND used_at IS NULL AND expires_at > datetime('now')`
-  ).bind(tokenHash).first<{ user_id: string }>();
-  if (!row) return null;
-
-  const consumedAt = new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, 'Z');
-  const results = await db.batch([
-    db.prepare("UPDATE auth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now')")
-      .bind(consumedAt, tokenHash),
-    db.prepare(
-      `UPDATE user_emails SET verified_at = COALESCE(verified_at, ?)
-       WHERE user_id = ? AND EXISTS (SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?)`
-    ).bind(consumedAt, row.user_id, tokenHash, consumedAt),
-  ]);
-  return results[0]?.meta.changes ? row.user_id : null;
 }

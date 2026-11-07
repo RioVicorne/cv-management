@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashAuthToken, newAuthToken } from '@/lib/auth/tokens';
+import { hashAuthToken, newAuthToken, newOtpCode } from '@/lib/auth/tokens';
 
 describe('email tokens (ADR-016: token một lần, chỉ lưu hash)', () => {
   it('newAuthToken là 64 hex, ngẫu nhiên mỗi lần', () => {
@@ -17,5 +17,11 @@ describe('email tokens (ADR-016: token một lần, chỉ lưu hash)', () => {
     const hash = await hashAuthToken(token);
     expect(hash).toMatch(/^[a-f0-9]{64}$/);
     expect(hash).not.toBe(token);
+  });
+
+  it('newOtpCode (ADR-186) luôn đúng 6 chữ số, giữ số 0 đầu', () => {
+    const codes = Array.from({ length: 200 }, () => newOtpCode());
+    for (const code of codes) expect(code).toMatch(/^\d{6}$/);
+    expect(new Set(codes).size).toBeGreaterThan(190); // ngẫu nhiên, gần như không trùng
   });
 });

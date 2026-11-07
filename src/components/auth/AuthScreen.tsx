@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import {
   ArrowLeftIcon,
@@ -13,8 +13,13 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LogoMarkIcon } from '@/components/LogoMarkIcon';
+import OtpCodeInput, { OTP_LENGTH } from '@/components/auth/OtpCodeInput';
 
-type Mode = 'login' | 'register' | 'forgot' | 'reset';
+// 'otp' = bước nhập mã sau khi bấm đăng ký (ADR-186) — chỉ vào được từ form, không qua URL
+type Mode = 'login' | 'register' | 'otp' | 'forgot' | 'reset';
+const URL_MODES: Mode[] = ['login', 'register', 'forgot', 'reset'];
+// Chờ giữa 2 lần "Gửi lại mã" — server còn chặn 4 lần/15 phút mỗi IP
+const RESEND_COOLDOWN_SECONDS = 60;
 
 interface Props {
   redirectTo: string;
@@ -32,10 +37,28 @@ const ERROR_MESSAGES: Record<string, string> = {
   github_unconfigured: 'Đăng nhập GitHub chưa được cấu hình cho môi trường này.',
   github_failed: 'GitHub không thể hoàn tất đăng nhập. Hãy kiểm tra email chính đã xác minh trong tài khoản GitHub.',
   google_unconfigured: 'Đăng nhập Google chưa được cấu hình cho môi trường này.',
-  verification_expired: 'Liên kết xác minh đã hết hạn. Đăng ký lại để nhận liên kết mới.',
   rate_limited: 'Bạn thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.',
   account_locked: 'Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.',
 };
+
+type ActionResult = { message?: string; error?: string; redirect?: string };
+
+async function postEmailAction(action: string, body: Record<string, unknown>): Promise<ActionResult> {
+  const response = await fetch(`/api/auth/email/${action}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const result = (await response.json().catch(() => ({}))) as ActionResult;
+  if (!response.ok) {
+    // .code = mã máy trong envelope (ADR-037) để UI phân nhánh theo loại lỗi
+    const error = new Error(result.message ?? result.error ?? 'Không thể hoàn tất yêu cầu.') as Error & { code?: string };
+    error.code = result.error;
+    throw error;
+  }
+  return result;
+}
 
 // Ô nhập (ADR-154): nền card viền hairline, icon trái, focus ring brand indigo.
 function Field({
@@ -63,23 +86,48 @@ function Field({
 }
 
 export default function AuthScreen({ redirectTo, initialMode, token, authError }: Props) {
-  const validMode = (['login', 'register', 'forgot', 'reset'] as string[]).includes(initialMode)
-    ? initialMode as Mode
-    : 'login';
+  // Link đặt lại mật khẩu kiểu cũ (?mode=reset&token=…) đã ngừng dùng (ADR-186) —
+  // đưa về bước nhập email để nhận mã mới.
+  const staleResetLink = initialMode === 'reset' && token !== '';
+  const validMode = staleResetLink
+    ? 'forgot'
+    : (URL_MODES as string[]).includes(initialMode) ? initialMode as Mode : 'login';
   const [mode, setMode] = useState<Mode>(validMode);
+  // Bước OTP đang phục vụ luồng nào: đăng ký (verify-otp → vào app) hay quên mật
+  // khẩu (check-otp → sang màn đặt mật khẩu mới) — ADR-186
+  const [otpFlow, setOtpFlow] = useState<'register' | 'forgot'>('register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [resendIn, setResendIn] = useState(0);
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   // Optimistic mặc định TRUE để SSR render nút passkey (window chưa có lúc SSR);
   // effect ẩn nút nếu trình duyệt thật sự không hỗ trợ WebAuthn.
   const [passkeySupported, setPasskeySupported] = useState(true);
   useEffect(() => {
     if (!window.PublicKeyCredential) setPasskeySupported(false);
   }, []);
-  const [error, setError] = useState(ERROR_MESSAGES[authError] ?? (authError ? 'Không thể đăng nhập. Hãy thử lại.' : ''));
+  const [error, setError] = useState(
+    staleResetLink
+      ? 'Liên kết đặt lại mật khẩu cũ không còn hiệu lực. Nhập email để nhận mã khôi phục mới.'
+      : ERROR_MESSAGES[authError] ?? (authError ? 'Không thể đăng nhập. Hãy thử lại.' : ''),
+  );
   const [notice, setNotice] = useState(authError === 'password_reset' ? 'Mật khẩu đã được cập nhật. Bạn có thể đăng nhập.' : '');
+
+  // Đếm ngược "Gửi lại mã"
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn((seconds) => seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
+
+  // Bước xác minh đăng ký: nhập đủ 6 số là tự gửi (sửa 1 số sau khi sai cũng tự gửi lại)
+  useEffect(() => {
+    if (mode === 'otp' && code.length === OTP_LENGTH) formRef.current?.requestSubmit();
+  }, [code, mode]);
 
   // Đăng nhập passkey (ADR-059): usernameless — authenticator tự đề xuất passkey đã lưu,
   // không cần gõ email. Người dùng hủy cửa sổ authenticator thì im lặng quay lại form.
@@ -115,6 +163,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     setError('');
     setNotice('');
     setPassword('');
+    setCode('');
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -123,27 +172,54 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     setBusy(true);
     setError('');
     setNotice('');
-    const action = mode === 'login' ? 'login' : mode === 'register' ? 'register' : mode === 'forgot' ? 'forgot' : 'reset';
     try {
-      const response = await fetch(`/api/auth/email/${action}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, token, redirect: redirectTo }),
-      });
-      const result = await response.json() as { message?: string; error?: string; redirect?: string };
-      if (!response.ok) throw new Error(result.message ?? result.error ?? 'Không thể hoàn tất yêu cầu.');
-      if (result.redirect) {
-        window.location.assign(result.redirect);
-        return;
-      }
-      if (mode === 'register') setNotice(result.message ?? 'Kiểm tra email để xác minh tài khoản.');
-      else if (mode === 'forgot') setNotice(result.message ?? 'Nếu email tồn tại, hướng dẫn sẽ được gửi đến hộp thư.');
-      else if (mode === 'reset') {
-        setNotice(result.message ?? 'Đã cập nhật mật khẩu.');
-        setMode('login');
-        setPassword('');
-        window.history.replaceState(null, '', '/login');
+      if (mode === 'login') {
+        const result = await postEmailAction('login', { email, password, redirect: redirectTo });
+        if (result.redirect) {
+          window.location.assign(result.redirect);
+          return;
+        }
+      } else if (mode === 'otp') {
+        if (otpFlow === 'register') {
+          // verify-otp gửi kèm mật khẩu vừa đặt: mật khẩu chốt theo người nhập đúng mã (ADR-186)
+          const result = await postEmailAction('verify-otp', { email, code, password, redirect: redirectTo });
+          if (result.redirect) {
+            window.location.assign(result.redirect);
+            return;
+          }
+        } else {
+          // Quên mật khẩu: mã phải hợp lệ (server kiểm, KHÔNG tiêu thụ) mới sang
+          // màn đặt mật khẩu mới — owner yêu cầu tách bước (ADR-186 bổ sung)
+          await postEmailAction('check-otp', { email, code });
+          setMode('reset');
+        }
+      } else if (mode === 'register' || mode === 'forgot') {
+        await postEmailAction(mode, mode === 'register' ? { email, password } : { email });
+        // Đã gửi mã → sang MÀN CHỈ CÓ Ô OTP (cả 2 luồng); reset chỉ nhập mật khẩu sau này
+        setOtpFlow(mode);
+        setCode('');
+        setResendIn(RESEND_COOLDOWN_SECONDS);
+        if (mode === 'forgot') setPassword('');
+        setMode('otp');
+      } else {
+        try {
+          const result = await postEmailAction('reset', { email, code, password });
+          setNotice(result.message ?? 'Đã cập nhật mật khẩu.');
+          setMode('login');
+          setPassword('');
+          setCode('');
+          window.history.replaceState(null, '', '/login');
+        } catch (caught) {
+          // Mã hết hạn/dùng rồi sau khi đã qua cửa kiểm → quay về màn mã để gửi lại
+          if (caught instanceof Error && (caught as Error & { code?: string }).code === 'invalid_code') {
+            setMode('otp');
+            setCode('');
+            setPassword('');
+            setError('Mã đã hết hạn hoặc đã dùng. Hãy gửi lại mã.');
+            return;
+          }
+          throw caught;
+        }
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Không thể kết nối. Hãy thử lại.');
@@ -152,18 +228,60 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     }
   };
 
+  // Gửi lại mã: đăng ký gọi lại register (server gửi mã mới cho tài khoản chưa xác minh),
+  // quên mật khẩu gọi lại forgot — mã cũ mất hiệu lực ngay.
+  const resendCode = async () => {
+    if (busy || resendIn > 0) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await postEmailAction(otpFlow === 'register' ? 'register' : 'forgot', otpFlow === 'register' ? { email, password } : { email });
+      setCode('');
+      setResendIn(RESEND_COOLDOWN_SECONDS);
+      setNotice('Đã gửi mã mới — mã trước đó không còn dùng được.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không thể kết nối. Hãy thử lại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const oauthQuery = `?redirect=${encodeURIComponent(redirectTo)}`;
-  const isSubMode = mode === 'forgot' || mode === 'reset';
-  const formTitle = mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : 'Đặt mật khẩu mới';
-  const formDesc =
-    mode === 'login'
-      ? 'Đăng nhập để tiếp tục đối chiếu hồ sơ với thị trường việc freelance.'
-      : mode === 'register'
-        ? 'Miễn phí — chỉ cần email, xác minh và mở Ví hồ sơ của bạn.'
-        : mode === 'forgot'
-          ? 'Nhập email đã đăng ký, chúng tôi sẽ gửi liên kết khôi phục.'
-          : 'Đặt mật khẩu mới cho tài khoản của bạn.';
-  const submitLabel = mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Đăng ký tài khoản' : mode === 'forgot' ? 'Gửi liên kết khôi phục' : 'Cập nhật mật khẩu';
+  const needsCode = mode === 'otp';
+  // Màn OTP và màn mật khẩu mới đều KHÔNG hiện ô email — email chỉ nhập ở bước đầu
+  const showEmail = mode === 'login' || mode === 'register' || mode === 'forgot';
+  const showPassword = mode === 'login' || mode === 'register' || mode === 'reset';
+  const formTitle = {
+    login: 'Chào mừng trở lại',
+    register: 'Tạo tài khoản',
+    otp: 'Nhập mã xác minh',
+    forgot: 'Khôi phục mật khẩu',
+    reset: 'Đặt mật khẩu mới',
+  }[mode];
+  const formDesc = {
+    login: 'Đăng nhập để tiếp tục đối chiếu hồ sơ với thị trường việc freelance.',
+    register: 'Miễn phí — chỉ cần email, xác minh và mở Ví hồ sơ của bạn.',
+    otp: (
+      <>
+        Nhập mã 6 số vừa gửi đến <strong className="font-semibold text-foreground">{email}</strong>.
+      </>
+    ),
+    forgot: 'Nhập email đã đăng ký, chúng tôi sẽ gửi mã khôi phục 6 số.',
+    reset: (
+      <>
+        Mã đã được xác nhận. Đặt mật khẩu mới cho <strong className="font-semibold text-foreground">{email}</strong>.
+      </>
+    ),
+  }[mode];
+  const submitLabel = {
+    login: 'Đăng nhập',
+    register: 'Đăng ký tài khoản',
+    otp: 'Xác minh & tiếp tục',
+    forgot: 'Gửi mã khôi phục',
+    reset: 'Cập nhật mật khẩu',
+  }[mode];
+  const resendLabel = resendIn > 0 ? `Gửi lại mã sau ${resendIn}s` : 'Gửi lại mã';
   const inputShell =
     'flex items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-3 transition-all focus-within:border-indigo-400 focus-within:bg-card focus-within:ring-2 focus-within:ring-indigo-500/25 dark:focus-within:border-indigo-500/60';
   const inputCore =
@@ -174,7 +292,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     // cột phải của layout chia đôi (aside trái do login.astro dựng).
     <section className="flex w-full flex-1 flex-col justify-center px-5 pb-10 pt-[max(env(safe-area-inset-top),2.5rem)] md:px-8 lg:max-w-[480px] lg:flex-none lg:py-12">
       {/* Nhận diện: logo + tên — mobile nền sáng, aside lg có logo riêng nên ở đây gọn */}
-      <a href="/" className="mb-7 flex items-center gap-2.5 lg:hidden" aria-label="VIECNHANHAI — Trang chủ">
+      <a href="/" className="mb-7 flex items-center gap-2.5 lg:hidden" aria-label="Việc Nhanh AI — Trang chủ">
         <LogoMarkIcon className="size-8 shrink-0" />
         <span className="flex flex-col leading-none">
           <span className="block text-[17px] font-semibold tracking-tight">Việc Nhanh<span className="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
@@ -182,10 +300,41 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         </span>
       </a>
 
-      {isSubMode && (
-        <button type="button" onClick={() => switchMode('login')} className="mb-5 inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+      {mode === 'forgot' && (
+        <button
+          type="button"
+          onClick={() => switchMode('login')}
+          className="mb-5 inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
           <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
           Quay lại đăng nhập
+        </button>
+      )}
+      {mode === 'otp' && (
+        <button
+          type="button"
+          onClick={() => switchMode(otpFlow === 'register' ? 'register' : 'forgot')}
+          className="mb-5 inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+          Dùng email khác
+        </button>
+      )}
+      {mode === 'reset' && (
+        <button
+          type="button"
+          onClick={() => {
+            // Quay lại màn mã (đổi mã / gửi lại); email giữ nguyên
+            setMode('otp');
+            setError('');
+            setNotice('');
+            setPassword('');
+            setCode('');
+          }}
+          className="mb-5 inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+          Nhập lại mã
         </button>
       )}
 
@@ -216,8 +365,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         </div>
       )}
 
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        {mode !== 'reset' && (
+      <form ref={formRef} onSubmit={submit} className="flex flex-col gap-4">
+        {showEmail && (
           <Field id="auth-email" label="Email">
             <div className={inputShell}>
               <MailIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -237,7 +386,40 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </Field>
         )}
 
-        {mode !== 'forgot' && (
+        {needsCode && (
+          <Field
+            id="auth-code"
+            label="Mã xác minh"
+            hint={
+              <button
+                type="button"
+                onClick={resendCode}
+                disabled={busy || resendIn > 0}
+                className="text-[13px] font-medium text-indigo-600 tabular-nums transition-colors hover:text-indigo-500 disabled:cursor-not-allowed disabled:text-muted-foreground dark:text-indigo-400 dark:hover:text-indigo-300"
+              >
+                {resendLabel}
+              </button>
+            }
+          >
+            <OtpCodeInput
+              id="auth-code"
+              value={code}
+              onChange={(next) => {
+                setCode(next);
+                if (error) setError(''); // đang sửa mã → bỏ báo lỗi cũ
+              }}
+              readOnly={busy}
+              autoFocus
+              invalid={Boolean(error)}
+              describedBy="auth-code-hint"
+            />
+            <p id="auth-code-hint" className="text-[12px] leading-5 text-muted-foreground">
+              Mã có hiệu lực 10 phút. Không thấy email? Kiểm tra cả mục Spam.
+            </p>
+          </Field>
+        )}
+
+        {showPassword && (
           <Field
             id="auth-password"
             label={mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'}
@@ -280,15 +462,6 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </Field>
         )}
 
-        {mode === 'reset' && <input type="hidden" name="token" value={token} />}
-
-        {mode === 'register' && (
-          <p className="flex items-start gap-2 rounded-xl bg-indigo-50 p-3 text-[13px] leading-5 text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-200">
-            <CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            Tài khoản mới yêu cầu xác minh email trước khi kích hoạt <strong className="whitespace-nowrap font-semibold">Ví hồ sơ</strong>.
-          </p>
-        )}
-
         {error && (
           <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-[13px] leading-5 text-destructive">
             <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
@@ -302,11 +475,22 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </p>
         )}
 
-        <Button type="submit" disabled={busy} className="h-12 w-full gap-2 rounded-full bg-foreground text-[14px] font-semibold text-card shadow-md transition-all hover:opacity-85 active:scale-[0.99] disabled:opacity-60">
+        <Button
+          type="submit"
+          disabled={busy || (mode === 'otp' && code.length !== OTP_LENGTH)}
+          className="h-12 w-full gap-2 rounded-full bg-foreground text-[14px] font-semibold text-card shadow-md transition-all hover:opacity-85 active:scale-[0.99] disabled:opacity-60"
+        >
           {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
           <span>{busy ? 'Đang xử lý…' : submitLabel}</span>
         </Button>
       </form>
+
+      <p className="mt-4 text-center text-[12px] leading-5 text-muted-foreground">
+        Cách chúng tôi xử lý dữ liệu của bạn:{" "}
+        <a href="/privacy" className="font-medium text-foreground underline underline-offset-2 hover:opacity-80">
+          Chính sách bảo vệ dữ liệu cá nhân
+        </a>
+      </p>
 
       {mode === 'login' && (
         <>
@@ -354,7 +538,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
       )}
 
       <p className="mt-9 text-center text-[12px] text-muted-foreground">
-        © 2026 VIECNHANHAI · Bảo mật hồ sơ tại chỗ
+        © 2026 Việc Nhanh AI · Bảo mật hồ sơ tại chỗ
       </p>
     </section>
   );

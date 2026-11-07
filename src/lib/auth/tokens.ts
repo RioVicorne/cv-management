@@ -9,3 +9,11 @@ export function newAuthToken(): string {
 export function hashAuthToken(token: string): Promise<string> {
   return sha256Hex(token);
 }
+
+// Mã OTP 6 số (zero-pad) cho xác minh email / đặt lại mật khẩu (ADR-186).
+// D1 vẫn chỉ lưu hash — xem sendOtpEmail trong email-flow.ts.
+export function newOtpCode(): string {
+  const buffer = new Uint32Array(1);
+  crypto.getRandomValues(buffer);
+  return String(buffer[0] % 1_000_000).padStart(6, '0');
+}
