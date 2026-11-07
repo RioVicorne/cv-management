@@ -1,9 +1,9 @@
 ---
-// Trang landing "/" — EDITORIAL HERO CONCEPT (ADR-177, theo mockup Figma user gửi
-// 2026-11-01; ADR-179: một font duy nhất Be Vietnam Pro toàn project — headline/tên CV
-// accent tím #4318E0 duy nhất, cột phải là 3 tờ CV giấy chồng lớp (tím → than → trắng)
-// dựng THUẦN HTML/CSS (không ảnh AI), xoay nhẹ như giấy trên mặt bàn. Supersedes
-// composition dashboard của ADR-152 (copy sản phẩm vẫn giữ từ ADR-060/044/152).
+// Trang landing "/" — EDITORIAL HERO, WORKFLOW-FIRST (ADR-183: hero kể hành trình
+// tìm việc 5 chặng — tin tuyển dụng → đối chiếu → CV đúng JD → phỏng vấn → thư mời;
+// tờ CV trắng thu nhỏ làm chặng 03 "Gửi CV". Giữ ngôn ngữ editorial ADR-177 + một
+// font Be Vietnam Pro (ADR-179), accent tím #4318E0 duy nhất, dựng THUẦN HTML/CSS
+// (không ảnh AI), mọi kích thước co giãn bằng container query cqw.
 // Standalone — KHÔNG dùng Base/sidebar. Trang cố định light editorial (không dark).
 import '../styles/global.css';
 import LogoMark from '@/components/LogoMark.astro';
@@ -41,9 +41,9 @@ const steps = [
   },
   {
     n: '02',
-    title: 'Xem vị trí phù hợp',
+    title: 'Tìm việc phù hợp',
     tag: 'FIT SCORE ≥ 70',
-    body: 'Thuật toán ngữ nghĩa đối chiếu từng yêu cầu trong JD với 7 loại giấy tờ trong Ví, sàng lọc danh sách việc đạt Fit Score ≥ 70 và cảnh báo kỹ năng còn thiếu.',
+    body: 'Việc làm freelance lẫn full-time từ 4 nguồn được đồng bộ liên tục. Thuật toán ngữ nghĩa đối chiếu từng yêu cầu trong JD với 7 loại giấy tờ trong Ví, lọc ra danh sách việc đạt Fit Score ≥ 70 và cảnh báo kỹ năng còn thiếu.',
     info: null,
   },
   {
@@ -52,6 +52,20 @@ const steps = [
     tag: 'CHUẨN HOÁ ATS',
     body: 'Chỉ với 1 click, AI sinh bản CV riêng chuẩn A4 nhấn mạnh chính xác thế mạnh mà khách hàng yêu cầu — dựa trên dữ liệu thật trong Ví, không bịa thêm.',
     info: { icon: 'shield', title: 'Cam kết độ tin cậy', sub: 'Xuất PDF trong vài giây', stamp: '100% DỮ LIỆU THẬT' },
+  },
+  {
+    n: '04',
+    title: 'Vào vòng phỏng vấn',
+    tag: 'LUYỆN CÙNG AI',
+    body: 'Từ chính JD đang ứng tuyển, AI dự đoán những câu hỏi phỏng vấn có khả năng cao nhất và gợi ý khung trả lời dựa trên kinh nghiệm thật của bạn — vào vòng nào cũng có sẵn bài.',
+    info: { icon: 'shield', title: 'Interview Coach', sub: 'Câu hỏi + gợi ý ghép từ CV thật', stamp: 'KHÔNG BỊA ĐÁP ÁN' },
+  },
+  {
+    n: '05',
+    title: 'Nhận thư mời',
+    tag: 'BOARD ỨNG TUYỂN',
+    body: 'Mọi hồ sơ nằm trên một board: Quan tâm → Đã lên lịch → Đã nộp → Phỏng vấn → Thư mời. Không việc nào rơi rớt, không deadline nào lỡ hẹn.',
+    info: { icon: 'file', title: 'Board ứng tuyển', sub: 'Theo dõi mọi vòng trên một màn hình', stamp: 'KHÔNG BỎ SÓT VÒNG NÀO' },
   },
 ];
 
@@ -62,7 +76,7 @@ const templates = [
   { idx: 'MẪU 03', variant: 'violet', name: 'Võ Thành Đạt', role: 'DEVOPS ENGINEER — CI/CD', focus: 'Nhấn chứng chỉ & vận hành', lines: [90, 52, 78, 60, 88] },
 ];
 
-// ---- 2 tờ CV trong composition hero (nhân vật HƯ CẤU — tên/nghề/kỹ năng bịa có chủ đích) ----
+// ---- Tờ CV trắng: chặng 03 "Gửi CV" trong hành trình hero (nhân vật HƯ CẤU) ----
 const cvWhite = {
   mono: 'MA',
   name: 'Nguyễn Minh Anh',
@@ -93,21 +107,33 @@ const cvWhite = {
   vert: 'MARKETING · PEOPLE · BRANDS',
 };
 
-const cvDark = {
-  name: 'Trần Đức Minh',
-  role: 'PRODUCT MANAGER',
-  contact: 'dongtran.pm@mail.com · 0912 004 318 · Hà Nội',
-  quote: 'Tám năm không ngừng học hỏi — để người dùng mỉm cười mỗi lần mở app.',
-  skills: [
-    { label: 'Chiến lược sản phẩm', v: 95 },
-    { label: 'Phân tích dữ liệu', v: 90 },
-    { label: 'UX Research', v: 85 },
-    { label: 'Agile · Scrum', v: 92 },
-  ],
-  exp: [
-    { title: 'Product Manager — Finni App', date: '2022 — NAY', line: 'Dẫn dắt 3 sprint ra mắt tính năng thanh toán' },
-    { title: 'APO — Tiki Growth', date: '2019 — 2022', line: 'Tăng 28% retention nhóm user mới' },
-  ],
+// ---- 4 artifact còn lại của hành trình hero (minh hoạ HƯ CẤU — ADR-183) ----
+const jrJob = {
+  tag: 'Tin tuyển dụng · đồng bộ hôm nay',
+  title: 'Senior Frontend — React',
+  meta: 'Remote · Full-time · 2.500–3.500 USD/tháng',
+  fit: '87',
+  matched: ['React', 'TypeScript'],
+};
+
+const jrGap = {
+  tag: 'Đối chiếu với Ví của bạn',
+  title: 'Còn thiếu 1 kỹ năng — AWS',
+  plan: 'Lộ trình 3 tuần tự học',
+  stamp: 'Checklist tự sinh',
+};
+
+const jrIv = {
+  tag: 'Phỏng vấn · Vòng 2 — luyện cùng AI',
+  title: '8 câu hỏi dự đoán từ chính JD này',
+  hint: '“Kể lại một lần anh tối ưu hiệu năng React…” — gợi ý ghép từ dự án thật trong Ví.',
+};
+
+const jrOffer = {
+  title: 'Thư mời',
+  mark: '✓',
+  state: 'đã nhận',
+  meta: 'Hợp đồng · Bắt đầu 01/2027',
 };
 ---
 
@@ -116,10 +142,33 @@ const cvDark = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="description" content="VIECNHANHAI — Ví hồ sơ nghề nghiệp: đối chiếu CV với việc làm freelance và full-time bằng AI, lộ trình bù kỹ năng và CV riêng cho từng vị trí." />
+    <meta name="description" content="Việc Nhanh AI — hành trình tìm việc trọn gói: đồng bộ việc làm freelance lẫn full-time, đối chiếu CV theo điểm phù hợp 0–100, lộ trình bù kỹ năng, CV riêng cho từng vị trí và luyện phỏng vấn cùng AI." />
     <meta name="theme-color" content="#F4F1EC" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>VIECNHANHAI — CV tốt. Cơ hội lớn.</title>
+    <title>Việc Nhanh AI — Từ tin tuyển dụng đến thư mời</title>
+    <!-- Social share (Telegram/Zalo/Facebook): tên brand tiếng Việt + thumbnail og.png -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Việc Nhanh AI" />
+    <meta property="og:url" content="https://viecnhanhai.com" />
+    <meta property="og:title" content="Việc Nhanh AI — Từ tin tuyển dụng đến thư mời" />
+    <meta property="og:description" content="Hành trình tìm việc trọn gói: đồng bộ việc làm freelance lẫn full-time, đối chiếu CV theo điểm phù hợp 0–100, lộ trình bù kỹ năng, CV riêng cho từng vị trí." />
+    <meta property="og:image" content="https://viecnhanhai.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Việc Nhanh AI — Từ tin tuyển dụng đến thư mời" />
+    <meta name="twitter:description" content="Hành trình tìm việc trọn gói: đồng bộ việc làm freelance lẫn full-time, đối chiếu CV theo điểm phù hợp 0–100, lộ trình bù kỹ năng, CV riêng cho từng vị trí." />
+    <meta name="twitter:image" content="https://viecnhanhai.com/og.png" />
+    <!-- No-JS: journey phải mở đủ (fold chỉ là enhancement — ADR-186) -->
+    <noscript>
+      <style>
+        .jr-fold { grid-template-rows: 1fr !important; margin-top: 0 !important; margin-bottom: 0 !important; }
+        .jr-fold-clip { visibility: visible !important; }
+        .jr-fold-list .jr-item { opacity: 1 !important; transform: none !important; }
+        .jr-hub-btn { display: none !important; }
+      </style>
+    </noscript>
   </head>
   <body class="min-h-svh bg-[#F4F1EC] font-sans text-[#1A1815] antialiased selection:bg-[#4318E0] selection:text-white">
     <!-- Header editorial (ADR-177): kem mờ + hairline, CTA tím đặc -->
@@ -129,12 +178,12 @@ const cvDark = {
           <LogoMark class="size-8" />
           <span class="flex flex-col leading-tight">
             <span class="text-[15px] font-semibold tracking-[-.02em]">Việc Nhanh<span class="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-[#4318E0]">AI</span></span>
-            <span class="font-mono text-[9px] uppercase leading-[1.35] tracking-[.1em] text-[#1A1815]/60">Tạo CV tốt hơn<br />cho một tương lai lớn hơn</span>
+            <span class="font-mono text-[9px] uppercase leading-[1.35] tracking-[.1em] text-[#1A1815]/60">Tìm việc tốt hơn<br />cho một tương lai lớn hơn</span>
           </span>
         </a>
         <nav class="flex items-center gap-1 sm:gap-2" aria-label="Điều hướng landing">
-          <a href="#mau-cv" class="hidden h-9 items-center rounded-full px-3 text-sm font-medium text-[#1A1815]/70 transition-colors hover:text-[#4318E0] md:inline-flex">Mẫu CV</a>
           <a href="#quy-trinh" class="hidden h-9 items-center rounded-full px-3 text-sm font-medium text-[#1A1815]/70 transition-colors hover:text-[#4318E0] md:inline-flex">Cách hoạt động</a>
+          <a href="#mau-cv" class="hidden h-9 items-center rounded-full px-3 text-sm font-medium text-[#1A1815]/70 transition-colors hover:text-[#4318E0] md:inline-flex">Mẫu CV</a>
           <a href="/login" class="hidden h-9 items-center rounded-full px-3 text-sm font-medium text-[#1A1815]/70 transition-colors hover:text-[#4318E0] sm:inline-flex">Đăng nhập</a>
           <a href="/login" class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#4318E0] px-4 text-sm font-semibold text-white transition-all hover:bg-[#3713B4] active:scale-[0.98]">
             <span>Bắt đầu ngay</span>
@@ -157,33 +206,33 @@ const cvDark = {
         </div>
       )}
 
-      <!-- ============ HERO EDITORIAL: trái chữ serif lớn + phải 3 tờ CV giấy ============ -->
+      <!-- ============ HERO WORKFLOW-FIRST (ADR-183): trái chữ serif lớn + phải hành trình 5 chặng ============ -->
       <section class="relative overflow-hidden" aria-labelledby="home-title">
         <div class="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 pb-14 pt-10 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:pb-20 lg:pt-16">
           <!-- Cột trái -->
           <div class="flex min-w-0 flex-col justify-center lg:col-span-5" data-reveal>
             <span class="mb-6 inline-flex w-fit items-center rounded-full border border-[#1A1815]/25 px-3.5 py-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[.16em] text-[#4318E0]">
-              Nền tảng tạo CV thông minh
+              Nền tảng tìm việc thông minh
             </span>
-            <h1 id="home-title" class="mb-5 font-serif text-[44px] font-extrabold leading-[1.04] tracking-[-0.015em] text-[#1A1815] sm:text-[56px] lg:text-[58px] xl:text-[64px]">
-              CV tốt.<br />
-              Cơ hội <em class="italic text-[#4318E0]">lớn.</em>
+            <h1 id="home-title" class="mb-5 font-serif text-[38px] font-extrabold leading-[1.04] tracking-[-0.015em] text-[#1A1815] sm:text-[44px] lg:text-[42px] xl:text-[49px]">
+              Từ tin tuyển dụng<br />
+              đến thư <em class="italic text-[#4318E0]">mời.</em>
             </h1>
             <p class="mb-8 max-w-[30rem] text-[15px] leading-8 text-[#6F6858] sm:text-base">
-              Tạo CV chuyên nghiệp cùng AI, tối ưu cho từng công việc bạn muốn — để hồ sơ của bạn được nhìn thấy, và bạn tự tin bước vào vòng phỏng vấn tiếp theo.
+              Việc làm freelance lẫn full-time được đồng bộ mỗi ngày. VIECNHANHAI chấm điểm phù hợp 0–100, dựng CV đúng từng JD và luyện phỏng vấn cùng AI — trọn hành trình, một nền tảng.
             </p>
             <div class="mb-10 flex flex-wrap items-center gap-x-7 gap-y-4">
               <a href="/login" class="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#4318E0] px-7 text-sm font-semibold text-white shadow-[0_12px_32px_-12px_rgba(67,24,224,.55)] transition-all hover:bg-[#3713B4] active:scale-[0.98]">
-                <span>Bắt đầu tạo CV miễn phí</span>
+                <span>Bắt đầu tìm việc miễn phí</span>
                 <ArrowRightIcon className="size-4" aria-hidden="true" />
               </a>
-              <a href="#mau-cv" class="ed-link group inline-flex h-12 items-center gap-1.5 text-[15px] font-semibold text-[#1A1815]">
-                <span>Xem mẫu CV</span>
+              <a href="#quy-trinh" class="ed-link group inline-flex h-12 items-center gap-1.5 text-[15px] font-semibold text-[#1A1815]">
+                <span>Xem hành trình</span>
                 <ArrowDownIcon className="size-3.5 transition-transform group-hover:translate-y-0.5" aria-hidden="true" />
               </a>
             </div>
             <div class="flex flex-col gap-2">
-              <span class="font-mono text-[10px] uppercase tracking-[.14em] text-[#1A1815]/50">Đồng bộ cơ hội việc làm từ 4 nguồn</span>
+              <span class="font-mono text-[10px] uppercase tracking-[.14em] text-[#1A1815]/50">Đồng bộ việc làm freelance lẫn full-time từ 4 nguồn</span>
               <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 {sourceLogos.map((s, i) => (
                   <span class="flex items-baseline gap-3">
@@ -201,194 +250,174 @@ const cvDark = {
             </div>
           </div>
 
-          <!-- Cột phải: composition 3 tờ CV (minh hoạ HƯ CẤU, dựng HTML/CSS — ADR-177) -->
+          <!-- Cột phải: hành trình 5 chặng (minh hoạ HƯ CẤU, dựng HTML/CSS — ADR-183) -->
           <div class="relative min-w-0 lg:col-span-7" data-reveal aria-hidden="true">
             <div class="ed-stage mx-auto w-full max-w-[560px]">
               <!-- Trang trí editorial: nhãn góc + hairline dọc + crop marks -->
-              <span class="ed-corner-label">01 / CV CỦA BẠN</span>
+              <span class="ed-corner-label">01 / HÀNH TRÌNH CỦA BẠN</span>
               <span class="ed-vert-rule"></span>
               <span class="ed-crop ed-crop-tl"></span>
               <span class="ed-crop ed-crop-br"></span>
 
-              <!-- Tờ tím (lớp dưới cùng) -->
-              <div class="cv-sheet sheet-purple">
-                <span class="pu-top">Good people — better&nbsp;opportunities</span>
-                <span class="pu-bottom">
-                  VIECNHANHAI · MẪU CV SỐ 07<br />
-                  A4 — 210 × 297 MM
-                </span>
-              </div>
-
-              <!-- Tờ than: Trần Đức Minh (lớp giữa) -->
-              <div class="cv-sheet sheet-dark">
-                <p class="dk-name">{cvDark.name}</p>
-                <p class="dk-role">{cvDark.role}</p>
-                <p class="dk-contact">{cvDark.contact}</p>
-                <span class="dk-rule"></span>
-                <p class="dk-sec">Kỹ năng</p>
-                <div class="dk-skills">
-                  {cvDark.skills.map((s) => (
-                    <span class="dk-skill">
-                      <span class="dk-skill-label">{s.label}</span>
-                      <span class="dk-bar-track"><span class="dk-bar-fill" style={`width: ${s.v}%`}></span></span>
-                    </span>
-                  ))}
-                </div>
-                <p class="dk-sec dk-sec-gap">Kinh nghiệm</p>
-                <div class="dk-exp">
-                  {cvDark.exp.map((e) => (
-                    <span class="dk-exp-item">
-                      <span class="dk-exp-title">{e.title}</span>
-                      <span class="dk-exp-date">{e.date}</span>
-                      <span class="dk-exp-line">{e.line}</span>
-                    </span>
-                  ))}
-                </div>
-                <p class="dk-quote">“{cvDark.quote}”</p>
-              </div>
-
-              <!-- Tờ trắng: Nguyễn Minh Anh (lớp trên cùng) -->
-              <div class="cv-sheet sheet-white">
-                <span class="ws-vert">{cvWhite.vert}</span>
-                <div class="ws-head">
-                  <span class="ws-mono">{cvWhite.mono}</span>
-                  <div class="ws-head-text">
-                    <p class="ws-name">{cvWhite.name}</p>
-                    <p class="ws-role">{cvWhite.role}</p>
-                    <p class="ws-contact">{cvWhite.contact}</p>
-                  </div>
-                </div>
-                <span class="ws-rule"></span>
-                <div class="ws-body">
-                  <div class="ws-col-l">
-                    <p class="ws-sec">Liên hệ</p>
-                    <p class="ws-mini">Hà Nội, Việt Nam<br />minhanh.design/mk</p>
-                    <p class="ws-sec ws-sec-gap">Kỹ năng</p>
-                    <div class="ws-skills">
-                      {cvWhite.skills.map((s) => (
-                        <span class="ws-skill">
-                          <span class="ws-skill-label">{s.label}</span>
-                          <span class="ws-bar-track"><span class="ws-bar-fill" style={`width: ${s.v}%`}></span></span>
-                        </span>
+              <ol class="jr-flow" id="jr-flow" data-jr-state="closed">
+                <!-- Chặng 01 — tin tuyển dụng (giấy, xoay nhẹ) -->
+                <li class="jr-item">
+                  <span class="jr-num">01</span>
+                  <div class="jr-paper jr-job">
+                    <div class="jr-job-top">
+                      <span class="jr-tag">{jrJob.tag}</span>
+                      <span class="jr-fit">{jrJob.fit}<small>/100</small></span>
+                    </div>
+                    <p class="jr-job-title">{jrJob.title}</p>
+                    <p class="jr-job-meta">{jrJob.meta}</p>
+                    <div class="jr-chips">
+                      {jrJob.matched.map((m) => (
+                        <span class="jr-chip">{m} <span class="jr-ok">✓</span></span>
                       ))}
                     </div>
-                    <p class="ws-sec ws-sec-gap">Ngôn ngữ</p>
-                    {cvWhite.langs.map((l) => <p class="ws-mini">{l}</p>)}
-                    <p class="ws-sec ws-sec-gap">Chứng chỉ</p>
-                    {cvWhite.certs.map((c) => <p class="ws-mini">{c}</p>)}
                   </div>
-                  <div class="ws-col-r">
-                    <p class="ws-quote">“{cvWhite.quote}”</p>
-                    <p class="ws-sec">Kinh nghiệm</p>
-                    <div class="ws-exp">
-                      {cvWhite.exp.map((e) => (
-                        <span class="ws-exp-item">
-                          <span class="ws-exp-title">{e.title}</span>
-                          <span class="ws-exp-date">{e.date}</span>
-                          {e.bullets.map((b) => <span class="ws-exp-bullet">— {b}</span>)}
-                        </span>
-                      ))}
+                </li>
+
+                <!-- Chặng 02 — fold mở rộng phía trên hub (ADR-186). Nội dung
+                    minh hoạ HƯ CẤU nên cả stage giữ aria-hidden; nút hub vẫn
+                    tabindex=-1 để không rơi vào tab-order của nội dung ảo. -->
+                <li class="jr-fold jr-fold-top" id="jr-fold-top">
+                  <div class="jr-fold-clip">
+                    <div class="jr-fold-list">
+                      <div class="jr-item jr-item-r" data-step="2">
+                        <span class="jr-num">02</span>
+                        <div class="jr-gap">
+                          <span class="jr-tag">{jrGap.tag}</span>
+                          <p class="jr-gap-title">{jrGap.title}</p>
+                          <div class="jr-gap-row">
+                            <span class="jr-gap-plan">→ {jrGap.plan}</span>
+                            <span class="jr-stamp">{jrGap.stamp}</span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <p class="ws-sec ws-sec-gap">Học vấn</p>
-                    <p class="ws-mini">{cvWhite.edu}</p>
                   </div>
-                </div>
-                <span class="ws-rule ws-rule-tight"></span>
-                <p class="ws-foot">“Mỗi con số trong CV này đều kiểm chứng được.”</p>
-              </div>
+                </li>
+
+                <!-- HUB — logo Việc Nhanh AI: tâm điều phối hành trình (ADR-186).
+                    Trạng thái Thu gọn: 01 → logo → 05. Bấm logo để unfold 02·03·04. -->
+                <li class="jr-item jr-hub">
+                  <button
+                    type="button"
+                    class="jr-hub-btn"
+                    data-jr-toggle
+                    aria-expanded="false"
+                    aria-controls="jr-fold-top jr-fold-bottom"
+                    aria-label="Khám phá hành trình của Việc Nhanh AI"
+                    title="Khám phá hành trình"
+                  >
+                    <LogoMark class="size-[26px]" />
+                    <span class="jr-hub-ripple" aria-hidden="true"></span>
+                  </button>
+                  <span class="jr-hub-label" aria-hidden="true">
+                    <span class="jr-hub-lbl jr-hub-lbl-closed">Khám phá hành trình</span>
+                    <span class="jr-hub-lbl jr-hub-lbl-open">Thu gọn hành trình</span>
+                  </span>
+                </li>
+
+                <!-- Chặng 03 + 04 — fold mở rộng phía dưới hub -->
+                <li class="jr-fold jr-fold-bottom" id="jr-fold-bottom">
+                  <div class="jr-fold-clip">
+                    <div class="jr-fold-list">
+                      <div class="jr-item" data-step="3">
+                  <span class="jr-num">03</span>
+                  <div class="jr-cv-side">
+                    <div class="cv-sheet sheet-white">
+                      <span class="ws-vert">{cvWhite.vert}</span>
+                      <div class="ws-head">
+                        <span class="ws-mono">{cvWhite.mono}</span>
+                        <div class="ws-head-text">
+                          <p class="ws-name">{cvWhite.name}</p>
+                          <p class="ws-role">{cvWhite.role}</p>
+                          <p class="ws-contact">{cvWhite.contact}</p>
+                        </div>
+                      </div>
+                      <span class="ws-rule"></span>
+                      <div class="ws-body">
+                        <div class="ws-col-l">
+                          <p class="ws-sec">Liên hệ</p>
+                          <p class="ws-mini">Hà Nội, Việt Nam<br />minhanh.design/mk</p>
+                          <p class="ws-sec ws-sec-gap">Kỹ năng</p>
+                          <div class="ws-skills">
+                            {cvWhite.skills.map((s) => (
+                              <span class="ws-skill">
+                                <span class="ws-skill-label">{s.label}</span>
+                                <span class="ws-bar-track"><span class="ws-bar-fill" style={`width: ${s.v}%`}></span></span>
+                              </span>
+                            ))}
+                          </div>
+                          <p class="ws-sec ws-sec-gap">Ngôn ngữ</p>
+                          {cvWhite.langs.map((l) => <p class="ws-mini">{l}</p>)}
+                          <p class="ws-sec ws-sec-gap">Chứng chỉ</p>
+                          {cvWhite.certs.map((c) => <p class="ws-mini">{c}</p>)}
+                        </div>
+                        <div class="ws-col-r">
+                          <p class="ws-quote">“{cvWhite.quote}”</p>
+                          <p class="ws-sec">Kinh nghiệm</p>
+                          <div class="ws-exp">
+                            {cvWhite.exp.map((e) => (
+                              <span class="ws-exp-item">
+                                <span class="ws-exp-title">{e.title}</span>
+                                <span class="ws-exp-date">{e.date}</span>
+                                {e.bullets.map((b) => <span class="ws-exp-bullet">— {b}</span>)}
+                              </span>
+                            ))}
+                          </div>
+                          <p class="ws-sec ws-sec-gap">Học vấn</p>
+                          <p class="ws-mini">{cvWhite.edu}</p>
+                        </div>
+                      </div>
+                      <span class="ws-rule ws-rule-tight"></span>
+                      <p class="ws-foot">“Mỗi con số trong CV này đều kiểm chứng được.”</p>
+                    </div>
+                    <div class="jr-cv-cap">
+                      <span class="jr-cv-cap-t">CV đúng JD</span>
+                      <span class="jr-cv-cap-s">Xuất PDF trong 5 giây · chuẩn ATS</span>
+                    </div>
+                  </div>
+                      </div>
+
+                        <div class="jr-item jr-item-r" data-step="4">
+                          <span class="jr-num">04</span>
+                          <div class="jr-iv">
+                            <span class="jr-tag">{jrIv.tag}</span>
+                            <p class="jr-iv-title">{jrIv.title}</p>
+                            <p class="jr-iv-hint">{jrIv.hint}</p>
+                          </div>
+                        </div>
+                    </div>
+                  </div>
+                </li>
+
+                <!-- Chặng 05 — thư mời (tem viền đậm) -->
+                <li class="jr-item">
+                  <span class="jr-num">05</span>
+                  <div class="jr-offer">
+                    <p class="jr-offer-t">{jrOffer.title} <span class="jr-ok">{jrOffer.mark}</span> {jrOffer.state}</p>
+                    <p class="jr-offer-m">{jrOffer.meta}</p>
+                  </div>
+                </li>
+              </ol>
             </div>
             <p class="mx-auto mt-5 w-full max-w-[560px] font-mono text-[10px] uppercase tracking-[.12em] text-[#1A1815]/40">
-              * Nhân vật &amp; nội dung CV trong minh hoạ là hư cấu.
+              * Dữ liệu việc, nhân vật &amp; nội dung minh hoạ là hư cấu.
             </p>
           </div>
         </div>
       </section>
 
-      <!-- ============ BỘ SƯU TẬP MẪU — cùng một Ví, ba bản CV đúng việc ============ -->
-      <section id="mau-cv" class="border-t border-[#1A1815]/10" aria-labelledby="tpl-title">
-        <div class="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
-          <div class="mb-3 flex items-center justify-between" data-reveal>
-            <span class="font-mono text-[10.5px] uppercase tracking-[.16em] text-[#4318E0]">02 / Bộ sưu tập mẫu</span>
-            <span class="hidden font-mono text-[10.5px] uppercase tracking-[.14em] text-[#1A1815]/45 sm:block">Cùng một Ví — ba bản CV</span>
-          </div>
-          <h2 id="tpl-title" class="mb-3 max-w-[22ch] font-serif text-[28px] font-bold leading-[1.15] tracking-[-0.01em] sm:text-[34px]" data-reveal>
-            Một hồ sơ. Vô số bản CV <em class="italic text-[#4318E0]">đúng việc.</em>
-          </h2>
-          <p class="mb-10 max-w-[52ch] text-[15px] leading-7 text-[#6F6858]" data-reveal>
-            Cùng dữ liệu thật trong Ví hồ sơ, AI dựng bản CV nhấn đúng thế mạnh mà từng tin tuyển yêu cầu — không thêm bớt một dòng nào ngoài sự thật.
-          </p>
-          <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-            {templates.map((t) => (
-              <div class="ed-tpl group" data-reveal>
-                <div class:list={['ed-tpl-thumb', `tpl-${t.variant}`]} aria-hidden="true">
-                  {t.variant === 'violet' && <span class="tpl-side"></span>}
-                  <div class="tpl-inner">
-                    <p class="tpl-name">{t.name}</p>
-                    <p class="tpl-role">{t.role}</p>
-                    <span class:list={['tpl-rule', t.variant === 'midnight' ? 'tpl-rule-dark' : '']}></span>
-                    <div class="tpl-lines">
-                      {t.lines.map((v) => (
-                        <span class:list={['tpl-line', t.variant === 'midnight' ? 'tpl-line-dark' : '']} style={`width: ${v}%`}></span>
-                      ))}
-                    </div>
-                    {t.variant === 'midnight' && (
-                      <div class="tpl-bars">
-                        <span class="tpl-vbar h-[34%]"></span>
-                        <span class="tpl-vbar h-[58%]"></span>
-                        <span class="tpl-vbar h-[80%]"></span>
-                        <span class="tpl-vbar h-[46%]"></span>
-                      </div>
-                    )}
-                    {t.variant === 'violet' && <span class="tpl-stamp">AWS · CKA</span>}
-                  </div>
-                </div>
-                <div class="mt-4 flex items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <p class="font-mono text-[10px] uppercase tracking-[.14em] text-[#1A1815]/45">{t.idx}</p>
-                    <p class="mt-0.5 text-[14px] font-semibold leading-5">{t.focus}</p>
-                  </div>
-                  <a href="/login" class="ed-link inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-[#4318E0]">
-                    Dùng mẫu này
-                    <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ 4 TRỤ CỘT — cột editorial ngăn hairline (không card grid) ============ -->
-      <section class="border-y border-[#1A1815]/10 bg-[#EFEBE1]" aria-label="Điểm chính của VIECNHANHAI">
-        <div class="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
-          <div class="mb-3 flex items-center justify-between" data-reveal>
-            <span class="font-mono text-[10.5px] uppercase tracking-[.16em] text-[#4318E0]">03 / Nền tảng</span>
-            <span class="hidden font-mono text-[10.5px] uppercase tracking-[.14em] text-[#1A1815]/45 sm:block">Bản đồ khảo sát</span>
-          </div>
-          <h2 class="mb-10 max-w-[24ch] font-serif text-[28px] font-bold leading-[1.15] sm:text-[34px]" data-reveal>
-            Bốn việc VIECNHANHAI làm <em class="italic text-[#4318E0]">thay bạn.</em>
-          </h2>
-          <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-[#1A1815]/12">
-            {highlights.map((h) => (
-              <div class:list(['flex flex-col', h.n !== '01' && 'lg:pl-6']} data-reveal>
-                <span class="mb-3 font-mono text-[11px] font-bold text-[#4318E0]">{h.n} /</span>
-                <span class="mb-1 font-mono text-[10px] uppercase tracking-[.14em] text-[#1A1815]/45">{h.tag}</span>
-                <h3 class="mb-2 font-serif text-[19px] font-bold leading-6">{h.title}</h3>
-                <p class="mb-4 text-[13.5px] leading-6 text-[#6F6858]">{h.body}</p>
-                <span class="mt-auto border-t border-[#1A1815]/12 pt-3 font-mono text-[10px] uppercase tracking-[.12em] text-[#1A1815]/50">{h.foot}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ QUY TRÌNH 3 BƯỚC — số serif lớn + timeline hairline ============ -->
-      <section id="quy-trinh" class="border-b border-[#1A1815]/10" aria-labelledby="flow-title">
+      <!-- ============ QUY TRÌNH 5 CHẶNG — số serif lớn + timeline hairline (lên vị trí 02 — ADR-183) ============ -->
+      <section id="quy-trinh" class="border-y border-[#1A1815]/10" aria-labelledby="flow-title">
         <div class="mx-auto grid w-full max-w-6xl items-start gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:py-20">
           <div class="flex min-w-0 flex-col lg:col-span-4" data-reveal>
-            <span class="mb-3 font-mono text-[10.5px] uppercase tracking-[.16em] text-[#4318E0]">04 / Quy trình</span>
+            <span class="mb-3 font-mono text-[10.5px] uppercase tracking-[.16em] text-[#4318E0]">02 / Quy trình</span>
             <h2 id="flow-title" class="mb-3 font-serif text-[28px] font-bold leading-[1.15] sm:text-[34px]">
-              Ba bước từ hồ sơ đến <em class="italic text-[#4318E0]">hợp đồng.</em>
+              Năm chặng từ tin tuyển dụng đến <em class="italic text-[#4318E0]">thư mời.</em>
             </h2>
             <p class="mb-6 text-sm leading-7 text-[#6F6858]">Chấm dứt copy-paste đơn điệu và chỉnh file Word thủ công xuyên đêm. VIECNHANHAI chuẩn hoá hành trình tiếp cận cơ hội bằng phương pháp luận kỹ thuật.</p>
             <div class="mb-6 flex flex-col gap-2">
@@ -442,6 +471,84 @@ const cvDark = {
         </div>
       </section>
 
+      <!-- ============ BỘ SƯU TẬP MẪU — cùng một Ví, ba bản CV đúng việc (vị trí 03 — ADR-183) ============ -->
+      <section id="mau-cv" aria-labelledby="tpl-title">
+        <div class="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
+          <div class="mb-3 flex items-center justify-between" data-reveal>
+            <span class="font-mono text-[10.5px] uppercase tracking-[.16em] text-[#4318E0]">03 / Bộ sưu tập mẫu</span>
+            <span class="hidden font-mono text-[10.5px] uppercase tracking-[.14em] text-[#1A1815]/45 sm:block">Cùng một Ví — ba bản CV</span>
+          </div>
+          <h2 id="tpl-title" class="mb-3 max-w-[22ch] font-serif text-[28px] font-bold leading-[1.15] tracking-[-0.01em] sm:text-[34px]" data-reveal>
+            Một hồ sơ. Vô số bản CV <em class="italic text-[#4318E0]">đúng việc.</em>
+          </h2>
+          <p class="mb-10 max-w-[52ch] text-[15px] leading-7 text-[#6F6858]" data-reveal>
+            Cùng dữ liệu thật trong Ví hồ sơ, AI dựng bản CV nhấn đúng thế mạnh mà từng tin tuyển yêu cầu — không thêm bớt một dòng nào ngoài sự thật.
+          </p>
+          <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+            {templates.map((t) => (
+              <div class="ed-tpl group" data-reveal>
+                <div class:list={['ed-tpl-thumb', `tpl-${t.variant}`]} aria-hidden="true">
+                  {t.variant === 'violet' && <span class="tpl-side"></span>}
+                  <div class="tpl-inner">
+                    <p class="tpl-name">{t.name}</p>
+                    <p class="tpl-role">{t.role}</p>
+                    <span class:list={['tpl-rule', t.variant === 'midnight' ? 'tpl-rule-dark' : '']}></span>
+                    <div class="tpl-lines">
+                      {t.lines.map((v) => (
+                        <span class:list={['tpl-line', t.variant === 'midnight' ? 'tpl-line-dark' : '']} style={`width: ${v}%`}></span>
+                      ))}
+                    </div>
+                    {t.variant === 'midnight' && (
+                      <div class="tpl-bars">
+                        <span class="tpl-vbar h-[34%]"></span>
+                        <span class="tpl-vbar h-[58%]"></span>
+                        <span class="tpl-vbar h-[80%]"></span>
+                        <span class="tpl-vbar h-[46%]"></span>
+                      </div>
+                    )}
+                    {t.variant === 'violet' && <span class="tpl-stamp">AWS · CKA</span>}
+                  </div>
+                </div>
+                <div class="mt-4 flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="font-mono text-[10px] uppercase tracking-[.14em] text-[#1A1815]/45">{t.idx}</p>
+                    <p class="mt-0.5 text-[14px] font-semibold leading-5">{t.focus}</p>
+                  </div>
+                  <a href="/login" class="ed-link inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-[#4318E0]">
+                    Dùng mẫu này
+                    <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 4 TRỤ CỘT — cột editorial ngăn hairline (không card grid) ============ -->
+      <section class="border-y border-[#1A1815]/10 bg-[#EFEBE1]" aria-label="Điểm chính của VIECNHANHAI">
+        <div class="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
+          <div class="mb-3 flex items-center justify-between" data-reveal>
+            <span class="font-mono text-[10.5px] uppercase tracking-[.16em] text-[#4318E0]">04 / Nền tảng</span>
+            <span class="hidden font-mono text-[10.5px] uppercase tracking-[.14em] text-[#1A1815]/45 sm:block">Bản đồ khảo sát</span>
+          </div>
+          <h2 class="mb-10 max-w-[24ch] font-serif text-[28px] font-bold leading-[1.15] sm:text-[34px]" data-reveal>
+            Bốn việc VIECNHANHAI làm <em class="italic text-[#4318E0]">thay bạn.</em>
+          </h2>
+          <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-[#1A1815]/12">
+            {highlights.map((h) => (
+              <div class:list={['flex flex-col', h.n !== '01' && 'lg:pl-6']} data-reveal>
+                <span class="mb-3 font-mono text-[11px] font-bold text-[#4318E0]">{h.n} /</span>
+                <span class="mb-1 font-mono text-[10px] uppercase tracking-[.14em] text-[#1A1815]/45">{h.tag}</span>
+                <h3 class="mb-2 font-serif text-[19px] font-bold leading-6">{h.title}</h3>
+                <p class="mb-4 text-[13.5px] leading-6 text-[#6F6858]">{h.body}</p>
+                <span class="mt-auto border-t border-[#1A1815]/12 pt-3 font-mono text-[10px] uppercase tracking-[.12em] text-[#1A1815]/50">{h.foot}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <!-- ============ CTA CUỐI — panel mực + serif lớn, accent tím ============ -->
       <section class="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
         <div class="relative overflow-hidden rounded-2xl bg-[#1A1815] px-6 py-12 sm:px-10 lg:px-14 lg:py-16" data-reveal>
@@ -450,7 +557,7 @@ const cvDark = {
             <div class="flex max-w-2xl flex-col">
               <span class="mb-4 font-mono text-[10.5px] uppercase tracking-[.16em] text-[#8b85f4]">05 / Bắt đầu</span>
               <h2 class="mb-3 font-serif text-[30px] font-bold leading-[1.15] text-[#F4F1EC] sm:text-[38px]">
-                Cơ hội lớn đang chờ <em class="italic text-[#a5a0f7]">bản CV xứng đáng.</em>
+                Cơ hội lớn bắt đầu từ <em class="italic text-[#a5a0f7]">bước tiếp theo.</em>
               </h2>
               <p class="text-sm leading-7 text-[#F4F1EC]/60">Khởi tạo Ví hồ sơ hoàn toàn miễn phí. Đối chiếu trực tiếp với các dự án thực tế đang mở thầu toàn cầu.</p>
             </div>
@@ -502,6 +609,29 @@ const cvDark = {
         );
         els.forEach((el) => io.observe(el));
       }
+
+      // Journey Hub (ADR-186): logo Việc Nhanh AI toggle unfold 02·03·04.
+      // State duy nhất nằm ở data-jr-state trên <ol> — CSS lo toàn bộ animation,
+      // click liên tục chỉ đổi attribute nên không bao giờ kẹt trạng thái.
+      const jrFlow = document.getElementById('jr-flow');
+      const jrToggle = jrFlow?.querySelector('[data-jr-toggle]');
+      if (jrFlow && jrToggle) {
+        jrToggle.addEventListener('click', () => {
+          const open = jrFlow.getAttribute('data-jr-state') !== 'open';
+          jrFlow.setAttribute('data-jr-state', open ? 'open' : 'closed');
+          jrToggle.setAttribute('aria-expanded', String(open));
+          if (!reduced) {
+            const ring = jrToggle.querySelector('.jr-hub-ripple');
+            ring?.animate(
+              [
+                { opacity: 0.8, transform: 'scale(1)' },
+                { opacity: 0, transform: 'scale(1.55)' },
+              ],
+              { duration: 620, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            );
+          }
+        });
+      }
     </script>
 
     <style>
@@ -528,174 +658,459 @@ const cvDark = {
         background: #4318e0;
       }
 
-      /* ==== Composition 3 tờ CV (hero phải). Stage tỷ lệ cố định, sheet định vị
-         theo % — mọi font-size trong sheet dùng cqw để co giãn theo chiều rộng
-         sheet (container query), mobile tự thu nhỏ mà không cần JS. ==== */
+      /* ==== Hành trình 5 chặng (hero phải — ADR-183). Stage là container query;
+         rail số dọc nối hairline, artifact so le trái–phải, mọi font-size và
+         khoảng cách theo cqw của stage — co giãn không cần JS. ==== */
       .ed-stage {
         position: relative;
-        aspect-ratio: 10 / 12.4;
         container-type: inline-size;
       }
-      .cv-sheet {
+      .jr-flow {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 4.6cqw;
+        padding: 4cqw 3cqw 1cqw 0;
+      }
+      .jr-flow::before {
+        content: '';
         position: absolute;
+        left: 20px;
+        top: calc(5cqw + 21px);
+        bottom: calc(1cqw + 40px);
+        width: 1px;
+        background: rgb(26 24 21 / 0.14);
+      }
+      .jr-item {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        gap: 4cqw;
+      }
+      .jr-num {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        width: 41px;
+        height: 41px;
+        flex-shrink: 0;
+        margin-top: 1cqw;
+        border: 1px solid rgb(26 24 21 / 0.18);
+        border-radius: 9999px;
+        background: #f4f1ec;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 600;
+        color: #1a1815;
+      }
+      .jr-num::after {
+        content: '';
+        position: absolute;
+        inset: 4px;
+        border-radius: 9999px;
+        border: 1px dashed rgb(26 24 21 / 0.14);
+      }
+      .cv-sheet {
+        position: relative;
         container-type: inline-size;
         aspect-ratio: 1 / 1.4142;
         border-radius: 3px;
         overflow: hidden;
       }
-      .sheet-purple {
-        z-index: 10;
-        right: 0;
-        bottom: 5%;
-        width: 71%;
-        background: #4318e0;
-        transform: rotate(4.5deg);
-        box-shadow: 0 2px 4px rgb(26 24 21 / 0.1), 0 24px 48px -20px rgb(26 24 21 / 0.35);
-      }
-      .sheet-dark {
-        z-index: 20;
-        left: 0;
-        top: 1.5%;
-        width: 58%;
-        background: #26221c;
-        color: #f1ede3;
-        transform: rotate(-6deg);
-        padding: 6cqw;
-        box-shadow: 0 2px 4px rgb(26 24 21 / 0.12), 0 20px 44px -18px rgb(26 24 21 / 0.4);
-      }
       .sheet-white {
-        z-index: 30;
-        left: 20%;
-        top: 8.5%;
-        width: 63%;
+        width: 42%;
         background: #fffdf8;
         color: #1a1815;
-        transform: rotate(3deg);
+        transform: rotate(2.4deg);
         padding: 5cqw 5.5cqw 6cqw 6cqw;
         display: flex;
         flex-direction: column;
         box-shadow: 0 1px 3px rgb(26 24 21 / 0.1), 0 18px 40px -16px rgb(26 24 21 / 0.3), 0 40px 80px -40px rgb(26 24 21 / 0.35);
       }
 
-      /* --- Tờ tím: chỉ micro-copy + kẻ trang trí --- */
-      .pu-top {
-        position: absolute;
-        top: 5cqw;
-        right: 5cqw;
-        max-width: 46cqw;
-        text-align: right;
+      /* --- Chặng chung: tag mono, dấu ✓ tím, stamp tím --- */
+      .jr-tag {
+        display: block;
         font-family: var(--font-mono);
-        font-size: 2.1cqw;
+        font-size: 1.85cqw;
         text-transform: uppercase;
-        letter-spacing: 0.22em;
-        line-height: 1.8;
-        color: rgb(255 255 255 / 0.92);
+        letter-spacing: 0.2em;
+        color: rgb(26 24 21 / 0.45);
       }
-      .pu-bottom {
-        position: absolute;
-        bottom: 5cqw;
-        left: 5cqw;
+      .jr-ok {
+        color: #4318e0;
+        font-weight: 700;
+      }
+      .jr-stamp {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 0.5cqw 1.6cqw;
+        background: #4318e0;
+        color: #fff;
+        font-family: var(--font-mono);
+        font-size: 1.55cqw;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        white-space: nowrap;
+      }
+
+      /* --- Chặng 01: job card giấy + fit score tím --- */
+      .jr-paper {
+        background: #fffdf8;
+        border: 1px solid rgb(26 24 21 / 0.12);
+        border-radius: 3px;
+        box-shadow: 0 1px 3px rgb(26 24 21 / 0.08), 0 18px 40px -20px rgb(26 24 21 / 0.28);
+      }
+      .jr-job {
+        width: 86%;
+        padding: 3.4cqw 3.8cqw 3.6cqw;
+        transform: rotate(-2.2deg);
+      }
+      .jr-job-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 2cqw;
+      }
+      .jr-fit {
+        font-size: 6.4cqw;
+        font-weight: 800;
+        font-style: italic;
+        line-height: 0.85;
+        color: #4318e0;
+        white-space: nowrap;
+      }
+      .jr-fit small {
+        font-size: 1.9cqw;
+        font-weight: 500;
+        font-style: normal;
+        color: rgb(26 24 21 / 0.5);
+      }
+      .jr-job-title {
+        margin-top: 1.8cqw;
+        font-size: 3.9cqw;
+        font-weight: 700;
+        line-height: 1.15;
+      }
+      .jr-job-meta {
+        margin-top: 1cqw;
         font-family: var(--font-mono);
         font-size: 1.9cqw;
         text-transform: uppercase;
-        letter-spacing: 0.18em;
-        line-height: 1.8;
-        color: rgb(255 255 255 / 0.7);
+        letter-spacing: 0.12em;
+        color: rgb(26 24 21 / 0.55);
+      }
+      .jr-chips {
+        margin-top: 2.4cqw;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.4cqw;
+      }
+      .jr-chip {
+        border: 1px solid rgb(26 24 21 / 0.25);
+        border-radius: 999px;
+        padding: 0.6cqw 1.8cqw;
+        font-size: 1.95cqw;
+        font-weight: 500;
+        white-space: nowrap;
       }
 
-      /* --- Tờ than (Trần Đức Minh): 1 cột dọc, bar trắng --- */
-      .dk-name {
-        font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
-        font-size: 6.4cqw;
+      /* --- Chặng 02: gap → lộ trình (panel tím nhạt, lệch phải) --- */
+      .jr-gap {
+        width: 74%;
+        margin-left: 8cqw;
+        padding: 3cqw 3.4cqw;
+        border-left: 2px solid #4318e0;
+        background: rgb(67 24 224 / 0.05);
+        border-radius: 0 3px 3px 0;
+      }
+      .jr-gap-title {
+        margin-top: 1.6cqw;
+        font-size: 2.9cqw;
         font-weight: 700;
-        line-height: 1.05;
       }
-      .dk-role {
-        margin-top: 1.4cqw;
-        font-family: var(--font-mono);
-        font-size: 2.15cqw;
-        text-transform: uppercase;
-        letter-spacing: 0.24em;
-        color: #c9c2b2;
-      }
-      .dk-contact {
+      .jr-gap-row {
         margin-top: 1.8cqw;
-        font-size: 1.95cqw;
-        color: rgb(241 237 227 / 0.62);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1.8cqw;
       }
-      .dk-rule {
-        display: block;
-        margin: 3cqw 0;
-        height: 1px;
-        background: rgb(241 237 227 / 0.18);
+      .jr-gap-plan {
+        font-size: 2.1cqw;
+        color: rgb(26 24 21 / 0.7);
       }
-      .dk-sec {
+
+      /* --- Chặng 03: caption cạnh tờ CV trắng thu nhỏ --- */
+      .jr-cv-side {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 3.6cqw;
+        min-width: 0;
+        padding: 2cqw 0;
+      }
+      .jr-cv-cap {
+        display: flex;
+        flex-direction: column;
+        gap: 0.8cqw;
+        min-width: 0;
+      }
+      .jr-cv-cap-t {
         font-family: var(--font-mono);
         font-size: 2cqw;
         font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 0.22em;
-        color: #c9c2b2;
+        letter-spacing: 0.18em;
+        color: #4318e0;
       }
-      .dk-sec-gap {
-        margin-top: 3.4cqw;
-      }
-      .dk-skills {
-        display: flex;
-        flex-direction: column;
-        gap: 1.5cqw;
-        margin-top: 1.8cqw;
-      }
-      .dk-skill {
-        display: flex;
-        flex-direction: column;
-        gap: 0.7cqw;
-      }
-      .dk-skill-label {
+      .jr-cv-cap-s {
         font-size: 1.95cqw;
-        color: rgb(241 237 227 / 0.85);
-      }
-      .dk-bar-track {
-        display: block;
-        height: 0.9cqw;
-        background: rgb(241 237 227 / 0.14);
-      }
-      .dk-bar-fill {
-        display: block;
-        height: 100%;
-        background: #f1ede3;
-      }
-      .dk-exp {
-        display: flex;
-        flex-direction: column;
-        gap: 2.2cqw;
-        margin-top: 1.8cqw;
-      }
-      .dk-exp-item {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5cqw;
-      }
-      .dk-exp-title {
-        font-size: 2.35cqw;
-        font-weight: 600;
-      }
-      .dk-exp-date {
-        font-family: var(--font-mono);
-        font-size: 1.8cqw;
-        color: rgb(241 237 227 / 0.55);
-      }
-      .dk-exp-line {
-        font-size: 1.95cqw;
-        color: rgb(241 237 227 / 0.75);
-      }
-      .dk-quote {
-        margin-top: 3.4cqw;
-        font-family: 'Be Vietnam Pro', ui-sans-serif, sans-serif;
-        font-style: italic;
-        font-size: 2.5cqw;
         line-height: 1.5;
-        color: rgb(241 237 227 / 0.72);
+        color: rgb(26 24 21 / 0.55);
+      }
+
+      /* --- Chặng 04: phỏng vấn (thẻ mực, lệch phải) --- */
+      .jr-iv {
+        width: 80%;
+        margin-left: 6cqw;
+        padding: 3.2cqw 3.6cqw;
+        background: #26221c;
+        color: #f1ede3;
+        border-radius: 3px;
+        transform: rotate(-1.4deg);
+        box-shadow: 0 16px 36px -18px rgb(26 24 21 / 0.45);
+      }
+      .jr-iv .jr-tag {
+        color: #a5a0f7;
+      }
+      .jr-iv-title {
+        margin-top: 1.5cqw;
+        font-size: 3cqw;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+      .jr-iv-hint {
+        margin-top: 1.3cqw;
+        font-size: 2.05cqw;
+        font-style: italic;
+        line-height: 1.55;
+        color: rgb(241 237 227 / 0.7);
+      }
+
+      /* --- Chặng 05: thư mời — tem viền đậm + ring đứt nét --- */
+      .jr-offer {
+        position: relative;
+        width: 56%;
+        margin-left: 5cqw;
+        padding: 3cqw 3.2cqw;
+        border: 1.5px solid #1a1815;
+        border-radius: 4px;
+        text-align: center;
+        transform: rotate(-1.2deg);
+      }
+      .jr-offer::after {
+        content: '';
+        position: absolute;
+        inset: 4px;
+        border: 1px dashed rgb(26 24 21 / 0.3);
+        border-radius: 2px;
+      }
+      .jr-offer-t {
+        font-size: 3.2cqw;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .jr-offer-m {
+        margin-top: 0.8cqw;
+        font-family: var(--font-mono);
+        font-size: 1.85cqw;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: rgb(26 24 21 / 0.55);
+      }
+
+      /* --- Journey Hub (ADR-186): logo Việc Nhanh AI làm tâm điều phối.
+          Thu gọn: 01 → logo → 05 (fold 02·03·04 co về 0, bù margin âm để
+          nhịp gap giữ nguyên). Mở: fold giãn theo grid-template-rows,
+          các step fade + translateY nhẹ theo stagger 02 → 03 → 04. ==== */
+      .jr-fold {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition:
+          grid-template-rows 460ms cubic-bezier(0.22, 1, 0.36, 1) 200ms,
+          margin-top 460ms cubic-bezier(0.22, 1, 0.36, 1) 200ms,
+          margin-bottom 460ms cubic-bezier(0.22, 1, 0.36, 1) 200ms;
+      }
+      .jr-fold-top {
+        margin-bottom: calc(-1 * 4.6cqw);
+      }
+      .jr-fold-bottom {
+        margin-top: calc(-1 * 4.6cqw);
+      }
+      .jr-fold-clip {
+        overflow: hidden;
+        min-height: 0;
+        visibility: hidden;
+        transition: visibility 0s 660ms; /* đợi item fade-out xong mới ẩn khỏi a11y/hover */
+      }
+      .jr-fold-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4.6cqw;
+      }
+      .jr-fold-list .jr-item {
+        opacity: 0;
+        transform: translateY(18px);
+        transition:
+          opacity 190ms ease,
+          transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      /* Đóng: 04 → 03 → 02 (đảo ngược lúc mở) */
+      .jr-fold-list [data-step='4'] { transition-delay: 0ms; }
+      .jr-fold-list [data-step='3'] { transition-delay: 100ms; }
+      .jr-fold-list [data-step='2'] { transition-delay: 200ms; }
+      .jr-flow[data-jr-state='open'] .jr-fold {
+        grid-template-rows: 1fr;
+        margin-top: 0;
+        margin-bottom: 0;
+        transition-delay: 0ms;
+      }
+      .jr-flow[data-jr-state='open'] .jr-fold-clip {
+        visibility: visible;
+        transition-delay: 0s;
+      }
+      .jr-flow[data-jr-state='open'] .jr-fold-list .jr-item {
+        opacity: 1;
+        transform: none;
+      }
+      /* Mở: 02 → 03 → 04 */
+      .jr-flow[data-jr-state='open'] [data-step='2'] { transition-delay: 100ms; }
+      .jr-flow[data-jr-state='open'] [data-step='3'] { transition-delay: 260ms; }
+      .jr-flow[data-jr-state='open'] [data-step='4'] { transition-delay: 420ms; }
+
+      /* --- Hub: nút logo tròn, glow tím rất nhẹ khi hover, ripple khi bấm --- */
+      .jr-hub {
+        position: relative;
+      }
+      .jr-hub-btn {
+        position: relative;
+        z-index: 1;
+        flex-shrink: 0;
+        display: grid;
+        place-items: center;
+        width: 58px;
+        height: 58px;
+        margin-left: -9px; /* căn tâm nút vào trục timeline (jr-flow::before ở left 20px) */
+        border: 1px solid rgb(26 24 21 / 0.18);
+        border-radius: 9999px;
+        background: #fffdf8;
+        color: #1a1815;
+        box-shadow:
+          0 1px 2px rgb(26 24 21 / 0.08),
+          0 12px 26px -14px rgb(26 24 21 / 0.3);
+        cursor: pointer;
+        user-select: none;
+        touch-action: manipulation;
+        transition:
+          transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+          box-shadow 180ms ease,
+          border-color 180ms ease;
+      }
+      .jr-hub-btn:hover {
+        transform: scale(1.04);
+        border-color: rgb(67 24 224 / 0.38);
+        box-shadow:
+          0 1px 2px rgb(26 24 21 / 0.08),
+          0 0 0 5px rgb(67 24 224 / 0.07),
+          0 16px 32px -14px rgb(26 24 21 / 0.32);
+      }
+      .jr-hub-btn:focus-visible {
+        outline: 2px solid #4318e0;
+        outline-offset: 3px;
+      }
+      .jr-flow[data-jr-state='open'] .jr-hub-btn {
+        border-color: rgb(67 24 224 / 0.32);
+        box-shadow:
+          0 1px 2px rgb(26 24 21 / 0.08),
+          0 0 0 4px rgb(67 24 224 / 0.06),
+          0 14px 30px -14px rgb(26 24 21 / 0.3);
+      }
+      .jr-hub-ripple {
+        position: absolute;
+        inset: -2px;
+        border-radius: 9999px;
+        border: 1.5px solid rgb(67 24 224 / 0.45);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      /* Micro-label: hiện khi hover/focus (desktop) hoặc luôn mờ (touch) */
+      .jr-hub-label {
+        position: absolute;
+        left: 66px;
+        top: 50%;
+        display: inline-flex;
+        align-items: center;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        white-space: nowrap;
+        color: rgb(26 24 21 / 0.55);
+        opacity: 0;
+        transform: translate(-6px, -50%);
+        transition:
+          opacity 200ms ease,
+          transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+        pointer-events: none;
+      }
+      .jr-hub:hover .jr-hub-label,
+      .jr-hub-btn:focus-visible ~ .jr-hub-label {
+        opacity: 1;
+        transform: translate(0, -50%);
+      }
+      .jr-hub-lbl-open {
+        display: none;
+      }
+      .jr-flow[data-jr-state='open'] .jr-hub-lbl-closed {
+        display: none;
+      }
+      .jr-flow[data-jr-state='open'] .jr-hub-lbl-open {
+        display: inline;
+      }
+      @media (hover: none) {
+        .jr-hub-label {
+          opacity: 0.6;
+          transform: translate(0, -50%);
+        }
+      }
+      /* Timeline sáng lên nhẹ khi hành trình mở */
+      .jr-flow::before {
+        transition: background 400ms ease;
+      }
+      .jr-flow[data-jr-state='open']::before {
+        background: rgb(67 24 224 / 0.3);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .jr-fold,
+        .jr-fold-clip,
+        .jr-fold-list .jr-item,
+        .jr-hub-btn,
+        .jr-hub-label,
+        .jr-flow::before {
+          transition: none !important;
+        }
+        .jr-fold-list .jr-item {
+          transform: none;
+        }
+        .jr-hub-btn:hover {
+          transform: none;
+        }
       }
 
       /* --- Tờ trắng (Nguyễn Minh Anh): 2 cột 28/72, bar mực, chữ dọc mép --- */

@@ -55,7 +55,7 @@ graph TD
     F6 --> F62[6.2 D1 migrations<br/>+ R2 bindings]
     F6 --> F63[6.3 Secrets & cấu hình LLM]
     F6 --> F64[6.4 CI/CD deploy]
-    F6 --> F65[6.5 Google, GitHub, email auth & session<br/>(login form first, provider icons below — ADR-030; UI redesign chia đôi aside giá trị + form, tab pill đen, verify page đồng bộ — ADR-154)]
+    F6 --> F65[6.5 Google, GitHub, email auth & session<br/>(login form first, provider icons below — ADR-030; UI redesign chia đôi aside giá trị + form, tab pill đen — ADR-154; đăng ký & quên mật khẩu xác minh bằng mã OTP 6 số trong form — ADR-186)]
     F6 --> F66[6.6 Design system Zinc trung tính<br/>Geist Sans/Mono, hairline 1px (ADR-043, supersedes ADR-042)]
 
     ROOT --> F7[7. Quản trị]
@@ -119,7 +119,7 @@ CV-Match
     ├── 6.2 D1 migrations + R2 bindings
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
-    ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile; rate limit IP mọi luồng + khóa email 5 lần sai + OAuth start/callback — ADR-058; passkey WebAuthn usernameless + quản lý ở Bảo mật — ADR-059)
+    ├── 6.5 Google, GitHub, email/password auth & session management (US-12, ADR-016/017/030/034; login form first, provider icons below, password change at /profile; rate limit IP mọi luồng + khóa email 5 lần sai + OAuth start/callback — ADR-058; passkey WebAuthn usernameless + quản lý ở Bảo mật — ADR-059; xác minh đăng ký & đặt lại mật khẩu bằng mã OTP 6 số nhập trong form, link email cũ → tombstone 410 — ADR-186)
     ├── 6.6 Design System — Studio Velocity indigo/emerald sáng (Tailwind v4 + shadcn/ui; Be Vietnam Pro + JetBrains Mono; supersedes Zinc ADR-043 & folio-stamp ADR-061 — ADR-066)
     ├── 6.7 Feature flag env-level qua wrangler vars — src/lib/flags.ts, wallet bật mặc định, 4 phase sau tắt (ADR-053)
     ├── 6.8 Trang Bảo mật riêng /security — tab SSR, vỏ minimal security-settings: 1 header mọi viewport + segmented tabs + panels showHeader=false, phụ chú details (US-27, ADR-062→130; panel chi tiết = component dùng chung src/components/security/* với modal Cài đặt + dữ liệu client qua GET /api/security — ADR-115, US-37; Passkey redesign Modern Minimal SaaS — ADR-117, US-38; menu user bỏ mục Bảo mật — ADR-125)
@@ -171,14 +171,14 @@ CV-Match
 | 7.6 | US-18 | F7 — Admin console: đăng nhập quản trị riêng (ADR-046) |
 | 7.9, 7.10 | US-39 | F7 — Admin console v2: AI usage + audit log + khóa/mở user (ADR-153) |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
-| 6.5 | US-12 | Auth đa provider — ADR-016/030/034 |
+| 6.5 | US-12 | Auth đa provider — ADR-016/030/034; OTP email — ADR-186 |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |
 | 6.6 | US-14 | Bước 9 — Redesign UI/UX |
 | 6.7 | US-26 | F6 — Nền tảng UI: restyle Stitch design system (ADR-061) |
 | 6.8 | US-27, US-37, US-38 | F6 — Nền tảng UI: trang Bảo mật riêng /security (ADR-062; panel dùng chung với modal — ADR-115; Passkey redesign — ADR-117; vỏ mockup /mcp + bỏ mục menu user — ADR-125) |
 | 6.9 | US-29, US-37, US-38 | F6 — Nền tảng UI: trang /settings + sidebar nhóm gập/mở, tìm nhanh, Ctrl+B (ADR-065; shell navbar supersede ADR-066; modal Cài đặt cấp 2 Bảo mật — ADR-115; mobile full-screen — ADR-117) |
 | 6.10 | US-30 | F6 — Nền tảng UI: redesign toàn diện Studio Velocity — sidebar toàn chiều cao ADR-065 khôi phục (ADR-066/067/069), Be Vietnam Pro, indigo/emerald; font một-nhất Be Vietnam Pro toàn project bỏ mono/serif (ADR-179 supersedes quy tắc font ADR-066/067); dashboard tách 3 trang Ứng tuyển + badge nav (ADR-080 supersedes layout ADR-074/075, view-switcher ADR-079); /pipeline ĐÃ BỎ (ADR-080) |
-| 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072; UI dựng lại Modern Minimal SaaS 2 cột 60/40 + bỏ nền lưới toàn trang — ADR-116; landing EDITORIAL theo mockup Figma: kem #F4F1EC + 3 tờ CV HTML/CSS chồng lớp + bộ sưu tập mẫu mini-CV + 4 cột hairline + CTA mực — ADR-177, supersedes composition dashboard ADR-152; font một-nhất Be Vietnam Pro — ADR-179) |; Overview Editorial SaaS ADR-179 (rev 2 của 176): hero headline kể chuyện theo dữ liệu thật + gauge SVG bán nguyệt tím + micro-stats 2×2, feature tạp chí (điểm lớn + dot-matrix 10 chấm + skills thật), cột "tiếp theo" phân cấp khoảng trắng, activity mảnh — thay ADR-116/176
+| 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072; UI dựng lại Modern Minimal SaaS 2 cột 60/40 + bỏ nền lưới toàn trang — ADR-116; landing EDITORIAL theo mockup Figma: kem #F4F1EC — ADR-177, supersedes composition dashboard ADR-152; font một-nhất Be Vietnam Pro — ADR-179; hero WORKFLOW-FIRST ADR-184: hành trình 5 chặng tin tuyển dụng → thư mời làm nhân vật chính — job card fit 87/100 → gap/lộ trình → tờ CV trắng thu nhỏ làm chặng phụ → phỏng vấn → tem thư mời, #quy-trinh lên vị trí 02 mở 5 bước, #mau-cv hạ 03; journey thành Interactive Journey Timeline ADR-187 — logo Việc Nhanh AI là hub trung tâm, thu gọn 01→logo→05, bấm logo unfold 02·03·04 stagger CSS thuần) |; Overview Editorial SaaS ADR-179 (rev 2 của 176): hero headline kể chuyện theo dữ liệu thật + gauge SVG bán nguyệt tím + micro-stats 2×2, feature tạp chí (điểm lớn + dot-matrix 10 chấm + skills thật), cột "tiếp theo" phân cấp khoảng trắng, activity mảnh — thay ADR-116/176
 
 ## F8 — Career Intelligence & Compensation (ADR-134→148)
 

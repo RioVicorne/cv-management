@@ -105,13 +105,13 @@ AC:
 - [ ] MVP: nút In/Lưu PDF dùng print dialog của trình duyệt (layout không vỡ khi in).
 - [ ] Tiếng Việt hiển thị đúng dấu; không bị cắt trang.
 
-## US-12 — Đăng nhập Google, GitHub hoặc email (FDD 6.5, ADR-016/017/030; UI redesign ADR-154 — layout chia đôi aside giá trị + form, tab pill đen, focus ring indigo, verify page đồng bộ)
+## US-12 — Đăng nhập Google, GitHub hoặc email (FDD 6.5, ADR-016/017/030; UI redesign ADR-154 — layout chia đôi aside giá trị + form, tab pill đen, focus ring indigo; OTP email — ADR-186)
 **Là** người dùng, **tôi muốn** chọn Google, GitHub hoặc email/password để đăng nhập, **để** truy cập hồ sơ và giữ dữ liệu giữa các phiên.
 
 AC:
 - [ ] `/login` mở thẳng form email/password; bên dưới có nút icon Google và GitHub. Callback OAuth kiểm tra state, lưu identity, tạo session D1 và cookie httpOnly. Trên mobile view: ẩn banner tiếp thị, không bọc trong card, chỉ hiển thị form đăng nhập gọn gàng.
 - [ ] Email/password được hash bằng PBKDF2-HMAC-SHA256; tài khoản phải xác minh email trước đăng nhập.
-- [ ] Email xác minh và đặt lại mật khẩu dùng token một lần, hết hạn, chỉ lưu hash; email gửi qua Resend.
+- [ ] (ADR-186) Đăng ký và quên mật khẩu xác minh bằng **mã OTP 6 số nhập ngay trong form** (không còn link email): mã hết hạn 10 phút, một lần, D1 chỉ lưu `sha256(userId:mã)`; dev local in mã ra console. Bước OTP đăng ký nhập đủ 6 số là tự xác minh + đăng nhập luôn; quên mật khẩu nhập mã + mật khẩu mới trong cùng form; "Gửi lại mã" cooldown 60s; sai 5 lần khóa email 15 phút (ADR-058 mở rộng); link email cũ trả trang "đã ngừng sử dụng" (410). Email gửi qua Resend.
 - [ ] Provider chỉ tự liên kết với user có cùng email đã xác minh; không cho đăng nhập email chưa xác minh.
 - [ ] Route private (dashboard, cv, profile, profiles) redirect về login nếu chưa đăng nhập; logout xóa session.
 - [ ] Google và GitHub redirect URI cấu hình riêng cho staging và production.
@@ -325,11 +325,11 @@ AC:
 - [ ] Các trang chính dựng lại markup đúng hệt 3 màn asset; shell = sidebar toàn chiều cao kiểu ADR-065 khôi phục theo ảnh mẫu (ADR-069): nhóm gập có label, tìm nhanh `/`, rail 64px + Ctrl+B, thẻ user đáy, V1.0.0, không navbar trên; khối chưa có backend vẫn dựng đầy đủ như UI shell client-side đúng behavior mockup, không ghi DB; dữ liệu thật (ví, matches, tài liệu, trạng thái) chiếm các slot tương ứng.
 - [ ] `/settings` droplist "Thanh bên mặc định" được bỏ (sidebar không còn); build + vitest + tsc pass.
 - [x] ~~`/pipeline` canvas tương tác~~ — ĐÃ BỎ TRANG (ADR-080): trang /pipeline và mục nav "Phân tích" bị xóa vì chưa mang lại giá trị cho người dùng cuối.
-## US-31 — Landing page tại "/" + Tổng quan dashboard tại /overview (FDD 6.11, ADR-072; landing editorial ADR-177)
+## US-31 — Landing page tại "/" + Tổng quan dashboard tại /overview (FDD 6.11, ADR-072; landing editorial ADR-177, hero workflow-first ADR-184)
 **Là** khách chưa đăng nhập, **tôi muốn** thấy trang landing giới thiệu VIECNHANHAI làm được gì, **để** tôi hiểu giá trị sản phẩm trước khi tạo tài khoản; còn khi đã đăng nhập, "/" đưa tôi thẳng tới Tổng quan dạng dashboard tóm tắt trạng thái hồ sơ của mình.
 
 AC:
-- [ ] "/" là landing standalone editorial (ADR-177, supersedes ADR-152): nền kem #F4F1EC cố định light, header riêng có nav anchor + Đăng nhập + CTA tím "Bắt đầu ngay" (Đăng nhập ẩn <sm), hero 2 cột — trái badge outline tím + headline lớn "CV tốt. Cơ hội lớn." ("lớn." italic tím; font một-nhất Be Vietnam Pro — ADR-179) + CTA tím + link gạch chân "Xem mẫu CV" + hàng 4 nguồn việc thật + signature caps; phải 3 tờ CV giấy chồng lớp dựng thuần HTML/CSS (tím/than/trắng, nhân vật hư cấu có chú thích, container-query cqw co giãn), bộ sưu tập mẫu mini-CV (#mau-cv), 4 trụ cột cột-hairline, 3 bước số serif italic + connector hairline, CTA panel mực + gáy tím; giữ hiển thị lỗi `?auth_error=`.
+- [ ] "/" là landing standalone editorial (ADR-177, supersedes ADR-152; hero workflow-first ADR-184): nền kem #F4F1EC cố định light, header riêng có nav anchor + Đăng nhập + CTA tím "Bắt đầu ngay" (Đăng nhập ẩn <sm), hero 2 cột — trái badge outline tím "Nền tảng tìm việc thông minh" + headline "Từ tin tuyển dụng đến thư mời." ("mời." italic tím; font một-nhất Be Vietnam Pro — ADR-179) + CTA tím "Bắt đầu tìm việc miễn phí" + link gạch chân "Xem hành trình" → #quy-trinh + hàng 4 nguồn việc thật (label nhắc freelance lẫn full-time — ADR-181) + signature caps; phải HÀNH TRÌNH 5 CHẶNG dựng thuần HTML/CSS container-query cqw: rail số 01–05 nối hairline + job card giấy fit 87/100 + panel gap AWS→lộ trình + tờ CV trắng thu nhỏ (bước phụ, kèm caption "CV ĐÚNG JD") + thẻ mực phỏng vấn + tem "THƯ MỜI ✓ ĐÃ NHẬN" (nhân vật hư cấu có chú thích); **Interactive Journey Timeline ADR-187**: mặc định thu gọn chỉ 01 → hub logo Việc Nhanh AI (nút thật, hover scale 1.04 + glow tím nhẹ + micro-label "Khám phá hành trình") → 05, bấm logo unfold 02·03·04 stagger fade+translateY (mở 02→03→04, đóng 04→03→02), timeline sáng tím khi mở, tôn trọng prefers-reduced-motion, no-JS mở đủ 5 chặng; #quy-trinh vị trí 02 = 5 bước (Nạp Ví → Tìm việc phù hợp → Gửi CV đúng việc → Vào vòng phỏng vấn → Nhận thư mời), bộ sưu tập mẫu mini-CV hạ vị trí 03 (#mau-cv), 4 trụ cột cột-hairline vị trí 04, CTA panel mực + gáy tím; giữ hiển thị lỗi `?auth_error=`.
 - [ ] User đã đăng nhập truy cập "/" → redirect "/overview".
 - [ ] "/overview" riêng tư, không ép onboarding; chưa có hồ sơ active → Empty-state CTA "Mở Ví hồ sơ".
 - [ ] Tổng quan gồm: 4 stat tile bấm được (Giấy tờ ví x/7, lượt đối chiếu, Fit cao nhất, CV đã tạo); top 5 đối chiếu theo điểm (score chip tint + thanh progress mảnh + company · budget · ngày) trong 1 card chính chiếm ~60% bề ngang; checklist readiness Ví (3 mục ADR-044) có link tới trang ví tương ứng + chip trạng thái Sẵn sàng/Chưa đủ; 3 nút việc cần làm tiếp (1 primary + 2 outline). UI Modern Minimal SaaS theo ADR-116 (nền phẳng không lưới, cap 1200px).
