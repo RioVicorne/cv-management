@@ -1,0 +1,19 @@
+# Việc Nhanh AI — viecnhanhai.com
+# Trang public: /, /login, /privacy. Còn lại là vùng user-space sau đăng nhập.
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /privacy
+Disallow: /admin
+Disallow: /cv
+Disallow: /dashboard
+Disallow: /jobs
+Disallow: /mcp
+Disallow: /overview
+Disallow: /profile
+Disallow: /profiles
+Disallow: /security
+Disallow: /settings
+Disallow: /wallet
+
+Sitemap: https://viecnhanhai.com/sitemap.xml
