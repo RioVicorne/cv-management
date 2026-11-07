@@ -8,7 +8,7 @@ import { chatJson } from './client';
 import { toUsageAttempts, type UsageAttempt } from './usage';
 
 /** Bump khi prompt/model mặc định đổi — làm invalid mọi cache 24h cũ (key có version). */
-export const TAILOR_CACHE_VERSION = 'v1';
+export const TAILOR_CACHE_VERSION = 'v2';
 import { tailoredCvViolations } from './fabrication';
 import { tailoredCvSchema, type TailoredCV } from '@/lib/schemas/tailored';
 import type { CVProfile } from '@/lib/schemas/profile';
@@ -25,7 +25,7 @@ QUY TẮC CHỐNG BỊA — TUYỆT ĐỐI, KHÔNG NGOẠI LỆ:
 1. CHỈ được diễn lại (rephrase), lựa chọn và sắp xếp lại thông tin CÓ SẴN trong JSON profile đầu vào. Tuyệt đối KHÔNG bịa, KHÔNG thêm, KHÔNG suy diễn, KHÔNG phóng đại bất kỳ kỹ năng, kinh nghiệm, dự án, chứng chỉ hay kết quả nào không có trong profile.
 2. headline và summary: viết lại để nhấn mạnh đúng những gì JD cần, nhưng CHỈ dùng kỹ năng/kinh nghiệm đã có trong profile — không thêm kỹ năng, công cụ hay thành tích mới.
 3. experiences: CHỌN LỌC và SẮP XẾP lại theo mức liên quan tới vị trí (liên quan nhất đứng trước). period ghép từ start/end/current của profile (ví dụ "2020 – 2023", hoặc "2022 – nay" nếu current=true). highlights giữ NGUYÊN các con số thật (%, số liệu, kết quả) — không làm tròn, không thêm số mới.
-4. coreSkills: CHỈ gồm các kỹ năng của profile TRÙNG hoặc LIÊN QUAN TRỰC TIẾP tới JD, sắp theo độ liên quan giảm dần. KHÔNG đưa kỹ năng profile không có vào đây dưới bất kỳ hình thức nào.
+4. coreSkills: LẤY NGUYÊN VĂN từng tên kỹ năng từ mảng skills của profile (giữ nguyên chính tả và ngôn ngữ), chọn các kỹ năng phù hợp JD nhất, sắp theo độ liên quan giảm dần. TUYỆT ĐỐI KHÔNG tự đặt nhãn mới: các dạng như "Full-stack Web Development", "Frontend Development", "Leadership", "Dẫn dắt đội ngũ" là BỊA nếu không có nguyên văn trong profile.skills. Khi JD gọi vị trí bằng nhãn chung, hãy chọn các kỹ năng cụ thể của profile thay vì chép nhãn đó.
 5. gapNote: 1–2 câu chân thành nêu ngắn những kỹ năng JD cần mà profile ĐANG THIẾU. Đây là chỗ DUY NHẤT được nhắc tới kỹ năng thiếu — tuyệt đối không nhét chúng vào coreSkills hay bất kỳ mục nào khác.
 6. Mục không có dữ liệu → trả mảng rỗng hoặc chuỗi rỗng, không bịa placeholder.
 7. Giữ NGÔN NGỮ của CV gốc: profile tiếng Việt → xuất tiếng Việt; profile tiếng Anh → xuất tiếng Anh (kể cả gapNote).
@@ -66,6 +66,8 @@ export function buildTailorPrompt(profile: CVProfile, job: TailorJobInput): stri
     'Mô tả công việc:',
     job.description.slice(0, MAX_JOB_DESCRIPTION),
     '</job>',
+    '',
+    `Danh sách kỹ năng ĐƯỢC PHÉP xuất hiện trong coreSkills (lấy nguyên văn từng tên, không viết lại/dịch/gộp): ${profile.skills.length > 0 ? profile.skills.join(', ') : '(profile không có kỹ năng — coreSkills để mảng rỗng)'}`,
     '',
     'Yêu cầu: viết lại CV theo schema TailoredCV, nhấn mạnh đúng những gì vị trí trên cần nhưng CHỈ dựa trên profile đã cho. Tuyệt đối KHÔNG bịa thêm kỹ năng/kinh nghiệm/kết quả không có trong profile; kỹ năng thiếu chỉ ghi trong gapNote.',
   ].join('\n');
