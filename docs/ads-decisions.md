@@ -154,3 +154,19 @@
 - **Quyết định:** giữ nguyên tag GA4 trong GTM (owner đã làm) + giữ loader gtag phía code (bảo đảm `gtag('event','sign_up')` luôn có hàm để gọi). Bảo vệ dữ liệu bằng cách **không chạy pixel/GTM trên trang có tham số `redirect` hoặc `token`** (ADR-196) — chặn tại nguồn cho mọi vendor. Tham số UTM vẫn đến GA4 bình thường qua URL.
 - **Còn tuỳ chọn:** bật "che dữ liệu / redact URL query parameters" trong web stream GA4 như lớp bảo vệ thứ hai — chưa làm.
 - **Ai quyết:** agent.
+
+## AD-021 — 2026-11-08 — accepted — Ràng buộc ngân sách tối thiểu OpenAI Ads (đo trực tiếp trong Ads Manager) + campaign đề xuất đã chỉnh
+
+- **Sự kiện (kiểm trong form "Edit campaign details" của ads.openai.com, 08-11 00:2x):** ngân sách TỔNG campaign tối thiểu **₫475.000**; ngân sách THEO NGÀY tối thiểu **₫120.000/ngày**; chọn "Campaign total" thì chiến lược giá chuyển sang **Manual bid** (gợi ý ₫19.000/click).
+- **Hệ quả với G1:** 300.000 VND tổng (AD-016/017) **không đủ** chạy 2 tuần trên OpenAI: tổng < 475k; theo ngày 120k/ngày chỉ được ~2,5 ngày. Theo AD-017, agent KHÔNG tự quyết — hỏi owner chọn phương án.
+- **Đã chỉnh trong bản nháp campaign (chưa lưu/chưa chạy):** vị trí = TP.HCM + Hà Nội + Đà Nẵng (bỏ toàn quốc); objective giữ Clicks.
+- **Ai quyết:** dữ kiện nền tảng; lựa chọn ngân sách chờ owner.
+
+## AD-022 — 2026-11-08 — accepted — Giữ tổng 500k + cả 2 kênh, RÚT NGẮN thời gian chạy (thay phần "2 tuần" của AD-017/AD-018)
+
+- **Owner chọn** (sau AD-021): "500k, 2 kênh, rút ngắn".
+- **Lịch + ngân sách mới:**
+  - **OpenAI:** ngân sách THEO NGÀY ₫150.000 (sàn 120k) × 2 ngày = 300k — 08-11 07:00 → 09-11 23:59.
+  - **Meta:** ngân sách TRỌN ĐỜI ₫200.000 cho 7 ngày (~28,5k/ngày) — 08-11 07:00 → 14-11 23:59. Tối ưu lượt xem trang đích nếu Meta cho phép ở mức này; nếu sàn LPV cao hơn → tối ưu lượt click liên kết (kiểm khi dựng, ghi entry).
+- **G1:** KPI, chuyển đổi, ngân sách tổng KHÔNG đổi → vẫn G1 (không mở G2); chỉ điều chỉnh thời gian TRƯỚC khi chạy. Toàn bộ G1 = một iteration I1; không còn ngân sách cho I2 — sau 14-11 kết luận G1 rồi owner quyết G2.
+- **Checkpoint mới:** 09-11 tối (OpenAI hết ngân sách → đọc kết quả), 11-11 (Meta D+3), 14-11 (Meta kết thúc → kết luận G1).

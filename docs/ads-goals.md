@@ -21,20 +21,20 @@
 | Kênh | Meta (Facebook/Instagram) + ChatGPT ads (OpenAI). KHÔNG Google Ads (AD-016) |
 | Thị trường | Việt Nam — TP.HCM, Hà Nội, Đà Nẵng (owner, AD-017) |
 | Ngân sách | TỔNG đợt đầu: Meta 200.000 VND · OpenAI 300.000 VND (owner) |
-| Thời gian | 08-11-2026 07:00 → 21-11-2026 23:59 (GMT+7), 2 tuần (owner, AD-018) |
+| Thời gian | Điều chỉnh trước khi chạy (AD-022, owner): OpenAI 08-11 07:00 → 09-11 23:59 (150k/ngày × 2) · Meta 08-11 07:00 → 14-11 23:59 (200k trọn đời) — do sàn ngân sách nền tảng (AD-021) |
 | KPI | Baseline: CPA thật/kênh (VND/đăng ký, đối soát D1), CTR, chi phí/lượt xem trang đích. CPA mục tiêu đặt ở G2 từ baseline (agent) |
 | Ngưỡng tắt | Kênh chi ≥ 50% ngân sách mà 0 đăng ký → tạm dừng, mở iteration mới đổi 1 nhóm tham số (agent) |
-| Checkpoint | D+3 phân phối + tracking · D+7 kết thúc I1 · D+14 kết luận G1 (agent) |
+| Checkpoint | 09-11 tối (OpenAI kết thúc) · 11-11 (Meta D+3: phân phối + tracking) · 14-11 (Meta kết thúc → kết luận G1) (agent, AD-022) |
 | Đối soát | Chuyển đổi nền tảng vs `users` onboarded trong D1 |
 
 ## Nhật ký iteration
 
-### G1.I1 — 08-11 → 15-11-2026 — planned
+### G1.I1 — 08-11 → 14-11-2026 — planned (toàn bộ G1 = I1, AD-022)
 - Giả thuyết: người tìm việc ở 3 thành phố lớn click quảng cáo dùng đúng thông điệp landing ("Từ tin tuyển dụng đến ngày làm việc chính thức") sẽ hoàn tất onboarding; tỷ lệ chuyển đổi = MISSING (đây là baseline).
 - Meta: Lưu lượng truy cập → tối ưu lượt xem trang đích; TP.HCM + Hà Nội + Đà Nẵng; 20–40 tuổi; Advantage+ audience + vị trí Advantage+; 1 nhóm quảng cáo; creative dùng copy sẵn có của landing (không viết hoa mỹ) + ảnh chia sẻ og.jpg.
 - OpenAI: 1 campaign theo khả năng của Ads Manager (ngữ cảnh hội thoại ChatGPT), cùng thông điệp.
 - Chỉ số + ngưỡng: CTR, chi phí/lượt xem trang đích, số `sign_up` (D1); ngưỡng tắt theo G1.
-- I2 (D+7): đổi đúng 1 nhóm — creative nếu CTR thấp; đối tượng nếu CTR ổn mà không chuyển đổi.
+- Không còn ngân sách cho I2 trong G1 (AD-022). Đề xuất cho G2: đổi đúng 1 nhóm — creative nếu CTR thấp; đối tượng nếu CTR ổn mà không chuyển đổi.
 - Kết quả / kết luận: _(điền ở D+7)_
 
 Mẫu:
