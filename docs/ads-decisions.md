@@ -59,3 +59,16 @@
 - **Quyết định:** dùng Facebook cá nhân của owner làm danh tính admin; pixel + tài khoản quảng cáo thuộc Business Portfolio "Việc Nhanh AI" (không gắn trang cá nhân).
 - **Lý do:** Meta bắt buộc hồ sơ cá nhân thật làm admin; thông tin cá nhân không hiển thị cho khách/quảng cáo.
 - **Ai quyết:** trả lời câu hỏi của owner 07-11 (theo chuẩn Meta).
+
+## AD-009 — 2026-11-07 — accepted — Bộ skill quảng cáo cho agent: chọn theo GitHub stars thật, cài vào `.agents/skills/` của dự án
+
+- **Bối cảnh:** owner yêu cầu "tìm các skill về quảng cáo có nhiều sao nhất và cài vào dự án". Tra skills.sh (`npx skills find` 16 từ khóa) + GitHub API stars từng repo nguồn.
+- **Quyết định — cài 11 skill (copy file thật, ghi nguồn trong `skills-lock.json`):**
+  - `coreyhaines31/marketingskills` (⭐59.018, MIT — bộ marketing nhiều sao nhất): `ads` (chiến lược campaign Google/Meta/LinkedIn…), `ad-creative` (copy/creative hàng loạt, có cả "ChatGPT ad"), `conversion-tracking` (pixel, CAPI, audit tracking), `analytics` (GA4, event, UTM), `attribution` (đối soát GA4 vs Meta).
+  - `google/skills` (⭐23.152, Apache-2.0, **chính chủ Google**): `google-analytics-admin-api-basics`, `google-analytics-data-api-basics`, `google-ads-api-mcp-setup`.
+  - `AgriciDaniel/claude-ads` (⭐10.807, MIT): `ads-meta`, `ads-google` (audit đọc-only theo nền tảng).
+  - `openai/plugins` (⭐7.798, **chính chủ OpenAI**): `openai-ads-conversions-setup` (Measurement Pixel + Conversions API — khớp AD-001).
+- **Loại bỏ có chủ đích:** `mbfinotti/advertising-skills` (~26K installs mỗi skill nhưng repo chỉ ⭐2 — số install bị thổi phồng), `autonnel/autonnel-skills` (117K installs, ⭐8 — cùng dấu hiệu). Skill `ads` tổng của claude-ads trùng tên với `ads` của marketingskills → giữ bản 59K⭐, chỉ lấy skill theo nền tảng của claude-ads. `paid-ads` của marketingskills đã bị gộp vào `ads` (404).
+- **Rà soát bảo mật trước khi dùng:** grep mẫu nguy hiểm (prompt-injection, tự chạy lệnh tải về, exfiltrate) — 0 hit xấu; 4 script Python (`conversion-tracking/scripts/*`, `openai-ads-conversions-setup/scripts/*`) chỉ dùng thư viện chuẩn, không network/subprocess/eval — là check tĩnh đọc-only. Snippet JS trong `conversion-tracking/assets` là code tham khảo để dán vào GTM, không tự chạy.
+- **Ai quyết:** agent chọn theo tiêu chí owner (nhiều sao nhất) + lọc chất lượng/bảo mật.
+- **Cập nhật:** `npx skills update -p` (chỉ skill dự án); khôi phục: `npx skills experimental_install`.
