@@ -97,6 +97,12 @@ Notes:
 - Never commit `.dev.vars`, `.env*`, `.wrangler/`, `node_modules/` (see `.gitignore`).
 - **ADR/US numbering on parallel branches:** đã 2 lần nhánh song song đụng số (ADR-059/060 hero↔passkey, ADR-061 Stitch↔MCP). Khi viết ADR/US mới trên nhánh không phải main, ĐỪNG lấy "số kế tiếp" từ nhánh đó — fetch main và đọc số cao nhất hiện có của `docs/decisions.md` / `docs/user-stories.md` trước khi mở số; khi merge nhánh có ADR/US mới, kiểm tra trùng số rồi renumber + sửa tham chiếu chéo (fdd mapping, code comments) TRƯỚC khi merge.
 
+## Ads decisions log (mandatory, owner rule 2026-11-07)
+
+- EVERY advertising decision MUST be appended to `docs/ads-decisions.md` (Vietnamese, append-only, `AD-NNN` numbering) **at the moment it is made** — never retroactively at the end. Scope: ad/analytics accounts & business portfolios, pixel/tag IDs, console settings (data retention, Google Signals, advanced matching, data sharing), conversion events, campaigns, budgets, targeting, creatives, and performance reviews.
+- Reversing a decision = new entry marked `thay thế AD-nnn`; never edit old entries. Decisions that change code still need an ADR in `docs/decisions.md` (link both ways).
+- Agents never type the owner's passwords/2FA for ad consoles — the owner logs in, the agent drives (AD-007).
+
 ## Self-evolve protocol (mandatory)
 
 This repo is maintained by AI agents that must **keep their own knowledge current**:
