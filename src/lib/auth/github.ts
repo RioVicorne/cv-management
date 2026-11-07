@@ -40,7 +40,8 @@ export async function exchangeGithubCode(options: {
   const headers = {
     Accept: 'application/vnd.github+json',
     Authorization: `Bearer ${token.access_token}`,
-    'User-Agent': 'VIECNHANHAI',
+    // ASCII-only (no diacritics): non-ASCII header values throw in workers fetch.
+    'User-Agent': 'Viec Nhanh AI',
     'X-GitHub-Api-Version': '2026-03-10',
   };
   const [userResponse, emailsResponse] = await Promise.all([
