@@ -5,6 +5,7 @@
 // chỉ có menu quản trị + hàng "Quản trị viên / Phiên đăng nhập riêng" (AdminLogoutRow);
 // quyền truy cập vẫn chỉ do cookie cvm_admin quyết định (middleware, ADR-046/047).
 import '../styles/global.css';
+import BrandChip from '@/components/BrandChip.astro';
 import { Toaster } from '@/components/ui/sonner';
 import AdminLogoutRow from '@/components/layout/AdminLogoutRow';
 import AdminLogoutButton from '@/components/layout/AdminLogoutButton';
@@ -144,10 +145,7 @@ const MOBILE_NAV_ITEMS = [
         <header class="app-mobile-header sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-border bg-background/90 px-3 backdrop-blur-md lg:hidden">
           <div class="flex min-w-0 items-center gap-1.5">
             <AdminMobileNav client:load sections={NAV_SECTIONS} />
-            <a href="/admin" class="flex min-w-0 items-center gap-1.5 rounded-lg bg-muted px-2 py-1">
-              <span class="truncate font-mono text-[13px] font-bold tracking-tight text-foreground">Việc Nhanh<span class="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
-              <span class="folio-stamp stamp-solid">Admin</span>
-            </a>
+            <BrandChip href="/admin" stamp="Admin" stampClass="folio-stamp stamp-solid" />
           </div>
           <AdminLogoutButton client:load />
         </header>

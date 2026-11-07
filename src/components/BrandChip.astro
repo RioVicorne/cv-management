@@ -1,0 +1,33 @@
+---
+// BrandChip (bổ sung ADR-182): element brand tái sử dụng — chip pill link chứa
+// wordmark "Việc Nhanh AI" hai tông + stamp tùy chọn (V1.0.0 / Admin).
+// Nguồn: topbar mobile Base.astro; AdminLayout dùng cùng cấu trúc với stamp riêng.
+// Đổi brand (màu, cỡ chữ AI, phiên bản) sửa CHỈ ở file này.
+import LogoMark from '@/components/LogoMark.astro';
+
+interface Props {
+  href?: string;
+  /** Hiện LogoMark phía trước wordmark (trang công khai như /privacy) */
+  logo?: boolean;
+  /** Nhãn stamp bên phải wordmark; truyền null để ẩn */
+  stamp?: string | null;
+  /** Class của stamp — mặc định dạng chữ nhỏ muted; admin truyền "folio-stamp stamp-solid" */
+  stampClass?: string;
+  /** Class bổ sung cho <a> (vd min-w-0 trong header co giãn) */
+  class?: string;
+}
+
+const {
+  href = '/',
+  logo = false,
+  stamp = 'V1.0.0',
+  stampClass = 'text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground',
+  class: className,
+} = Astro.props;
+---
+
+<a href={href} class:list={['flex min-w-0 items-center gap-1.5 rounded-lg bg-muted px-2 py-1', className]}>
+  {logo && <LogoMark class="size-6 shrink-0" />}
+  <span class="truncate font-mono text-[13px] font-bold tracking-tight text-foreground">Việc Nhanh<span class="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
+  {stamp && <span class={stampClass}>{stamp}</span>}
+</a>
