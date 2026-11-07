@@ -299,8 +299,10 @@ const jrOffer = {
                   </div>
                 </li>
 
-                <!-- HUB — logo Việc Nhanh AI: tâm điều phối hành trình (ADR-186).
-                    Trạng thái Thu gọn: 01 → logo → 05. Bấm logo để unfold 02·03·04. -->
+                <!-- HUB — brand card "Việc Nhanh AI" giữa 01 và 05 (ADR-187 chỉnh
+                    cùng ngày): card giấy nổi giữa 2 chặng, KHÔNG nằm trên line.
+                    Mở rộng → ẩn brand (logo + tên), chỉ còn điều khiển thu gọn.
+                    2 mặt grid-stack cùng ô để kích thước card ổn định khi đổi mặt. -->
                 <li class="jr-item jr-hub">
                   <button
                     type="button"
@@ -311,13 +313,20 @@ const jrOffer = {
                     aria-label="Khám phá hành trình của Việc Nhanh AI"
                     title="Khám phá hành trình"
                   >
-                    <LogoMark class="size-[26px]" />
+                    <span class="jr-hub-face jr-hub-face-brand">
+                      <LogoMark class="size-[26px]" />
+                      <span class="jr-hub-name">Việc Nhanh<span class="jr-hub-ai">AI</span></span>
+                      <span class="jr-hub-cta">
+                        Khám phá hành trình
+                        <svg class="jr-hub-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                      </span>
+                    </span>
+                    <span class="jr-hub-face jr-hub-face-fold" aria-hidden="true">
+                      <svg class="jr-hub-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                      Thu gọn hành trình
+                    </span>
                     <span class="jr-hub-ripple" aria-hidden="true"></span>
                   </button>
-                  <span class="jr-hub-label" aria-hidden="true">
-                    <span class="jr-hub-lbl jr-hub-lbl-closed">Khám phá hành trình</span>
-                    <span class="jr-hub-lbl jr-hub-lbl-open">Thu gọn hành trình</span>
-                  </span>
                 </li>
 
                 <!-- Chặng 03 + 04 — fold mở rộng phía dưới hub -->
@@ -625,7 +634,7 @@ const jrOffer = {
             ring?.animate(
               [
                 { opacity: 0.8, transform: 'scale(1)' },
-                { opacity: 0, transform: 'scale(1.55)' },
+                { opacity: 0, transform: 'scale(1.045)' },
               ],
               { duration: 620, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
             );
@@ -992,26 +1001,26 @@ const jrOffer = {
       .jr-flow[data-jr-state='open'] [data-step='3'] { transition-delay: 260ms; }
       .jr-flow[data-jr-state='open'] [data-step='4'] { transition-delay: 420ms; }
 
-      /* --- Hub: nút logo tròn, glow tím rất nhẹ khi hover, ripple khi bấm --- */
+      /* --- Hub: brand card giấy nổi giữa 2 chặng (không nằm trên line).
+          Thu gọn = logo + "Việc Nhanh AI" + CTA "Khám phá hành trình";
+          mở rộng = brand ẩn (fade + trượt lên), chỉ còn "Thu gọn hành trình". --- */
       .jr-hub {
         position: relative;
+        justify-content: center;
       }
       .jr-hub-btn {
         position: relative;
         z-index: 1;
-        flex-shrink: 0;
         display: grid;
-        place-items: center;
-        width: 58px;
-        height: 58px;
-        margin-left: -9px; /* căn tâm nút vào trục timeline (jr-flow::before ở left 20px) */
-        border: 1px solid rgb(26 24 21 / 0.18);
-        border-radius: 9999px;
+        height: 56px;
+        padding: 0 22px;
+        border: 1px solid rgb(26 24 21 / 0.14);
+        border-radius: 14px;
         background: #fffdf8;
         color: #1a1815;
         box-shadow:
           0 1px 2px rgb(26 24 21 / 0.08),
-          0 12px 26px -14px rgb(26 24 21 / 0.3);
+          0 14px 28px -16px rgb(26 24 21 / 0.3);
         cursor: pointer;
         user-select: none;
         touch-action: manipulation;
@@ -1021,72 +1030,94 @@ const jrOffer = {
           border-color 180ms ease;
       }
       .jr-hub-btn:hover {
-        transform: scale(1.04);
+        transform: translateY(-1px);
         border-color: rgb(67 24 224 / 0.38);
         box-shadow:
           0 1px 2px rgb(26 24 21 / 0.08),
           0 0 0 5px rgb(67 24 224 / 0.07),
-          0 16px 32px -14px rgb(26 24 21 / 0.32);
+          0 18px 34px -16px rgb(26 24 21 / 0.34);
       }
       .jr-hub-btn:focus-visible {
         outline: 2px solid #4318e0;
         outline-offset: 3px;
       }
-      .jr-flow[data-jr-state='open'] .jr-hub-btn {
-        border-color: rgb(67 24 224 / 0.32);
-        box-shadow:
-          0 1px 2px rgb(26 24 21 / 0.08),
-          0 0 0 4px rgb(67 24 224 / 0.06),
-          0 14px 30px -14px rgb(26 24 21 / 0.3);
+      /* 2 mặt chồng cùng ô grid — width card = mặt rộng nhất, đổi mặt không nhảy layout */
+      .jr-hub-face {
+        grid-area: 1 / 1;
+        display: flex;
+        align-items: center;
+        justify-self: center;
+        gap: 12px;
+        transition:
+          opacity 240ms ease,
+          transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .jr-hub-ripple {
-        position: absolute;
-        inset: -2px;
-        border-radius: 9999px;
-        border: 1.5px solid rgb(67 24 224 / 0.45);
-        opacity: 0;
-        pointer-events: none;
+      .jr-hub-face-brand .logo-mark {
+        flex-shrink: 0;
       }
-
-      /* Micro-label: hiện khi hover/focus (desktop) hoặc luôn mờ (touch) */
-      .jr-hub-label {
-        position: absolute;
-        left: 66px;
-        top: 50%;
+      .jr-hub-name {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+      .jr-hub-ai {
+        margin-left: 0.12em;
+        color: #4318e0;
+        font-size: 1.25em;
+        font-weight: 800;
+      }
+      .jr-hub-cta {
         display: inline-flex;
         align-items: center;
+        gap: 6px;
+        margin-left: 2px;
+        padding-left: 14px;
+        border-left: 1px solid rgb(26 24 21 / 0.14);
         font-family: var(--font-mono);
         font-size: 10px;
         text-transform: uppercase;
         letter-spacing: 0.16em;
-        white-space: nowrap;
         color: rgb(26 24 21 / 0.55);
+        white-space: nowrap;
+      }
+      .jr-hub-chev {
+        width: 11px;
+        height: 11px;
+        flex-shrink: 0;
+      }
+      /* Mặt thu gọn: mặc định ẩn dưới mặt brand */
+      .jr-hub-face-fold {
         opacity: 0;
-        transform: translate(-6px, -50%);
-        transition:
-          opacity 200ms ease,
-          transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+        transform: translateY(8px);
+        pointer-events: none;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: rgb(26 24 21 / 0.65);
+        white-space: nowrap;
+      }
+      /* Mở: brand rút lui — nhường sân cho hành trình của người dùng */
+      .jr-flow[data-jr-state='open'] .jr-hub-face-brand {
+        opacity: 0;
+        transform: translateY(-8px);
         pointer-events: none;
       }
-      .jr-hub:hover .jr-hub-label,
-      .jr-hub-btn:focus-visible ~ .jr-hub-label {
+      .jr-flow[data-jr-state='open'] .jr-hub-face-fold {
         opacity: 1;
-        transform: translate(0, -50%);
+        transform: none;
       }
-      .jr-hub-lbl-open {
-        display: none;
+      .jr-flow[data-jr-state='open'] .jr-hub-btn {
+        border-color: rgb(67 24 224 / 0.3);
       }
-      .jr-flow[data-jr-state='open'] .jr-hub-lbl-closed {
-        display: none;
-      }
-      .jr-flow[data-jr-state='open'] .jr-hub-lbl-open {
-        display: inline;
-      }
-      @media (hover: none) {
-        .jr-hub-label {
-          opacity: 0.6;
-          transform: translate(0, -50%);
-        }
+      .jr-hub-ripple {
+        position: absolute;
+        inset: -3px;
+        border-radius: 17px;
+        border: 1.5px solid rgb(67 24 224 / 0.45);
+        opacity: 0;
+        pointer-events: none;
       }
       /* Timeline sáng lên nhẹ khi hành trình mở */
       .jr-flow::before {
@@ -1101,7 +1132,7 @@ const jrOffer = {
         .jr-fold-clip,
         .jr-fold-list .jr-item,
         .jr-hub-btn,
-        .jr-hub-label,
+        .jr-hub-face,
         .jr-flow::before {
           transition: none !important;
         }
