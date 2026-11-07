@@ -12,6 +12,50 @@ export function sourceLabel(source: string): string {
   return SOURCE_LABELS[source] ?? source;
 }
 
+// ─── Phân loại job (ADR-181) ──────────────────────────────────────────────────
+// employment_type + category của bảng jobs (migration 0020). Chip NULL → ẩn,
+// không render nhãn "null".
+
+export const EMPLOYMENT_LABELS: Record<string, string> = {
+  freelance: 'Freelance',
+  full_time: 'Full-time',
+  contract: 'Hợp đồng',
+  part_time: 'Bán thời gian',
+};
+
+export function employmentLabel(type: string | null | undefined): string | null {
+  if (!type) return null;
+  return EMPLOYMENT_LABELS[type] ?? null;
+}
+
+/** Tab Freelance gộp cả contract: hình thức ngắn hạn, gần nhu cầu freelance (ADR-181). */
+export const FREELANCE_EMPLOYMENT_TYPES = ['freelance', 'contract'] as const;
+/** Tab Full-time: tin tuyển dụng chính thức (NULL coi như full-time — tin cũ/manual). */
+export const FULLTIME_EMPLOYMENT_TYPES = ['full_time', 'part_time'] as const;
+
+export function isFreelanceType(type: string | null | undefined): boolean {
+  return type != null && (FREELANCE_EMPLOYMENT_TYPES as readonly string[]).includes(type);
+}
+
+export const CATEGORY_LABELS: Record<string, string> = {
+  software: 'Phần mềm',
+  ai_data: 'AI & Data',
+  design: 'Thiết kế',
+  marketing: 'Marketing',
+  sales: 'Sales',
+  support: 'Hỗ trợ khách hàng',
+  finance: 'Tài chính',
+  writing: 'Viết lách',
+  ops_admin: 'Vận hành',
+  product_pm: 'Product/PM',
+  other: 'Khác',
+};
+
+export function categoryLabel(category: string | null | undefined): string | null {
+  if (!category) return null;
+  return CATEGORY_LABELS[category] ?? null;
+}
+
 /** Dải ngân sách job dạng mono — "$2.500 – $3.500" / "45.000.000 ₫"; null nếu job không có.
  *  Giá trị 0 một số nguồn gửi khi không công bố lương → coi như KHÔNG có (ADR-180),
  *  tránh hiển thị "0 US" gây hiểu lầm (UX audit 11-03). */

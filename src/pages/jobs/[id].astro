@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { parseStringArray } from '@/lib/json';
 import { renderMarkdownLite } from '@/lib/markdown-lite';
-import { formatBudget, formatSkillLabel } from '@/lib/labels';
+import { formatBudget, formatSkillLabel, employmentLabel, categoryLabel } from '@/lib/labels';
 import { isSafeHttpUrl } from '@/lib/url';
 import { getMatchByJob } from '@/lib/matches';
 import Roadmap from '@/components/roadmap/Roadmap';
@@ -46,6 +46,8 @@ interface JobRow {
   remote: number;
   posted_at: string | null;
   fetched_at: string;
+  employment_type: string | null;
+  category: string | null;
 }
 
 function toDate(value: string): Date {
@@ -63,7 +65,7 @@ function formatDate(value: string): string {
 const job = await env.DB
   .prepare(
     `SELECT id, source, title, company, url, description, skills_json, budget_min, budget_max,
-            currency, location, remote, posted_at, fetched_at
+            currency, location, remote, posted_at, fetched_at, employment_type, category
      FROM jobs WHERE id = ?`
   )
   .bind(id!)
@@ -90,6 +92,9 @@ const postedDate = job.posted_at ? formatDate(job.posted_at) : formatDate(job.fe
 const fetchedDate = formatDate(job.fetched_at);
 const safeUrl = isSafeHttpUrl(job.url);
 const jobRef = `#JOB-${job.id.slice(0, 4).toUpperCase()}`;
+// ADR-181: chip phân loại — NULL → ẩn (không render "null")
+const employmentChip = employmentLabel(job.employment_type);
+const categoryChip = categoryLabel(job.category);
 
 // Match của user với job này qua profile ACTIVE — US-07/US-08 (service chung
 // với apply-brief của thẻ kanban, xem getMatchByJob)
@@ -177,6 +182,8 @@ const existingApp = await env.DB
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div class="flex flex-wrap items-center gap-1.5">
               {job.remote === 1 && <span class="folio-stamp stamp-outline gap-1 bg-muted/40"><WifiIcon className="size-3" aria-hidden="true" />Remote</span>}
+              {employmentChip && <span class="folio-stamp stamp-outline gap-1 bg-muted/40">{employmentChip}</span>}
+              {categoryChip && <span class="folio-stamp stamp-outline gap-1 bg-muted/40">{categoryChip}</span>}
               {match && (
                 <span class:list={['folio-stamp font-bold', isReady ? 'stamp-success' : 'stamp-warning']}>
                   {isReady ? '[Đủ apply ngay]' : '[Cần bổ sung]'}

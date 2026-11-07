@@ -6,7 +6,7 @@ import { parseStringArray } from '@/lib/json';
 import { walletReadiness } from '@/lib/wallet-readiness';
 import { getWalletBundle } from '@/lib/wallet';
 import { walletFilledCount } from '@/lib/wallet-ui';
-import { formatBudget, formatSkillLabel } from '@/lib/labels';
+import { formatBudget, formatSkillLabel, employmentLabel } from '@/lib/labels';
 import { listApplications } from '@/lib/applications';
 import { Button } from '@/components/ui/button';
 import BatchApplyBar from '@/components/matching/BatchApplyBar';
@@ -62,6 +62,7 @@ interface MatchRow {
   currency: string | null;
   location: string | null;
   remote: number;
+  employment_type: string | null;
 }
 
 // Toàn bộ match của profile active (US-07) — nguồn cho khối Quyết định
@@ -70,7 +71,7 @@ const { results: matchRows } = activeProfileId
       .prepare(
         `SELECT m.job_id AS jobId, m.score, m.matched_skills_json, m.missing_skills_json,
                 m.reasons, m.llm_provider, m.created_at,
-                j.title, j.company, j.url, j.budget_min, j.budget_max, j.currency, j.location, j.remote
+                j.title, j.company, j.url, j.budget_min, j.budget_max, j.currency, j.location, j.remote, j.employment_type
          FROM matches m JOIN jobs j ON j.id = m.job_id
          WHERE m.profile_id = ?
          ORDER BY m.score DESC`
@@ -90,6 +91,7 @@ const allMatches = matchRows.map((row) => ({
   url: row.url,
   budget: formatBudget(row.budget_min, row.budget_max, row.currency),
   location: row.location || (row.remote ? 'Remote' : ''),
+  employmentText: employmentLabel(row.employment_type),
 }));
 
 // ---- Wallet Readiness Gate (ADR-044) ----
@@ -143,6 +145,8 @@ interface PendingView {
   missingTop: string[];
   searchText: string;
   url: string;
+  /** Chip loại hình việc (ADR-181) — NULL → không render. */
+  employmentText: string | null;
   /** >1 khi có N tin trùng nhau từ nhiều nguồn đã gộp hiển thị (ADR-180). */
   dupCount: number;
 }
@@ -174,6 +178,7 @@ const pendingRaw = allMatches
       missingTop: m.missing.slice(0, 2),
       searchText: `${m.title} ${m.company ?? ''}`.toLowerCase(),
       url: m.url,
+      employmentText: m.employmentText ?? null,
     };
   });
 
@@ -452,6 +457,9 @@ const dismissedViews = dismissedApps.map((a) => ({
                         >
                           {item.title}
                         </a>
+                        {item.employmentText && (
+                          <span class="ml-1.5 inline-block rounded border border-border px-1 py-px align-middle text-[10px] font-medium text-muted-foreground">{item.employmentText}</span>
+                        )}
                         {item.meta && <p class="mt-0.5 truncate text-xs text-muted-foreground">{item.meta}</p>}
                         {item.dupCount > 1 && (
                           <p class="mt-0.5 text-[11px] font-medium text-muted-foreground/80">

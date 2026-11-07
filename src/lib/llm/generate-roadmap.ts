@@ -20,7 +20,7 @@ export interface RoadmapInput {
   userId?: string;
 }
 
-export const SYSTEM_PROMPT = `Bạn là cố vấn học tập lập lộ trình cho người tìm việc freelance. Nhiệm vụ: từ danh sách kỹ năng ứng viên còn thiếu so với một vị trí, trả về JSON lộ trình học đúng schema.
+export const SYSTEM_PROMPT = `Bạn là cố vấn học tập lập lộ trình cho người tìm việc. Nhiệm vụ: từ danh sách kỹ năng ứng viên còn thiếu so với một vị trí, trả về JSON lộ trình học đúng schema.
 
 QUY TẮC BẮT BUỘC:
 1. Sắp steps theo thứ tự ưu tiên học: nền tảng/cơ bản trước, nâng cao sau; trường order đánh số từ 1 tăng dần.

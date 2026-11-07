@@ -5,12 +5,33 @@
 // việc chưa đối chiếu vẫn xem được chi tiết (khối match tự ẩn khi không có).
 // Vẫn PRIVATE + ép onboarding (middleware prefix /jobs) — không quay lại public
 // listing thời sơ khai; đây là công cụ nội bộ cho user đã có ví.
+// ADR-181: chia 2 tab Freelance | Full-time theo employment_type + chips ngành
+// (category). Tab mặc định fulltime (kho hiện chủ yếu tin full-time); tab fulltime
+// nhận cả tin employment_type NULL (tin cũ trước migration 0020 / manual). Giá trị
+// lạ của tab/category → bỏ qua filter, không 500.
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
-import { formatBudget, sourceLabel } from '@/lib/labels';
+import { formatBudget, sourceLabel, employmentLabel, categoryLabel, FREELANCE_EMPLOYMENT_TYPES, FULLTIME_EMPLOYMENT_TYPES } from '@/lib/labels';
+import { JOB_CATEGORIES } from '@/ingest/types';
 
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
+
+// ─── Đọc + validate query params ──────────────────────────────────────────────
+const rawTab = Astro.url.searchParams.get('tab') ?? '';
+const tab = rawTab === 'freelance' ? 'freelance' : 'fulltime'; // giá trị lạ → mặc định fulltime
+const rawCat = Astro.url.searchParams.get('category') ?? '';
+const activeCategory = (JOB_CATEGORIES as readonly string[]).includes(rawCat) ? rawCat : '';
+
+// Nhóm employment theo tab (ADR-181): Freelance gộp contract — hình thức ngắn
+// hạn, gần nhu cầu freelance. Full-time nhận cả NULL.
+const isFreelanceTab = tab === 'freelance';
+const employmentWhere = isFreelanceTab
+  ? `employment_type IN (${FREELANCE_EMPLOYMENT_TYPES.map(() => '?').join(',')})`
+  : `(employment_type IN (${FULLTIME_EMPLOYMENT_TYPES.map(() => '?').join(',')}) OR employment_type IS NULL)`;
+const employmentBinds: string[] = isFreelanceTab
+  ? [...FREELANCE_EMPLOYMENT_TYPES]
+  : [...FULLTIME_EMPLOYMENT_TYPES];
 
 interface KhoJobRow {
   id: string;
@@ -24,18 +45,37 @@ interface KhoJobRow {
   currency: string | null;
   posted_at: string | null;
   fetched_at: string;
+  employment_type: string | null;
+  category: string | null;
 }
+
+const jobWhere = `${employmentWhere}${activeCategory ? ' AND category = ?' : ''}`;
+const jobBinds: (string)[] = [...employmentBinds, ...(activeCategory ? [activeCategory] : [])];
 
 const { results: khoRows } = await env.DB
   .prepare(
     `SELECT id, source, title, company, location, remote, budget_min, budget_max, currency,
-            posted_at, fetched_at
+            posted_at, fetched_at, employment_type, category
      FROM jobs
-     WHERE expired_at IS NULL
+     WHERE expired_at IS NULL AND ${jobWhere}
      ORDER BY posted_at DESC, fetched_at DESC
      LIMIT 100`
   )
+  .bind(...jobBinds)
   .all<KhoJobRow>();
+
+// Đếm ngành cho chips — CHÍNH XÁC 1 query GROUP BY theo tab hiện tại (không 11 query).
+// Tin category NULL không có chip (sau backfill 0020 phải = 0 với remoteok/remotive).
+const { results: catCountRows } = await env.DB
+  .prepare(
+    `SELECT category, COUNT(*) AS n FROM jobs WHERE expired_at IS NULL AND ${employmentWhere} GROUP BY category`
+  )
+  .bind(...employmentBinds)
+  .all<{ category: string | null; n: number }>();
+const catCounts = new Map<string, number>();
+for (const row of catCountRows) {
+  if (row.category) catCounts.set(row.category, row.n);
+}
 
 // Precompute view thuần template (ADR-072).
 function formatDate(value: string): string {
@@ -44,11 +84,32 @@ function formatDate(value: string): string {
   return d.toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric' });
 }
 
+interface ChipView {
+  bucket: string;
+  label: string;
+  count: number;
+  href: string;
+  active: boolean;
+}
+
+// Chips ngành: chỉ hiện bucket có ≥1 tin trong tab hiện tại; link giữ nguyên tab.
+const allChipHref = `/jobs?tab=${tab}`;
+const categoryChips: ChipView[] = JOB_CATEGORIES.filter((bucket) => (catCounts.get(bucket) ?? 0) > 0)
+  .map((bucket) => ({
+    bucket,
+    label: categoryLabel(bucket) ?? bucket,
+    count: catCounts.get(bucket) ?? 0,
+    href: `/jobs?tab=${tab}&category=${bucket}`,
+    active: bucket === activeCategory,
+  }));
+
 interface KhoView {
   id: string;
   title: string;
   meta: string;
   source: string;
+  employmentChip: string | null;
+  categoryChip: string | null;
   dateText: string;
 }
 
@@ -61,9 +122,18 @@ const khoViews: KhoView[] = khoRows.map((row) => {
     title: row.title,
     meta,
     source: sourceLabel(row.source),
+    employmentChip: employmentLabel(row.employment_type),
+    categoryChip: categoryLabel(row.category),
     dateText: formatDate(row.posted_at ?? row.fetched_at),
   };
 });
+
+// Tab bar — precompute trạng thái active + href (ADR-072)
+const tabs = [
+  { key: 'fulltime', label: 'Full-time', href: '/jobs?tab=fulltime', active: tab === 'fulltime' },
+  { key: 'freelance', label: 'Freelance', href: '/jobs?tab=freelance', active: tab === 'freelance' },
+];
+const isFreelanceEmpty = isFreelanceTab && khoViews.length === 0;
 ---
 
 <Base title="Kho việc làm — RESUFORGE">
@@ -79,8 +149,8 @@ const khoViews: KhoView[] = khoRows.map((row) => {
         </p>
       </div>
       <p class="max-w-xl text-[13px] leading-relaxed text-muted-foreground">
-        Toàn bộ tin tuyển dụng hệ thống thu thập từ các bảng việc freelance. Việc chưa đối chiếu vẫn mở được
-        chi tiết —{' '}
+        Tin tuyển dụng hệ thống thu thập từ các bảng việc làm — gồm cả việc freelance và việc làm
+        toàn thời gian. Việc chưa đối chiếu vẫn mở được chi tiết —{' '}
         <a href="/dashboard" class="font-medium text-foreground underline decoration-border underline-offset-2 hover:text-primary">
           quay lại Quyết định ứng tuyển
         </a>{' '}
@@ -88,13 +158,91 @@ const khoViews: KhoView[] = khoRows.map((row) => {
       </p>
     </header>
 
+    <!-- Tab Freelance | Full-time (ADR-181) — SSR links, không cần JS -->
+    <nav aria-label="Loại việc làm" class="flex w-full max-w-sm rounded-lg border border-border bg-muted/40 p-1">
+      {tabs.map((t) => (
+        <a
+          href={t.href}
+          aria-current={t.active ? 'page' : undefined}
+          class:list={[
+            'flex-1 rounded-md px-3 py-1.5 text-center text-[13px] font-semibold transition-colors',
+            t.active
+              ? 'bg-background text-foreground shadow-xs border border-border'
+              : 'text-muted-foreground hover:text-foreground',
+          ]}
+        >
+          {t.label}
+        </a>
+      ))}
+    </nav>
+
+    <!-- Chips ngành: chỉ bucket có ≥1 tin trong tab hiện tại; giữ nguyên tab khi chuyển -->
+    {categoryChips.length > 0 && (
+      <div class="flex flex-wrap items-center gap-1.5">
+        <a
+          href={allChipHref}
+          aria-current={activeCategory === '' ? 'true' : undefined}
+          class:list={[
+            'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
+            activeCategory === ''
+              ? 'border-foreground bg-foreground text-background'
+              : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground',
+          ]}
+        >
+          Tất cả ngành
+        </a>
+        {categoryChips.map((chip) => (
+          <a
+            href={chip.href}
+            aria-current={chip.active ? 'true' : undefined}
+            class:list={[
+              'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
+              chip.active
+                ? 'border-foreground bg-foreground text-background'
+                : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground',
+            ]}
+          >
+            {chip.label} <span class="tabular-nums opacity-60">{chip.count}</span>
+          </a>
+        ))}
+      </div>
+    )}
+
     {khoViews.length === 0 ? (
-      <section class="folio-panel border-dashed p-6 text-center sm:p-10">
-        <h2 class="text-base font-semibold text-foreground">Kho đang trống</h2>
-        <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Chưa có tin tuyển dụng nào được thu thập. Kho được làm mới tự động định kỳ — hãy quay lại sau.
-        </p>
-      </section>
+      isFreelanceEmpty ? (
+        <section class="folio-panel border-dashed p-6 text-center sm:p-10">
+          <h2 class="text-base font-semibold text-foreground">Chưa có việc freelance nào</h2>
+          <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+            Nguồn freelance (Freelancer.com, vLance) chưa có tin trong kỳ thu thập gần nhất.
+            Kho được làm mới tự động định kỳ — trong lúc đó xem các tin full-time.
+          </p>
+          <a
+            href="/jobs?tab=fulltime"
+            class="mt-4 inline-block rounded-lg border border-border bg-muted/40 px-4 py-2 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            Xem tab Full-time
+          </a>
+        </section>
+      ) : (
+        <section class="folio-panel border-dashed p-6 text-center sm:p-10">
+          <h2 class="text-base font-semibold text-foreground">
+            {activeCategory ? 'Không có tin nào trong ngành này' : 'Kho đang trống'}
+          </h2>
+          <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+            {activeCategory
+              ? 'Thử xóa bộ lọc ngành hoặc chọn ngành khác ở trên.'
+              : 'Chưa có tin tuyển dụng nào được thu thập. Kho được làm mới tự động định kỳ — hãy quay lại sau.'}
+          </p>
+          {activeCategory && (
+            <a
+              href={allChipHref}
+              class="mt-4 inline-block rounded-lg border border-border bg-muted/40 px-4 py-2 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
+            >
+              Xóa bộ lọc ngành
+            </a>
+          )}
+        </section>
+      )
     ) : (
       <ol class="flex flex-col border-t border-border md:rounded-xl md:border md:border-border md:bg-card md:shadow-xs">
         {khoViews.map((job) => (
@@ -107,7 +255,13 @@ const khoViews: KhoView[] = khoRows.map((row) => {
                 <span class="block truncate text-[14px] font-semibold text-foreground">{job.title}</span>
                 {job.meta && <span class="mt-0.5 block truncate text-xs text-muted-foreground">{job.meta}</span>}
               </span>
-              <span class="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
+              <span class="flex shrink-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                {job.employmentChip && (
+                  <span class="rounded border border-border px-1.5 py-0.5 font-medium">{job.employmentChip}</span>
+                )}
+                {job.categoryChip && (
+                  <span class="rounded border border-border px-1.5 py-0.5 font-medium">{job.categoryChip}</span>
+                )}
                 <span class="rounded border border-border px-1.5 py-0.5 font-medium">{job.source}</span>
                 <span class="tabular-nums">{job.dateText}</span>
               </span>

@@ -15,6 +15,7 @@ import { recordUsage } from '@/lib/llm/usage';
 import { guardLlmBudget, llmLimits } from '@/lib/llm/quota';
 import { parseStringArray } from '@/lib/json';
 import { isSafeHttpUrl } from '@/lib/url';
+import { EMPLOYMENT_TYPES } from '@/ingest/types';
 import { ensureWalletSeededFromProfile, getWalletBundle, saveWalletItem } from '@/lib/wallet';
 import { WALLET_KINDS } from '@/lib/schemas/wallet';
 import type { AuthenticatedMcpToken } from '@/lib/mcp/tokens';
@@ -90,6 +91,8 @@ interface JobListRow {
   remote: number;
   posted_at: string | null;
   fetched_at: string;
+  employment_type: string | null;
+  category: string | null;
 }
 
 function toJobSummary(row: JobListRow) {
@@ -103,6 +106,8 @@ function toJobSummary(row: JobListRow) {
     budget: row.budget_min != null || row.budget_max != null ? { min: row.budget_min, max: row.budget_max, currency: row.currency } : null,
     location: row.location,
     remote: !!row.remote,
+    employmentType: row.employment_type ?? undefined,
+    category: row.category ?? undefined,
     postedAt: row.posted_at,
     fetchedAt: row.fetched_at,
   };
@@ -114,12 +119,17 @@ function toJobSummary(row: JobListRow) {
 const listJobs: McpTool = {
   name: 'list_jobs',
   description:
-    'Danh sách việc làm freelance đang mở (mới fetch trước). Lọc được theo từ khóa trong tiêu đề. Không trả mô tả đầy đủ — gọi get_job khi cần đọc JD.',
+    'Danh sách việc làm đang mở — gồm cả freelance lẫn full-time (mới fetch trước). Lọc được theo từ khóa trong tiêu đề và loại hình việc (employment_type). Không trả mô tả đầy đủ — gọi get_job khi cần đọc JD.',
   scope: 'jobs:read',
   inputSchema: {
     type: 'object',
     properties: {
       query: { type: 'string', description: 'Từ khóa lọc tiêu đề (không phân biệt hoa/thường)' },
+      employmentType: {
+        type: 'string',
+        enum: ['freelance', 'full_time', 'contract', 'part_time'],
+        description: 'Lọc theo loại hình việc (ADR-181). Bỏ qua → trả tất cả.',
+      },
       limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
       offset: { type: 'integer', minimum: 0, default: 0 },
     },
@@ -129,14 +139,29 @@ const listJobs: McpTool = {
     const limit = clampInt(args.limit, 1, 50, 20);
     const offset = clampInt(args.offset, 0, 100_000, 0);
     const query = typeof args.query === 'string' ? args.query.trim() : '';
+    // ADR-181: employment_type chỉ nhận giá trị hợp lệ; sai → bỏ qua filter
+    const employmentType =
+      typeof args.employmentType === 'string' && (EMPLOYMENT_TYPES as readonly string[]).includes(args.employmentType)
+        ? args.employmentType
+        : '';
+    const conditions: string[] = ['expired_at IS NULL'];
+    const binds: (string | number)[] = [];
+    if (query) {
+      conditions.push(`title LIKE ? ESCAPE '\\'`);
+      binds.push(likePattern(query));
+    }
+    if (employmentType) {
+      conditions.push('employment_type = ?');
+      binds.push(employmentType);
+    }
     const { results } = await env.DB.prepare(
-      `SELECT id, title, company, source, url, skills_json, budget_min, budget_max, currency, location, remote, posted_at, fetched_at
+      `SELECT id, title, company, source, url, skills_json, budget_min, budget_max, currency, location, remote, posted_at, fetched_at, employment_type, category
        FROM jobs
-       WHERE expired_at IS NULL ${query ? "AND title LIKE ? ESCAPE '\\'" : ''}
+       WHERE ${conditions.join(' AND ')}
        ORDER BY fetched_at DESC
        LIMIT ? OFFSET ?`
     )
-      .bind(...(query ? [likePattern(query)] : []), limit, offset)
+      .bind(...binds, limit, offset)
       .all<JobListRow>();
     return { total: results.length, jobs: results.map(toJobSummary) };
   },

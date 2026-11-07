@@ -13,7 +13,7 @@ import { walletReadiness } from '@/lib/wallet-readiness';
 import { getWalletBundle } from '@/lib/wallet';
 import { WALLET_SECTIONS, walletFilledCount, walletSectionFilled } from '@/lib/wallet-ui';
 import { getActiveProfileId } from '@/lib/profiles';
-import { formatBudget, formatSkillLabel } from '@/lib/labels';
+import { formatBudget, formatSkillLabel, employmentLabel } from '@/lib/labels';
 import { displayName } from '@/lib/utils';
 import { parseStringArray } from '@/lib/json';
 import {
@@ -59,13 +59,14 @@ interface MatchRow {
   currency: string | null;
   matched_json: string;
   missing_json: string;
+  employment_type: string | null;
 }
 const { results: matchRows } = activeProfileId
   ? await env.DB
       .prepare(
         `SELECT m.job_id AS jobId, m.score, m.created_at, m.matched_skills_json AS matched_json,
                 m.missing_skills_json AS missing_json,
-                j.title, j.company, j.location, j.remote, j.budget_min, j.budget_max, j.currency
+                j.title, j.company, j.location, j.remote, j.budget_min, j.budget_max, j.currency, j.employment_type
          FROM matches m JOIN jobs j ON j.id = m.job_id
          WHERE m.profile_id = ?
          ORDER BY m.score DESC LIMIT 5`
@@ -121,7 +122,7 @@ if (matchRows.length > 0) {
   featured = {
     jobId: top.jobId,
     title: top.title ?? 'Việc không tên',
-    metaLine: [top.company ?? null, top.remote ? 'Remote' : top.location, formatBudget(top.budget_min, top.budget_max, top.currency)].filter(Boolean).join(' · '),
+    metaLine: [top.company ?? null, top.remote ? 'Remote' : top.location, formatBudget(top.budget_min, top.budget_max, top.currency), employmentLabel(top.employment_type)].filter(Boolean).join(' · '),
     scoreText: String(top.score),
     scoreClass: isStrong(top.score) ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground',
     // Dot-matrix 10 chấm — infographic tạp chí thay thanh bar cho feature.
@@ -138,7 +139,7 @@ if (matchRows.length > 0) {
       jobId: r.jobId,
       indexLabel: String(i + 2).padStart(2, '0'),
       title: r.title ?? 'Việc không tên',
-      metaLine: [r.company ?? null, r.remote ? 'Remote' : r.location].filter(Boolean).join(' · '),
+      metaLine: [r.company ?? null, r.remote ? 'Remote' : r.location, employmentLabel(r.employment_type)].filter(Boolean).join(' · '),
       scoreText: String(r.score),
       scoreClass: isStrong(r.score) ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground',
       barClass: isStrong(r.score) ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-foreground/60 dark:bg-background/60',

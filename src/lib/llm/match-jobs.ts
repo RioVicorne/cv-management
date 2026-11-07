@@ -27,7 +27,7 @@ export interface CareerPromptContext {
   skillClaims: Array<{ name: string; level?: string; confirmed: boolean }>;
 }
 
-export const SYSTEM_PROMPT = `Bạn là chuyên gia tuyển dụng IT/freelance. Nhiệm vụ: chấm độ phù hợp giữa CV ứng viên và mô tả công việc (JD), thang điểm 0–100.
+export const SYSTEM_PROMPT = `Bạn là chuyên gia tuyển dụng IT. Nhiệm vụ: chấm độ phù hợp giữa CV ứng viên và mô tả công việc (JD), thang điểm 0–100.
 
 QUY TẮC BẮT BUỘC:
 1. Điểm phải dựa THỰC trên kỹ năng và kinh nghiệm có sẵn trong CV — không bịa kỹ năng ứng viên chưa từng có. CV không khớp gì → điểm thấp.

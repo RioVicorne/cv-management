@@ -3,7 +3,8 @@ import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
 import { hasAdminAccess, likePattern, pageParam, pageUrl, paginationOf } from '@/lib/admin';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
-import { SOURCE_LABELS, sourceLabel } from '@/lib/labels';
+import { SOURCE_LABELS, sourceLabel, EMPLOYMENT_LABELS, CATEGORY_LABELS } from '@/lib/labels';
+import { EMPLOYMENT_TYPES, JOB_CATEGORIES } from '@/ingest/types';
 import { parseStringArray } from '@/lib/json';
 import { isSafeHttpUrl } from '@/lib/url';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,11 @@ const remote = Astro.url.searchParams.get('remote') === '1' ? '1' : '';
 const matched = Astro.url.searchParams.get('matched') === '1' || Astro.url.searchParams.get('matched') === '0'
   ? Astro.url.searchParams.get('matched')!
   : '';
+// ADR-181: giá trị lạ → bỏ qua filter (không 500)
+const employment = Astro.url.searchParams.get('employment_type') ?? '';
+const employmentFilter = (EMPLOYMENT_TYPES as readonly string[]).includes(employment) ? employment : '';
+const category = Astro.url.searchParams.get('category') ?? '';
+const categoryFilter = (JOB_CATEGORIES as readonly string[]).includes(category) ? category : '';
 const page = pageParam(Astro.url.searchParams.get('page'));
 
 interface JobRow {
@@ -66,6 +72,8 @@ interface JobRow {
   expired_at: string | null;
   skills_json: string;
   match_count: number;
+  employment_type: string | null;
+  category: string | null;
 }
 
 // `?` tuần tự — build WHERE và binds song song để không lệch thứ tự
@@ -84,6 +92,14 @@ else if (status === 'expired') conditions.push('j.expired_at IS NOT NULL');
 if (remote === '1') conditions.push('j.remote = 1');
 if (matched === '1') conditions.push('EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id)');
 else if (matched === '0') conditions.push('NOT EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id)');
+if (employmentFilter) {
+  conditions.push('j.employment_type = ?');
+  binds.push(employmentFilter);
+}
+if (categoryFilter) {
+  conditions.push('j.category = ?');
+  binds.push(categoryFilter);
+}
 const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
 // Thống kê tổng quan KHÔNG áp bộ lọc — làm bối cảnh cho các thẻ trên đầu trang
@@ -111,6 +127,7 @@ const { results: jobs } = await env.DB
     `SELECT j.id, j.title, j.company, j.source, j.url, j.location,
             j.budget_min, j.budget_max, j.currency, j.remote,
             j.posted_at, j.fetched_at, j.expired_at, j.skills_json,
+            j.employment_type, j.category,
             (SELECT COUNT(*) FROM matches m WHERE m.job_id = j.id) AS match_count
      FROM jobs j ${where}
      ORDER BY j.fetched_at DESC LIMIT ? OFFSET ?`
@@ -174,6 +191,9 @@ const rows = jobs.map((j) => {
     active: !j.expired_at,
     fresh: isFresh(j.fetched_at),
     budget: fmtBudget(j.budget_min, j.budget_max, j.currency),
+    // ADR-181: NULL → ẩn chip
+    employmentText: j.employment_type ? EMPLOYMENT_LABELS[j.employment_type] ?? null : null,
+    categoryText: j.category ? CATEGORY_LABELS[j.category] ?? null : null,
   };
 });
 
@@ -185,8 +205,12 @@ const statCards = [
   { label: 'Việc đã có match', value: stats.withMatch, sub: '≥ 1 lượt đối chiếu AI', icon: TargetIcon, tint: 'border-violet-500/25 bg-violet-500/10 text-violet-600 dark:text-violet-400' },
 ];
 
-const hasFilter = !!(q || source || status || remote || matched);
-const filters: Record<string, string | undefined> = { q, source, status, remote, matched };
+const hasFilter = !!(q || source || status || remote || matched || employmentFilter || categoryFilter);
+const filters: Record<string, string | undefined> = {
+  q, source, status, remote, matched,
+  employment_type: employmentFilter || undefined,
+  category: categoryFilter || undefined,
+};
 ---
 
 <AdminLayout title="Kho việc làm — Quản trị RESUFORGE">
@@ -261,6 +285,18 @@ const filters: Record<string, string | undefined> = { q, source, status, remote,
         <option value="1" selected={matched === '1'}>Đã có match</option>
         <option value="0" selected={matched === '0'}>Chưa có match</option>
       </select>
+      <select name="employment_type" class="select-native col-span-1 h-9 rounded-md text-[13px] lg:w-36" aria-label="Lọc loại hình việc">
+        <option value="">Mọi loại hình</option>
+        {EMPLOYMENT_TYPES.map((value) => (
+          <option value={value} selected={employmentFilter === value}>{EMPLOYMENT_LABELS[value]}</option>
+        ))}
+      </select>
+      <select name="category" class="select-native col-span-1 h-9 rounded-md text-[13px] lg:w-40" aria-label="Lọc ngành">
+        <option value="">Mọi ngành</option>
+        {JOB_CATEGORIES.map((value) => (
+          <option value={value} selected={categoryFilter === value}>{CATEGORY_LABELS[value]}</option>
+        ))}
+      </select>
       <div class="col-span-2 flex gap-2 lg:col-span-1">
         <Button type="submit" variant="outline" className="h-9 flex-1 px-4 text-[13px] lg:flex-none">
           <ListFilterIcon className="size-3.5" aria-hidden="true" />
@@ -307,6 +343,12 @@ const filters: Record<string, string | undefined> = { q, source, status, remote,
                       <UsersRoundIcon className="size-3" aria-hidden="true" />
                       {d.match_count}
                     </span>
+                  )}
+                  {d.employmentText && (
+                    <span class="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-[10px] font-semibold text-foreground">{d.employmentText}</span>
+                  )}
+                  {d.categoryText && (
+                    <span class="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{d.categoryText}</span>
                   )}
                 </div>
                 <p class="flex items-center gap-1.5 text-sm font-medium text-foreground">
