@@ -102,7 +102,7 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
               <div className="flex size-7 items-center justify-center rounded-lg bg-primary font-mono text-[13px] font-bold text-primary-foreground shadow-xs">
                 VN
               </div>
-              <span className="font-semibold tracking-[-.02em] text-foreground">VIECNHANH<span className="text-primary">AI</span></span>
+              <span className="font-semibold tracking-[-.02em] text-foreground">Việc Nhanh<span className="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
               <span className="folio-stamp stamp-outline ml-auto">V1.0.0</span>
             </SheetTitle>
             <SheetDescription className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
