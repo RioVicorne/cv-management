@@ -1,0 +1,37 @@
+---
+// DesktopPopupRedirect (ADR-184): các trang cài đặt dạng page CHỈ dành cho
+// mobile — desktop (lg+, mốc layout chuẩn repo) redirect về CHÍNH trang user
+// vừa đến (document.referrer cùng origin) kèm ?popup=<section> để popup Cài
+// đặt mở sẵn ở mục tương ứng; không referrer (gõ URL lạnh) → /overview.
+// location.replace để nút Back không dừng lại ở trang trung gian.
+// Dùng ở: /security, /settings, /mcp.
+interface Props {
+  section: string;
+}
+const { section } = Astro.props;
+---
+
+<script is:inline define:vars={{ section }}>
+  (function () {
+    var mq = window.matchMedia('(min-width: 1024px)');
+    var go = function () {
+      if (!mq.matches) return;
+      var target = '/overview?popup=' + section;
+      try {
+        var ref = document.referrer ? new URL(document.referrer) : null;
+        if (ref && ref.origin === window.location.origin && ref.pathname !== window.location.pathname) {
+          ref.searchParams.set('popup', section);
+          target = ref.pathname + (ref.searchParams.toString() ? '?' + ref.searchParams.toString() : '') + ref.hash;
+        }
+      } catch (e) {
+        /* referrer hỏng → giữ fallback /overview */
+      }
+      window.location.replace(target);
+    };
+    if (mq.matches) {
+      go();
+      return;
+    }
+    mq.addEventListener('change', go);
+  })();
+</script>

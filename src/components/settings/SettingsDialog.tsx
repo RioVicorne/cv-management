@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dialog,
   DialogClose,
@@ -13,6 +13,28 @@ import PasswordPanel from '@/components/security/PasswordPanel';
 import SessionsPanel from '@/components/security/SessionsPanel';
 import type { SecurityOverview } from '@/components/security/types';
 import { cn, displayName } from '@/lib/utils';
+
+// ADR-184: mục "Kết nối AI" render đủ UI MCP ngay trong popup (thay RowLink
+// sang trang /mcp — desktop đã redirect /mcp về popup). Lazy import để 3 island
+// này KHÔNG vào bundle khởi đầu của dialog (dialog client:load trên mọi trang).
+const ConnectPanel = lazy(() => import('@/components/mcp/ConnectPanel'));
+const CustomEndpoint = lazy(() => import('@/components/mcp/CustomEndpoint'));
+const TokenManager = lazy(() => import('@/components/mcp/TokenManager'));
+
+interface McpOverview {
+  enabled: boolean;
+  endpoint?: string;
+  envNote?: string;
+  envNoteUrl?: string;
+  oauthClientNames?: string[];
+  userId?: string;
+}
+type IntegrationTab = 'connect' | 'custom' | 'tokens';
+const INTEGRATION_TABS: { id: IntegrationTab; label: string }[] = [
+  { id: 'connect', label: 'Kết nối nhanh' },
+  { id: 'custom', label: 'Custom endpoint' },
+  { id: 'tokens', label: 'Access tokens' },
+];
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -179,6 +201,31 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
   useEffect(() => {
     if (open && section === 'security' && !secData && !secLoading && !secError) void loadSecurity();
   }, [open, section, secData, secLoading, secError, loadSecurity]);
+
+  // ADR-184: dữ liệu "Kết nối AI" (GET /api/mcp/overview) cũng on-demand —
+  // cùng pattern với loadSecurity. TokenManager tự fetch token riêng khi mount.
+  const [integData, setIntegData] = useState<McpOverview | null>(null);
+  const [integLoading, setIntegLoading] = useState(false);
+  const [integError, setIntegError] = useState(false);
+  const [integTab, setIntegTab] = useState<IntegrationTab>('connect');
+
+  const loadIntegrations = useCallback(async () => {
+    setIntegLoading(true);
+    setIntegError(false);
+    try {
+      const res = await fetch('/api/mcp/overview', { headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error(String(res.status));
+      setIntegData((await res.json()) as McpOverview);
+    } catch {
+      setIntegError(true);
+    } finally {
+      setIntegLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open && section === 'integrations' && !integData && !integLoading && !integError) void loadIntegrations();
+  }, [open, section, integData, integLoading, integError, loadIntegrations]);
 
   // Focus nút quay lại khi vào màn chi tiết (điều hướng bàn phím) — mobile quay
   // lại bằng nút trong app-bar, desktop bằng nút đầu nội dung.
@@ -425,13 +472,59 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
 
             {section === 'integrations' && (
               <div className="flex flex-col">
-                <RowLink
-                  href="/mcp"
-                  onClose={handleClose}
-                  icon={PlugZapIcon}
-                  label="Máy chủ MCP"
-                  desc="Token kết nối AI agent với dữ liệu của bạn (chỉ đọc)"
-                />
+                {integError && !integLoading && (
+                  <p className="px-1 text-[13px] text-muted-foreground">
+                    Không tải được cấu hình kết nối.{' '}
+                    <button type="button" onClick={() => void loadIntegrations()} className="font-medium text-foreground underline underline-offset-2">
+                      Thử lại
+                    </button>
+                  </p>
+                )}
+                {!integData && integLoading && !integError && (
+                  <p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>
+                )}
+                {integData && !integData.enabled && (
+                  <p className="px-1 text-[13px] text-muted-foreground">Máy chủ MCP chưa được bật trên môi trường này.</p>
+                )}
+                {integData?.enabled && (
+                  <>
+                    <div role="tablist" aria-label="Chọn khu vực Kết nối AI" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                      {INTEGRATION_TABS.map((t) => {
+                        const active = t.id === integTab;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active ? 'true' : undefined}
+                            onClick={() => setIntegTab(t.id)}
+                            className={cn(
+                              'min-w-0 rounded-md px-1.5 py-2 text-center text-[12px] leading-tight font-medium transition-colors',
+                              active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            {t.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-3">
+                      <Suspense fallback={<p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>}>
+                        {integTab === 'connect' && (
+                          <ConnectPanel
+                            endpoint={integData.endpoint ?? ''}
+                            oauthClientNames={integData.oauthClientNames ?? []}
+                            userId={integData.userId ?? ''}
+                            envNote={integData.envNote ?? ''}
+                            envNoteUrl={integData.envNoteUrl ?? ''}
+                          />
+                        )}
+                        {integTab === 'custom' && <CustomEndpoint endpoint={integData.endpoint ?? ''} />}
+                        {integTab === 'tokens' && <TokenManager />}
+                      </Suspense>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>

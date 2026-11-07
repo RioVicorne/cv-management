@@ -11,6 +11,7 @@ import { listMcpTokens } from '@/lib/mcp/tokens';
 import { isMcpTokenAlive } from '@/lib/mcp/connect-attempts';
 import ConnectPanel from '@/components/mcp/ConnectPanel';
 import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
+import DesktopPopupRedirect from '@/components/settings/DesktopPopupRedirect.astro';
 import CustomEndpoint from '@/components/mcp/CustomEndpoint';
 import TokenManager from '@/components/mcp/TokenManager';
 
@@ -76,6 +77,8 @@ const section = SECTION_META[tab];
 ---
 
 <Base title="Kết nối AI — VIECNHANHAI">
+  <!-- ADR-184: desktop chỉ dùng popup Cài đặt (mục Kết nối AI) — trang page này chỉ cho mobile -->
+  <DesktopPopupRedirect section="integrations" />
   <!-- ADR-113: full-width theo yêu cầu — bỏ mx-auto/max-w-1080 của mockup
        (ADR-112); card lớn trải toàn khung main (main Base vốn đã full-width
        từ ADR-101, padding ngang do px-4/6/8 của shell lo). -->

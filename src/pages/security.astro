@@ -14,6 +14,7 @@ import PasskeyPanel from '@/components/security/PasskeyPanel';
 import PasswordPanel from '@/components/security/PasswordPanel';
 import SessionsPanel from '@/components/security/SessionsPanel';
 import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
+import DesktopPopupRedirect from '@/components/settings/DesktopPopupRedirect.astro';
 
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
@@ -70,36 +71,7 @@ const tabNote = TAB_NOTE[tab];
 ---
 
 <Base title="Bảo mật — VIECNHANHAI">
-  <script is:inline>
-    // ADR-183: desktop (lg+, mốc layout chuẩn repo) KHÔNG render trang này —
-    // Bảo mật trên desktop là popup Cài đặt (ADR-071/115). Redirect về CHÍNH
-    // trang user vừa đến (document.referrer cùng origin) kèm ?popup=security
-    // để popup mở sẵn đè lên ngữ cảnh cũ — KHÔNG rơi vào trang /settings full-
-    // page. Gõ URL lạnh (không referrer) → /overview?popup=security.
-    // location.replace để nút Back không dừng lại ở trang trung gian này.
-    (function () {
-      var mq = window.matchMedia('(min-width: 1024px)');
-      var go = function () {
-        if (!mq.matches) return;
-        var target = '/overview?popup=security';
-        try {
-          var ref = document.referrer ? new URL(document.referrer) : null;
-          if (ref && ref.origin === window.location.origin && ref.pathname !== window.location.pathname) {
-            ref.searchParams.set('popup', 'security');
-            target = ref.pathname + (ref.searchParams.toString() ? '?' + ref.searchParams.toString() : '') + ref.hash;
-          }
-        } catch (e) {
-          /* referrer hỏng → giữ fallback /overview */
-        }
-        window.location.replace(target);
-      };
-      if (mq.matches) {
-        go();
-        return;
-      }
-      mq.addEventListener('change', go);
-    })();
-  </script>
+  <DesktopPopupRedirect section="security" />
   <div class="mx-auto w-full max-w-3xl">
     <!-- 1 header duy nhất mọi viewport (ADR-130) -->
     <SettingsSubpageShell
