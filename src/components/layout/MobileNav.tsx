@@ -11,6 +11,7 @@ import {
   TiPlug,
 } from 'react-icons/ti';
 import { Button } from '@/components/ui/button';
+import { LogoMarkIcon } from '@/components/LogoMarkIcon';
 import {
   Sheet,
   SheetContent,
@@ -99,9 +100,7 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
         <SheetContent side="left" className="flex w-[85vw] max-w-xs flex-col gap-0 p-0">
           <SheetHeader className="border-b border-border/70 p-4 pr-14 text-left">
             <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-              <div className="flex size-7 items-center justify-center rounded-lg bg-primary font-mono text-[13px] font-bold text-primary-foreground shadow-xs">
-                VN
-              </div>
+              <LogoMarkIcon className="size-7 shrink-0" />
               <span className="font-semibold tracking-[-.02em] text-foreground">Việc Nhanh<span className="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
               <span className="folio-stamp stamp-outline ml-auto">V1.0.0</span>
             </SheetTitle>
