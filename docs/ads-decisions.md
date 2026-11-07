@@ -170,3 +170,23 @@
   - **Meta:** ngân sách TRỌN ĐỜI ₫200.000 cho 7 ngày (~28,5k/ngày) — 08-11 07:00 → 14-11 23:59. Tối ưu lượt xem trang đích nếu Meta cho phép ở mức này; nếu sàn LPV cao hơn → tối ưu lượt click liên kết (kiểm khi dựng, ghi entry).
 - **G1:** KPI, chuyển đổi, ngân sách tổng KHÔNG đổi → vẫn G1 (không mở G2); chỉ điều chỉnh thời gian TRƯỚC khi chạy. Toàn bộ G1 = một iteration I1; không còn ngân sách cho I2 — sau 14-11 kết luận G1 rồi owner quyết G2.
 - **Checkpoint mới:** 09-11 tối (OpenAI hết ngân sách → đọc kết quả), 11-11 (Meta D+3), 14-11 (Meta kết thúc → kết luận G1).
+
+## AD-023 — 2026-11-08 — accepted — OpenAI: ngân sách theo ngày ₫120.000 (owner sửa trực tiếp trong console) → chạy 2,5 ngày để đúng trần 300k (thay phần "150k × 2 ngày" của AD-022)
+
+- **Owner:** tự sửa ngân sách ngày thành 120k (= sàn) trong Ads Manager rồi giao agent làm tiếp.
+- **Agent quyết lịch:** 300.000 ÷ 120.000 = 2,5 ngày → **08-11 07:00 → 10-11 19:00** (GMT+7), giữ đúng trần 300k của AD-016/022. Nếu Ads Manager không cho đặt giờ kết thúc → chọn ngày kết thúc 10-11 và theo dõi để tạm dừng khi chạm 300k.
+- **Checkpoint OpenAI:** 10-11 tối (kết thúc) thay cho 09-11.
+
+## AD-024 — 2026-11-08 — accepted — Tài khoản OpenAI Ads + campaign G1 (bản nháp đã chỉnh)
+
+- **Tài khoản:** "Việc Nhanh AI" — `adacct_6aef5e7df0f0819097645fc4ebe2ba58`; Việt Nam · VND · UTC+07:00 (không đổi được sau khi tạo). Đồng ý Advertising Terms + Promo Terms + Advertising Tool Terms (bắt buộc, trong phạm vi owner giao "làm tiếp").
+- **Campaign (từ "recommended campaign", đã chỉnh):** objective Clicks · vị trí TP.HCM + Hà Nội + Đà Nẵng (bỏ toàn quốc) · ngân sách ngày ₫120.000 (AD-023) · Autobid · URL `viecnhanhai.com/?utm_source=openai&utm_medium=paid&utm_campaign=g1_launch&utm_content=fit_score` · **Creative enhancement OFF** (AI tự viết lại + đăng không qua duyệt — owner ghét copy AI).
+- **Creative:** tiêu đề "Từ tin tuyển dụng đến ngày làm việc chính thức" (H1 landing, 46/50) · mô tả "Chấm điểm phù hợp 0–100, dựng CV đúng từng JD." (nguyên văn hero, 46/52) · ảnh vuông 800×800 dựng từ `og.jpg` (đệm nền kem #F4F1EC) thay ảnh OpenAI tự cắt mất chữ. Logo doanh nghiệp tạm là ảnh OG (site chỉ có logo SVG) — follow-up.
+- **Thanh toán:** chưa — cần owner tự nhập thẻ (OpenAI tạm giữ ₫240.000 xác thực, hoàn ~8 ngày); agent KHÔNG nhập thông tin thẻ.
+
+## AD-025 — 2026-11-08 — accepted — OpenAI Pixel `EcGvwV5pV3JKBPaMGUWUfk` + campaign lưu lịch 08-11 07:00 → 10-11 19:00
+
+- **Data source:** "Việc Nhanh AI — viecnhanhai.com" → **Pixel ID `EcGvwV5pV3JKBPaMGUWUfk`** (tab Conversions; snippet gốc của panel khớp loader ADR-194 trong code; Automatic advanced matching không bật trong flow tạo).
+- **Campaign "Việc Nhanh AI campaign"** (Edit Campaign): lịch **Nov 8 2026 07:00 AM → Nov 10 2026 07:00 PM GMT+7** (đúng 2,5 ngày × 120k = 300k, AD-023); budget Daily ₫120.000; vị trí 3 thành phố; Clicks; Creative enhancement Off. Lưu thành công — bảng hiện `Serving … Nov 08 → Nov 10`. Trạng thái chung **Not serving** cho tới khi owner thêm thẻ (Ads cannot serve until billing) + account đang "We're reviewing your account".
+- **Lưu ý nền tảng:** banner "Brex & Business mastercards are failing" — owner nên dùng thẻ issuer khác; OpenAI tạm giữ ₫240.000 khi thêm thẻ.
+- **Còn dở:** tạo conversion event trong pixel (cần event `registration_completed` để báo cáo, pixel vẫn đo được ngay); Meta campaign G1.

@@ -154,7 +154,7 @@
         // ID rỗng = pixel đó không tải (no-op an toàn).
         "GA4_MEASUREMENT_ID": "G-DFK5GZMTDP",
         "META_PIXEL_ID": "1304378565148666",
-        "OPENAI_ADS_PIXEL_ID": "",
+        "OPENAI_ADS_PIXEL_ID": "EcGvwV5pV3JKBPaMGUWUfk",
         "GTM_CONTAINER_ID": "GTM-WFD4LSPK",  // AD-010/AD-011: chỉ production đo lường
         "MARKETING_PIXELS_ENABLED": "true"
       },

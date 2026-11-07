@@ -21,10 +21,10 @@
 | Kênh | Meta (Facebook/Instagram) + ChatGPT ads (OpenAI). KHÔNG Google Ads (AD-016) |
 | Thị trường | Việt Nam — TP.HCM, Hà Nội, Đà Nẵng (owner, AD-017) |
 | Ngân sách | TỔNG đợt đầu: Meta 200.000 VND · OpenAI 300.000 VND (owner) |
-| Thời gian | Điều chỉnh trước khi chạy (AD-022, owner): OpenAI 08-11 07:00 → 09-11 23:59 (150k/ngày × 2) · Meta 08-11 07:00 → 14-11 23:59 (200k trọn đời) — do sàn ngân sách nền tảng (AD-021) |
+| Thời gian | Điều chỉnh trước khi chạy (AD-022, owner): OpenAI 08-11 07:00 → 10-11 19:00 (120k/ngày × 2,5 — AD-023/025, đã lưu trong Ads Manager) · Meta 08-11 07:00 → 14-11 23:59 (200k trọn đời) — do sàn ngân sách nền tảng (AD-021) |
 | KPI | Baseline: CPA thật/kênh (VND/đăng ký, đối soát D1), CTR, chi phí/lượt xem trang đích. CPA mục tiêu đặt ở G2 từ baseline (agent) |
 | Ngưỡng tắt | Kênh chi ≥ 50% ngân sách mà 0 đăng ký → tạm dừng, mở iteration mới đổi 1 nhóm tham số (agent) |
-| Checkpoint | 09-11 tối (OpenAI kết thúc) · 11-11 (Meta D+3: phân phối + tracking) · 14-11 (Meta kết thúc → kết luận G1) (agent, AD-022) |
+| Checkpoint | 10-11 tối (OpenAI kết thúc, AD-023) · 11-11 (Meta D+3: phân phối + tracking) · 14-11 (Meta kết thúc → kết luận G1) (agent, AD-022) |
 | Đối soát | Chuyển đổi nền tảng vs `users` onboarded trong D1 |
 
 ## Nhật ký iteration
