@@ -89,3 +89,31 @@
 - **Quyết định:** `GTM_CONTAINER_ID` = `GTM-WFD4LSPK` chỉ ở block production của wrangler.jsonc; staging + local để trống.
 - **Lý do:** traffic test không được lẫn vào số liệu quảng cáo thật; verify thẳng trên production (consent-gated nên chỉ người bấm Đồng ý mới bị đo).
 - **Ai quyết:** agent.
+
+## AD-012 — 2026-11-07 — accepted — GA4 dùng property owner TỰ TẠO; agent không tạo property mới
+
+- **Bối cảnh:** agent đang chạy wizard tạo tài khoản GA4 "Việc Nhanh AI" (mới ở bước 2/5, chưa chấp nhận Terms) thì owner báo đã tạo sẵn property trên Google Analytics.
+- **Quyết định:** huỷ wizard (đóng tab — chưa có tài khoản/property nào được tạo, không phát sinh bản trùng). Dùng property có sẵn của owner; Measurement ID (`G-…`) lấy từ property đó để cấu hình Google tag TRONG GTM (AD-010). Các lựa chọn cấu hình GA4 agent đề xuất trước đó (Google Signals tắt, retention 14 tháng, chỉ bật chia sẻ "Hỗ trợ kỹ thuật", múi giờ VN/VND) KHÔNG áp dụng tự động — sẽ đối chiếu lại trên property của owner, đổi gì thì ghi entry mới.
+- **Ai quyết:** owner.
+
+## AD-013 — 2026-11-07 — accepted — GA4 property của owner: `G-DFK5GZMTDP`; pixel cốt lõi chạy TRỰC TIẾP từ code, GTM chỉ chứa tag bổ sung (thay thế một phần AD-010)
+
+- **Thông tin GA4 (owner tạo, AD-012):** tài khoản a415382122 › property p563146925 "Việc Nhanh AI" › web stream 16293433026 `https://viecnhanhai.com` › **Measurement ID `G-DFK5GZMTDP`**. Enhanced measurement đang BẬT (lượt xem trang, cuộn, click link ngoài, +4) — giữ mặc định.
+- **Quyết định:** GA4 / Meta Pixel / OpenAI Pixel nạp TRỰC TIẾP từ `MarketingPixels.astro` qua biến wrangler production (`GA4_MEASUREMENT_ID`, `META_PIXEL_ID`, `OPENAI_ADS_PIXEL_ID`); GTM `GTM-WFD4LSPK` vẫn nạp (sau consent) để owner tự thêm tag KHÁC (Google Ads conversion/remarketing, TikTok…). Thay thế phần "cấu hình tag trong GTM, để trống ID trực tiếp" của AD-010.
+- **Lý do:** (1) sự kiện chuyển đổi bắn chắc chắn — `gtag`/`fbq`/`oaiq` được dựng đồng bộ ngay khi consent, không đua với tốc độ tải GTM (tag trong GTM có thể chưa kịp nạp lúc trang welcome bắn sự kiện); (2) strip query string đã có sẵn trong code, còn trong GTM cần Custom JavaScript Variable mà CSP chặn (không `unsafe-eval`); (3) cấu hình qua UI GTM không kiểm chứng tự động được.
+- **Quy tắc bắt buộc:** KHÔNG thêm tag GA4 / Meta Pixel / OpenAI Pixel vào container GTM — sẽ đếm đôi pageview + chuyển đổi. Event `dataLayer` `sign_up` vẫn được đẩy cho GTM dùng nếu cần (vd tag chuyển đổi Google Ads), nhưng không gắn tag GA4 event lên nó.
+- **Ai quyết:** agent (trong phạm vi "hoàn thiện" owner giao); owner có thể đảo lại bằng entry mới.
+- **Liên quan:** ADR-194.
+
+## AD-014 — 2026-11-07 — accepted — GA4 key event `sign_up` (tạo "bằng mã")
+
+- **Quyết định:** trong property p563146925 tạo sự kiện `sign_up`, đánh dấu **sự kiện chính** (key event), phương thức "Tạo bằng mã" — code đã bắn `gtag('event','sign_up',{method:'onboarding'})` sau onboarding (AD-004). Giữ nguyên 3 key event mẫu owner có sẵn (close_convert_lead, qualify_lead, purchase).
+- **Lý do:** `sign_up` là chuyển đổi chính của funnel launch → dùng để tối ưu/nhập vào Google Ads.
+- **Không đổi:** data retention (mặc định 2 tháng — đề xuất owner nâng 14 tháng nếu muốn so sánh nhiều tháng), Google Signals (không bật).
+- **Ai quyết:** agent (theo AD-004).
+
+## AD-015 — 2026-11-07 — accepted — Goal có phiên bản trước mọi campaign; cải tiến tham số theo iteration có kế hoạch
+
+- **Quyết định (owner):** trước khi dựng campaign phải chốt Goal có phiên bản trong `docs/ads-goals.md` (G1 đang `draft`, chờ owner duyệt các trường MISSING). Sau đó cải tiến tham số quảng cáo liên tục theo iteration `G<n>.I<m>` — kế hoạch viết trước khi chạy, mỗi lần đổi một nhóm tham số, ngưỡng giữ/tắt/scale định sẵn, có kết luận. Đổi định nghĩa thành công = Goal phiên bản mới, không sửa phiên bản cũ.
+- **Phạm vi hiện tại:** pixel/đo lường (GA4, Meta Pixel, OpenAI Pixel) là hạ tầng — được làm trước; CHƯA tạo campaign nào cho tới khi G1 `approved`.
+- **Ai quyết:** owner ("trước khi setup ads campaigns, phải set version cho goal, sau đó liên tục cải tiến ads params, phải nhớ plan kỹ").

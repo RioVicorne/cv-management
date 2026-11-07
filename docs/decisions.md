@@ -2412,3 +2412,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - /privacy nêu thêm "quảng cáo Google" + "nạp qua Google Tag Manager".
 
 **Hệ quả:** owner tự thêm/sửa tag trên GTM UI (publish container là có hiệu lực, không deploy). Ràng buộc: vendor mới có host ngoài CSP sẽ bị chặn → bổ sung CSP + deploy; tag GA4 trong GTM phải tự đặt `page_location` không query (cơ chế strip ở gtag trực tiếp không áp dụng cho tag trong GTM).
+
+## ADR-194 — 2026-11-07 — accepted — Pixel cốt lõi (GA4/Meta/OpenAI) nạp trực tiếp từ code; GTM chỉ chứa tag bổ sung (supersedes phần "để trống ID trực tiếp" của ADR-193)
+
+**Bối cảnh:** khi cấu hình thật theo ADR-193: (1) tag trong GTM nạp bất đồng bộ sau gtm.js — sự kiện chuyển đổi trên trang welcome có thể bắn trước khi tag Meta/OpenAI trong GTM kịp dựng `fbq`/`oaiq` → mất chuyển đổi; (2) strip query cho GA4 trong GTM cần Custom JavaScript Variable mà CSP không có `'unsafe-eval'`; (3) UI GTM không kiểm chứng tự động.
+
+**Quyết định:**
+- GA4 `G-DFK5GZMTDP` (property owner tạo), Meta Pixel, OpenAI Pixel cấu hình qua biến wrangler production; `MarketingPixels.astro` dựng `gtag`/`fbq`/`oaiq` đồng bộ ngay khi consent (giữ strip query GA4 của ADR-190). GTM `GTM-WFD4LSPK` vẫn nạp (consent-gated) cho tag bổ sung; CẤM thêm tag GA4/Meta/OpenAI vào GTM (đếm đôi).
+- OpenAI theo doc chính thức (developers.openai.com/ads/measurement-pixel): pixel KHÔNG tự gửi `page_viewed` → gọi `oaiq('measure','page_viewed',{type:'contents',contents:[{id:pathname,name:title,content_type:'page'}]})` sau init; hoàn tất onboarding → `oaiq('measure','registration_completed',{type:'customer_action'})`. Không gửi user data (hash email) — /privacy chưa khai báo.
+
+**Hệ quả:** chuyển đổi bắn tin cậy trên cả 3 nền tảng; owner chỉ dùng GTM cho tag mới (CSP đã mở Google Ads conversion). Vận hành: AD-013.

@@ -102,6 +102,7 @@ Notes:
 - EVERY advertising decision MUST be appended to `docs/ads-decisions.md` (Vietnamese, append-only, `AD-NNN` numbering) **at the moment it is made** — never retroactively at the end. Scope: ad/analytics accounts & business portfolios, pixel/tag IDs, console settings (data retention, Google Signals, advanced matching, data sharing), conversion events, campaigns, budgets, targeting, creatives, and performance reviews.
 - Reversing a decision = new entry marked `thay thế AD-nnn`; never edit old entries. Decisions that change code still need an ADR in `docs/decisions.md` (link both ways).
 - Agents never type the owner's passwords/2FA for ad consoles — the owner logs in, the agent drives (AD-007).
+- **Versioned goals before campaigns (owner rule 2026-11-07, AD-015):** NO campaign / ad set / ad may be created or changed until an `approved` goal version exists in `docs/ads-goals.md`. Every ad-parameter change (budget, bid, audience, creative, placement, landing) is a planned iteration `G<n>.I<m>` — hypothesis, ONE parameter group, metric, pre-set keep/kill/scale thresholds, evaluation window — written BEFORE launch and concluded after. Redefining success = new goal version (`G<n+1>`), never edit old versions. Unknown inputs are written `MISSING`, never estimated.
 
 ## Self-evolve protocol (mandatory)
 
