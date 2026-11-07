@@ -2399,3 +2399,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** compile 5 file .astro (astro-compiler + esbuild in-memory) sạch; script consent test trên DOM giả lập 6 kịch bản PASS; wrangler.jsonc parse JSON OK 3 block đủ 4 key; vitest flags 2/2; smoke runtime (curl trang + banner) sau deploy staging.
 
+
+## ADR-193 — 2026-11-07 — accepted — Google Tag Manager làm tầng phân phối tag quảng cáo (mở rộng ADR-190; quyết định vận hành: AD-010/AD-011)
+
+**Bối cảnh:** owner tự tạo GTM container `GTM-WFD4LSPK` và gửi snippet. Hardcode từng vendor (ADR-190) buộc mỗi lần thêm/bớt nền tảng quảng cáo phải sửa code + deploy.
+
+**Quyết định:**
+- `MarketingPixels.astro` thêm vendor `gtm` (env `GTM_CONTAINER_ID`, regex `^GTM-[A-Z0-9]{4,12}$`), nạp bằng loader chuẩn của GTM (`dataLayer.push({'gtm.start', event:'gtm.js'})` + `gtm.js?id=`) — vẫn CHỈ sau khi bấm "Đồng ý" (load-after-consent của ADR-190 giữ nguyên); bỏ bản `<noscript><iframe>` (không JS = không consent). 3 biến ID trực tiếp giữ làm fallback, để trống khi dùng GTM để không đếm đôi.
+- Chỉ production có `GTM_CONTAINER_ID` (staging/local trống — số liệu quảng cáo không lẫn traffic test).
+- Conversion onboarding (`/dashboard?welcome=1`) đẩy thêm `dataLayer.push({event:'sign_up', method:'onboarding'})` → trigger Custom Event trong GTM.
+- CSP thêm host Google Ads conversion (`www.googleadservices.com`, `googleads.g.doubleclick.net` cho script/img/connect + `td.doubleclick.net` cho frame). Chủ ý KHÔNG thêm `'unsafe-eval'` → GTM Custom JavaScript Variables không chạy (dùng built-in variables/templates).
+- /privacy nêu thêm "quảng cáo Google" + "nạp qua Google Tag Manager".
+
+**Hệ quả:** owner tự thêm/sửa tag trên GTM UI (publish container là có hiệu lực, không deploy). Ràng buộc: vendor mới có host ngoài CSP sẽ bị chặn → bổ sung CSP + deploy; tag GA4 trong GTM phải tự đặt `page_location` không query (cơ chế strip ở gtag trực tiếp không áp dụng cho tag trong GTM).

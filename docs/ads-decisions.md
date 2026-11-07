@@ -72,3 +72,20 @@
 - **Rà soát bảo mật trước khi dùng:** grep mẫu nguy hiểm (prompt-injection, tự chạy lệnh tải về, exfiltrate) — 0 hit xấu; 4 script Python (`conversion-tracking/scripts/*`, `openai-ads-conversions-setup/scripts/*`) chỉ dùng thư viện chuẩn, không network/subprocess/eval — là check tĩnh đọc-only. Snippet JS trong `conversion-tracking/assets` là code tham khảo để dán vào GTM, không tự chạy.
 - **Ai quyết:** agent chọn theo tiêu chí owner (nhiều sao nhất) + lọc chất lượng/bảo mật.
 - **Cập nhật:** `npx skills update -p` (chỉ skill dự án); khôi phục: `npx skills experimental_install`.
+
+## AD-010 — 2026-11-07 — accepted — Google Tag Manager `GTM-WFD4LSPK` là tầng phân phối tag duy nhất (thay hardcode từng pixel)
+
+- **Bối cảnh:** owner tự tạo GTM container và gửi snippet (tối 07-11, giữa lúc agent đang tạo GA4 property).
+- **Quyết định:** site chỉ nạp GTM — vẫn **sau consent** (AD-002 giữ nguyên, GTM nạp tag đặt cookie). GA4 / Meta Pixel / OpenAI Pixel cấu hình thành **tag trong GTM**; 3 biến ID trực tiếp của AD-003 để TRỐNG để không đếm đôi (code vẫn giữ làm fallback). Loader dùng snippet chuẩn của GTM (`dataLayer.push({'gtm.start':…, event:'gtm.js'})` + `gtm.js?id=`) thay bản lai `gtag('js')` owner dán — tương đương nhưng đúng chuẩn; **bỏ** `<noscript><iframe ns.html>` vì không có JS thì không hỏi được consent.
+- **Chuyển đổi:** ngoài gtag/fbq trực tiếp (AD-004), đẩy thêm `dataLayer.push({event:'sign_up', method:'onboarding'})` để GTM bắt bằng trigger Custom Event `sign_up`.
+- **Bảo vệ dữ liệu trong GTM:** tag GA4 trong GTM phải tự đặt `page_location` không kèm query (thay cơ chế strip của AD-005 vốn chỉ áp cho gtag trực tiếp).
+- **Known-limit:** CSP không có `'unsafe-eval'` → GTM Custom JavaScript Variables không chạy (dùng built-in variables/templates). Nền tảng mới thêm vào GTM mà host chưa có trong CSP sẽ bị chặn → phải bổ sung CSP + deploy.
+- **Lý do:** owner tự quản lý tag trên GTM UI, không phụ thuộc deploy.
+- **Ai quyết:** owner chọn GTM (cung cấp container); agent quyết cách tích hợp.
+- **Liên quan:** ADR-193.
+
+## AD-011 — 2026-11-07 — accepted — Staging KHÔNG gắn GTM; chỉ production đo lường
+
+- **Quyết định:** `GTM_CONTAINER_ID` = `GTM-WFD4LSPK` chỉ ở block production của wrangler.jsonc; staging + local để trống.
+- **Lý do:** traffic test không được lẫn vào số liệu quảng cáo thật; verify thẳng trên production (consent-gated nên chỉ người bấm Đồng ý mới bị đo).
+- **Ai quyết:** agent.

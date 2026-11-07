@@ -28,12 +28,17 @@ const flags = getFeatureFlags(env);
 const GA4_ID_RE = /^G-[A-Z0-9]{6,12}$/;
 const META_ID_RE = /^[0-9]{5,25}$/;
 const OPENAI_ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
+const GTM_ID_RE = /^GTM-[A-Z0-9]{4,12}$/;
 
 const rawGa4 = (env.GA4_MEASUREMENT_ID ?? '').trim();
 const rawMeta = (env.META_PIXEL_ID ?? '').trim();
 const rawOpenai = (env.OPENAI_ADS_PIXEL_ID ?? '').trim();
+const rawGtm = (env.GTM_CONTAINER_ID ?? '').trim();
 
+// ADR-193: GTM là tầng tag chính (AD-010) — tag GA4/Meta/OpenAI cấu hình trong
+// container; 3 ID trực tiếp chỉ là fallback (để trống khi đã dùng GTM, tránh đếm đôi).
 const pixels = {
+  gtm: GTM_ID_RE.test(rawGtm) ? rawGtm : '',
   ga4: GA4_ID_RE.test(rawGa4) ? rawGa4 : '',
   meta: META_ID_RE.test(rawMeta) ? rawMeta : '',
   openai: OPENAI_ID_RE.test(rawOpenai) ? rawOpenai : '',
@@ -43,7 +48,7 @@ const pixels = {
 const pathname = Astro.url.pathname;
 const excluded = pathname.startsWith('/admin') || pathname.startsWith('/mcp/connect');
 
-const hasAnyPixel = Boolean(pixels.ga4 || pixels.meta || pixels.openai);
+const hasAnyPixel = Boolean(pixels.gtm || pixels.ga4 || pixels.meta || pixels.openai);
 const active = flags.marketingPixelsEnabled && hasAnyPixel && !excluded;
 ---
 
@@ -83,6 +88,18 @@ const active = flags.marketingPixelsEnabled && hasAnyPixel && !excluded;
         }
         function saveConsent(value) {
           try { localStorage.setItem(KEY, value); } catch (_) {}
+        }
+
+        // Google Tag Manager (ADR-193, AD-010): loader chuẩn của GTM — đẩy sự kiện
+        // gtm.js trước rồi gắn gtm.js async. Container chứa tag GA4/Meta/OpenAI.
+        // Không có bản noscript-iframe: không JS thì không hỏi được consent.
+        function loadGtm(id) {
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(id);
+          document.head.appendChild(s);
         }
 
         // GA4 (gtag.js): dựng dataLayer queue trước rồi mới gắn script async.
@@ -149,6 +166,7 @@ const active = flags.marketingPixelsEnabled && hasAnyPixel && !excluded;
         }
 
         function injectAll() {
+          if (pixels.gtm) loadGtm(pixels.gtm);
           if (pixels.ga4) loadGa4(pixels.ga4);
           if (pixels.meta) loadMeta(pixels.meta);
           if (pixels.openai) loadOpenai(pixels.openai);

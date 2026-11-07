@@ -108,7 +108,7 @@ const thirdParties = [
     // ADR-190: nhóm duy nhất được đích danh vendor (xem ghi chú đầu file).
     party: 'Nền tảng đo lường & quảng cáo bên thứ ba (chỉ hoạt động sau khi bạn đồng ý qua banner)',
     data: 'Hành vi truy cập: trang đã xem, thời điểm, nguồn truy cập, thông tin thiết bị/trình duyệt, cookie của chính nền tảng',
-    reason: 'Đo lượt truy cập và hiệu quả quảng cáo (Google Analytics, quảng cáo Meta, OpenAI Ads). Bấm "Không" ở banner thì không có dữ liệu nào trong nhóm này được gửi',
+    reason: 'Đo lượt truy cập và hiệu quả quảng cáo (Google Analytics, quảng cáo Google, quảng cáo Meta, OpenAI Ads — phân phối qua Google Tag Manager). Bấm "Không" ở banner thì không có dữ liệu nào trong nhóm này được gửi',
   },
 ];
 
@@ -293,7 +293,8 @@ const contactNote = 'Email tiếp nhận yêu cầu đang được cập nhật 
         </p>
         <p class="mt-3 text-[14px] leading-7">
           Lần đầu bạn mở website, một banner sẽ hỏi bạn về cookie đo lường. Nếu bạn bấm "Đồng ý", các nền tảng
-          đo lường và quảng cáo bên thứ ba (Google Analytics, quảng cáo Meta, OpenAI Ads) có thể đặt cookie của
+          đo lường và quảng cáo bên thứ ba (Google Analytics, quảng cáo Google, quảng cáo Meta, OpenAI Ads — được
+          nạp qua công cụ Google Tag Manager) có thể đặt cookie của
           chính họ trên trình duyệt để đo lượt truy cập và hiệu quả quảng cáo. Nếu bạn bấm "Không", không cookie
           nào trong nhóm này được đặt và các công cụ đo lường đó không được tải.
         </p>

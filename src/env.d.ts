@@ -62,6 +62,7 @@ interface CloudflareEnv {
   GA4_MEASUREMENT_ID?: string; // dạng G-XXXXXXX
   META_PIXEL_ID?: string; // chuỗi số
   OPENAI_ADS_PIXEL_ID?: string; // pixelId tạo trong Ads Manager (tab conversions)
+  GTM_CONTAINER_ID?: string; // ADR-193 — dạng GTM-XXXXXXX; tag GA4/Meta/OpenAI cấu hình TRONG GTM
   MARKETING_PIXELS_ENABLED?: string;
 
   // Audit LLM 2026-10-31 — quota/budget backend (mặc định trong code, env override)

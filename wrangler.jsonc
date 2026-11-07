@@ -31,6 +31,7 @@
     "GA4_MEASUREMENT_ID": "",
     "META_PIXEL_ID": "",
     "OPENAI_ADS_PIXEL_ID": "",
+    "GTM_CONTAINER_ID": "",
     "MARKETING_PIXELS_ENABLED": "true",
     // ADR-064 — URL worker MCP hiển thị trên /mcp (wrangler dev mặc định 8787)
     "MCP_PUBLIC_URL": "http://127.0.0.1:8787"
@@ -91,6 +92,7 @@
         "GA4_MEASUREMENT_ID": "",
         "META_PIXEL_ID": "",
         "OPENAI_ADS_PIXEL_ID": "",
+        "GTM_CONTAINER_ID": "",
         "MARKETING_PIXELS_ENABLED": "true"
       },
       "d1_databases": [
@@ -153,6 +155,7 @@
         "GA4_MEASUREMENT_ID": "",
         "META_PIXEL_ID": "",
         "OPENAI_ADS_PIXEL_ID": "",
+        "GTM_CONTAINER_ID": "GTM-WFD4LSPK",  // AD-010/AD-011: chỉ production đo lường
         "MARKETING_PIXELS_ENABLED": "true"
       },
       "d1_databases": [

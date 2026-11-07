@@ -756,9 +756,13 @@ const dismissedViews = dismissedApps.map((a) => ({
         const w = window as unknown as {
           gtag?: (...args: unknown[]) => void;
           fbq?: (...args: unknown[]) => void;
+          dataLayer?: unknown[];
         };
         w.gtag?.('event', 'sign_up', { method: 'onboarding' });
         w.fbq?.('track', 'CompleteRegistration');
+        // ADR-193 (AD-010): GTM bắt bằng trigger Custom Event "sign_up" — dataLayer
+        // chỉ tồn tại khi GTM/GA đã nạp sau consent nên chưa đồng ý = no-op.
+        w.dataLayer?.push({ event: 'sign_up', method: 'onboarding' });
       } catch {
         /* tracking không được phép làm hỏng app */
       }
