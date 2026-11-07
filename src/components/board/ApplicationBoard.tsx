@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowLeftRightIcon,
   CalendarPlusIcon,
   FileTextIcon,
   Loader2Icon,
@@ -180,8 +179,6 @@ export default function ApplicationBoard({ columns, applications, className }: A
   const [newColumnLabel, setNewColumnLabel] = useState('');
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [editingLabel, setEditingLabel] = useState('');
-  // Thẻ đang mở dialog chuyển cột nhanh (nút "⇄" trên card — ADR-162).
-  const [moveApp, setMoveApp] = useState<BoardApplicationData | null>(null);
   // Dialog "Thêm hạn vào lịch" / "Ghi chú" cho 1 thẻ.
   const [deadlineApp, setDeadlineApp] = useState<BoardApplicationData | null>(null);
   // Thẻ chờ xác nhận xóa (nút thùng rác trên card — ADR-161).
@@ -888,19 +885,10 @@ export default function ApplicationBoard({ columns, applications, className }: A
                           </p>
                         )}
                         <div className="mt-2 flex items-center justify-between">
-                            {/* ADR-161: nút xóa thẻ ngay trên card; ADR-162: nút
-                                "⇄" chuyển cột nhanh (dialog chips thay overlay
-                                peek — chạm thân thẻ giờ đi thẳng vào Lộ trình). */}
+                            {/* ADR-161: nút xóa thẻ ngay trên card. Nút "⇄" chuyển
+                                cột nhanh đã gỡ theo ADR-165 — desktop chuyển cột
+                                bằng kéo-thả (DnD). */}
                             <div className="flex items-center gap-0.5">
-                              <button
-                                type="button"
-                                aria-label={`Chuyển ${app.jobTitle} sang cột khác`}
-                                title="Chuyển cột"
-                                onClick={() => setMoveApp(app)}
-                                className="grid size-6 cursor-pointer place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-[#F1F2F4] hover:text-[#1D1D1F]"
-                              >
-                                <ArrowLeftRightIcon className="size-3.5" aria-hidden="true" />
-                              </button>
                               <button
                                 type="button"
                                 aria-label={`Xóa ${app.jobTitle} khỏi bảng`}
@@ -1046,52 +1034,6 @@ export default function ApplicationBoard({ columns, applications, className }: A
               Lưu ghi chú
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Dialog: Chuyển thẻ sang cột khác (ADR-122 mobile — thay kéo thả) */}
-
-
-      {/* Dialog chuyển cột nhanh (nút "⇄" trên thẻ — ADR-162 thay overlay
-          peek; chips giữ ngôn ngữ ADR-159, chạm là chuyển + đóng). */}
-      <Dialog open={moveApp !== null} onOpenChange={(open) => !open && setMoveApp(null)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Chuyển sang cột</DialogTitle>
-            <DialogDescription>
-              {moveApp ? `${moveApp.jobTitle} tại ${moveApp.jobCompany}` : ''}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-wrap gap-1.5">
-            {moveApp &&
-              columnState.map((c) => {
-                const current = c.id === moveApp.columnId;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      void moveCard(moveApp.id, c.id, 0);
-                      setMoveApp(null);
-                    }}
-                    aria-pressed={current}
-                    className={cn(
-                      'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors',
-                      current
-                        ? 'border-transparent bg-[#0071E3] text-white'
-                        : 'border-[#091E421F] bg-white text-[#1D1D1F] hover:bg-[#F5F6F8] active:bg-[#F1F2F4]'
-                    )}
-                  >
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: columnAccent(c.id).bg }}
-                      aria-hidden="true"
-                    />
-                    {c.label}
-                  </button>
-                );
-              })}
-          </div>
         </DialogContent>
       </Dialog>
 
