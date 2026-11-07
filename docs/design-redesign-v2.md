@@ -1,10 +1,10 @@
-# RESUFORGE — Career Folio UI/UX
+# VIECNHANHAI — Career Folio UI/UX
 
 > Bản thiết kế mới toàn hệ thống, thay cho bố cục monochrome và thanh điều hướng ngang trước đây. Cập nhật lần cuối: 18/10/2026.
 
 ## 1. Hướng thiết kế
 
-**Career Folio** biến RESUFORGE thành một không gian làm việc nghề nghiệp có cảm giác như cuốn folio cá nhân: rõ ràng, lưu trữ tốt, thân thiện và tập trung vào bằng chứng năng lực. Đây là hệ thống quản lý hồ sơ nghề nghiệp, không phải trang marketing AI.
+**Career Folio** biến VIECNHANHAI thành một không gian làm việc nghề nghiệp có cảm giác như cuốn folio cá nhân: rõ ràng, lưu trữ tốt, thân thiện và tập trung vào bằng chứng năng lực. Đây là hệ thống quản lý hồ sơ nghề nghiệp, không phải trang marketing AI.
 
 - **Hình ảnh chủ đạo:** bìa hồ sơ xanh rừng, nền giấy ngà, các tờ mục lục trắng, nhãn đánh dấu màu xanh chanh; màu gạch dùng cho thiếu/cảnh báo.
 - **Tính cách:** chỉn chu, có chất liệu, chủ động và gần gũi; các nhãn mono chỉ dùng cho số thứ tự, ngày, mã nguồn và dữ liệu ngắn.

@@ -13,7 +13,7 @@ AUTH_SECRET=
 # Resend gửi email xác minh và đặt lại mật khẩu; sender phải thuộc domain đã xác minh.
 # Local dev có thể bỏ trống cả 3 biến — link xác minh/đặt lại được in ra console dev server (ADR-039).
 RESEND_API_KEY=
-AUTH_EMAIL_FROM=RESUFORGE <no-reply@example.com>
+AUTH_EMAIL_FROM=VIECNHANHAI <no-reply@example.com>
 AUTH_BASE_URL=http://localhost:4321
 
 # LLM tier bulk — free tier rotation (ADR-007). Điền ít nhất 1.

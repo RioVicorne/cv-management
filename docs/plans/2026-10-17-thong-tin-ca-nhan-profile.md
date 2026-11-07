@@ -54,7 +54,7 @@ Thêm mục **"Thông tin cá nhân"** vào menu tài khoản, trỏ tới trang
    - **Chưa có hồ sơ:** Empty state + nút **"Nhập thông tin thủ công"** → hiện wizard create
      mode với `next="/profile"` (POST xong wizard tự redirect về `/profile`, khi đó
      `COALESCE(active_profile_id, ?)` sẽ trỏ hồ sơ mới). **Tinh chỉnh UX #2.**
-   - Layout `<Base title="Thông tin cá nhân — RESUFORGE">`, `Astro.locals.user!` +
+   - Layout `<Base title="Thông tin cá nhân — VIECNHANHAI">`, `Astro.locals.user!` +
      `getEnv(Astro.locals)` theo pattern `dashboard/index.astro`.
 
 5. **Menu**

@@ -2,7 +2,7 @@
 
 ## 1. Tuyên bố vấn đề
 
-RESUFORGE hôm nay làm tốt việc: **thu thập giấy tờ nghề nghiệp (ví ADR-041/056) → đối chiếu JD bằng LLM (matches 0–100) → roadmap lấp gap → tailor CV**. Cái hệ thống chưa trả lời được là 3 câu hỏi giá trị cao nhất của người dùng:
+VIECNHANHAI hôm nay làm tốt việc: **thu thập giấy tờ nghề nghiệp (ví ADR-041/056) → đối chiếu JD bằng LLM (matches 0–100) → roadmap lấp gap → tailor CV**. Cái hệ thống chưa trả lời được là 3 câu hỏi giá trị cao nhất của người dùng:
 
 1. *Tôi đang ở trình độ nào?* (Career Level — không phải tự khai "Senior" trên headline)
 2. *Tôi đáng giá bao nhiêu?* (Compensation — lương employment hoặc giá dịch vụ freelance)
@@ -14,9 +14,9 @@ Bộ kiến trúc này thêm **Career Intelligence & Compensation Engine** như 
 
 ```mermaid
 C4Context
-title RESUFORGE sau khi bổ sung Career Intelligence & Compensation (tương lai)
+title VIECNHANHAI sau khi bổ sung Career Intelligence & Compensation (tương lai)
 Person(candidate, "Ứng viên / Freelancer")
-System(career, "RESUFORGE", "Hồ sơ nghề nghiệp · Đối chiếu · Định giá")
+System(career, "VIECNHANHAI", "Hồ sơ nghề nghiệp · Đối chiếu · Định giá")
 
 System_Ext(jobboards, "Nguồn việc làm (RemoteOK, Remotive, Freelancer, vLance)")
 System_Ext(llm, "LLM providers (bulk/premium tier)")

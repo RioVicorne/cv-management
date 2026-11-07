@@ -9,7 +9,7 @@ const ENV = testEnv();
 const BASE = {
   env: ENV,
   to: 'user@example.com',
-  subject: 'Xác minh email RESUFORGE',
+  subject: 'Xác minh email VIECNHANHAI',
   title: 'Xác minh email của bạn',
   message: 'Xác minh địa chỉ email.',
   actionLabel: 'Xác minh email',
@@ -33,7 +33,7 @@ describe('sendAuthEmail (Resend)', () => {
     const body = JSON.parse(String(init.body)) as { from: string; to: string[]; subject: string; html: string };
     expect(body.from).toBe(ENV.AUTH_EMAIL_FROM);
     expect(body.to).toEqual(['user@example.com']);
-    expect(body.subject).toBe('Xác minh email RESUFORGE');
+    expect(body.subject).toBe('Xác minh email VIECNHANHAI');
     expect(body.html).toContain(BASE.actionUrl);
   });
 

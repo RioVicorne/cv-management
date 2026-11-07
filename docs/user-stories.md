@@ -128,7 +128,7 @@ AC:
 - [ ] Production deploy cần duyệt tay (environment protection).
 
 ## US-14 — Career Folio Design System: làm mới toàn bộ UI/UX (FDD 6.6, ADR-042) — SUPERSEDED bởi US-19 (ADR-043)
-**Là** người tìm việc, **tôi muốn** RESUFORGE có một không gian quản lý nghề nghiệp hoàn chỉnh với Ví hồ sơ, việc làm và kết quả đối chiếu dễ phân biệt, **để** tôi nhanh chóng cập nhật bằng chứng năng lực và hành động trên cơ hội phù hợp.
+**Là** người tìm việc, **tôi muốn** VIECNHANHAI có một không gian quản lý nghề nghiệp hoàn chỉnh với Ví hồ sơ, việc làm và kết quả đối chiếu dễ phân biệt, **để** tôi nhanh chóng cập nhật bằng chứng năng lực và hành động trên cơ hội phù hợp.
 
 AC:
 - [ ] Hệ token Career Folio dùng nền giấy ấm, bề mặt giấy, xanh rừng và xanh chanh; dark mode tương ứng, contrast đủ dùng, Geist Sans + Geist Mono cho metadata.
@@ -291,7 +291,7 @@ AC:
 - [ ] /wallet không còn section Bảo mật; mọi link cũ (`/wallet#bao-mat`) chuyển sang `/security` (sidebar Base + NavUser).
 - [ ] Không có 2FA TOTP / khóa ký số RSA / đổi tên passkey / đăng xuất tất cả thiết bị (chưa tồn tại — không bịa).
 ## US-28 — Kết nối AI: cho agent ngoài đọc dữ liệu và chạy đối chiếu qua MCP (FDD 3.5, ADR-064; UI settings paradigm ADR-100)
-**Là** người tìm việc dùng trợ lý AI (Claude, Cursor, ZCode…), **tôi muốn** cấp cho agent một token để nó đọc việc làm, hồ sơ, kết quả đối chiếu và chạy đối chiếu mới thay tôi, **để** tôi hỏi việc trên chat của agent mình mà dữ liệu vẫn nằm trong RESUFORGE và tôi thu hồi quyền được bất cứ lúc nào.
+**Là** người tìm việc dùng trợ lý AI (Claude, Cursor, ZCode…), **tôi muốn** cấp cho agent một token để nó đọc việc làm, hồ sơ, kết quả đối chiếu và chạy đối chiếu mới thay tôi, **để** tôi hỏi việc trên chat của agent mình mà dữ liệu vẫn nằm trong VIECNHANHAI và tôi thu hồi quyền được bất cứ lúc nào.
 
 AC:
 - [ ] Tab Token truy cập: bảng compact 5 cột (Token/Trạng thái icon theo domain — Đang hoạt động/Đã hết hạn/Đã thu hồi/Sử dụng gần nhất/Hết hạn/Thao tác) + tabs lọc + tìm tên + đếm; scope rút "n quyền" mở hàng chi tiết (chips + Tạo/PAT-OAuth/Client/gia hạn); nút Tạo token ở header mở MODAL (tên + validation, 3 read scope khoá, "Tùy chọn nâng cao" thu gọn kèm mô tả quota + tag "Ghi dữ liệu", secret 1 lần trong modal); thu hồi chỉ cho token active qua menu "…" + AlertDialog (ADR-106→109).
@@ -326,7 +326,7 @@ AC:
 - [ ] `/settings` droplist "Thanh bên mặc định" được bỏ (sidebar không còn); build + vitest + tsc pass.
 - [x] ~~`/pipeline` canvas tương tác~~ — ĐÃ BỎ TRANG (ADR-080): trang /pipeline và mục nav "Phân tích" bị xóa vì chưa mang lại giá trị cho người dùng cuối.
 ## US-31 — Landing page tại "/" + Tổng quan dashboard tại /overview (FDD 6.11, ADR-072; landing editorial ADR-177)
-**Là** khách chưa đăng nhập, **tôi muốn** thấy trang landing giới thiệu RESUFORGE làm được gì, **để** tôi hiểu giá trị sản phẩm trước khi tạo tài khoản; còn khi đã đăng nhập, "/" đưa tôi thẳng tới Tổng quan dạng dashboard tóm tắt trạng thái hồ sơ của mình.
+**Là** khách chưa đăng nhập, **tôi muốn** thấy trang landing giới thiệu VIECNHANHAI làm được gì, **để** tôi hiểu giá trị sản phẩm trước khi tạo tài khoản; còn khi đã đăng nhập, "/" đưa tôi thẳng tới Tổng quan dạng dashboard tóm tắt trạng thái hồ sơ của mình.
 
 AC:
 - [ ] "/" là landing standalone editorial (ADR-177, supersedes ADR-152): nền kem #F4F1EC cố định light, header riêng có nav anchor + Đăng nhập + CTA tím "Bắt đầu ngay" (Đăng nhập ẩn <sm), hero 2 cột — trái badge outline tím + headline lớn "CV tốt. Cơ hội lớn." ("lớn." italic tím; font một-nhất Be Vietnam Pro — ADR-179) + CTA tím + link gạch chân "Xem mẫu CV" + hàng 4 nguồn việc thật + signature caps; phải 3 tờ CV giấy chồng lớp dựng thuần HTML/CSS (tím/than/trắng, nhân vật hư cấu có chú thích, container-query cqw co giãn), bộ sưu tập mẫu mini-CV (#mau-cv), 4 trụ cột cột-hairline, 3 bước số serif italic + connector hairline, CTA panel mực + gáy tím; giữ hiển thị lỗi `?auth_error=`.
@@ -362,8 +362,8 @@ AC:
 - **Nút "In CV"**: hộ thoại In của trình duyệt chỉ chứa CV chuẩn A4 (không chrome app); Ctrl+P khi dialog mở cũng cho kết quả tương tự; đóng dialog thì in trở lại bình thường.
 - **Mobile**: 2 tab "Chuẩn bị" / "Bản CV"; nội dung flush không card lồng (Hard constraint 12); dialog cao theo khung nhìn.
 
-## US-34 — Kết nối AI bằng OAuth: dán URL MCP vào ChatGPT/Claude rồi đăng nhập RESUFORGE là xong (FDD 3.8, ADR-089)
-**Là** người dùng muốn dùng ChatGPT/Claude/Gemini CLI… làm trợ lý việc làm riêng, **tôi muốn** kết nối client MCP của mình vào RESUFORGE bằng đúng tài khoản của tôi (đăng nhập + bấm Đồng ý) mà không cần tạo/copy token thủ công, **để** con AI của tôi thấy đúng dữ liệu của tôi, hết hạn tự làm mới, và tôi thu hồi kết nối được bất cứ lúc nào.
+## US-34 — Kết nối AI bằng OAuth: dán URL MCP vào ChatGPT/Claude rồi đăng nhập VIECNHANHAI là xong (FDD 3.8, ADR-089)
+**Là** người dùng muốn dùng ChatGPT/Claude/Gemini CLI… làm trợ lý việc làm riêng, **tôi muốn** kết nối client MCP của mình vào VIECNHANHAI bằng đúng tài khoản của tôi (đăng nhập + bấm Đồng ý) mà không cần tạo/copy token thủ công, **để** con AI của tôi thấy đúng dữ liệu của tôi, hết hạn tự làm mới, và tôi thu hồi kết nối được bất cứ lúc nào.
 
 AC:
 - [ ] Worker MCP trả 401 kèm `WWW-Authenticate: Bearer resource_metadata=…` và serve `GET /.well-known/oauth-protected-resource` trỏ về AS đặt trên app origin (var `MCP_APP_URL`).
@@ -486,11 +486,11 @@ AC:
 - [ ] Mobile có tab "Phỏng vấn" riêng; desktop nằm trên lộ trình; bản in CV không bị dính playbook.
 
 ## US-41 — Kết nối trợ lý AI bằng một nút, tự biết khi kết nối thành công (FDD 3.8, ADR-164)
-**Là** người dùng muốn đưa trợ lý AI (Claude, ChatGPT, Cursor, Gemini CLI, Claude Code) vào dùng dữ liệu RESUFORGE, **tôi muốn** bấm một nút Kết nối trên trang /mcp là nền tảng đích mở ra với cấu hình RESUFORGE đã điền sẵn (hoặc gần nhất mà nền tảng đó hỗ trợ), **để** không phải tự tìm trang cài đặt, copy-dán URL theo hướng dẫn dài.
+**Là** người dùng muốn đưa trợ lý AI (Claude, ChatGPT, Cursor, Gemini CLI, Claude Code) vào dùng dữ liệu VIECNHANHAI, **tôi muốn** bấm một nút Kết nối trên trang /mcp là nền tảng đích mở ra với cấu hình VIECNHANHAI đã điền sẵn (hoặc gần nhất mà nền tảng đó hỗ trợ), **để** không phải tự tìm trang cài đặt, copy-dán URL theo hướng dẫn dài.
 
 AC:
-- [ ] Thẻ Claude: bấm Kết nối mở claude.ai với dialog Add custom connector đã điền sẵn tên RESUFORGE + endpoint (install link chính thức); user chỉ còn bấm Connect → đăng nhập RESUFORGE → Đồng ý.
-- [ ] Thẻ Cursor: bấm Kết nối mở Cursor với dialog cài server resuforge sẵn (deep link chính thức); user bấm Install; Cursor không mở (chưa cài/bản cũ) → toast báo đã copy cấu hình tay + hướng dẫn.
+- [ ] Thẻ Claude: bấm Kết nối mở claude.ai với dialog Add custom connector đã điền sẵn tên VIECNHANHAI + endpoint (install link chính thức); user chỉ còn bấm Connect → đăng nhập VIECNHANHAI → Đồng ý.
+- [ ] Thẻ Cursor: bấm Kết nối mở Cursor với dialog cài server viecnhanhai sẵn (deep link chính thức); user bấm Install; Cursor không mở (chưa cài/bản cũ) → toast báo đã copy cấu hình tay + hướng dẫn.
 - [ ] Thẻ ChatGPT: bấm Kết nối mở hộp hướng dẫn tại chỗ, endpoint copy sẵn vào clipboard + nút primary "Mở ChatGPT Plugins" trong hộp thoại (OpenAI không hỗ trợ điền sẵn — UI nói rõ bước dán còn lại, không tạo cảm giác xong).
 - [ ] Thẻ Gemini CLI / Claude Code: bấm mở hướng dẫn, lệnh/cấu hình copy sẵn một chạm.
 - [ ] Trong lúc chờ: thẻ hiện "Đang chờ kết nối…" + việc cần làm bên nền tảng + nút Hủy; chặn bấm Kết nối lặp trên cùng thẻ; nhiều thẻ có thể chờ song song.

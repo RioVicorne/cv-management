@@ -13,7 +13,7 @@ describe('claudeInstallUrl', () => {
   it('đúng format install link chính thức (connectorUrl percent-encoded)', () => {
     expect(claudeInstallUrl('https://mcp.khoa.engineer')).toBe(
       'https://claude.ai/customize/connectors?modal=add-custom-connector' +
-        '&connectorName=RESUFORGE' +
+        '&connectorName=VIECNHANHAI' +
         '&connectorUrl=https%3A%2F%2Fmcp.khoa.engineer'
     );
   });
@@ -21,7 +21,7 @@ describe('claudeInstallUrl', () => {
   it('endpoint có path cũng encode an toàn', () => {
     const url = new URL(claudeInstallUrl('https://host.example/mcp'));
     expect(url.searchParams.get('modal')).toBe('add-custom-connector');
-    expect(url.searchParams.get('connectorName')).toBe('RESUFORGE');
+    expect(url.searchParams.get('connectorName')).toBe('VIECNHANHAI');
     expect(url.searchParams.get('connectorUrl')).toBe('https://host.example/mcp');
   });
 });
@@ -34,7 +34,7 @@ describe('cursorInstallUrl', () => {
     // Scheme không chuẩn: URL parser tách phần sau // thành host + path
     expect(url.host).toBe('anysphere.cursor-deeplink');
     expect(url.pathname).toBe('/mcp/install');
-    expect(url.searchParams.get('name')).toBe('resuforge');
+    expect(url.searchParams.get('name')).toBe('viecnhanhai');
     const config = JSON.parse(atob(url.searchParams.get('config')!)) as { type: string; url: string };
     expect(config).toEqual({ type: 'http', url: 'https://mcp.khoa.engineer' });
   });
@@ -51,7 +51,7 @@ describe('cursorInstallUrl', () => {
 describe('cursorMcpJson', () => {
   it('JSON mcpServers cho đường tay', () => {
     expect(JSON.parse(cursorMcpJson('https://mcp.khoa.engineer'))).toEqual({
-      mcpServers: { resuforge: { type: 'http', url: 'https://mcp.khoa.engineer' } },
+      mcpServers: { viecnhanhai: { type: 'http', url: 'https://mcp.khoa.engineer' } },
     });
   });
 });

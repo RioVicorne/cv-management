@@ -16,7 +16,7 @@ const app = await getApplication(env.DB, user.id, Astro.params.id!);
 // Không thấy hoặc không thuộc user → 404 (không lộ sự tồn tại của người khác)
 if (!app) {
   return new Response(
-    `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>404 — RESUFORGE</title></head>
+    `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>404 — VIECNHANHAI</title></head>
      <body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;color:#0a0a0a;background:#fafafa">
        <div style="text-align:center;padding:2rem">
          <p style="font-size:4rem;font-weight:900;margin:0;color:#0a0a0a;letter-spacing:-0.05em">404</p>
@@ -30,7 +30,7 @@ if (!app) {
 }
 ---
 
-<Base title={`${app.jobTitle} — Lộ trình ứng tuyển — RESUFORGE`}>
+<Base title={`${app.jobTitle} — Lộ trình ứng tuyển — VIECNHANHAI`}>
   <ApplyBriefPage
     client:load
     applicationId={app.id}

@@ -418,16 +418,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 ---
 
-## ADR-032 — 2026-10-17 — accepted — Đổi tên định vị thương hiệu thành RESUFORGE
+## ADR-032 — 2026-10-17 — accepted — Đổi tên định vị thương hiệu thành VIECNHANHAI
 
 > Đổi số từ "ADR-016" (trùng số với ADR-016 auth ngày 2026-10-18) — nội dung giữ nguyên.
 
 **Bối cảnh:** Tên cũ "CV-Match" mang tính năng đơn thuần và giao diện trước đây có cảm giác generic AI. Sau khi tái thiết kế toàn bộ hệ thống sang phong cách kỹ thuật cao cấp, monochrome đơn sắc trắng/đen và bố cục tối ưu, người dùng mong muốn một thương hiệu sắc bén, uy lực và chuyên nghiệp hơn.
 
 **Quyết định:**
-- Đổi tên ứng dụng chính thức thành **RESUFORGE** (từ ghép của Resume + Forge — tôi luyện và may đo CV theo từng vị trí tuyển dụng).
+- Đổi tên ứng dụng chính thức thành **VIECNHANHAI** (từ ghép của Resume + Forge — tôi luyện và may đo CV theo từng vị trí tuyển dụng).
 - Bộ nhận diện: Monogram `RF` trong khung tương phản cao, tag kỹ thuật `CORE`, khẩu hiệu: "Nền tảng tôi luyện & may đo CV theo việc làm freelance".
-- Cập nhật favicon (`public/favicon.svg`), layout header/footer, mobile drawer nav, các thẻ `<title>`, metadata và nhãn mô phỏng hệ thống (`resuforge // inspect --match-preview`).
+- Cập nhật favicon (`public/favicon.svg`), layout header/footer, mobile drawer nav, các thẻ `<title>`, metadata và nhãn mô phỏng hệ thống (`viecnhanhai // inspect --match-preview`).
 - Giữ nguyên các định danh mã nguồn nội bộ (biến môi trường, database bindings, D1 migrations) để đảm bảo tính ổn định và tương thích ngược.
 
 **Phương án đã loại:**
@@ -604,7 +604,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Auto-run đối chiếu đúng thời điểm:** dashboard chỉ tự kích hoạt `POST /api/match` khi ví ready VÀ (chưa có match hoặc `profiles.updated_at > max(matches.created_at)`), kèm guard `sessionStorage` chống double-trigger nhiều tab. An toàn chi phí giữ ở tầng backend sẵn có: TTL 7 ngày (`MATCH_TTL_DAYS`), cap 25 job/run, upsert idempotent (hard constraint #3).
 - **Batch tailor, không "apply":** chọn nhiều vị trí (checkbox, gợi ý nhóm ≥70) → sticky bar → **loop tuần tự `POST /api/tailor` từ client** (endpoint cũ, cap 8 vị trí/batch), hiển thị tiến độ từng item, xong mở dialog tổng hợp link `/cv/{id}` + link tin gốc `jobs.url` để user tự nộp. Không có cơ chế submit hồ sơ lên sàn ngoài.
 
-**Supersedes:** phần hiển thị UI của ADR-035 (nút "Làm mới" gỡ khỏi giao diện); bổ sung điều lệ cho ADR-041 (ví là cổng duy nhất dẫn tới đối chiếu; preference "không card" của ADR-041 được chủ project thu hồi rõ ràng). Không đảo ADR-028 (vẫn không có UI upload), ADR-030 (login vẫn màn hình mặc định), ADR-032 (giữ brand RESUFORGE), ADR-043 (zinc).
+**Supersedes:** phần hiển thị UI của ADR-035 (nút "Làm mới" gỡ khỏi giao diện); bổ sung điều lệ cho ADR-041 (ví là cổng duy nhất dẫn tới đối chiếu; preference "không card" của ADR-041 được chủ project thu hồi rõ ràng). Không đảo ADR-028 (vẫn không có UI upload), ADR-030 (login vẫn màn hình mặc định), ADR-032 (giữ brand VIECNHANHAI), ADR-043 (zinc).
 
 **Phương án đã loại:** giữ `/jobs` public kèm cờ ẩn (2 nguồn sự thật điều hướng, guest funnel lệch định vị); endpoint `/api/tailor/batch` mới (đụng backend, client loop là đủ); auto-run match mỗi lần mở dashboard (đốt quota LLM, vi phạm constraint #3); seed jobs khi DB trống (chạm cron — để sau, DB đang có dữ liệu thật từ cron).
 
@@ -737,15 +737,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** JD đọc được như văn bản thật (heading đậm, bullet thụt lề, link bấm được mở tab mới); mặt tấn công XSS khép ở escape-first + whitelist scheme — có test riêng (script injection, `javascript:` URL); mọi nơi muốn render text nguồn ngoài đều tái dùng `renderMarkdownLite` thay vì `set:html` thô.
 
-## ADR-053 — 2026-10-22 — accepted — Định hướng RESUFORGE v2: 10 quyết định phạm vi (ví tài liệu, matching engine + MCP, apply gate, multi-apply)
+## ADR-053 — 2026-10-22 — accepted — Định hướng VIECNHANHAI v2: 10 quyết định phạm vi (ví tài liệu, matching engine + MCP, apply gate, multi-apply)
 
-**Bối cảnh:** Chủ project duyệt spec "RESUFORGE v2" (ví hồ sơ riêng tư + dự đoán vị trí phù hợp + phân tích khoảng trống & lộ trình học + apply nhiều vị trí, bộ máy khớp đóng gói MCP server). Bước 0 khảo sát cho thấy ~50–60% spec đã hiện thực trên nền wallet_items (ADR-041) — kế hoạch là mở rộng có chọn lọc theo phase 0→5, mỗi phase một nhánh riêng, KHÔNG merge vào main khi chưa được chủ project xác nhận trong chat sau khi xem tóm tắt phase.
+**Bối cảnh:** Chủ project duyệt spec "VIECNHANHAI v2" (ví hồ sơ riêng tư + dự đoán vị trí phù hợp + phân tích khoảng trống & lộ trình học + apply nhiều vị trí, bộ máy khớp đóng gói MCP server). Bước 0 khảo sát cho thấy ~50–60% spec đã hiện thực trên nền wallet_items (ADR-041) — kế hoạch là mở rộng có chọn lọc theo phase 0→5, mỗi phase một nhánh riêng, KHÔNG merge vào main khi chưa được chủ project xác nhận trong chat sau khi xem tóm tắt phase.
 
 **Quyết định (chốt bởi chủ project 2026-10-22):**
 1. **Giấy tờ nhạy cảm: KHÔNG lưu** — giữ nguyên quyết định "không làm KYC" (2026-10-19). Spec v2 bị override ở điểm này: không có loại `id_sensitive` trong schema; UI upload hiển thị cảnh báo "Không tải CCCD/hộ chiếu lên đây".
 2. **Phase 1 mô hình hybrid:** `wallet_items` giữ nguyên vai trò nguồn sự thật có cấu trúc; thêm bảng `documents` + `document_versions` cho file gốc, versioning, evidence link. Không thay mô hình hiện tại.
 3. **Kỹ năng mở rộng trường ngay trong wallet_items** (`level`, `years`, `evidence_refs`, `source: extracted|user_confirmed`) — không dựng bảng `skill_profile` riêng. Phân tích ưu tiên `user_confirmed`; dữ liệu `extracted` chỉ dùng khi ghi rõ "chưa xác nhận".
-4. **MCP: worker riêng `resuforge-mcp`** (wrangler config riêng, binding chung D1/R2 ở mức tối thiểu + chỉ đọc), bảng `mcp_tokens` riêng, scope tách bậc, mặc định chỉ đọc, không bao giờ trả file gốc.
+4. **MCP: worker riêng `viecnhanhai-mcp`** (wrangler config riêng, binding chung D1/R2 ở mức tối thiểu + chỉ đọc), bảng `mcp_tokens` riêng, scope tách bậc, mặc định chỉ đọc, không bao giờ trả file gốc.
 5. **Queue Phase 4: D1-backed + cron** (mở rộng ingest worker) — không dùng Cloudflare Queues trả phí.
 6. **Apply v2 chỉ làm `assisted`** (chuẩn bị hồ sơ, user mở link gốc); `email` mode lùi lại sau. Vẫn dựng interface `ApplyConnector` để thêm connector chính thức về sau.
 7. **Quy trình:** mỗi phase một nhánh + PR trên GitHub (CI đang xanh); không merge vào main trước khi chủ project xác nhận trong chat.
@@ -872,14 +872,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** gotcha lucide-react v1.59 không còn brand icon (GithubIcon undefined) — dùng SVG inline như AuthScreen; /security cần thêm vào PRIVATE_HREFS của Base để AuthPromptDialog xử lý đúng; phạm vi mockup passkey Stitch giờ đạt ~55% (phần thật).
 
-## ADR-061 — 2026-10-23 — accepted — Áp dụng design system Stitch (RESUFORGE UI): Space Mono stamps, tick bar, ledger table — restyle toàn bộ 16 màn
+## ADR-061 — 2026-10-23 — accepted — Áp dụng design system Stitch (VIECNHANHAI UI): Space Mono stamps, tick bar, ledger table — restyle toàn bộ 16 màn
 
-**Bối cảnh:** Chủ project tạo UI bằng Stitch (Google) theo brief `docs/ui-design-prompt.md` (16 màn hình mobile + desktop, deliver ở `~/Downloads/stitch_resuforge_ui_design_system`) và yêu cầu implement vào repo. Thiết kế giữ đúng token zinc ADR-043 nhưng nâng cấp ngôn ngữ hình ảnh: phong cách "hành chính kỹ thuật" — stamp mono, thanh tick 10 khe, bảng ledger, viền hairline, không gradient.
+**Bối cảnh:** Chủ project tạo UI bằng Stitch (Google) theo brief `docs/ui-design-prompt.md` (16 màn hình mobile + desktop, deliver ở `~/Downloads/stitch_viecnhanhai_ui_design_system`) và yêu cầu implement vào repo. Thiết kế giữ đúng token zinc ADR-043 nhưng nâng cấp ngôn ngữ hình ảnh: phong cách "hành chính kỹ thuật" — stamp mono, thanh tick 10 khe, bảng ledger, viền hairline, không gradient.
 
 **Quyết định:**
 - **Font:** `@fontsource/space-mono` (400/700, subset latin + vietnamese) thay Geist Mono làm `--font-mono` — mọi nhãn mono/stamp/telemetry dùng Space Mono; Geist Sans giữ làm `--font-sans`.
 - **Utilities mới trong `global.css`:** `.folio-stamp` (Space Mono 10px bold uppercase tracking .08em) + biến thể `stamp-outline/neutral/solid/success/warning` (mint/amber theo DESIGN.md); `.folio-paper` về 8px + hover nhấc nhẹ; `.folio-kicker` đậm hơn.
-- **Chrome (`Base.astro` + `AdminLayout.astro`):** sidebar header h-14 (RF size-8 + RESUFORGE + stamp `v1.0`), nav active nền đen, badge stamp `07`/`MATCH` trên mục nav, thẻ user đáy sidebar (stamp "Đã xác thực" + `#RF-xxxx` từ user id + Bảo mật/Đăng xuất — thay dropdown NavUser), topbar h-14 + chip `WORKSPACE`/`CONSOLE`, mobile: header pill logo + tab bar đáy full-width (user 4 nút, admin 5 nút) thay pill nổi.
+- **Chrome (`Base.astro` + `AdminLayout.astro`):** sidebar header h-14 (RF size-8 + VIECNHANHAI + stamp `v1.0`), nav active nền đen, badge stamp `07`/`MATCH` trên mục nav, thẻ user đáy sidebar (stamp "Đã xác thực" + `#RF-xxxx` từ user id + Bảo mật/Đăng xuất — thay dropdown NavUser), topbar h-14 + chip `WORKSPACE`/`CONSOLE`, mobile: header pill logo + tab bar đáy full-width (user 4 nút, admin 5 nút) thay pill nổi.
 - **Từng trang:** /wallet (thẻ căn cước + lưới 7 giấy tờ stamp `[Đã có]`/`[Cần thêm]` + panel 2 cột), /dashboard (4 stat card có hairline màu + charts 5/4/3 + bảng ledger 12 cột với REF, pill điểm, tick bar 10 khe theo fit, chips kỹ năng/`Thiếu:` + BatchApplyBar dock trắng), /jobs/[id] (hero dossier + meta grid mono + cột phải sticky: score tile 80×80, tick bar, chips khớp/thiếu kèm nút +Ví, đánh giá AI; anchor `#lo-trinh`), landing (status bar + hero telemetry widget + 4 trụ cột + workflow 3 bước + CTA banner đen), /login (card đơn giữa màn: băng RF + tabs đen, input icon focus-ring, 3 nút OAuth có label, giữ passkey ADR-059), /wallet/[slug] (header dossier + info panel 8/4 với micro-card đen write-through; ConfirmSkills thành card grid), /cv/[id] (toolbar sticky + chỉ dẫn khổ A4 + canvas xám + section đánh số `01 //` mono + gapnote box), /wallet/documents (header + alert hạn chứng chỉ amber + drop-zone), /profiles + admin (stamp vocabulary, stat card hairline).
 - **Không implement (giữ no-go của brief):** các chi tiết Stitch bịa dữ liệu — LATENCY/HASH/CHECK_SUM, "2FA TOTP", "Lịch sử phiên", "Khóa ký số RSA-4096", grouping kỹ năng theo category, fit-gauge trên profile card, nút share/bookmark; trạng thái stamp luôn bind dữ liệu thật (đã xác thực = email verified, `#RF-xxxx` = user id, MATCH = score). Tab "Quản trị" trong mobile nav của thiết kế bị bỏ (ADR-057 tách console).
 - Icon Material Symbols của mockup map sang lucide; giữ constraint #12 (form mobile flush) — login mobile vẫn full-bleed, chỉ md+ thành card.
@@ -918,7 +918,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Phương án đã loại:** conditional UI/autofill passkey (phức tạp tích hợp form, làm sau nếu cần); passkey làm 2FA bắt buộc bước 2 (WebAuthn userVerification đã là xác thực mạnh, 2FA bước 2 gây phiền); bảng credential chung với auth_identities (khác bản chất — auth_identities là liên kết OAuth, passkey cần counter/public key riêng).
 
 **Hệ quả:** mỗi passkey gắn một môi trường — user phải thêm lại passkey khi đổi domain/staging; migration 0008 cần áp remote trước khi deploy (như 0007); tài khoản chỉ có thể THÊM passkey khi đang đăng nhập nên không bao giờ có tài khoản "chỉ passkey" (không có bài toán khóa tài khoản/mất recovery).
-## ADR-064 — 2026-10-23 — accepted — Phase 2 MCP: worker `resuforge-mcp` expose matching engine qua token PAT, server hand-rolled stateless Streamable HTTP
+## ADR-064 — 2026-10-23 — accepted — Phase 2 MCP: worker `viecnhanhai-mcp` expose matching engine qua token PAT, server hand-rolled stateless Streamable HTTP
 
 **Bối cảnh:** ADR-053 mục 4 chốt Phase 2 có "bộ máy khớp đóng gói MCP server". Hướng đã xác nhận với chủ project trong chat: MCP là CỬA NGÕ cho agent ngoài (Claude/Cursor/…) gọi bộ máy match của app — tầng LLM bên trong vẫn gọi provider trực tiếp theo ADR-007 (đã từng cân nhắc "LLM-via-MCP" và loại: mất zod structured output + validate chống bịa ADR-005 + rotation free tier + kiểm soát chi phí).
 
@@ -1452,7 +1452,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 - **Hệ quả:** trạng thái connected chỉ cập nhật khi load lại trang (giống badge đếm /mcp khác); client_name lạ không khớp tile nào → không có chấm xanh (dữ liệu vẫn thấy ở tab Token); FDD 3.5 + US-28 cập nhật.
 
-## ADR-103 — 2026-10-28 — accepted — Nút Kết nối tile AI nhảy thẳng trang thêm connector của client ("kiểu proxy"): mở tab mới + copy endpoint sẵn + dialog hướng dẫn vẫn mở ở tab RESUFORGE
+## ADR-103 — 2026-10-28 — accepted — Nút Kết nối tile AI nhảy thẳng trang thêm connector của client ("kiểu proxy"): mở tab mới + copy endpoint sẵn + dialog hướng dẫn vẫn mở ở tab VIECNHANHAI
 
 - **Bối cảnh:** chủ project muốn bấm Kết nối là "chuyển hướng sang con AI đó để user đăng nhập luôn, kiểu làm proxy" — thay vì chỉ hiện dialog hướng dẫn (ADR-102).
 
@@ -1796,7 +1796,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 ## ADR-151 — 2026-10-31 — accepted — LLM usage telemetry + quota + ngân sách + định hướng AI Gateway (audit LLM P0a/P0b)
 
-- **Bối cảnh:** audit LLM (cùng ngày) phát hiện: `chatJson` bỏ qua `usage`/`model` trong response provider (không tính được token/chi phí), `/api/match` không rate limit theo user, tailor không reuse kết quả, không có quota/ngân sách. Định hướng được chủ project duyệt: nối **AI Gateway OpenAI-compatible** qua slot `BULK_LLM_*`/`PREMIUM_LLM_*` sẵn có (không viết lại tầng LLM), telemetry + quota giữ hoàn toàn phía RESUFORGE.
+- **Bối cảnh:** audit LLM (cùng ngày) phát hiện: `chatJson` bỏ qua `usage`/`model` trong response provider (không tính được token/chi phí), `/api/match` không rate limit theo user, tailor không reuse kết quả, không có quota/ngân sách. Định hướng được chủ project duyệt: nối **AI Gateway OpenAI-compatible** qua slot `BULK_LLM_*`/`PREMIUM_LLM_*` sẵn có (không viết lại tầng LLM), telemetry + quota giữ hoàn toàn phía VIECNHANHAI.
 - **Đã triển khai (commit b520e07 + 0b3c430 + fix nghiệm thu):**
   1. Bảng `llm_usage` (migration 0017): mỗi ATTEMPT provider 1 dòng (kể cả fail — tiền thật) — user_id, task (match/extract/roadmap/plan/tailor), provider, model THỰC TẾ từ response (Gateway fallback đổi model), tokens_in/out, estimated (1 = ước lượng chars/3.5 khi Gateway thiếu usage), status 4 loại (ok/http_error/schema_error/fabrication/timeout/no_content), duration_ms. KHÔNG lưu prompt/output/API key. Ghi bằng `db.batch` (usage.ts).
   2. `chatJson` (client.ts): đọc usage/model, trả `attempts[]` cho caller ghi (client giữ side-effect-free); gửi `user` (chỉ user id) + `task` trong body chuẩn OpenAI; định tuyến model per-task qua env `LLM_MODEL_<TASK>` override; cooldown 5 phút cho lỗi chất lượng (schema/fabrication — lỗi của model, không phải hạ tầng); **cut-off sau 2 lỗi chất lượng liên tiếp** trong cùng request (prompt hỏng thì model nào cũng rác — không đốt nốt chuỗi provider).
@@ -1972,8 +1972,8 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Quyết định:**
 - **Chỉ dùng cơ chế chính thức được docs nền tảng ghi nhận** (module mới `src/lib/mcp/connect-links.ts`, test chốt từng ký tự URL):
-  - **Claude** — install link chính thức (claude.com/docs "directory-vs-custom"): `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=RESUFORGE&connectorUrl=<percent-encoded>` → dialog Add custom connector điền sẵn; user xác nhận (bước bắt buộc theo docs), OAuth DCR + PKCE S256 tự chạy. Path cũ `claude.ai/settings/connectors` bỏ.
-  - **Cursor** — MCP install deep link chính thức (cursor.com/docs/mcp/install-links): `cursor://anysphere.cursor-deeplink/mcp/install?name=resuforge&config=<base64 {"type":"http","url:…}>` (config là JSON transport KHÔNG bọc mcpServers; encode bằng URLSearchParams). Cần Cursor bản mới (≥3.15.17 theo forum) — fallback copy JSON mcpServers.
+  - **Claude** — install link chính thức (claude.com/docs "directory-vs-custom"): `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=VIECNHANHAI&connectorUrl=<percent-encoded>` → dialog Add custom connector điền sẵn; user xác nhận (bước bắt buộc theo docs), OAuth DCR + PKCE S256 tự chạy. Path cũ `claude.ai/settings/connectors` bỏ.
+  - **Cursor** — MCP install deep link chính thức (cursor.com/docs/mcp/install-links): `cursor://anysphere.cursor-deeplink/mcp/install?name=viecnhanhai&config=<base64 {"type":"http","url:…}>` (config là JSON transport KHÔNG bọc mcpServers; encode bằng URLSearchParams). Cần Cursor bản mới (≥3.15.17 theo forum) — fallback copy JSON mcpServers.
   - **ChatGPT** — KHÔNG có deep link pre-fill (grep toàn bộ docs Plugins 11/2026: 0 kết quả; entry chính thức duy nhất `chatgpt.com/plugins`; developer mode đã retire; pre-fill hiện chỉ là feature request openai/openai-apps-sdk-examples#223) → bấm Kết nối mở DIALOG hướng dẫn tại chỗ (endpoint copy sẵn vào clipboard, nút primary "Mở ChatGPT Plugins" trong dialog) thay vì chuyển tab ngay — user giữ ngữ cảnh bước dán; guide flow mới (+ → Add custom MCP server → OAuth 2.0 → Create → bật ở Personal plugins, gọi @ trong Work chat; full MCP cần Business/Enterprise/Edu, web only).
   - **Gemini CLI / Claude Code** — không cơ chế tự động (claude-cli:// chỉ mở session prompt) → copy lệnh/cấu hình + guide (tier `guide`).
 - **Trạng thái kết nối: server là nguồn sự thật duy nhất.** "Đã kết nối" = có `mcp_tokens` via='oauth' còn sống khớp client_name (ADR-089/102) — KHÔNG bảng connection-attempts trong D1 vì mcp_tokens + refresh chain chính là bản ghi kết nối bền vững; attempt one-click chỉ là state trình bày. UI không bao giờ tự phong connected khi user chỉ mở trang ngoài/quay lại.
@@ -2142,7 +2142,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 ## ADR-177 — 2026-11-01 — accepted — Landing page chuyển sang EDITORIAL HERO CONCEPT (kem #F4F1EC + Playfair serif + 3 tờ CV HTML/CSS) — supersedes composition dashboard của ADR-152
 
-**Bối cảnh:** chủ project gửi mockup Figma "RESUFORGE — Editorial Hero Concept" và yêu cầu sửa landing theo đúng đó. Mockup ADR-152 rev 2 (hero dashboard SaaS: mock app + card Match Score + card Chúc mừng) bị thay: hướng editorial — nền kem ấm, typography serif lớn, resume mockups là "nhân vật chính" (không phải dashboard giả), accent tím restrained, không gradient/halo/card grid. Yêu cầu kèm: CV mockup phải dựng bằng HTML/CSS thật (cấm ảnh AI chữ nhòe), không số liệu/testimonial bịa, nhân vật CV hư cấu có ghi chú.
+**Bối cảnh:** chủ project gửi mockup Figma "VIECNHANHAI — Editorial Hero Concept" và yêu cầu sửa landing theo đúng đó. Mockup ADR-152 rev 2 (hero dashboard SaaS: mock app + card Match Score + card Chúc mừng) bị thay: hướng editorial — nền kem ấm, typography serif lớn, resume mockups là "nhân vật chính" (không phải dashboard giả), accent tím restrained, không gradient/halo/card grid. Yêu cầu kèm: CV mockup phải dựng bằng HTML/CSS thật (cấm ảnh AI chữ nhòe), không số liệu/testimonial bịa, nhân vật CV hư cấu có ghi chú.
 
 **Quyết định:**
 - **Bảng màu landing (fixed-light, bỏ dark mode cho trang này):** nền kem `#F4F1EC`, mực `#1A1815`, hairline mực/10–/12, accent tím `#4318E0` (hover `#3713B4`) là màu duy nhất; panel CTA cuối mực đen; band 4 trụ cột kem đậm `#EFEBE1`.
@@ -2237,3 +2237,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** kho việc làm có 2 nhánh rõ ràng khớp cả positioning lẫn data thật; tin Remotive "freelance" không còn rơi nhầm tab. Giới hạn: tab chỉ phân theo employment_type — tin category NULL (manual cũ) chỉ hiện ở tab Full-time (hợp lý vì manual là tin chính chủ); nguồn mới sau này phải map employment_type/category hoặc chấp nhận rơi tab Full-time + 'other'. Giá `fulltime` param và mặc định tab dễ flip nếu sau này nguồn freelance chạy đều.
 
 **Kiểm chứng:** 533 vitest pass (thêm category.test 14 case + COALESCE + adapter/manual), build pass; migrate local + verify SQL (COUNT NULL = 0 với remoteok/remotive); sync lại 2 lần liên tiếp không mất backfill (COALESCE); curl smoke 6 nhánh /jobs không 500.
+
+## ADR-182 — 2026-11-07 — accepted — Đổi tên brand RESUFORGE → VIECNHANHAI + chốt domain go-to-market viecnhanhai.com (kế hoạch cutover ở docs/runbook-domain-migration.md, CHƯA thực thi)
+
+**Bối cảnh:** brand RESUFORGE (116 chỗ / 50 file trong `src/`, 8 file docs, email, MCP connector name) không đọc được nghĩa tiếng Việt và không khớp định hướng go-to-market thị trường Việt Nam sắp tới. Domain hiện tại của production là `*.workers.dev`, staging là `app.khoa.engineer` — domain cá nhân, không phù hợp GTM. Repo chưa có bề mặt SEO nào (robots/sitemap/canonical/OG).
+
+**Quyết định:**
+- **Wordmark VIECNHANHAI** (viết hoa, không dấu — owner chốt 11-07 giữa 3 phương án VIECNHANHAI / ViecNhanhAI / "Việc Nhanh AI"). Tagline landing "CV tốt. Cơ hội lớn." giữ nguyên. Logo "katana bolt" (SVG path) giữ nguyên — chỉ đổi `<title>` accessibility trong `public/logo.svg` / `logo-mark.svg`.
+- **Replace cơ học** toàn bộ `RESUFORGE` → `VIECNHANHAI` và slug `resuforge` → `viecnhanhai` (UI, email subject+template, GitHub User-Agent, MCP `CONNECTOR_NAME` + slug config cursor/JSON + `serverInfo.name` = `viecnhanhai-mcp`, test fixtures, `.dev.vars.example`, docs). Không tạo hằng số BRAND_NAME — codebase dùng literal, giữ khớp convention.
+- **Tên nội bộ KHÔNG đổi:** `CV-Match` (repo/package/docs) và tài nguyên hạ tầng `cvmatch-*` (D1, R2, worker names) — chỉ là codename dự án, đổi sẽ vỡ infra.
+- **Domain GTM: `viecnhanhai.com`** (owner chốt giữa .com/.vn/.ai): production = apex + www redirect (301), MCP = `mcp.viecnhanhai.com`; staging giữ `app.khoa.engineer` / `mcp.khoa.engineer`; **không đụng** `llm.khoa.engineer` (gateway riêng, base URL trong secrets). Kế hoạch cutover chi tiết từng bước + bảng kiểm file:line nằm ở **`docs/runbook-domain-migration.md`** — CHƯA thực thi; mọi thao tác production phải owner ra lệnh (Hard constraint #14).
+- **Chấp nhận đằng sau cutover:** passkey cũ gãy (rpID gắn hostname tại thời điểm đăng ký), mọi user phải đăng nhập lại (cookie host-only), MCP connector user cài lại endpoint mới.
+
+**Hệ quả:** docs/UI hiển thị brand nhất quán mới; còn tồn tại sự lệch tên product (VIECNHANHAI) vs codename repo (CV-Match) — có chủ ý. `AUTH_EMAIL_FROM` trên secrets Cloudflare vẫn giữ display name cũ tới lúc cutover (chỉ sửa được qua `wrangler secret put`, không nằm trong repo). Runbook domain là nguồn sự thật duy nhất cho cutover — cập nhật nó khi thực thi thay vì ghi đè quyết định này.
+
+**Kiểm chứng:** 533 vitest pass (63 file — 4 file test cập nhật expectation: `email.test.ts`, `passkey.test.ts` (sample host → `staging.viecnhanhai.com`), `connect-links.test.ts`, `server.test.ts`); `npm run build` pass; grep `resuforge` case-insensitive = 0 trong `src/`, `public/`, `workers/`, `.dev.vars.example` và `dist/`; curl smoke dev: `/` title "VIECNHANHAI — CV tốt. Cơ hội lớn." + 8 chỗ brand, `/login` 5 chỗ brand mới / 0 chỗ cũ, `/jobs` 302 về tab như thiết kế ADR-181.

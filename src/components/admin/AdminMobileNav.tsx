@@ -73,7 +73,7 @@ export default function AdminMobileNav({ sections }: { sections: AdminNavSection
       <SheetContent side="left" className="flex w-[85vw] max-w-xs flex-col gap-0 p-0">
         <SheetHeader className="border-b border-border/70 p-4 pr-14 text-left">
           <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-            <span className="font-mono text-[13px] font-bold tracking-tight text-foreground">RESUFORGE</span>
+            <span className="font-mono text-[13px] font-bold tracking-tight text-foreground">VIECNHANHAI</span>
             <span className="folio-stamp stamp-solid">Admin</span>
           </SheetTitle>
           <SheetDescription className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">

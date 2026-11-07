@@ -140,7 +140,7 @@ Nhưng KHÔNG làm nguyên khối:** tách 2–3 phase, sửa 2 thiết kế dư
 - **Landing page:** sau khi gỡ `/jobs`, guest chỉ còn landing + login — chấp nhận mất kênh
   SEO/acquisition duy nhất có nội dung public. Dải stats "04 sàn việc làm" và section nguồn
   cào trên landing phải gỡ theo.
-- **Giữ branding RESUFORGE, chỉ đổi lớp visual** (khuyến nghị) — tránh đụng ADR-032.
+- **Giữ branding VIECNHANHAI, chỉ đổi lớp visual** (khuyến nghị) — tránh đụng ADR-032.
 
 ### ADR cần supersede / cập nhật
 
@@ -150,7 +150,7 @@ Nhưng KHÔNG làm nguyên khối:** tách 2–3 phase, sửa 2 thiết kế dư
 | ADR-038 (zinc trung tính) | Được quay lại, mở rộng | Tham chiếu trong ADR mới |
 | ADR-035 (nút "Làm mới" chỉ reload) | Nút bị xóa hẳn | Ghi chú trong ADR bỏ public job board |
 | ADR-028 (bỏ UI upload) | Không đổi | Giữ nguyên |
-| ADR-032 (branding RESUFORGE) | Không đổi (khuyến nghị) | Giữ nguyên |
+| ADR-032 (branding VIECNHANHAI) | Không đổi (khuyến nghị) | Giữ nguyên |
 | US-04 / US-05 (duyệt việc làm public) | Bị bãi bỏ | Viết lại user-stories.md |
 | FDD F2.3 (UI job list), F3.3 | UI public removed | Cập nhật fdd.md; thêm node Batch Apply |
 

@@ -12,9 +12,9 @@ import { MCP_TOOLS, McpToolError, type McpEnv } from '@/lib/mcp/tools';
 
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const DEFAULT_PROTOCOL_VERSION = '2025-06-18';
-const SERVER_INFO = { name: 'resuforge-mcp', version: '1.0.0' } as const;
+const SERVER_INFO = { name: 'viecnhanhai-mcp', version: '1.0.0' } as const;
 const SERVER_INSTRUCTIONS =
-  'Bộ máy đối chiếu CV–việc làm của RESUFORGE. Dùng list_jobs/get_job để đọc thị trường, ' +
+  'Bộ máy đối chiếu CV–việc làm của VIECNHANHAI. Dùng list_jobs/get_job để đọc thị trường, ' +
   'get_profile/get_wallet để xem hồ sơ và ví (ADR-041), run_match để chạy đối chiếu mới ' +
   '(tốn quota, có rate limit), list_matches để đọc kết quả đã có; nếu user yêu cầu cập nhật ' +
   'thông tin cá nhân thì add_wallet_item thêm mục vào ví (cần scope wallet:write, ADR-099).';

@@ -174,10 +174,10 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     // cột phải của layout chia đôi (aside trái do login.astro dựng).
     <section className="flex w-full flex-1 flex-col justify-center px-5 pb-10 pt-[max(env(safe-area-inset-top),2.5rem)] md:px-8 lg:max-w-[480px] lg:flex-none lg:py-12">
       {/* Nhận diện: logo + tên — mobile nền sáng, aside lg có logo riêng nên ở đây gọn */}
-      <a href="/" className="mb-7 flex items-center gap-2.5 lg:hidden" aria-label="RESUFORGE — Trang chủ">
+      <a href="/" className="mb-7 flex items-center gap-2.5 lg:hidden" aria-label="VIECNHANHAI — Trang chủ">
         <LogoMarkIcon className="size-8 shrink-0" />
         <span className="flex flex-col leading-none">
-          <span className="block text-[17px] font-semibold tracking-tight">RESUFORGE</span>
+          <span className="block text-[17px] font-semibold tracking-tight">VIECNHANHAI</span>
           <span className="mt-0.5 block text-[11px] font-medium text-muted-foreground">Ví hồ sơ nghề nghiệp</span>
         </span>
       </a>
@@ -354,7 +354,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
       )}
 
       <p className="mt-9 text-center text-[12px] text-muted-foreground">
-        © 2026 RESUFORGE · Bảo mật hồ sơ tại chỗ
+        © 2026 VIECNHANHAI · Bảo mật hồ sơ tại chỗ
       </p>
     </section>
   );

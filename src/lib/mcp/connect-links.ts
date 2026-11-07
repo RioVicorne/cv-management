@@ -13,7 +13,7 @@
 // cho thấy Cursor đọc giá trị query qua URL-decode.
 
 /** Tên hiển thị connector bên nền tảng đích. */
-export const CONNECTOR_NAME = 'RESUFORGE';
+export const CONNECTOR_NAME = 'VIECNHANHAI';
 
 /** Khớp client_name (đăng ký qua OAuth DCR) với tile AI — Claude Code phải
  *  check trước "claude" kẻo bị nuốt vào tile Claude. */
@@ -52,7 +52,7 @@ function base64Ascii(text: string): string {
 
 /** Cursor — MCP install deep link chính thức; config = JSON transport KHÔNG bọc
  *  mcpServers (tên server nằm ở param name riêng). */
-export function cursorInstallUrl(endpoint: string, name = 'resuforge'): string {
+export function cursorInstallUrl(endpoint: string, name = 'viecnhanhai'): string {
   const config = base64Ascii(JSON.stringify({ type: 'http', url: endpoint }));
   const params = new URLSearchParams({ name, config });
   return `cursor://anysphere.cursor-deeplink/mcp/install?${params.toString()}`;
@@ -61,5 +61,5 @@ export function cursorInstallUrl(endpoint: string, name = 'resuforge'): string {
 /** Cursor — JSON mcpServers cho đường tay (~/.cursor/mcp.json hoặc các client
  *  cùng schema: Cline, Windsurf, ZCode…). */
 export function cursorMcpJson(endpoint: string): string {
-  return JSON.stringify({ mcpServers: { resuforge: { type: 'http', url: endpoint } } }, null, 2);
+  return JSON.stringify({ mcpServers: { viecnhanhai: { type: 'http', url: endpoint } } }, null, 2);
 }

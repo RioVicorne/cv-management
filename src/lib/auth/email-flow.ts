@@ -117,10 +117,10 @@ async function sendTokenEmail(options: {
     await sendAuthEmail({
       env: options.env,
       to: options.email,
-      subject: options.purpose === 'verify_email' ? 'Xác minh email RESUFORGE' : 'Đặt lại mật khẩu RESUFORGE',
+      subject: options.purpose === 'verify_email' ? 'Xác minh email VIECNHANHAI' : 'Đặt lại mật khẩu VIECNHANHAI',
       title: options.purpose === 'verify_email' ? 'Xác minh email của bạn' : 'Đặt lại mật khẩu',
       message: options.purpose === 'verify_email'
-        ? 'Xác minh địa chỉ email để hoàn tất tạo tài khoản RESUFORGE.'
+        ? 'Xác minh địa chỉ email để hoàn tất tạo tài khoản VIECNHANHAI.'
         : 'Bạn vừa yêu cầu đặt lại mật khẩu. Liên kết này có hiệu lực trong 30 phút.',
       actionLabel: options.purpose === 'verify_email' ? 'Xác minh email' : 'Đặt lại mật khẩu',
       actionUrl: url,

@@ -1,4 +1,4 @@
-// Inner SVG of the RESUFORGE brand mark "katana bolt" (v6, 2026-10-24):
+// Inner SVG of the VIECNHANHAI brand mark "katana bolt" (v6, 2026-10-24):
 // a lightning bolt whose two zigzag segments are katana blades (tiny guard
 // bars near the elbow) + a 4-point spark at the joint. Blades use
 // `currentColor` and the spark uses `var(--primary)` so the mark adapts to

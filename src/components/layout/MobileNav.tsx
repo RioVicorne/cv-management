@@ -102,7 +102,7 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
               <div className="flex size-7 items-center justify-center rounded-lg bg-primary font-mono text-[13px] font-bold text-primary-foreground shadow-xs">
                 RF
               </div>
-              <span className="font-semibold tracking-[-.02em] text-foreground">RESUFORGE</span>
+              <span className="font-semibold tracking-[-.02em] text-foreground">VIECNHANHAI</span>
               <span className="folio-stamp stamp-outline ml-auto">V1.0.0</span>
             </SheetTitle>
             <SheetDescription className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -173,7 +173,7 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
                   </Button>
                 </SheetClose>
                 <p className="pt-1 text-center text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">
-                  RESUFORGE · Ví hồ sơ nghề nghiệp
+                  VIECNHANHAI · Ví hồ sơ nghề nghiệp
                 </p>
               </div>
             )}

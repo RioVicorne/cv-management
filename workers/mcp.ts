@@ -1,4 +1,4 @@
-// MCP worker `resuforge-mcp` (ADR-064, ADR-053 mục 4) — expose matching engine
+// MCP worker `viecnhanhai-mcp` (ADR-064, ADR-053 mục 4) — expose matching engine
 // cho agent ngoài qua Model Context Protocol. Deploy bằng wrangler.mcp.jsonc.
 // Toàn bộ logic nằm ở src/lib/mcp/ (tái dùng service layer app); file này chỉ là
 // entry fetch. Lưu ý: wrangler 4 (esbuild) ĐÃ resolve alias @/ qua tsconfig paths.

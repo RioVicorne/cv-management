@@ -48,8 +48,8 @@ interface Props {
 }
 
 const {
-  title = 'RESUFORGE — Ví hồ sơ nghề nghiệp của bạn',
-  description = 'RESUFORGE — Ví hồ sơ nghề nghiệp để lưu kỹ năng, kinh nghiệm, học vấn và dự án; đối chiếu với việc làm freelance và full-time, tạo CV riêng cho từng cơ hội.',
+  title = 'VIECNHANHAI — Ví hồ sơ nghề nghiệp của bạn',
+  description = 'VIECNHANHAI — Ví hồ sơ nghề nghiệp để lưu kỹ năng, kinh nghiệm, học vấn và dự án; đối chiếu với việc làm freelance và full-time, tạo CV riêng cho từng cơ hội.',
 } = Astro.props;
 
 const user = Astro.locals.user;
@@ -183,10 +183,10 @@ const pageLabel =
         <!-- Hàng đầu sidebar: brand + nút thu gọn (expanded: nút bên phải;
              collapsed: chuyển cột — logo căn giữa, nút nằm ngay dưới logo) -->
         <div class="sidebar-header flex h-12 shrink-0 items-center gap-1 border-b border-sidebar-border px-2">
-          <a href="/" class="sidebar-brand flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring" title="RESUFORGE — Trang chủ">
+          <a href="/" class="sidebar-brand flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring" title="VIECNHANHAI — Trang chủ">
             <LogoMark class="brand-logo size-8 shrink-0" />
             <span class="sidebar-hide flex min-w-0 flex-col gap-0.5 leading-tight">
-              <span class="truncate text-[15px] font-semibold tracking-[-.02em]">RESUFORGE</span>
+              <span class="truncate text-[15px] font-semibold tracking-[-.02em]">VIECNHANHAI</span>
               <span class="folio-stamp stamp-outline self-start">V1.0.0</span>
             </span>
           </a>
@@ -344,7 +344,7 @@ const pageLabel =
           <div class="flex items-center gap-2.5">
             <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} badges={appBadges ?? undefined} />
             <a href="/" class="flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1">
-              <span class="font-mono text-[13px] font-bold tracking-tight text-primary">RESUFORGE</span>
+              <span class="font-mono text-[13px] font-bold tracking-tight text-primary">VIECNHANHAI</span>
               <span class="text-[10px] font-bold uppercase tracking-[.08em] text-muted-foreground">V1.0.0</span>
             </a>
           </div>
@@ -358,7 +358,7 @@ const pageLabel =
           <div class="flex items-center gap-2 text-[13px] text-muted-foreground">
             <span>Không gian nghề nghiệp</span>
             <span aria-hidden="true" class="text-border">/</span>
-            <span class="font-medium text-foreground">RESUFORGE</span>
+            <span class="font-medium text-foreground">VIECNHANHAI</span>
           </div>
           <div class="flex items-center gap-3">
             <ThemeToggle client:load />

@@ -1,4 +1,4 @@
-# Brief tạo UI — RESUFORGE (CV-Match)
+# Brief tạo UI — VIECNHANHAI (CV-Match)
 
 > Cách dùng: dán toàn bộ file này (từ mục 1 trở đi) cho agent tạo UI. Mỗi màn hình ở mục 7 là một khối tự chứa — có thể chỉ đưa riêng các màn ưu tiên cao nếu agent giới hạn độ dài prompt. Kết quả (mockup/HTML) sẽ được convert ngược về code Astro + React + Tailwind của repo này, nên **tuân thủ tuyệt đối hệ design token ở mục 4–5**.
 
@@ -12,7 +12,7 @@ Bạn là product designer senior thiết kế giao diện cho một web app đ�
 
 ## 2. Sản phẩm là gì
 
-**RESUFORGE** (tên đầy đủ: CV-Match) — web app tiếng Việt giúp freelancer IT tìm việc phù hợp:
+**VIECNHANHAI** (tên đầy đủ: CV-Match) — web app tiếng Việt giúp freelancer IT tìm việc phù hợp:
 
 1. **Ví hồ sơ** — người dùng tạo "căn cước nghề nghiệp" gồm 7 loại giấy tờ (thông tin cơ bản, kinh nghiệm, học vấn, chứng chỉ, kỹ năng, ngoại ngữ, dự án). Có thể upload file CV để AI tách tự động.
 2. **Đối chiếu** — hệ thống nạp tin tuyển dụng freelance từ 4 nguồn (Freelancer.com, vLance, RemoteOK, Remotive), AI chấm điểm phù hợp **0–100** cho mỗi việc làm: kỹ năng khớp/thiếu, lý do đánh giá. Điểm ≥ 70 = "Đủ apply ngay".
@@ -26,8 +26,8 @@ Luồng vàng: Đăng nhập → Lấp Ví hồ sơ → Chạy đối chiếu �
 ## 3. Ngôn ngữ và brand
 
 - **Toàn bộ UI copy bằng tiếng Việt**, dùng đúng các nhãn có sẵn ở mục 7 (không dịch lại, không đổi từ "Ví hồ sơ", "Đối chiếu", "Giấy tờ").
-- Logo chữ **RF**, tên hiển thị RESUFORGE. Khu user có breadcrumb "Không gian nghề nghiệp / RESUFORGE".
-- Console admin là thương hiệu riêng: logo RF đảo màu + chip "Admin", phụ đề "Console quản trị", breadcrumb "Quản trị hệ thống / RESUFORGE" — không trộn lẫn với giao diện user.
+- Logo chữ **RF**, tên hiển thị VIECNHANHAI. Khu user có breadcrumb "Không gian nghề nghiệp / VIECNHANHAI".
+- Console admin là thương hiệu riêng: logo RF đảo màu + chip "Admin", phụ đề "Console quản trị", breadcrumb "Quản trị hệ thống / VIECNHANHAI" — không trộn lẫn với giao diện user.
 
 ## 4. Design system (BẮT BUỘC — code thật dùng token này)
 

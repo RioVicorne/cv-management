@@ -87,7 +87,7 @@ describe('MCP server — JSON-RPC (ADR-064)', () => {
     const res = await post(env, rpc('initialize', { protocolVersion: '2025-03-26' }), token);
     const { result } = (await resultJson(res)) as { result: { protocolVersion: string; serverInfo: { name: string } } };
     expect(result.protocolVersion).toBe('2025-03-26'); // echo bản client hỗ trợ
-    expect(result.serverInfo.name).toBe('resuforge-mcp');
+    expect(result.serverInfo.name).toBe('viecnhanhai-mcp');
 
     const weird = await post(env, rpc('initialize', { protocolVersion: '1999-01-01' }), token);
     const { result: r2 } = (await resultJson(weird)) as { result: { protocolVersion: string } };

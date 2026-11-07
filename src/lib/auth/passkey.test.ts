@@ -25,9 +25,9 @@ describe('passkey — rp suy từ request URL (ADR-059, origin qua effectiveOrig
   });
 
   it('staging/production https chuẩn', () => {
-    expect(passkeyRp(req(), new URL('https://staging.resuforge.vn/'))).toEqual({
-      rpID: 'staging.resuforge.vn',
-      origin: 'https://staging.resuforge.vn',
+    expect(passkeyRp(req(), new URL('https://staging.viecnhanhai.com/'))).toEqual({
+      rpID: 'staging.viecnhanhai.com',
+      origin: 'https://staging.viecnhanhai.com',
     });
   });
 
@@ -42,7 +42,7 @@ describe('passkey — rp suy từ request URL (ADR-059, origin qua effectiveOrig
     const db = createAuthDb();
     const challenge = await createPasskeyChallenge(db, 'register', 'user-1');
     const options = await generateRegistrationOptions({
-      rpName: 'RESUFORGE',
+      rpName: 'VIECNHANHAI',
       rpID: 'localhost',
       userID: new TextEncoder().encode('user-1'),
       userName: 'a@example.com',

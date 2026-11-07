@@ -9,7 +9,7 @@ import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/
 // pastel, card trắng bo tròn, nút đen bo tròn (đồng bộ login ADR-154). Inline
 // CSS thuần vì trang không tải stylesheet app.
 const confirmationPage = (token: string, message = 'Xác minh địa chỉ email để hoàn tất tạo tài khoản.') => new Response(
-  `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xác minh email · RESUFORGE</title><style>
+  `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xác minh email · VIECNHANHAI</title><style>
 body{font:15px/1.65 'Be Vietnam Pro',system-ui,-apple-system,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;color:#0f172a;
 background:linear-gradient(135deg,#1e1b4b 0%,#020617 55%,#1e1b4b 100%)}
 body::before{content:'';position:fixed;inset:auto -20% -45% -15%;width:560px;height:560px;border-radius:50%;pointer-events:none;
@@ -23,7 +23,7 @@ form{margin:0}
 button{width:100%;height:48px;background:#0f172a;color:#fff;border:0;border-radius:9999px;padding:0 24px;font:600 14px/1 inherit;cursor:pointer;transition:opacity .15s}
 button:hover{opacity:.85}
 .foot{margin:22px 0 0;font-size:12px;color:#94a3b8;text-align:center}
-</style><main class="card"><p class="brand"><span class="dot" aria-hidden="true"></span>RESUFORGE</p><h1>Xác minh email</h1><p class="lead">${message}</p><form method="post" action="/api/auth/email/verify"><input type="hidden" name="token" value="${token}"><button type="submit">Xác minh và tiếp tục</button></form><p class="foot">© 2026 RESUFORGE · Bảo mật hồ sơ tại chỗ</p></main></html>`,
+</style><main class="card"><p class="brand"><span class="dot" aria-hidden="true"></span>VIECNHANHAI</p><h1>Xác minh email</h1><p class="lead">${message}</p><form method="post" action="/api/auth/email/verify"><input type="hidden" name="token" value="${token}"><button type="submit">Xác minh và tiếp tục</button></form><p class="foot">© 2026 VIECNHANHAI · Bảo mật hồ sơ tại chỗ</p></main></html>`,
   { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
 );
 
