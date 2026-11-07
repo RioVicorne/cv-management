@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import LogoutConfirmDialog from '@/components/layout/LogoutConfirmDialog';
-import SettingsDialog from '@/components/settings/SettingsDialog';
+import SettingsDialog, { type SectionId } from '@/components/settings/SettingsDialog';
 import { cn, displayName } from '@/lib/utils';
 import {
   ChevronsUpDownIcon,
@@ -33,10 +33,29 @@ interface SidebarUserMenuProps {
 // - Fit khít chiều rộng sidebar (224px trong expanded, w-[--radix-dropdown-menu-trigger-width])
 // - UI/UX chuẩn SaaS: Header định danh có avatar + badge trạng thái + ID/gói, icon boxed size-7, phím tắt ⌘,
 // - Drawer mobile và rail thu gọn 64px tự động thích ứng mượt mà.
+// Deep-link ?popup=<section> (ADR-183): URL có param này → popup Cài đặt mở
+// sẵn ở mục đó (dùng bởi redirect /security ở desktop). Mobile không mở modal
+// (ADR-127) và param bị xoá sau khi đọc để refresh không tự mở lại.
+function readPopupSection(): SectionId | null {
+  if (typeof window === 'undefined') return null;
+  const p = new URLSearchParams(window.location.search).get('popup');
+  return p === 'account' || p === 'appearance' || p === 'security' || p === 'integrations'
+    ? (p as SectionId)
+    : null;
+}
+
 export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMenuProps) {
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [popupSection] = useState<SectionId | null>(() => (mobile ? null : readPopupSection()));
+  const [settingsOpen, setSettingsOpen] = useState(popupSection !== null);
   const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (!popupSection) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('popup');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, [popupSection]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -195,7 +214,7 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} user={user} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} initialSection={popupSection ?? undefined} user={user} />
       <LogoutConfirmDialog open={logoutOpen} onOpenChange={setLogoutOpen} />
     </>
   );

@@ -70,6 +70,23 @@ const tabNote = TAB_NOTE[tab];
 ---
 
 <Base title="Bảo mật — VIECNHANHAI">
+  <script is:inline>
+    // ADR-183: desktop (lg+, mốc layout chuẩn repo) KHÔNG render trang này —
+    // Bảo mật trên desktop là popup Cài đặt (ADR-071/115). Deep-link chuyển
+    // thẳng sang /settings?popup=security để popup mở sẵn ở mục Bảo mật;
+    // location.replace để nút Back không dừng lại ở trang trung gian.
+    (function () {
+      var mq = window.matchMedia('(min-width: 1024px)');
+      var go = function () {
+        if (mq.matches) window.location.replace('/settings?popup=security');
+      };
+      if (mq.matches) {
+        go();
+        return;
+      }
+      mq.addEventListener('change', go);
+    })();
+  </script>
   <div class="mx-auto w-full max-w-3xl">
     <!-- 1 header duy nhất mọi viewport (ADR-130) -->
     <SettingsSubpageShell

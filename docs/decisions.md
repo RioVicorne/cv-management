@@ -2253,3 +2253,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** docs/UI hiển thị brand nhất quán mới; còn tồn tại sự lệch tên product (VIECNHANHAI) vs codename repo (CV-Match) — có chủ ý. `AUTH_EMAIL_FROM` trên secrets Cloudflare vẫn giữ display name cũ tới lúc cutover (chỉ sửa được qua `wrangler secret put`, không nằm trong repo). Runbook domain là nguồn sự thật duy nhất cho cutover — cập nhật nó khi thực thi thay vì ghi đè quyết định này.
 
 **Kiểm chứng:** 533 vitest pass (63 file — 4 file test cập nhật expectation: `email.test.ts`, `passkey.test.ts` (sample host → `staging.viecnhanhai.com`), `connect-links.test.ts`, `server.test.ts`); `npm run build` pass; grep `resuforge` case-insensitive = 0 trong `src/`, `public/`, `workers/`, `.dev.vars.example` và `dist/`; curl smoke dev: `/` title "VIECNHANHAI — CV tốt. Cơ hội lớn." + 8 chỗ brand, `/login` 5 chỗ brand mới / 0 chỗ cũ, `/jobs` 302 về tab như thiết kế ADR-181.
+
+## ADR-183 — 2026-11-07 — accepted — Desktop (lg+) không bao giờ render trang /security: redirect sang deep-link /settings?popup=security mở sẵn popup Cài đặt ở mục Bảo mật (supersedes phần "mọi viewport" của ADR-130 đối với trang /security)
+
+**Bối cảnh:** desktop thiết kế Bảo mật = popup Cài đặt 2 cột (ADR-071/115 — owner chốt "tab security ở desktop dạng popup"), nhưng trang `/security` (ADR-130) vẫn render full-page trên desktop khi gõ URL trực tiếp hoặc theo link cũ → 2 trải nghiệm trùng lặp cho cùng một tính năng. Server-side không biết viewport nên chặn phải ở client.
+
+**Quyết định:**
+- **`/security` client-redirect ở lg+** (1024px — mốc layout chuẩn repo): inline script `is:inline` đầu trang, `matchMedia('(min-width: 1024px)')` → `location.replace('/settings?popup=security')`; đăng ký cả listener `change` để resize vắt qua mốc cũng tự redirect. `location.replace` để nút Back không dừng ở trang trung gian. Mobile (<lg) giữ nguyên trang như ADR-130.
+- **Deep-link tổng quát `?popup=<section>`:** `SettingsDialog` thêm prop `initialSection?: SectionId` (export luôn type `SectionId`); `SidebarUserMenu` đọc param **đồng bộ lúc mount** (client island — init trong `useState` initializer, guard `mobile` → mobile không bao giờ tự mở modal theo ADR-127), popup mở sẵn ở mục đó, rồi `history.replaceState` xoá param (refresh không tự mở lại; không đụng param khác như `?tab=` của /settings).
+- **Không sửa `UserNav.tsx` / `NavUser.tsx`**: rà lại phát hiện 2 component này là dead code (không được import ở bất kỳ đâu) — link `/security` của chúng không chạy trên thực tế.
+- **Desktop /settings?popup=security**: trang /settings SSR vẫn render phía dưới (nav trái + panel), popup đè lên — đóng popup rơi về trang settings hợp lệ, không dead-end.
+
+**Hệ quả:** desktop không bao giờ thấy trang /security; mobile không đổi. Flash ≤1 frame (sidebar/header) trên desktop trước khi redirect — chấp nhận được vì inline script parser-blocking chạy trước khi slot content render. Sau này thêm mục mới vào popup chỉ cần thêm id vào guard của `readPopupSection()`.
+
+**Kiểm chứng:** 533 vitest pass (63 file), `npm run build` pass; curl có session cookie → SSR `/security` chứa script redirect + nội dung trang (mobile vẫn dùng), `/settings?popup=security` 200 khi đã đăng nhập; redirect thực tế xác nhận bằng tay trên browser desktop (gõ /security → nhảy thẳng popup Bảo mật).

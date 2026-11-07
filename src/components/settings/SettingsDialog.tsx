@@ -30,13 +30,15 @@ import {
 } from 'lucide-react';
 
 type Icon = React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
-type SectionId = 'account' | 'appearance' | 'security' | 'integrations';
+export type SectionId = 'account' | 'appearance' | 'security' | 'integrations';
 // ADR-115: điều hướng cấp 2 trong mục Bảo mật — mọi thao tác giữ ngữ cảnh modal.
 type SecurityView = 'list' | 'passkey' | 'password' | 'sessions';
 
 interface SettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Mục mở sẵn khi popup vừa mở (deep-link ?popup=<section> từ SidebarUserMenu) */
+  initialSection?: SectionId;
   user: {
     id?: string;
     name?: string | null;
@@ -147,8 +149,8 @@ function RowButton({
   );
 }
 
-export default function SettingsDialog({ open, onOpenChange, user }: SettingsDialogProps) {
-  const [section, setSection] = useState<SectionId>('account');
+export default function SettingsDialog({ open, onOpenChange, initialSection, user }: SettingsDialogProps) {
+  const [section, setSection] = useState<SectionId>(initialSection ?? 'account');
   const [query, setQuery] = useState('');
   const [securityView, setSecurityView] = useState<SecurityView>('list');
   const [secData, setSecData] = useState<SecurityOverview | null>(null);
