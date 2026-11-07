@@ -8,7 +8,6 @@ import {
   TiFlowSwitch,
   TiFolderOpen,
   TiThLarge,
-  TiPlug,
 } from 'react-icons/ti';
 import { Button } from '@/components/ui/button';
 import { LogoMarkIcon } from '@/components/LogoMarkIcon';
@@ -65,10 +64,6 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
       { href: '/dashboard/board', label: 'Theo dõi', icon: TiFlowSwitch, color: '#6366f1' },
       { href: '/dashboard/calendar', label: 'Lịch', icon: TiCalendar, color: '#14b8a6' },
     ],
-  },
-  {
-    label: 'Tích hợp',
-    items: [{ href: '/mcp', label: 'MCP', icon: TiPlug, color: '#f43f5e' }],
   },
 ];
 

@@ -27,7 +27,6 @@ import {
   TiFlowSwitch,
   TiFolderOpen,
   TiThLarge,
-  TiPlug,
   TiZoomOutline,
 } from 'react-icons/ti';
 
@@ -112,13 +111,6 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
       { href: '/dashboard', label: 'Việc làm', mobileLabel: 'Ứng tuyển', icon: TiArrowShuffle, color: '#0ea5e9', badge: pendingBadge, badgeClass: 'stamp-warning' },
       { href: '/dashboard/board', label: 'Theo dõi', icon: TiFlowSwitch, color: '#6366f1', badge: trackingBadge, badgeClass: 'stamp-outline' },
       { href: '/dashboard/calendar', label: 'Lịch', icon: TiCalendar, color: '#14b8a6', badge: upcomingBadge, badgeClass: 'stamp-warning' },
-    ],
-  },
-  {
-    id: 'integrations',
-    label: 'Tích hợp',
-    items: [
-      { href: '/mcp', label: 'MCP', icon: TiPlug, color: '#f43f5e' },
     ],
   },
 ];
