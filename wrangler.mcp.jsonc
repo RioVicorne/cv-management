@@ -33,14 +33,16 @@
       "name": "cv-match-mcp-staging",
       // Custom domain (ADR-089): endpoint ngắn gọn thay vì URL workers.dev dài —
       // Cloudflare tự tạo DNS record + cert khi deploy. URL workers.dev cũ vẫn sống song song.
+      // 07/11/2026: thêm mcp-staging.viecnhanhai.com (bỏ dần khoa.engineer), giữ route cũ song song.
       "routes": [
+        { "pattern": "mcp-staging.viecnhanhai.com", "custom_domain": true },
         { "pattern": "mcp.khoa.engineer", "custom_domain": true }
       ],
       "vars": {
         "ENVIRONMENT": "staging",
         "MCP_ENABLED": "true",
-        // AS đặt trên app origin (ADR-089) — giờ qua domain riêng app.khoa.engineer
-        "MCP_APP_URL": "https://app.khoa.engineer"
+        // AS đặt trên app origin (ADR-089) — giờ qua staging.viecnhanhai.com
+        "MCP_APP_URL": "https://staging.viecnhanhai.com"
       },
       "d1_databases": [
         {
@@ -52,11 +54,17 @@
     },
     "production": {
       "name": "cv-match-mcp-production",
+      // Go-to-market ADR-182 (runbook docs/runbook-domain-migration.md):
+      // custom domain mcp.viecnhanhai.com; workers.dev cũ vẫn sống song song.
+      "routes": [
+        { "pattern": "mcp.viecnhanhai.com", "custom_domain": true }
+      ],
       "vars": {
         "ENVIRONMENT": "production",
-        // Tắt cho đến khi chủ project duyệt bật sau khi Phase 2 ổn định ở staging
-        "MCP_ENABLED": "false",
-        "MCP_APP_URL": "https://cv-match-production.cv-match.workers.dev"
+        // Bật 07/11/2026 theo duyệt của chủ project (owner yêu cầu kết nối MCP
+        // vào ChatGPT qua domain prod); trước đó tắt chờ Phase 2 ổn ở staging.
+        "MCP_ENABLED": "true",
+        "MCP_APP_URL": "https://viecnhanhai.com"
       },
       "d1_databases": [
         {

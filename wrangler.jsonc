@@ -45,9 +45,12 @@
   "env": {
     "staging": {
       "name": "cv-match-staging",
-      // Cặp domain riêng staging: app.khoa.engineer (app) + mcp.khoa.engineer (worker MCP,
-      // trong wrangler.mcp.jsonc). URL workers.dev cũ vẫn sống song song trong giai đoạn chuyển.
+      // Cặp domain riêng staging: staging.viecnhanhai.com (app) + mcp-staging.viecnhanhai.com
+      // (worker MCP, trong wrangler.mcp.jsonc) — bỏ dần khoa.engineer (07/11/2026, owner
+      // ngừng dùng domain cũ): giữ route cũ song song giai đoạn chuyển, URL workers.dev cũ
+      // vẫn sống. Passkey rpID gắn hostname cũ → user đăng ký lại trên domain mới.
       "routes": [
+        { "pattern": "staging.viecnhanhai.com", "custom_domain": true },
         { "pattern": "app.khoa.engineer", "custom_domain": true }
       ],
       "vars": {
@@ -73,10 +76,10 @@
         "LLM_MODEL_EXTRACT": "auto/chat",
         "LLM_MODEL_ROADMAP": "auto/chat",
         "LLM_MODEL_PLAN": "auto/chat",
-        // ADR-089 — endpoint worker MCP qua custom domain mcp.khoa.engineer
-        "MCP_PUBLIC_URL": "https://mcp.khoa.engineer",
+        // ADR-089 — endpoint worker MCP qua custom domain mcp-staging.viecnhanhai.com
+        "MCP_PUBLIC_URL": "https://mcp-staging.viecnhanhai.com",
         // ADR-039: origin dùng trong link xác thực email (đủ cùng 2 secrets Resend mới gửi thật được)
-        "AUTH_BASE_URL": "https://app.khoa.engineer"
+        "AUTH_BASE_URL": "https://staging.viecnhanhai.com"
       },
       "d1_databases": [
         {
@@ -94,12 +97,23 @@
     },
     "production": {
       "name": "cv-match-production",
+      // Go-to-market ADR-182 (runbook docs/runbook-domain-migration.md):
+      // apex + www qua CLASSIC ROUTE (không phải custom_domain) — hostname có
+      // sẵn record proxied do Cloudflare sinh lúc thêm site (email forwarding
+      // Namecheap), token wrangler không đủ scope xóa DNS record; route Workers
+      // đè lên origin proxied mà không cần đụng DNS. workers.dev giữ sống
+      // song song làm đường rollback (wrangler mặc định TẮT khi có routes).
+      "routes": [
+        "viecnhanhai.com/*",
+        "www.viecnhanhai.com/*"
+      ],
+      "workers_dev": true,
       "vars": {
         "ENVIRONMENT": "production",
         "WALLET_ENABLED": "true",
         "ROLE_MATCH_ENABLED": "false",
         "GAP_ROADMAP_ENABLED": "false",
-        "MCP_ENABLED": "false",
+        "MCP_ENABLED": "true",
         "MULTI_APPLY_ENABLED": "false",
         // ADR-134→148 — flag Career Intelligence, mặc định tắt (rollback = 'false' + redeploy)
         "CAREER_INTEL_ENABLED": "false",
@@ -117,8 +131,11 @@
         "LLM_MODEL_EXTRACT": "auto/chat",
         "LLM_MODEL_ROADMAP": "auto/chat",
         "LLM_MODEL_PLAN": "auto/chat",
-        // ADR-039: origin dùng trong link xác thực email
-        "AUTH_BASE_URL": "https://cv-match-production.cv-match.workers.dev"
+        // ADR-039: origin dùng trong link xác thực email — go-to-market ADR-182:
+        // domain thương mại viecnhanhai.com (runbook docs/runbook-domain-migration.md)
+        "AUTH_BASE_URL": "https://viecnhanhai.com",
+        // ADR-089 — endpoint worker MCP production qua mcp.viecnhanhai.com
+        "MCP_PUBLIC_URL": "https://mcp.viecnhanhai.com"
       },
       "d1_databases": [
         {

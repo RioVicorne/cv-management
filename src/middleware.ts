@@ -38,7 +38,7 @@ function withSecurityHeaders(response: Response): Response {
       // staging: popup connector (claude.ai…) từng bị chặn form-action dù cùng
       // origin (console "violates form-action 'self'") — thêm URL tuyệt đối
       // chống biến thể origin của popup; 'self' vẫn lo phần local/dev.
-      "form-action 'self' https://app.khoa.engineer https://mcp.khoa.engineer",
+      "form-action 'self' https://app.khoa.engineer https://mcp.khoa.engineer https://staging.viecnhanhai.com https://mcp-staging.viecnhanhai.com https://viecnhanhai.com https://mcp.viecnhanhai.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "object-src 'none'",

@@ -4,6 +4,25 @@
 >
 > Ngày lập: 2026-11-07. Trạng thái lúc lập: staging = `app.khoa.engineer`, production = `cv-match-production.cv-match.workers.dev` (chưa có custom domain), MCP staging = `mcp.khoa.engineer`.
 
+## ✅ Thực thi ngày 07/11/2026 (owner ra lệnh "deploy lên domain mới")
+
+Deploy xong, smoke pass: `https://viecnhanhai.com` 200 + health production ok (d1/r2), `www` 200, `mcp.viecnhanhai.com` custom domain gắn (worker sống, trả `not_found` vì `MCP_ENABLED=false` production như thiết kế), well-known issuer = `https://viecnhanhai.com`. Khác kế hoạch ở 3 điểm:
+
+1. **Apex + www dùng CLASSIC ROUTE** (`"viecnhanhai.com/*"`, `"www.viecnhanhai.com/*"`), KHÔNG phải `custom_domain: true`. Lý do: zone có sẵn record A/AAAA proxied do Cloudflare sinh lúc add site (kèm SPF email-forwarding Namecheap) → Workers custom domain từ chối hostname có record (code 100117); token wrangler thiếu scope `dns_records:edit` không xóa được. Route Workers đè lên origin proxied, không cần đụng DNS. Nếu sau này dọn record (cần token DNS Edit hoặc dashboard) có thể chuyển về custom domain.
+2. **www serve app trực tiếp** (route thứ 2), chưa có Redirect Rule 301 → apex. SEO canonical thuộc Phase 3.
+3. **`"workers_dev": true` phải khai báo tường minh** — wrangler mặc định TẮT workers.dev khi config có `routes` (lần deploy đầu quên → production mù URL ~2 phút, lỗi 1042). Đã thêm vào config làm đường rollback sống song song.
+
+Còn chờ owner (console, ngoài repo): Google Console thêm redirect URI `https://viecnhanhai.com/api/auth/callback` (giữ URI cũ); GitHub OAuth App thứ 2 (callback `https://viecnhanhai.com/api/auth/github/callback`) + secrets; Resend giữ sender `no-reply@khoa.engineer` (option A) hoặc verify domain mới; quyết định bật `MCP_ENABLED` production. Passkey cũ (rpID workers.dev) không dùng được trên domain mới — user đăng ký lại.
+
+**Bổ sung cùng ngày — owner bỏ hẳn domain khoa.engineer, chuyển TOÀN BỘ staging (14:32):** `staging.viecnhanhai.com` + `mcp-staging.viecnhanhai.com` deploy xong (custom domain, giữ routes cũ song song; smoke pass, health + MCP unauthorized đúng thiết kế). Passkey staging gắn rpID `app.khoa.engineer` gãy trên domain mới. **Phải làm trước khi khoa.engineer hết hạn/sẽ chết:**
+
+1. **`llm.khoa.engineer` (gateway gpt-load) — account Cloudflare này KHÔNG có worker nào tên đó** (chỉ 5 worker repo: app×2, mcp×2, ingest). Gateway deploy ngoài account → owner tự chuyển sang `llm.viecnhanhai.com` (redeploy hoặc DNS record trỏ về chỗ gpt-load đang chạy). Secrets `BULK_LLM_BASE_URL`/`PREMIUM_LLM_BASE_URL` (staging+prod) đang trỏ llm.khoa.engineer — domain chết thì TOÀN BỘ tính năng AI chết.
+2. **Resend**: verify `viecnhanhai.com` → records Resend đưa. ⚠️ zone đã có TXT SPF của Namecheap email-forwarding (`spf.efwd.registrar-servers.com`) — GỘP include vào 1 record SPF duy nhất, đừng tạo 2 record SPF riêng. Sau đó đổi secret `AUTH_EMAIL_FROM` 2 env.
+3. **Google Console** (thêm, giữ URI cũ): JS origins + redirect URIs cho `https://viecnhanhai.com` và `https://staging.viecnhanhai.com` (+ `www` nếu login qua www).
+4. **GitHub**: OAuth App thứ 2 callback `https://viecnhanhai.com/api/auth/github/callback`.
+5. **Tunnel dev** `localhost.khoa.engineer`: đổi public hostname sang `*.viecnhanhai.com` trong Zero Trust dashboard; xong báo agent sửa `allowedHosts` trong `astro.config.mjs`.
+6. **Sau khi mọi thứ ổn định**: bỏ routes cũ (`app.khoa.engineer`, `mcp.khoa.engineer`) khỏi 2 wrangler config + dọn hosts CSP `form-action`, rồi mới bỏ zone/gia hạn khoa.engineer.
+
 ## Mục lục
 
 1. [Mục tiêu & phạm vi](#1-mục-tiêu--phạm-vi)

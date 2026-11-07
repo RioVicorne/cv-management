@@ -27,8 +27,9 @@ export default defineConfig({
     server: {
       // Vite (post-CVE) chặn mọi Host không phải localhost → 403 khi truy cập
       // dev server qua tunnel (quick tunnel *.trycloudflare.com và named tunnel
-      // dev.khoa.engineer — ADR-123). Dev-only, không ảnh hưởng build.
-      allowedHosts: ['.trycloudflare.com', 'dev.khoa.engineer', 'localhost.khoa.engineer'],
+      // — ADR-123). Bỏ dần khoa.engineer (07/11): tunnel chuyển sang
+      // localhost.viecnhanhai.com, giữ host cũ tới khi domain hết hạn.
+      allowedHosts: ['.trycloudflare.com', 'dev.khoa.engineer', 'localhost.khoa.engineer', 'dev.viecnhanhai.com', 'localhost.viecnhanhai.com'],
     },
   },
 });
