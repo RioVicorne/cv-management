@@ -79,6 +79,17 @@ interface CloudflareEnv {
   // ADR-064 — URL public của worker MCP (cv-match-mcp) hiển thị cho user trên /mcp;
   // điền sau khi deploy worker ở từng môi trường.
   MCP_PUBLIC_URL?: string;
+
+  // ADR-198 — thanh toán SePay (webhook + VietQR). Secret webhook chỉ ở
+  // .dev.vars / wrangler secret; các var còn lại là cấu hình không nhạy cảm
+  // (wrangler vars). BILLING_ENABLED='false' = nút mua ẩn chờ owner duyệt giá.
+  SEPAY_WEBHOOK_APIKEY?: string;
+  BILLING_ENABLED?: string;
+  SEPAY_BANK_NAME?: string;
+  SEPAY_BANK_ACCOUNT?: string;
+  SEPAY_ACCOUNT_NAME?: string;
+  SEPAY_PACK_10_VND?: string;
+  SEPAY_PACK_25_VND?: string;
 }
 
 interface Runtime {

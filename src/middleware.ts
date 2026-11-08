@@ -34,7 +34,8 @@ function withSecurityHeaders(response: Response): Response {
       // 'unsafe-eval' — GTM Custom JavaScript Variables chủ ý không chạy.
       "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://www.googletagmanager.com https://connect.facebook.net https://bzrcdn.openai.com https://www.googleadservices.com https://googleads.g.doubleclick.net",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' https://lh3.googleusercontent.com https://avatars.githubusercontent.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com https://www.facebook.com https://bzr.openai.com https://www.googleadservices.com https://googleads.g.doubleclick.net data:",
+      // ADR-198: cộng https://vietqr.app cho ảnh QR VietQR động ở trang checkout.
+      "img-src 'self' https://lh3.googleusercontent.com https://avatars.githubusercontent.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com https://www.facebook.com https://bzr.openai.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://vietqr.app data:",
       // ADR-098: Vite inline mọi asset < 4KB thành data URI — subset woff2 nhỏ
       // của Fontsource (vd Be Vietnam Pro subset ~2KB) nằm ngay trong CSS.
       "font-src 'self' data:",
@@ -65,7 +66,9 @@ function withSecurityHeaders(response: Response): Response {
 // /admin có nhánh riêng bên dưới (ADR-045/046) — KHÔNG nằm trong PRIVATE_PREFIXES.
 // /mcp (ADR-064) = trang quản lý token MCP — riêng tư, không ép onboarding.
 // /overview (ADR-071) = Tổng quan dashboard — riêng tư, không ép onboarding (empty-state dẫn về /wallet).
-const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/mcp', '/overview', '/profile', '/profiles', '/settings', '/wallet', '/security'];
+// ADR-198: /checkout — trang thanh toán đơn gói việc (riêng tư, KHÔNG ép onboarding
+// — user có thể thanh toán khi hồ sơ chưa lấp đầy).
+const PRIVATE_PREFIXES = ['/dashboard', '/cv/', '/jobs', '/mcp', '/overview', '/profile', '/profiles', '/settings', '/wallet', '/security', '/checkout'];
 // Route ép onboarding (ADR-041/044, wallet-first): đã đăng nhập mà chưa onboarded thì
 // đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
 // /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra

@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { createAuthDb } from '@/testing/d1';
+import type { CreditPack } from '@/lib/billing/packs';
+import {
+  createOrder,
+  decideReconciliation,
+  generateOrderCode,
+  getOrderByCode,
+  manualConfirm,
+  markMismatch,
+  markPaid,
+  recordSepayEvent,
+  setEventMatchedOrder,
+  type OrderRow,
+} from './orders';
+
+// ADR-198 — đơn mua gói việc + đối soát SePay: mã memo 8 ký tự 1-lần-dùng,
+// 3 điều kiện (pending + đúng tiền + txn chưa xử lý), markPaid 1 transaction.
+
+const USER = 'u-buy';
+
+const PACK_10: CreditPack = { id: 'pack_10', credits: 10, title: 'Gói 10 việc', tagline: '', amountVnd: 99_000 };
+const PACK_25: CreditPack = { id: 'pack_25', credits: 25, title: 'Gói 25 việc', tagline: '', amountVnd: 199_000 };
+
+async function setup(): Promise<D1Database> {
+  const db = createAuthDb();
+  await db
+    .prepare("INSERT INTO users (id, primary_auth_key, email, name, onboarded) VALUES (?, ?, ?, 'U', 1)")
+    .bind(USER, `google:${USER}`, `${USER}@example.com`)
+    .run();
+  return db;
+}
+
+async function followups(db: D1Database, userId: string): Promise<number> {
+  const row = await db.prepare('SELECT followup_credits FROM users WHERE id = ?').bind(userId).first<{ followup_credits: number }>();
+  return row?.followup_credits ?? -1;
+}
+
+describe('generateOrderCode — mã memo 8 ký tự', () => {
+  it('đúng tiền tố VNH + 5 ký tự, bảng chữ không mơ hồ', () => {
+    for (let i = 0; i < 50; i++) {
+      const code = generateOrderCode();
+      expect(code).toMatch(/^VNH[2-9A-HJKMNP-Z]{5}$/);
+      expect(code).not.toMatch(/[0O1IL0]/);
+    }
+  });
+
+  it('không trùng lặp đáng kể trong 200 lần sinh', () => {
+    const seen = new Set(Array.from({ length: 200 }, () => generateOrderCode()));
+    expect(seen.size).toBeGreaterThan(190);
+  });
+});
+
+describe('createOrder — tạo + tái dùng đơn pending', () => {
+  it('tạo đơn pending mới với mã + TTL 24h', async () => {
+    const db = await setup();
+    const res = await createOrder(db, USER, PACK_10);
+    expect(res.ok && !res.reused).toBe(true);
+    if (!res.ok) return;
+    expect(res.order.code).toMatch(/^VNH/);
+    expect(res.order.status).toBe('pending');
+    expect(res.order.amountVnd).toBe(99_000);
+  });
+
+  it('cùng gói + cùng giá → tái dùng đơn pending, không đẻ đơn mới', async () => {
+    const db = await setup();
+    const a = await createOrder(db, USER, PACK_10);
+    const b = await createOrder(db, USER, PACK_10);
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect(b.reused).toBe(true);
+    expect(b.order.id).toBe(a.order.id);
+  });
+
+  it('quá 3 đơn pending → too_many_pending', async () => {
+    const db = await setup();
+    for (let i = 0; i < 3; i++) {
+      await createOrder(db, USER, { ...PACK_10, id: `pack_x${i}`, amountVnd: 50_000 + i });
+    }
+    const res = await createOrder(db, USER, PACK_25);
+    expect(res).toEqual({ ok: false, reason: 'too_many_pending' });
+  });
+});
+
+describe('decideReconciliation — 3 điều kiện đối soát', () => {
+  const order = {
+    id: 'o1',
+    code: 'VNHAB234',
+    userId: USER,
+    packId: 'pack_10',
+    credits: 10,
+    amountVnd: 99_000,
+    status: 'pending',
+    sepayTxnId: null,
+    paidAmountVnd: null,
+    paidAt: null,
+    createdAt: '2026-11-08 00:00:00',
+    expiresAt: '2026-11-09 00:00:00',
+  } satisfies OrderRow;
+
+  it('đơn pending + đúng số tiền → pay', () => {
+    expect(
+      decideReconciliation({ txnId: '92704', accountNumber: '8886612856', transferType: 'in', code: 'VNHAB234', transferAmount: 99_000 }, order)
+    ).toEqual({ kind: 'pay', order });
+  });
+
+  it('khớp mã nhưng sai số tiền → mismatch', () => {
+    const res = decideReconciliation(
+      { txnId: '92704', accountNumber: '8886612856', transferType: 'in', code: 'VNHAB234', transferAmount: 50_000 },
+      order
+    );
+    expect(res.kind).toBe('mismatch');
+  });
+
+  it('không có đơn khớp mã → unmatched', () => {
+    expect(
+      decideReconciliation({ txnId: '92704', accountNumber: '8886612856', transferType: 'in', code: 'VNHZZZZZ', transferAmount: 99_000 }, null)
+    ).toEqual({ kind: 'unmatched' });
+  });
+});
+
+describe('đối soát đầy đủ trên D1 thật', () => {
+  it('pay: markPaid cộng đúng số việc, webhook trùng không cộng đôi', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    const order = created.order;
+
+    // Webhook 1: txn mới → ghi event → pay
+    expect(await recordSepayEvent(db, '92704', '{}', null)).toBe(true);
+    const txn = { txnId: '92704', accountNumber: '8886612856', transferType: 'in', code: order.code, transferAmount: 99_000 };
+    const decision = decideReconciliation(txn, await getOrderByCode(db, order.code));
+    expect(decision.kind).toBe('pay');
+    if (decision.kind !== 'pay') return;
+    expect(await markPaid(db, decision.order, '92704', 99_000, '{}')).toBe(true);
+    await setEventMatchedOrder(db, '92704', order.id);
+    await expect(followups(db, USER)).resolves.toBe(3 + 10);
+
+    // Webhook 2 (SePay retry cùng txn id) → event dedup chặn trước markPaid
+    expect(await recordSepayEvent(db, '92704', '{}', null)).toBe(false);
+    // Kể cả markPaid lặp trực tiếp: guard status='pending' chặn + EXISTS chặn cộng
+    const paidOrder = (await getOrderByCode(db, order.code))!;
+    expect(await markPaid(db, paidOrder, '92704', 99_000, '{}')).toBe(false);
+    await expect(followups(db, USER)).resolves.toBe(3 + 10);
+  });
+
+  it('mismatch: sai số tiền → không cộng việc; admin duyệt tay cộng đúng 1 lần', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_25);
+    if (!created.ok) throw new Error('seed fail');
+    const order = created.order;
+
+    await recordSepayEvent(db, '555', '{}', null);
+    await markMismatch(db, order, '555', 150_000, '{}');
+    await setEventMatchedOrder(db, '555', order.id);
+    await expect(followups(db, USER)).resolves.toBe(3); // chưa cộng
+
+    const first = await manualConfirm(db, order.id, 'admin');
+    expect(first?.credited).toBe(true);
+    expect(first?.order.status).toBe('paid');
+    await expect(followups(db, USER)).resolves.toBe(3 + 25);
+
+    const second = await manualConfirm(db, order.id, 'admin'); // double-click
+    expect(second?.credited).toBe(false);
+    await expect(followups(db, USER)).resolves.toBe(3 + 25);
+  });
+});

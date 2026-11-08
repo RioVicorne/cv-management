@@ -34,7 +34,15 @@
     "GTM_CONTAINER_ID": "",
     "MARKETING_PIXELS_ENABLED": "true",
     // ADR-064 — URL worker MCP hiển thị trên /mcp (wrangler dev mặc định 8787)
-    "MCP_PUBLIC_URL": "http://127.0.0.1:8787"
+    "MCP_PUBLIC_URL": "http://127.0.0.1:8787",
+    // ADR-198 — thanh toán SePay: STK nhận + gói việc. BILLING_ENABLED=false
+    // chờ owner duyệt giá (pricing.md P1 draft) — bật = 'true' khi mở bán.
+    "BILLING_ENABLED": "false",
+    "SEPAY_BANK_NAME": "BIDV",
+    "SEPAY_BANK_ACCOUNT": "8886612856",
+    "SEPAY_ACCOUNT_NAME": "TRAN DINH KHOA",
+    "SEPAY_PACK_10_VND": "99000",
+    "SEPAY_PACK_25_VND": "199000"
   },
   "d1_databases": [
     {
@@ -93,7 +101,15 @@
         "META_PIXEL_ID": "",
         "OPENAI_ADS_PIXEL_ID": "",
         "GTM_CONTAINER_ID": "",
-        "MARKETING_PIXELS_ENABLED": "true"
+        "MARKETING_PIXELS_ENABLED": "true",
+        // ADR-198 — thanh toán SePay staging: webhook test cấu hình trong Test
+        // Mode workspace SePay (tách biệt live). BILLING_ENABLED=false chờ giá.
+        "BILLING_ENABLED": "false",
+        "SEPAY_BANK_NAME": "BIDV",
+        "SEPAY_BANK_ACCOUNT": "8886612856",
+        "SEPAY_ACCOUNT_NAME": "TRAN DINH KHOA",
+        "SEPAY_PACK_10_VND": "99000",
+        "SEPAY_PACK_25_VND": "199000"
       },
       "d1_databases": [
         {
@@ -156,7 +172,15 @@
         "META_PIXEL_ID": "1304378565148666",
         "OPENAI_ADS_PIXEL_ID": "EcGvwV5pV3JKBPaMGUWUfk",
         "GTM_CONTAINER_ID": "GTM-WFD4LSPK",  // AD-010/AD-011: chỉ production đo lường
-        "MARKETING_PIXELS_ENABLED": "true"
+        "MARKETING_PIXELS_ENABLED": "true",
+        // ADR-198 — thanh toán SePay production: BILLING_ENABLED=false chờ owner
+        // duyệt giá + cấu hình webhook live ở SePay (xem checklist ADR-198).
+        "BILLING_ENABLED": "false",
+        "SEPAY_BANK_NAME": "BIDV",
+        "SEPAY_BANK_ACCOUNT": "8886612856",
+        "SEPAY_ACCOUNT_NAME": "TRAN DINH KHOA",
+        "SEPAY_PACK_10_VND": "99000",
+        "SEPAY_PACK_25_VND": "199000"
       },
       "d1_databases": [
         {

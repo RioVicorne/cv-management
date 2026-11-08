@@ -52,3 +52,9 @@ INGEST_TOKEN=
 #   node -e "const c=require('crypto');const s=c.randomBytes(16);const d=c.pbkdf2Sync(process.argv[1],s,100000,32,'sha256');const b=u=>Buffer.from(u).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');console.log(\`pbkdf2-sha256\$100000\$\${b(s)}\$\${b(d)}\`)" 'MẬT-KHẨU-MẠNH'
 ADMIN_USERNAME=
 ADMIN_PASSWORD_HASH=
+
+# Thanh toán SePay (ADR-198) — secret chứng thực webhook POST /api/webhooks/sepay.
+# SePay gửi header `Authorization: Apikey <key>`; điền CÙNG key đã cấu hình trong
+# dashboard SePay (webhook > Chứng thực API Key). Sinh key: openssl rand -hex 24.
+# Các var không nhạy cảm (STK nhận, giá pack, BILLING_ENABLED) nằm trong wrangler.jsonc.
+SEPAY_WEBHOOK_APIKEY=

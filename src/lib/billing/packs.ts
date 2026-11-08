@@ -1,0 +1,57 @@
+// Gói việc bán trên /pricing (ADR-198, pricing.md P1 §3). Giá đặt trong wrangler
+// vars (SEPAY_PACK_10_VND / SEPAY_PACK_25_VND) để owner duyệt giá xong chỉ cần
+// đổi var + bật BILLING_ENABLED, không sửa code. Placeholder mặc định 99k/199k
+// theo hướng biz-sustain — CHƯA được duyệt: BILLING_ENABLED=false ẩn nút mua.
+
+export interface CreditPack {
+  id: string;
+  /** Số việc (follow-up credit ADR-197) cộng vào tài khoản khi đơn được thanh toán. */
+  credits: number;
+  title: string;
+  tagline: string;
+  amountVnd: number;
+}
+
+const DEFAULT_PACK_10_VND = 99_000;
+const DEFAULT_PACK_25_VND = 199_000;
+
+function readAmountVnd(raw: string | undefined, fallback: number): number {
+  const n = Number.parseInt(raw ?? '', 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/** Bán hàng bật/tắt bằng var BILLING_ENABLED ('true'/'1') — giá chốt xong mới bật. */
+export function billingEnabled(env: { BILLING_ENABLED?: string }): boolean {
+  const v = (env.BILLING_ENABLED ?? '').trim().toLowerCase();
+  return v === 'true' || v === '1';
+}
+
+export function listPacks(env: { SEPAY_PACK_10_VND?: string; SEPAY_PACK_25_VND?: string }): CreditPack[] {
+  const pack10 = readAmountVnd(env.SEPAY_PACK_10_VND, DEFAULT_PACK_10_VND);
+  const pack25 = readAmountVnd(env.SEPAY_PACK_25_VND, DEFAULT_PACK_25_VND);
+  return [
+    {
+      id: 'pack_10',
+      credits: 10,
+      title: 'Gói 10 việc',
+      tagline: 'Đúng cho đợt săn việc chủ lực',
+      amountVnd: pack10,
+    },
+    {
+      id: 'pack_25',
+      credits: 25,
+      title: 'Gói 25 việc',
+      tagline: 'Tiết kiệm hơn cho hành trình dài',
+      amountVnd: pack25,
+    },
+  ];
+}
+
+export function getPack(env: { SEPAY_PACK_10_VND?: string; SEPAY_PACK_25_VND?: string }, packId: string): CreditPack | null {
+  return listPacks(env).find((p) => p.id === packId) ?? null;
+}
+
+/** Đơn giá mỗi việc (làm tròn nghìn) — hiển thị "9.900đ/việc". */
+export function perJobVnd(pack: CreditPack): number {
+  return Math.round(pack.amountVnd / pack.credits / 1000) * 1000;
+}

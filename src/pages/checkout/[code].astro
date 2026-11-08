@@ -1,0 +1,93 @@
+---
+// Trang thanh toán đơn gói việc (ADR-198). Private (middleware), KHÔNG ép
+// onboarding. Frontmatter precompute toàn bộ (HC#13); mobile flush — không Card
+// shell (HC#12). QR VietQR động từ vietqr.app (CSP img-src đã mở đúng host);
+// island CheckoutStatus poll /api/orders/:code chờ webhook SePay xác nhận.
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { formatBudget } from '@/lib/labels';
+import { getPack } from '@/lib/billing/packs';
+import { expireStaleOrders, getOrderForUser } from '@/lib/billing/orders';
+import CheckoutStatus from '@/components/checkout/CheckoutStatus';
+
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+
+const code = (Astro.params.code ?? '').trim().toUpperCase();
+await expireStaleOrders(env.DB);
+const order = code ? await getOrderForUser(env.DB, user.id, code) : null;
+// Đơn không tồn tại / của user khác → về /pricing chọn gói lại
+if (!order) return Astro.redirect('/pricing');
+
+const pack = getPack(env, order.packId);
+const packTitle = pack?.title ?? 'Gói việc';
+const amountLabel = formatBudget(order.amountVnd, order.amountVnd, 'VND') ?? `${order.amountVnd}đ`;
+const bankName = env.SEPAY_BANK_NAME ?? 'BIDV';
+const bankAccount = env.SEPAY_BANK_ACCOUNT ?? '';
+const accountName = env.SEPAY_ACCOUNT_NAME ?? '';
+const qrSrc =
+  `https://vietqr.app/img?bank=${encodeURIComponent(bankName)}` +
+  `&acc=${encodeURIComponent(bankAccount)}&amount=${order.amountVnd}` +
+  `&des=${encodeURIComponent(order.code)}&template=compact`;
+const isPending = order.status === 'pending';
+---
+
+<Base title={`Thanh toán ${packTitle} — Việc Nhanh AI`}>
+  <div class="mx-auto flex w-full max-w-lg flex-col gap-5 py-2 md:py-6">
+    <!-- Header flush: tên gói + số tiền lớn -->
+    <div class="border-b border-border pb-4">
+      <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <span>Thanh toán</span>
+      </div>
+      <h1 class="mt-1 text-[22px] font-bold leading-7 tracking-[-0.02em]">
+        {packTitle} <span class="text-muted-foreground">·</span> +{order.credits} việc
+      </h1>
+      <p class="mt-1 text-3xl font-bold tracking-[-0.02em]">{amountLabel}</p>
+    </div>
+
+    {
+      isPending && (
+        <!-- QR: quét là tự điền số tiền + nội dung (bỏ qua nếu app ngân hàng không quét được — copy thủ công bên dưới) -->
+        <div class="flex flex-col items-center gap-2">
+          <img
+            src={qrSrc}
+            alt={`QR chuyển khoản ${bankName} ${amountLabel} — nội dung ${order.code}`}
+            width={280}
+            height={280}
+            class="w-full max-w-[280px] rounded-lg border border-border bg-white"
+            loading="eager"
+          />
+          <p class="text-xs text-muted-foreground">Quét QR bằng app ngân hàng — số tiền &amp; nội dung tự điền sẵn</p>
+        </div>
+      )
+    }
+
+    <CheckoutStatus
+      client:load
+      code={order.code}
+      initialStatus={order.status}
+      amountVnd={order.amountVnd}
+      credits={order.credits}
+      amountLabel={amountLabel}
+      bankName={bankName}
+      bankAccount={bankAccount}
+      accountName={accountName}
+    />
+
+    {
+      isPending && (
+        <div class="mt-2 border-t border-border pt-4">
+          <p class="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Hướng dẫn</p>
+          <ol class="mt-2 list-decimal space-y-1 pl-4 text-sm text-muted-foreground">
+            <li>Mở app ngân hàng → quét QR bên trên (hoặc chuyển khoản thủ công theo thông tin đã copy).</li>
+            <li>Giữ nguyên nội dung chuyển khoản <span class="font-semibold text-foreground">{order.code}</span> — mã này dùng để xác nhận tự động.</li>
+            <li>Chuyển đúng <span class="font-semibold text-foreground">{amountLabel}</span>. Sau khi nhận được tiền (~1 phút), trang tự chuyển sang "Đã thanh toán".</li>
+          </ol>
+          <p class="mt-3 text-xs text-muted-foreground">
+            Đơn giữ hiệu lực 24 giờ. Không tải trang này về — quay lại bằng link trong lịch sử bất cứ lúc nào.
+          </p>
+        </div>
+      )
+    }
+  </div>
+</Base>
