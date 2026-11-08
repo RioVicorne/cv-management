@@ -221,3 +221,11 @@
 - **Tạo (owner tự thao tác theo hướng dẫn):** tên "Hoàn tất onboarding" · base event `registration_completed` · data source pixel `EcGvwV5pV3JKBPaMGUWUfk` · attribution mặc định 30 ngày click / 1 ngày view. Cột "Used by: 1 campaign" xác nhận đã gắn vào "Việc Nhanh AI campaign".
 - **Code khớp:** panel "Conversion event code" OpenAI hiển thị `oaiq("measure","registration_completed",{type:"customer_action"})` — trùng nguyên văn lệnh site đã bắn sau onboarding (ADR-194, AD-004) → không cần sửa code.
 - **OpenAI COMPLETE cho G1:** campaign (Clicks, 3 thành phố, 120k/ngày, 08-11 07:00 → 10-11 19:00) + pixel đo + conversion event + billing. Còn: business verification (owner làm sau, không chặn chạy).
+
+## AD-031 — 2026-11-08 — accepted — Meta ad G1.I1 hoàn thiện: ảnh 1080 + copy tiếng Việt + identity trang; lỗi Trải nghiệm tức thì tự clear sau khi set Instagram identity
+
+- **Ad "G1.I1 — fit_score — ảnh vuông":** ảnh = `viecnhanhai-quang-cao-1080.jpg` (1080×1080, owner tải qua hộp chọn file — upload tự động bị Meta chặn); Meta AI tự sinh crop 9:16 + 1.91:1; văn bản chính (giới hạn 125 hiển thị): "Việc làm freelance & full-time đồng bộ mỗi ngày. Chấm điểm phù hợp 0–100, CV đúng từng JD, luyện phỏng vấn cùng AI."; tiêu đề "Từ tin tuyển dụng đến ngày làm việc chính thức"; CTA **Đăng ký ngay**; identity Instagram/Threads/WhatsApp = Dùng Trang Facebook.
+- **BỎ TẤT CẢ điểm Meta AI trong wizard nội dung** (Tạo hình ảnh Advantage+ + 4 điểm cải thiện: lớp phủ/chỉnh ảnh/cải thiện văn bản/cải thiện CTA) — owner cấm AI slop (nhất quán AD-024).
+- **Khám phá quan trọng:** lỗi #2131024 "Thiếu Trải nghiệm tức thì" ở Traffic+LPV **tự clear** sau khi đặt Instagram identity = "Dùng Trang Facebook" + ảnh đã gắn — KHÔNG cần tạo Instant Experience, KHÔNG cần đổi sang manual placements. Advantage+ placements giữ nguyên (đúng AD-017). Wizard Trải nghiệm tức thì đã mở nhưng bị bỏ giữa chừng (không lưu gì).
+- **Trạng thái cuối (rà trước khi Đăng):** 0 lỗi validation; chỉ còn 2 đề xuất tối ưu điểm (không chặn). Draft gồm campaign + adset + ad chờ "Xem lại và đăng (3)".
+- **Ai quyết:** agent; ĐĂNG chờ owner duyệt (chi tiền).
