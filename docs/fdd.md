@@ -136,7 +136,12 @@ CV-Match
     ├── 7.7 /admin/sources — sức khỏe nguồn việc làm: tỷ trọng kho, mới 24h/7 ngày, còn hạn, TB kỹ năng/job, sync cuối (US-18, ADR-050)
     ├── 7.8 /admin/jobs/[id] — chi tiết việc làm + gợi ý ứng viên heuristic (overlap kỹ năng, không LLM) + matches AI sẵn có (US-18, ADR-050)
     ├── 7.9 /admin/ai-usage — AI & Chi phí: aggregates từ llm_usage (theo ngày/task/model/trạng thái, token thật vs estimated, top users, lỗi gần đây), ngân sách tháng + giới hạn quota read-only; mọi con số tiền nhãn "ước tính theo bảng giá nội bộ" (US-39, ADR-153)
-    └── 7.10 /admin/audit — nhật ký quản trị admin_audit_logs: lọc action/actor/result/target + phân trang; ghi tại backend cho lock/unlock/revoke-sessions/admin-login, UI chỉ đọc (US-39, ADR-153)
+    ├── 7.10 /admin/audit — nhật ký quản trị admin_audit_logs: lọc action/actor/result/target + phân trang; ghi tại backend cho lock/unlock/revoke-sessions/admin-login, UI chỉ đọc (US-39, ADR-153)
+    └── 7.11 /admin/payments — đơn gói việc + đối soát SePay: tabs trạng thái, duyệt tay đơn pending/mismatch (island ConfirmOrderButton, audit order_confirm), section webhook chưa khớp đơn (US-51, ADR-198)
+└── 8. Gói việc & Thanh toán
+    ├── 8.1 Vé "việc" (follow-up credit): users.followup_credits (default 3) + followup_tickets UNIQUE(user_id, job_id) 30 ngày 5 hạng mục gen_≤3 — xé vé khi LẦN ĐẦU tạo CV tối ưu cho 1 việc (tailor), roadmap/plan/coach yêu cầu vé còn hạn, MỚI POST /api/jobs/:id/rescore không trừ match credit; cache reuse không tính, LLM fail không tính; thay quota tháng tailor 5 lượt (US-49, ADR-197, pricing.md P1 §2)
+    ├── 8.2 Thanh toán SePay webhook + QR VietQR: orders (mã memo VNH+5, TTL 24h) + sepay_events dedup txn — POST /api/webhooks/sepay Apikey timing-safe, đối soát 3 điều kiện (pending + đúng tiền + txn mới), markPaid batch 1 transaction cộng followup_credits; sai tiền → mismatch admin duyệt, không khớp mã → event unmatched (US-50, ADR-198)
+    └── 8.3 Trang /pricing public (outcome-first, MỘT đơn vị "việc", nút mua ẨN chờ duyệt giá BILLING_ENABLED) + /checkout/[code] QR vietqr.app + island poll 4s tự xác nhận (US-50, ADR-198)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
@@ -171,6 +176,9 @@ CV-Match
 | 7.2, 7.3, 7.4, 7.5 | US-18 | F7 — Admin console: trang danh sách (ADR-045) |
 | 7.6 | US-18 | F7 — Admin console: đăng nhập quản trị riêng (ADR-046) |
 | 7.9, 7.10 | US-39 | F7 — Admin console v2: AI usage + audit log + khóa/mở user (ADR-153) |
+| 7.11 | US-51 | F7 — Admin console: thanh toán & đối soát SePay (ADR-198) |
+| 8.1 | US-49 | F8b — Gói việc & Thanh toán: vé việc (ADR-197) |
+| 8.2, 8.3 | US-50 | F8b — Gói việc & Thanh toán: SePay + VietQR + /pricing (ADR-198) |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
 | 6.5 | US-12 | Auth đa provider — ADR-016/030/034; OTP email — ADR-186 |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |

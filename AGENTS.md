@@ -56,6 +56,8 @@ src/
                  auth/ (hand-rolled auth; codec.ts = shared crypto helpers),
                  llm/ (provider rotation + fabrication.ts anti-hallucination checks; LlmEnv = env subset workers reuse),
                  matching/ (prefilter + TTL constants), parsers/ (pdf, docx),
+                 billing/ (packs.ts gói việc + orders.ts đơn/đối soát SePay — ADR-197/198),
+                 credits.ts (match_credits ADR-189 + follow-up vé "việc" ADR-197),
                  mcp/ (MCP server: tokens.ts PAT + server.ts JSON-RPC + tools.ts — ADR-064),
                  schemas/ (zod — single source for LLM output AND D1 reads)
   ingest/        adapters/ (freelancer, vlance, remoteok, remotive, manual),

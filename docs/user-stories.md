@@ -579,3 +579,37 @@ AC:
 - [ ] /privacy 1.1 nêu rõ nhóm cookie này + cách rút lại đồng ý; CSP đủ host 3 vendor (không lỗi violation console).
 - [ ] ID cấu hình qua wrangler.jsonc vars (đủ local/staging/production), không bị deploy xoá (không dùng dashboard vars).
 
+
+## US-49 — Vé "việc": 3 việc miễn phí, xé 1 việc cho trọn bộ theo đuổi 1 tin tuyển dụng (ADR-197)
+
+Là người tìm việc, tôi muốn mỗi lần quyết tâm theo đuổi một việc chỉ tốn đúng 1 "việc" và mở trọn bộ (CV riêng + lộ trình + kế hoạch/phỏng vấn + chấm lại điểm) trong 30 ngày, để đầu tư xứng đáng cho từng cơ hội thật sự đáng; là chủ sản phẩm, tôi muốn chi phí AI bị trần theo từng việc.
+
+AC:
+- [ ] Tài khoản mới có 3 việc miễn phí; dashboard hiện "x/20 lượt AI · N việc".
+- [ ] Bấm "Tạo CV tối ưu" lần đầu cho 1 việc → xé 1 việc (atomic, không xé đúp kể cả request song song); việc đã xé còn vé → mọi tính năng trong vé dùng tiếp không tốn thêm.
+- [ ] Roadmap / kế hoạch ứng tuyển / chiến lược phỏng vấn yêu cầu vé còn hạn của việc đó (chưa xé → thông báo dẫn tạo CV trước); re-score 1 việc (POST /api/jobs/:id/rescore) không trừ lượt AI match.
+- [ ] Mỗi hạng mục tạo mới tối đa 3 lần/vé (1 gốc + 2 lại); cache reuse 24h/7 ngày và lỗi LLM KHÔNG tính.
+- [ ] Hết 3 việc: 429 followup_credits_exhausted kèm thông báo tiếng Việt chỉ tới /pricing; đơn đã thanh toán cộng đúng số việc (E2E local: webhook → +N).
+- [ ] Quota tháng tailor 5 lượt được gỡ (gộp vào vé); rate limit + guard ngân sách vẫn chạy song song.
+
+## US-50 — Mua gói việc bằng chuyển khoản QR, tự động xác nhận trong ~1 phút (ADR-198)
+
+Là người dùng, tôi muốn mua thêm gói việc bằng chuyển khoản QR ngân hàng và được cộng việc tự động ngay khi tiền về, để không phải chờ ai duyệt tay; là chủ sản phẩm, tôi muốn bán hàng đóng/mở bằng một biến cấu hình cho tới khi giá được duyệt.
+
+AC:
+- [ ] /pricing (công khai) giải thích 1 đơn vị "việc" + 2 gói từ vars giá; BILLING_ENABLED=false → nút "Sắp mở bán", POST /api/orders → 503 billing_disabled.
+- [ ] Đăng nhập + bấm mua → đơn pending mã memo VNH+5 (TTL 24h, tái dùng đơn pending cùng gói) → /checkout/[code] hiện QR VietQR (đúng STK/số tiền/nội dung) + nút copy.
+- [ ] Chuyển khoản đúng mã + đúng số tiền → webhook SePay tự đối soát → trang tự chuyển "Đã thanh toán +N việc" (poll 4s) mà không cần reload.
+- [ ] Sai số tiền → đơn chuyển "chờ kiểm tra" (mismatch), KHÔNG cộng việc; admin duyệt tay mới cộng.
+- [ ] Webhook trùng (SePay retry) không cộng đôi; giao dịch không khớp đơn nào vẫn được ghi lại cho admin đối soát.
+- [ ] Chưa đăng nhập: /checkout → /login?redirect=...; đơn của user khác → về /pricing (không lộ).
+
+## US-51 — Admin đối soát thanh toán: xem đơn, duyệt tay giao dịch lệch (ADR-198)
+
+Là quản trị, tôi muốn xem mọi đơn gói việc + giao dịch SePay chưa khớp và duyệt tay khi người mua chuyển lệch tiền/sai nội dung, để tiền thật của khách không bao giờ kẹt.
+
+AC:
+- [ ] /admin/payments: tabs trạng thái (chờ/lệch/đã trả/hết hạn), grid list đơn (mã, người mua, gói, giá, số tiền nhận, trạng thái, ngày) — sai tiền highlighted.
+- [ ] Duyệt tay đơn pending/mismatch: AlertDialog xác nhận → API guard admin + same-origin + audit order_confirm; bấm lần 2 KHÔNG cộng đôi.
+- [ ] Section "Webhook chưa khớp đơn nào": nội dung chuyển khoản, mã trích, số tiền, txn/bank — để đối soát thủ công.
+- [ ] Mọi thao tác ghi admin_audit_logs (actor, action order_confirm, result).

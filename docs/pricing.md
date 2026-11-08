@@ -143,10 +143,12 @@ Chi phí LLM mỗi user rất nhỏ (bảng 1.4) nên bảng chi phí ở đây 
 
 ## 4. Delta so với hệ thống hiện tại (CHƯA làm — liệt kê để triển khai sau duyệt)
 
-1. **`match_credits` (20, trừ 1/run 10 việc — ADR-189, `src/lib/credits.ts`)** → tách thành 2 loại: match-credit khám phá (giữ nguyên) + follow-up credit (bảng P1); cần migration + ADR mới.
-2. **Tailor quota 5/tháng (`quota.ts:58`)** → gắn vào bundle: mỗi credit 1 tailor (+2 regenerate), bỏ quota tháng riêng.
+> **Cập nhật 2026-11-08 (sau khi code ADR-197/198):** mục 1, 2 và 4 ĐÃ triển khai xong về hạ tầng — xem ghi chú từng mục. P1 vẫn giữ trạng thái **draft** (giá chưa duyệt); nút mua đang ẨN (`BILLING_ENABLED=false`).
+
+1. **`match_credits` (20, trừ 1/run 10 việc — ADR-189, `src/lib/credits.ts`)** → tách thành 2 loại: match-credit khám phá (giữ nguyên) + follow-up credit (bảng P1); cần migration + ADR mới. → **DONE 2026-11-08: migration 0022 + ADR-197** (`users.followup_credits` default 3 + `followup_tickets` 30 ngày, gate tailor/roadmap/plan/coach/rescore).
+2. **Tailor quota 5/tháng (`quota.ts:58`)** → gắn vào bundle: mỗi credit 1 tailor (+2 regenerate), bỏ quota tháng riêng. → **DONE 2026-11-08 (ADR-197)**: route tailor đổi sang vé việc, quota tháng gỡ (hàm giữ làm API surface, env deprecated).
 3. **`MODEL_PRICES` (`usage.ts:27`)** cập nhật: thêm giá `gpt-reserve`/`gpt-*-luna` khi có hóa đơn gateway; sửa giá `gemini-2.5-flash` $0.15/$0.60 → $0.30/$2.50 (giá niêm yết 08-11-2026); cân nhắc nâng FALLBACK output $1.5 → $2.5.
-4. **Thanh toán + trang `/pricing`**: chưa tồn tại — cần chọn cổng (VNPay/chuyển khoản + đối soát thủ công) và ADR riêng.
+4. **Thanh toán + trang `/pricing`**: chưa tồn tại — cần chọn cổng (VNPay/chuyển khoản + đối soát thủ công) và ADR riêng. → **DONE 2026-11-08: SePay webhook + QR VietQR (ADR-198)** — STK BIDV cá nhân đã kết nối API, đối soát 3 điều kiện tự động + admin duyệt tay; trang /pricing công khai nhưng nút mua ẨN chờ duyệt giá; giá placeholder trong wrangler vars `SEPAY_PACK_10_VND=99000` / `SEPAY_PACK_25_VND=199000` là cấu hình kỹ thuật, KHÔNG phải quyết định giá (mở bán = duyệt giá → phiên bản mới của file này → đổi vars + `BILLING_ENABLED=true`).
 5. Mọi thay đổi gating cần ADR mới (quy tắc file này); doc này không tự động thay đổi hành vi hệ thống.
 
 ## 5. Rủi ro / vận hành
