@@ -68,7 +68,7 @@ interface CloudflareEnv {
   // Audit LLM 2026-10-31 — quota/budget backend (mặc định trong code, env override)
   LLM_MATCH_15M_LIMIT?: string; // mặc định 3 lượt/15p
   LLM_ROADMAP_15M_LIMIT?: string; // mặc định 5 lượt/15p
-  LLM_TAILOR_MONTHLY_LIMIT?: string; // mặc định 5 lượt/tháng
+  LLM_TAILOR_MONTHLY_LIMIT?: string; // deprecated (ADR-197): route tailor giờ theo vé "việc", không còn quota tháng
   LLM_MONTHLY_BUDGET_USD?: string; // mặc định 50 USD/tháng; '0' = tắt guard
   LLM_MODEL_MATCH?: string; // định tuyến model per-feature qua Gateway
   LLM_MODEL_EXTRACT?: string;
@@ -96,8 +96,9 @@ declare namespace App {
   interface Locals {
     runtime: Runtime;
     // set bởi src/middleware.ts sau khi xác thực session (ADR-006);
-    // matchCredits = số lượt AI tìm việc còn lại (ADR-189)
-    user?: { id: string; email: string; name: string | null; avatarUrl: string | null; onboarded: boolean; matchCredits: number };
+    // matchCredits = số lượt AI tìm việc còn lại (ADR-189);
+    // followupCredits = số việc (follow-up credit) còn lại (ADR-197)
+    user?: { id: string; email: string; name: string | null; avatarUrl: string | null; onboarded: boolean; matchCredits: number; followupCredits: number };
     // set bởi middleware khi request /admin* mang cookie phiên quản trị hợp lệ (ADR-046)
     adminAuthed?: boolean;
   }

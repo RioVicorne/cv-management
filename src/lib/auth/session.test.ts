@@ -30,6 +30,7 @@ describe('session D1 (ADR-006/008)', () => {
       avatarUrl: null,
       onboarded: true,
       matchCredits: 20, // ADR-189: default từ migration 0021
+      followupCredits: 3, // ADR-197: default từ migration 0022
     });
   });
 

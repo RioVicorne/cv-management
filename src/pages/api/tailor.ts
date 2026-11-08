@@ -1,10 +1,12 @@
 // POST /api/tailor — tạo CV tối ưu theo vị trí (FDD 5.1, US-10).
 // requireUser (401) → owner check profile qua user_id → load job → LLM tier premium
 // (ADR-007, tự fallback bulk) → INSERT tailored_cvs (template 'classic', ghi created_at).
-// Audit LLM (2026-10-31) bổ sung 3 tầng trước khi đốt tiền premium:
+// Các tầng trước khi đốt tiền premium:
 //   1. reuse 24h theo input_hash (CV+JD+template+prompt version) — cache hit 0 call,
-//      không tốn quota tháng (forceNew để tạo lại);
-//   2. quota tháng LLM_TAILOR_MONTHLY_LIMIT (mặc định 5, đếm lượt thành công);
+//      không tốn vé việc (forceNew để tạo lại);
+//   2. vé "việc" (ADR-197): lần đầu tạo CV cho một việc = xé 1 credit → sinh vé
+//      30 ngày cho (user, job); mỗi lần sinh mới thành công đếm gen_tailor,
+//      tối đa 3 lần/vé (1 gốc + 2 tạo lại). Thay quota tháng 5 lượt (P1 §4).
 //   3. ngân sách tháng toàn hệ (LLM_MONTHLY_BUDGET_USD) + burst 10/15p giữ nguyên (ADR-054).
 // Mọi attempt (kể cả fail) ghi llm_usage để tính chi phí.
 
@@ -20,7 +22,14 @@ import type { TailoredCV } from '@/lib/schemas/tailored';
 import { TAILOR_CACHE_VERSION, tailorCvForJob } from '@/lib/llm/tailor-cv';
 import { LlmError } from '@/lib/llm/client';
 import { recordUsage, toUsageAttempts } from '@/lib/llm/usage';
-import { checkTailorMonthlyQuota, guardLlmBudget } from '@/lib/llm/quota';
+import { guardLlmBudget } from '@/lib/llm/quota';
+import {
+  bumpTicketGen,
+  ensureTicket,
+  FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE,
+  TICKET_GENS_EXHAUSTED_MESSAGE,
+  ticketAllowsGen,
+} from '@/lib/credits';
 
 const TAILOR_ATTEMPT_LIMIT = 10;
 
@@ -74,9 +83,13 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     }
   }
 
-  // ---- Tầng 2: quota tháng theo user ----
-  const quota = await checkTailorMonthlyQuota(env.DB, env, user.id);
-  if (!quota.ok) return apiError(429, 'quota_exceeded', quota.message);
+  // ---- Tầng 2: vé "việc" (ADR-197) — xé vé lần đầu cho việc, đếm lần sinh mới ----
+  const ensure = await ensureTicket(env.DB, user.id, jobId);
+  if (!ensure.ok) return apiError(429, 'followup_credits_exhausted', FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE);
+  const ticket = ensure.ticket;
+  if (!(await ticketAllowsGen(env.DB, ticket.id, 'tailor'))) {
+    return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
+  }
 
   // ---- Tầng 3: ngân sách tháng toàn hệ ----
   const budget = await guardLlmBudget(env.DB, env);
@@ -105,6 +118,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   const id = await saveTailoredCv(env.DB, profileId, jobId, tailored.cv, tailored.provider, inputHash);
   await recordUsage(env.DB, user.id, tailored.usage);
+  await bumpTicketGen(env.DB, ticket.id, 'tailor'); // sinh mới thành công mới đếm (ADR-197)
 
   return Response.json({ id, cv: tailored.cv, provider: tailored.provider }, { status: 201 });
 };

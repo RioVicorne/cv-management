@@ -105,11 +105,12 @@ const walletBundle = await getWalletBundle(env.DB, user.id);
 const walletFilled = walletFilledCount(walletBundle);
 const walletPct = Math.round((walletFilled.filled / walletFilled.total) * 100);
 
-// ---- Credit AI tìm việc (ADR-189) + khuyến khích bổ sung hồ sơ (ADR-188) ----
+// ---- Credit AI tìm việc (ADR-189) + việc theo đuổi (ADR-197) ----
 const matchCredits = user.matchCredits;
 const creditsExhausted = matchCredits <= 0;
-const creditsLabel = `${matchCredits}/${MATCH_CREDITS_DEFAULT} lượt AI`;
-const creditsTitle = `Mỗi lần chạy đối chiếu mới dùng 1 lượt AI (tổng ${MATCH_CREDITS_DEFAULT}, lượt đầu miễn phí). Lượt không tiêu khi chạy lại không có việc mới.`;
+const followupCredits = user.followupCredits;
+const creditsLabel = `${matchCredits}/${MATCH_CREDITS_DEFAULT} lượt AI · ${followupCredits} việc`;
+const creditsTitle = `Mỗi lần chạy đối chiếu mới dùng 1 lượt AI (tổng ${MATCH_CREDITS_DEFAULT}, lượt đầu miễn phí). Lượt không tiêu khi chạy lại không có việc mới. Mỗi việc lần đầu bật "Tạo CV tối ưu" dùng 1 lượt việc (3 lượt miễn phí) — trọn bộ CV riêng + lộ trình + phỏng vấn trong 30 ngày.`;
 const backgroundDone = readiness.checks.find((c) => c.id === 'background')?.done ?? false;
 // Đã đủ điều kiện match nhưng hồ sơ còn sơ lược (chưa có kinh nghiệm/học vấn/dự án)
 // → banner mời bổ sung để gợi ý việc chính xác hơn — ẩn được, nhớ bằng localStorage.

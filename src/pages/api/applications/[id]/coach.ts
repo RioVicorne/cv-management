@@ -13,6 +13,13 @@ import { recordUsage, toUsageAttempts } from '@/lib/llm/usage';
 import { generateCoachSchema } from '@/lib/schemas/application';
 import { coachInputHash, getFreshCoachPrep, saveCoachPrep } from '@/lib/coach';
 import { LlmError } from '@/lib/llm/client';
+import {
+  bumpTicketGen,
+  FOLLOWUP_TICKET_REQUIRED_MESSAGE,
+  getActiveTicket,
+  TICKET_GENS_EXHAUSTED_MESSAGE,
+  ticketAllowsGen,
+} from '@/lib/credits';
 
 // POST /api/applications/:id/coach — sinh CHIẾN LƯỢC PHỎNG VẤN (playbook theo
 // từng vòng của quy trình công ty đích — JD nêu rõ thì chép đúng, không thì dự
@@ -82,6 +89,13 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     }
   }
 
+  // ADR-197: chiến lược phỏng vấn nằm trong vé "việc" — cần vé còn hạn cho việc này
+  const ticket = await getActiveTicket(env.DB, user.id, app.jobId);
+  if (!ticket) return apiError(429, 'followup_ticket_required', FOLLOWUP_TICKET_REQUIRED_MESSAGE);
+  if (!(await ticketAllowsGen(env.DB, ticket.id, 'coach'))) {
+    return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
+  }
+
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
 
@@ -114,6 +128,7 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
   await recordUsage(env.DB, user.id, generated.usage);
 
   const id = await saveCoachPrep(env.DB, app.id, user.id, inputHash, generated.prep, generated.provider);
+  await bumpTicketGen(env.DB, ticket.id, 'coach'); // sinh mới thành công mới đếm (ADR-197)
 
   // Chưa có lộ trình → seed application_steps từ các vòng playbook (label/
   // focus=goal/prep/timelineHint; seedSteps tự thêm bước "Kết quả cuối").

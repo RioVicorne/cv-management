@@ -18,6 +18,13 @@ import { LlmError } from '@/lib/llm/client';
 import type { Roadmap } from '@/lib/schemas/roadmap';
 import { getOwnedMatch } from '@/lib/matches';
 import { getFreshRoadmap, getOwnedLatestRoadmap, saveRoadmap } from '@/lib/roadmaps';
+import {
+  bumpTicketGen,
+  FOLLOWUP_TICKET_REQUIRED_MESSAGE,
+  getActiveTicket,
+  TICKET_GENS_EXHAUSTED_MESSAGE,
+  ticketAllowsGen,
+} from '@/lib/credits';
 
 export const POST: APIRoute = async ({ params, locals, request, url }) => {
   const user = requireUser(locals);
@@ -43,6 +50,14 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
   if (cached) {
     // bảng roadmaps không lưu provider — đánh dấu 'cache' để client biết là tái sử dụng
     return Response.json({ id: cached.id, roadmap: cached.roadmap, provider: 'cache' });
+  }
+
+  // ADR-197: lộ trình nằm trong vé "việc" — việc này phải có vé còn hạn (xé khi
+  // lần đầu tạo CV tối ưu cho việc đó).
+  const ticket = await getActiveTicket(env.DB, user.id, match.jobId);
+  if (!ticket) return apiError(429, 'followup_ticket_required', FOLLOWUP_TICKET_REQUIRED_MESSAGE);
+  if (!(await ticketAllowsGen(env.DB, ticket.id, 'roadmap'))) {
+    return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
   }
 
   const profile = parseCVProfile(match.profile);
@@ -76,6 +91,9 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
   }
 
   const id = await saveRoadmap(env.DB, matchId, roadmap);
+  // ADR-197: đếm lần sinh mới khi LLM thực sự chạy — missingSkills rỗng thì
+  // generateRoadmap trả steps rỗng 0 call, không tốn lượt.
+  if (generated.usage.length > 0) await bumpTicketGen(env.DB, ticket.id, 'roadmap');
 
   return Response.json({ id, roadmap, provider }, { status: 201 });
 };

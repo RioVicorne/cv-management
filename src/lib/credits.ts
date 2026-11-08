@@ -3,6 +3,12 @@
 // mỗi lần chạy có gọi LLM VÀ chấm được ≥1 việc sẽ trừ đúng 1 credit — chạy toàn
 // cache (TTL reuse) hoặc hỏng hết thì không trừ. Áp dụng cho CẢ web (/api/match)
 // và MCP (run_match) — cùng một pool mỗi user.
+//
+// Follow-up credit "việc" (ADR-197, pricing.md P1 §2): mỗi account nhận
+// FOLLOWUP_CREDITS_DEFAULT việc miễn phí. Trừ 1 việc khi user LẦN ĐẦU bật
+// "Tạo CV tối ưu" cho một việc → sinh vé followup_tickets gắn (user_id, job_id),
+// hiệu lực 30 ngày, trọn bộ 5 hạng mục (tailor/roadmap/plan/coach/rescore);
+// mỗi hạng mục sinh mới tối đa 3 lần (1 gốc + 2 tạo lại), cache reuse không tính.
 
 /** Số lượt mặc định mỗi tài khoản (đặt ở migration 0021 — giữ hai chỗ đồng bộ). */
 export const MATCH_CREDITS_DEFAULT = 20;
@@ -47,4 +53,175 @@ export async function consumeMatchCredit(db: D1Database, userId: string): Promis
     .bind(userId)
     .run();
   return (res.meta.changes ?? 0) > 0;
+}
+
+// ===== Follow-up credit "việc" + vé theo từng việc (ADR-197) =====
+
+/** Số việc miễn phí mỗi tài khoản (đặt ở migration 0022 — giữ hai chỗ đồng bộ). */
+export const FOLLOWUP_CREDITS_DEFAULT = 3;
+
+/** Vé hiệu lực 30 ngày kể từ lúc xé (pricing.md P1 §2). */
+export const TICKET_TTL_DAYS = 30;
+
+/** Mỗi hạng mục sinh mới tối đa 3 lần: 1 lần gốc + 2 lần tạo lại (P1 §2). */
+export const TICKET_FEATURE_GEN_LIMIT = 3;
+
+export const FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE =
+  `Bạn đã dùng hết ${FOLLOWUP_CREDITS_DEFAULT} việc miễn phí của tài khoản. ` +
+  'Nạp thêm gói việc để tiếp tục tạo CV riêng cho từng vị trí — xem trang Giá cả (/pricing).';
+
+export const FOLLOWUP_TICKET_REQUIRED_MESSAGE =
+  'Tính năng này nằm trong gói theo từng việc. Tạo CV tối ưu cho việc này trước để mở trọn bộ: ' +
+  'lộ trình học, kế hoạch + chiến lược phỏng vấn, chấm lại điểm phù hợp.';
+
+export const TICKET_GENS_EXHAUSTED_MESSAGE =
+  'Việc này đã tạo mới đủ số lần cho hạng mục này (1 lần gốc + tối đa 2 lần tạo lại). ' +
+  'Hãy dùng kết quả hiện có hoặc chọn việc khác.';
+
+export type TicketFeature = 'tailor' | 'roadmap' | 'plan' | 'coach' | 'rescore';
+
+export interface FollowupTicket {
+  id: string;
+  userId: string;
+  jobId: string;
+  expiresAt: string;
+  /** Số lần sinh mới đã dùng của từng hạng mục trong vé này. */
+  gens: Record<TicketFeature, number>;
+}
+
+interface TicketRow {
+  id: string;
+  user_id: string;
+  job_id: string;
+  expires_at: string;
+  gen_tailor: number;
+  gen_roadmap: number;
+  gen_plan: number;
+  gen_coach: number;
+  gen_rescore: number;
+}
+
+function toTicket(row: TicketRow): FollowupTicket {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    jobId: row.job_id,
+    expiresAt: row.expires_at,
+    gens: {
+      tailor: row.gen_tailor,
+      roadmap: row.gen_roadmap,
+      plan: row.gen_plan,
+      coach: row.gen_coach,
+      rescore: row.gen_rescore,
+    },
+  };
+}
+
+/** Đọc số việc còn lại của user (mất phiên/không tồn tại → mặc định). */
+export async function getFollowupCredits(db: D1Database, userId: string): Promise<number> {
+  const row = await db
+    .prepare('SELECT followup_credits FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ followup_credits: number }>();
+  return row?.followup_credits ?? FOLLOWUP_CREDITS_DEFAULT;
+}
+
+/** Vé còn hạn của (user, việc) — null khi chưa xé vé hoặc đã quá 30 ngày. */
+export async function getActiveTicket(db: D1Database, userId: string, jobId: string): Promise<FollowupTicket | null> {
+  const row = await db
+    .prepare(
+      `SELECT id, user_id, job_id, expires_at, gen_tailor, gen_roadmap, gen_plan, gen_coach, gen_rescore
+       FROM followup_tickets
+       WHERE user_id = ? AND job_id = ? AND expires_at > datetime('now')`
+    )
+    .bind(userId, jobId)
+    .first<TicketRow>();
+  return row ? toTicket(row) : null;
+}
+
+export type EnsureTicketResult =
+  | { ok: true; ticket: FollowupTicket; created: boolean }
+  | { ok: false; reason: 'no_credits' };
+
+/**
+ * Lấy vé còn hạn cho việc; chưa có thì XÉ VÉ: trừ đúng 1 credit và sinh vé mới.
+ * Cả ba lệnh chạy trong 1 D1 batch (transaction tuần tự): dọn vé hết hạn, rồi
+ * INSERT chỉ chạy khi còn credit VÀ chưa có vé (không xé đúp kể cả request song
+ * song), rồi UPDATE chỉ trừ khi vé đã tồn tại trong transaction. Vé được xé
+ * ngay lúc bắt đầu tạo CV lần đầu — nếu LLM fail, user thử lại trong 30 ngày
+ * mà không tốn thêm credit (counter chỉ tăng sau lần sinh mới THÀNH CÔNG —
+ * "lỗi hệ thống không tính").
+ */
+export async function ensureTicket(db: D1Database, userId: string, jobId: string): Promise<EnsureTicketResult> {
+  const existing = await getActiveTicket(db, userId, jobId);
+  if (existing) return { ok: true, ticket: existing, created: false };
+
+  const id = crypto.randomUUID();
+  // Batch 3 lệnh = 1 transaction tuần tự:
+  //   1. dọn vé hết hạn của việc này — giải phóng UNIQUE(user_id, job_id) cho vé mới
+  //      (vé cũ quá 30 ngày bị thay bằng vé mới, counter reset);
+  //   2. INSERT chỉ chạy khi còn credit VÀ chưa có vé còn hạn;
+  //   3. UPDATE chỉ trừ khi vé (vừa INSERT ở lệnh 2) tồn tại.
+  const cleanup = db
+    .prepare(
+      `DELETE FROM followup_tickets
+       WHERE user_id = ? AND job_id = ? AND expires_at <= datetime('now')`
+    )
+    .bind(userId, jobId);
+  const insert = db
+    .prepare(
+      `INSERT INTO followup_tickets (id, user_id, job_id)
+       SELECT ?, ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM followup_tickets
+         WHERE user_id = ? AND job_id = ? AND expires_at > datetime('now')
+       ) AND (SELECT followup_credits FROM users WHERE id = ?) > 0`
+    )
+    .bind(id, userId, jobId, userId, jobId, userId);
+  const consume = db
+    .prepare(
+      `UPDATE users SET followup_credits = followup_credits - 1
+       WHERE id = ? AND followup_credits > 0
+         AND EXISTS (SELECT 1 FROM followup_tickets WHERE id = ?)`
+    )
+    .bind(userId, id);
+  const results = await db.batch([cleanup, insert, consume]);
+
+  if ((results[1].meta.changes ?? 0) === 0) {
+    // Không INSERT được: hoặc hết credit, hoặc request song song vừa xé vé xong
+    const raced = await getActiveTicket(db, userId, jobId);
+    if (raced) return { ok: true, ticket: raced, created: false };
+    return { ok: false, reason: 'no_credits' };
+  }
+  const row = await db
+    .prepare(
+      `SELECT id, user_id, job_id, expires_at, gen_tailor, gen_roadmap, gen_plan, gen_coach, gen_rescore
+       FROM followup_tickets WHERE id = ?`
+    )
+    .bind(id)
+    .first<TicketRow>();
+  if (!row) return { ok: false, reason: 'no_credits' };
+  return { ok: true, ticket: toTicket(row), created: true };
+}
+
+/**
+ * Hạng mục còn được sinh mới không (đếm < 3 và vé còn hạn)? Check TRƯỚC khi gọi
+ * LLM; counter tăng SAU lần sinh thành công (bumpTicketGen) — LLM fail không tốn.
+ */
+export async function ticketAllowsGen(db: D1Database, ticketId: string, feature: TicketFeature): Promise<boolean> {
+  const col = `gen_${feature}`;
+  const row = await db
+    .prepare(`SELECT ${col} AS used FROM followup_tickets WHERE id = ? AND expires_at > datetime('now')`)
+    .bind(ticketId)
+    .first<{ used: number }>();
+  return row !== null && row.used < TICKET_FEATURE_GEN_LIMIT;
+}
+
+/** Đếm +1 lần sinh mới cho hạng mục — gọi SAU khi sinh thành công (route tự quyết). */
+export async function bumpTicketGen(db: D1Database, ticketId: string, feature: TicketFeature): Promise<void> {
+  const col = `gen_${feature}`;
+  await db
+    .prepare(`UPDATE followup_tickets SET ${col} = ${col} + 1 WHERE id = ?`)
+    .bind(ticketId)
+    .run();
 }

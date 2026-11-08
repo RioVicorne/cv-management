@@ -16,6 +16,13 @@ import { generateInterviewPlan } from '@/lib/llm/generate-interview-plan';
 import { recordUsage, toUsageAttempts } from '@/lib/llm/usage';
 import { generatePlanSchema } from '@/lib/schemas/application';
 import { LlmError } from '@/lib/llm/client';
+import {
+  bumpTicketGen,
+  FOLLOWUP_TICKET_REQUIRED_MESSAGE,
+  getActiveTicket,
+  TICKET_GENS_EXHAUSTED_MESSAGE,
+  ticketAllowsGen,
+} from '@/lib/credits';
 
 // POST /api/applications/:id/plan — sinh LỘ TRÌNH ỨNG TUYỂN bằng AI (góc nhìn
 // người đi phỏng vấn: từng vòng, nội dung, việc chuẩn bị, khung thời gian tương
@@ -54,6 +61,13 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     if (existing.some((s) => s.state === 'done')) {
       return apiError(400, 'plan_locked', 'Lộ trình đã có bước hoàn thành — không tạo lại được, xóa bước thủ công nếu cần.');
     }
+  }
+
+  // ADR-197: kế hoạch ứng tuyển nằm trong vé "việc" — cần vé còn hạn cho việc này
+  const ticket = await getActiveTicket(env.DB, user.id, app.jobId);
+  if (!ticket) return apiError(429, 'followup_ticket_required', FOLLOWUP_TICKET_REQUIRED_MESSAGE);
+  if (!(await ticketAllowsGen(env.DB, ticket.id, 'plan'))) {
+    return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
   }
 
   const owned = await getOwnedParsedProfile(env.DB, user.id, null);
@@ -96,6 +110,7 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
 
   if (existing.length > 0) await clearSteps(env.DB, user.id, app.id);
   await seedSteps(env.DB, app.id, generated.plan.stages);
+  await bumpTicketGen(env.DB, ticket.id, 'plan'); // sinh mới thành công mới đếm (ADR-197)
 
   const steps = await listSteps(env.DB, user.id, app.id);
   return Response.json({ steps, provider: generated.provider }, { status: 201 });

@@ -2438,3 +2438,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Quyết định:** `MarketingPixels.astro` coi trang có `redirect` hoặc `token` trong query là vùng loại trừ (như `/admin`, `/mcp/connect`): không render banner, không nạp GTM/GA4/Meta/OpenAI. Danh sách tham số là hằng `SENSITIVE_PARAMS` trong frontmatter (SSR, không phụ thuộc vendor).
 
 **Hệ quả:** mất đo trang đăng nhập khi user bị đá về từ trang riêng tư (không thuộc funnel quảng cáo: ad → `/` → `/login?mode=register` → onboarding → `/dashboard?welcome=1` vẫn đo đủ). Không tin vào ghi đè URL phía client nữa khi có tag do console bên thứ ba quản lý.
+
+## ADR-197 — 2026-11-08 — accepted — Hệ thống vé "việc" (follow-up credit): trừ 1 việc khi lần đầu tạo CV tối ưu, vé 30 ngày trọn bộ 5 hạng mục (pricing.md P1 §2)
+
+**Bối cảnh:** pricing.md P1 (draft, c2174cf) chốt đơn vị bán là follow-up credit "trọn gói theo 1 việc", KHÔNG bán theo lượt match (ADR-189 giữ 20 lượt free). Trước đây tailor có quota 5 lượt/tháng (`LLM_TAILOR_MONTHLY_LIMIT`) còn roadmap/plan/coach gần như free — không đúng gói "1 vé = trọn hành trình theo 1 việc" và không có đường nâng cấp trả tiền.
+
+**Quyết định:**
+- Migration 0022: `users.followup_credits INTEGER NOT NULL DEFAULT 3` (free tier 3 việc, backfill sẵn cho user cũ) + bảng `followup_tickets` UNIQUE(user_id, job_id), `expires_at` mặc định +30 ngày, cột đếm `gen_tailor/gen_roadmap/gen_plan/gen_coach/gen_rescore`.
+- `src/lib/credits.ts` thêm: `ensureTicket` (xé 1 credit + sinh vé trong 1 D1 batch 3 lệnh: dọn vé hết hạn → INSERT có guard credit>0 & chưa có vé → UPDATE trừ có guard vé tồn tại — không xé đúp kể cả request song song), `getActiveTicket`, `ticketAllowsGen` + `bumpTicketGen` (mỗi hạng mục tối đa 3 lần sinh mới = 1 gốc + 2 tạo lại, P1 §2).
+- Gate: `/api/tailor` xé vé (thay quota tháng — gỡ gọi `checkTailorMonthlyQuota`, hàm giữ lại làm API surface); `/api/roadmap/:matchId`, `/api/applications/:id/plan`, `/api/applications/:id/coach` yêu cầu vé còn hạn; MỚI `POST /api/jobs/:id/rescore` chấm lại 1 việc (tái dụng `matchProfileToJobs` + `upsertMatches`, không trừ match credit).
+- Cache reuse (24h tailor / 7d roadmap+coach theo input_hash) trả TRƯỚC gate — không tốn vé; counter chỉ tăng SAU lần sinh mới thành công (LLM fail không tính); vé hết hạn bị thay bằng vé mới (xé credit mới, counter reset).
+- Việc bị gỡ-đăng lại giữ nguyên `jobs.id` (ingest upsert theo source+external_id) nên UNIQUE(user_id, job_id) tự đúng chính sách "việc y hệt trong 30 ngày không xé vé mới".
+
+**Hệ quả:** `getOwnedMatch` thêm field `jobId` (roadmap route cần để tra vé). Session user thêm `followupCredits` (hiển thị dashboard "x/20 lượt AI · N việc"). Mã lỗi mới: `followup_credits_exhausted` (429), `followup_ticket_required` (429), `ticket_gens_exhausted` (429) — message tiếng Việt chỉ dẫn /pricing. `LLM_TAILOR_MONTHLY_LIMIT` không còn tác dụng trên route tailor (env giữ, ghi chú deprecated ở env.d.ts khi dọn). Vé được xé TRƯỚC khi gọi LLM lần đầu — LLM fail thì user thử lại trong 30 ngày, không mất thêm credit.

@@ -7,6 +7,7 @@ import { parseStringArray } from '@/lib/json';
 import { parseMatchDetails, type MatchDetails } from '@/lib/schemas/match';
 
 export interface OwnedMatchInfo {
+  jobId: string;
   missingSkills: string[];
   jobTitle: string;
   jobSkills: string[];
@@ -90,7 +91,7 @@ export async function upsertMatches(db: D1Database, profileId: string, matches: 
 export async function getOwnedMatch(db: D1Database, userId: string, matchId: string): Promise<OwnedMatchInfo | null> {
   const row = await db
     .prepare(
-      `SELECT m.missing_skills_json,
+      `SELECT m.job_id, m.missing_skills_json,
               j.title AS job_title, j.skills_json AS job_skills_json,
               p.structured_json AS profile_structured_json
        FROM matches m
@@ -99,9 +100,10 @@ export async function getOwnedMatch(db: D1Database, userId: string, matchId: str
        WHERE m.id = ? AND p.user_id = ?`
     )
     .bind(matchId, userId)
-    .first<{ missing_skills_json: string; job_title: string; job_skills_json: string; profile_structured_json: string }>();
+    .first<{ job_id: string; missing_skills_json: string; job_title: string; job_skills_json: string; profile_structured_json: string }>();
   if (!row) return null;
   return {
+    jobId: row.job_id,
     missingSkills: parseStringArray(row.missing_skills_json),
     jobTitle: row.job_title,
     jobSkills: parseStringArray(row.job_skills_json),
