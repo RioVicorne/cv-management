@@ -190,3 +190,34 @@
 - **Campaign "Việc Nhanh AI campaign"** (Edit Campaign): lịch **Nov 8 2026 07:00 AM → Nov 10 2026 07:00 PM GMT+7** (đúng 2,5 ngày × 120k = 300k, AD-023); budget Daily ₫120.000; vị trí 3 thành phố; Clicks; Creative enhancement Off. Lưu thành công — bảng hiện `Serving … Nov 08 → Nov 10`. Trạng thái chung **Not serving** cho tới khi owner thêm thẻ (Ads cannot serve until billing) + account đang "We're reviewing your account".
 - **Lưu ý nền tảng:** banner "Brex & Business mastercards are failing" — owner nên dùng thẻ issuer khác; OpenAI tạm giữ ₫240.000 khi thêm thẻ.
 - **Còn dở:** tạo conversion event trong pixel (cần event `registration_completed` để báo cáo, pixel vẫn đo được ngay); Meta campaign G1.
+
+## AD-026 — 2026-11-08 — accepted — OpenAI: owner đã thêm thẻ; campaign chờ giờ bắt đầu 07:00; không đuổi khuyến mãi 2 triệu
+
+- **Kiểm tra 08-11 ~01:00:** banner "Billing setup required" + "We're reviewing your account" đã hết; campaign "Việc Nhanh AI campaign" = *Not serving — Campaign has not started* → đủ điều kiện chạy từ 08-11 07:00.
+- **Khuyến mãi hiển thị:** "Spend ₫2,000,000 by Nov 21 → nhận ₫2,000,000 credit" — KHÔNG đổi ngân sách để đuổi khuyến mãi (owner chốt 300k OpenAI, AD-016/023); nếu muốn tận dụng = quyết định G2 của owner.
+- **Xác minh doanh nghiệp (business verification):** OpenAI cho phép chạy khi chưa xong nhưng khuyên hoàn tất để tránh gián đoạn → việc của owner (cần giấy tờ doanh nghiệp), chưa làm.
+
+## AD-027 — 2026-11-08 — accepted — Tạo Trang Facebook "Việc Nhanh AI" làm danh tính quảng cáo Meta
+
+- **Bối cảnh:** tài khoản quảng cáo `285506799166131` đã có phương thức thanh toán nhưng CHƯA có Trang — Meta bắt buộc Trang để chạy quảng cáo.
+- **Quyết định (owner chọn):** agent tạo Trang mới **"Việc Nhanh AI"**, owner (Facebook cá nhân, AD-008) là admin. Hạng mục: Dịch vụ việc làm. Tiểu sử: nguyên văn meta description của landing (không viết mới). Website: https://viecnhanhai.com. Ảnh đại diện = logo mark; ảnh bìa = og.jpg (thương hiệu sẵn có).
+- **Ai quyết:** owner ("Tạo Trang mới").
+
+## AD-028 — 2026-11-08 — accepted — Trang Facebook "Việc Nhanh AI" đã tạo + gắn vào tài khoản quảng cáo
+
+- **Tạo (theo AD-027):** tên "Việc Nhanh AI" · hạng mục "Việc làm & nghề nghiệp" · tiểu sử 94/100 ký tự "Từ tin tuyển dụng đến ngày làm việc chính thức. Chấm điểm phù hợp 0–100, dựng CV đúng từng JD." (nguyên văn landing) · ảnh đại diện = logo mark trên nền kem (`viecnhanhai-avatar.png`, 720px, dựng từ `public/logo-mark.svg` qua ImageMagick density 3200).
+- **Ghi chú vận hành:** hộp "Tạo Trang" của Meta không có `input[type=file]` và bỏ qua thả file giả lập → ảnh đại diện phải do owner tự chọn (owner chọn rồi bấm tạo luôn — nội dung đã điền đúng từ trước, không ảnh hưởng).
+- **Kết quả:** "Xác nhận Trang Facebook — Đã xác nhận" + "Thêm phương thức thanh toán — Đã lưu" → tài khoản `285506799166131` hoàn tất thiết lập, sẵn sàng đăng campaign.
+
+## AD-029 — 2026-11-08 — accepted — Meta ad set G1.I1: cấu hình thực tế + giới hạn tuổi của Advantage+ (cập nhật AD-017)
+
+- **Campaign:** "G1.I1 — Traffic LPV — viecnhanhai — 08→14/11" · mục tiêu Lưu lượng truy cập · Đấu giá · thiết lập thủ công (không dùng "cài đặt đề xuất") · ngân sách cấp nhóm quảng cáo.
+- **Ad set:** "G1.I1 — HCM+HN+ĐN — 20–40 — LPV" · đích đến Trang web · tối ưu **Tăng tối đa số lượt xem trang đích** (mức này Meta chấp nhận với 200k) · giá thầu mức cao nhất · **ngân sách TRỌN ĐỜI ₫200.000** (Meta mặc định đề xuất 7.000.000 → đã sửa; sàn Meta tính theo ngày ~207.632 khi để 08→15 07 ngày, hết cảnh báo sau khi đổi kết thúc 14-11) · lịch **08-11 07:00 → 14-11 23:59 GMT+7** · vị trí kiểm soát: TP.HCM + Hà Nội + Đà Nẵng (bỏ toàn quốc) · tuổi tối thiểu (kiểm soát cứng) **20**, bỏ "người không xác định tuổi trên WhatsApp".
+- **Giới hạn nền tảng phát hiện:** với đối tượng Advantage+, "độ tuổi gợi ý" tối đa chỉ cho chọn **53–65+** (không chọn được 40) → đặt gợi ý **20–53** (gần ý định 20–40 nhất). Giữ Advantage+ (đúng plan AD-017, phù hợp ngân sách nhỏ để Meta tự học); tuổi chỉ là gợi ý nên Meta vẫn có thể phân phối ngoài dải. Quy mô ước tính 53,3–62,7 triệu.
+- **Nếu G2 muốn cứng 20–40:** chuyển sang "tùy chọn đối tượng ban đầu" (tắt Advantage+ audience) — ghi thành iteration riêng.
+
+## AD-030 — 2026-11-08 — accepted — OpenAI conversion event "Hoàn tất onboarding" đã tạo + gắn campaign
+
+- **Tạo (owner tự thao tác theo hướng dẫn):** tên "Hoàn tất onboarding" · base event `registration_completed` · data source pixel `EcGvwV5pV3JKBPaMGUWUfk` · attribution mặc định 30 ngày click / 1 ngày view. Cột "Used by: 1 campaign" xác nhận đã gắn vào "Việc Nhanh AI campaign".
+- **Code khớp:** panel "Conversion event code" OpenAI hiển thị `oaiq("measure","registration_completed",{type:"customer_action"})` — trùng nguyên văn lệnh site đã bắn sau onboarding (ADR-194, AD-004) → không cần sửa code.
+- **OpenAI COMPLETE cho G1:** campaign (Clicks, 3 thành phố, 120k/ngày, 08-11 07:00 → 10-11 19:00) + pixel đo + conversion event + billing. Còn: business verification (owner làm sau, không chặn chạy).
