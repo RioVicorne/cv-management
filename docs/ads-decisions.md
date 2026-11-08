@@ -229,3 +229,11 @@
 - **Khám phá quan trọng:** lỗi #2131024 "Thiếu Trải nghiệm tức thì" ở Traffic+LPV **tự clear** sau khi đặt Instagram identity = "Dùng Trang Facebook" + ảnh đã gắn — KHÔNG cần tạo Instant Experience, KHÔNG cần đổi sang manual placements. Advantage+ placements giữ nguyên (đúng AD-017). Wizard Trải nghiệm tức thì đã mở nhưng bị bỏ giữa chừng (không lưu gì).
 - **Trạng thái cuối (rà trước khi Đăng):** 0 lỗi validation; chỉ còn 2 đề xuất tối ưu điểm (không chặn). Draft gồm campaign + adset + ad chờ "Xem lại và đăng (3)".
 - **Ai quyết:** agent; ĐĂNG chờ owner duyệt (chi tiền).
+
+## AD-032 — 2026-11-08 — accepted — Meta campaign G1.I1 ĐÃ ĐĂNG — đang xét duyệt; chốt Trải nghiệm tức thì
+
+- **Đăng thành công 08-11 ~02:00:** ad "G1.I1 — fit_score — ảnh vuông" = **Đang được xét duyệt** (Meta duyệt thường vài phút → vài giờ). Chi tiền bắt đầu 07:00 hôm nay theo lịch adset nếu duyệt xong.
+- **Trải nghiệm tức thì (đóng lỗi #2131024):** bắt buộc với Traffic+LPV + Advantage+ placements (lỗi tái xuất sau mỗi lần Đăng, "Hoàn tất mọi trường bắt buộc" ở adset không tính). Đã tạo IE qua quick-fix "Chỉnh sửa" → mẫu **"Kể chuyện"**: bìa = ảnh 1080 + văn bản "Việc Nhanh AI — chấm điểm phù hợp 0–100, dựng CV đúng từng JD."; card 2 = cùng ảnh (thay stock); Lưu → đích đến tự chuyển sang "Trải nghiệm tức thì" → Đăng OK.
+- **Gotcha Meta Ads Manager:** IE builder tự đóng khi gõ Ctrl+A (SPA); sửa text an toàn bằng Playwright `fill({force:true})` theo index trong `getByRole("textbox")` (15 textbox gồm cả header section thu gọn — dò value tìm ô đúng); nút "Đăng" trong editor hiện enabled nhưng thực sự publish phải qua dialog "Xác nhận" và có thể báo lỗi row-level.
+- **Điểm chiến dịch 78/100** (2 đề xuất — không chặn): bật Advantage+ cho 1 quảng cáo (+12), hiển thị thêm (+10) — cân nhắc ở G2.
+- **G1.I1 FINAL:** Meta (200k, 08→14-11) + OpenAI (120k/ngày, 08 07:00 → 10 19:00) đều đã ĐĂNG. Checkpoint: 10-11 tối (OpenAI kết thúc), 11-11 (Meta D+3), 14-11 (Meta kết thúc → kết luận G1).
