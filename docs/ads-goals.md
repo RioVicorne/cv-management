@@ -29,13 +29,20 @@
 
 ## Nhật ký iteration
 
-### G1.I1 — 08-11 → 14-11-2026 — planned (toàn bộ G1 = I1, AD-022)
+### G1.I1 — 08-11 → 14-11-2026 — running (đã Đăng 08-11 ~02:00, AD-032; toàn bộ G1 = I1, AD-022)
 - Giả thuyết: người tìm việc ở 3 thành phố lớn click quảng cáo dùng đúng thông điệp landing ("Từ tin tuyển dụng đến ngày làm việc chính thức") sẽ hoàn tất onboarding; tỷ lệ chuyển đổi = MISSING (đây là baseline).
 - Meta: Lưu lượng truy cập → tối ưu lượt xem trang đích; TP.HCM + Hà Nội + Đà Nẵng; 20–40 tuổi; Advantage+ audience + vị trí Advantage+; 1 nhóm quảng cáo; creative dùng copy sẵn có của landing (không viết hoa mỹ) + ảnh chia sẻ og.jpg.
 - OpenAI: 1 campaign theo khả năng của Ads Manager (ngữ cảnh hội thoại ChatGPT), cùng thông điệp.
 - Chỉ số + ngưỡng: CTR, chi phí/lượt xem trang đích, số `sign_up` (D1); ngưỡng tắt theo G1.
 - Không còn ngân sách cho I2 trong G1 (AD-022). Đề xuất cho G2: đổi đúng 1 nhóm — creative nếu CTR thấp; đối tượng nếu CTR ổn mà không chuyển đổi.
-- Kết quả / kết luận: _(điền ở D+7)_
+- Kết quả / kết luận: _(điền ở 14-11)_
+
+**Điều chỉnh thực tế so với kế hoạch trên** (chi tiết trong AD-019..032):
+- Tuổi Meta: tối thiểu cứng 20 + gợi ý 20–53 (Advantage+ không cho đặt max 40) — AD-029.
+- Lịch: Meta 08-11 07:00 → 14-11 23:59 (200k trọn đời); OpenAI 08-11 07:00 → 10-11 19:00 (120k/ngày × 2,5) — AD-022/023.
+- Creative: ảnh vuông 1080×1080 dựng từ og.jpg (không phải og.jpg gốc) + CTA "Đăng ký ngay" (Meta) — AD-031.
+- Meta bắt buộc Instant Experience cho Traffic+LPV — đã tạo mẫu "Kể chuyện" — AD-032.
+- Trạng thái: Meta "Đang xét duyệt" · OpenAI đã duyệt, chờ 07:00.
 
 Mẫu:
 
