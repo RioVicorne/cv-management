@@ -450,6 +450,11 @@ const dismissedViews = dismissedApps.map((a) => ({
                 >
                   <SparklesIcon className="size-3" aria-hidden="true" />
                   Còn {creditsLabel}
+                  {followupCredits <= 0 && (
+                    <a href="/pricing" class="font-medium text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground">
+                      Nạp thêm việc
+                    </a>
+                  )}
                 </span>
               )}
               <Button

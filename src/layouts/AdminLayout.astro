@@ -16,6 +16,7 @@ import {
   BriefcaseIcon,
   CpuIcon,
   GaugeIcon,
+  CreditCardIcon,
   RefreshCcwIcon,
   RssIcon,
   ScrollTextIcon,
@@ -54,6 +55,8 @@ const NAV_SECTIONS = [
     ],
   },
   { label: 'AI', items: [{ href: '/admin/ai-usage', label: 'AI & Chi phí', icon: 'cpu' }] },
+  // ADR-198 — đơn gói việc + đối soát SePay
+  { label: 'Doanh thu', items: [{ href: '/admin/payments', label: 'Thanh toán', icon: 'credit-card' }] },
   {
     label: 'Vận hành',
     items: [
@@ -70,6 +73,7 @@ const NAV_ICONS: Record<string, typeof GaugeIcon> = {
   briefcase: BriefcaseIcon,
   target: TargetIcon,
   cpu: CpuIcon,
+  'credit-card': CreditCardIcon,
   refresh: RefreshCcwIcon,
   'scroll-text': ScrollTextIcon,
 };
