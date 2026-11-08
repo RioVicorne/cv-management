@@ -172,25 +172,122 @@ export function decideReconciliation(txn: SepayTxnInfo, order: OrderRow | null):
 }
 
 /**
- * Ghi nhận webhook vào sepay_events (PK txn_id). Trả false khi txn đã có —
- * webhook bị Sepay retry tới 7 lần (Fibonacci) nên lớp dedup này chạy TRƯỚC
- * mọi xử lý để idempotent tuyệt đối.
+ * Ghi NHẬP sổ giao dịch ngân hàng (ADR-199): mọi webhook SePay — tiền vào LẪN
+ * tiền ra, kể cả giao dịch không khớp đơn/sai tài khoản — đều bung vào cột cấu
+ * trúc của sepay_transactions; PK txn_id đồng thời là lớp dedup (SePay retry 7
+ * lần Fibonacci). Trả false khi txn đã có → caller bỏ qua xử lý.
  */
-export async function recordSepayEvent(
+export interface SepayTxnRecord {
+  txnId: string;
+  gateway: string | null;
+  accountNumber: string;
+  subAccount: string | null;
+  transferType: string;
+  amountVnd: number;
+  code: string | null;
+  content: string | null;
+  description: string | null;
+  referenceCode: string | null;
+  transactionDate: string | null;
+  accumulatedVnd: number | null;
+}
+
+export async function recordSepayTransaction(
   db: D1Database,
-  txnId: string,
-  payloadJson: string,
-  matchedOrderId: string | null
+  txn: SepayTxnRecord,
+  payloadJson: string
 ): Promise<boolean> {
   const res = await db
-    .prepare('INSERT OR IGNORE INTO sepay_events (txn_id, payload_json, matched_order_id) VALUES (?, ?, ?)')
-    .bind(txnId, payloadJson, matchedOrderId)
+    .prepare(
+      `INSERT OR IGNORE INTO sepay_transactions
+         (txn_id, gateway, account_number, sub_account, transfer_type, amount_vnd, code,
+          content, description, reference_code, transaction_date, accumulated_vnd, payload_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      txn.txnId,
+      txn.gateway,
+      txn.accountNumber,
+      txn.subAccount,
+      txn.transferType,
+      txn.amountVnd,
+      txn.code,
+      txn.content,
+      txn.description,
+      txn.referenceCode,
+      txn.transactionDate,
+      txn.accumulatedVnd,
+      payloadJson
+    )
     .run();
   return (res.meta.changes ?? 0) > 0;
 }
 
-export async function setEventMatchedOrder(db: D1Database, txnId: string, orderId: string): Promise<void> {
-  await db.prepare('UPDATE sepay_events SET matched_order_id = ? WHERE txn_id = ?').bind(orderId, txnId).run();
+/** Gắn giao dịch vào đơn đã đối soát (pay/mismatch đều ghi vết). */
+export async function markTxnMatched(db: D1Database, txnId: string, orderId: string): Promise<void> {
+  await db.prepare('UPDATE sepay_transactions SET matched_order_id = ? WHERE txn_id = ?').bind(orderId, txnId).run();
+}
+
+export interface SepayTxnView {
+  txnId: string;
+  gateway: string | null;
+  transferType: string;
+  amountVnd: number;
+  code: string | null;
+  content: string | null;
+  description: string | null;
+  receivedAt: string;
+  matchedOrderId: string | null;
+  matchedOrderCode: string | null;
+}
+
+/** Sổ giao dịch cho /admin/payments — lọc chưa khớp / loại tiền, kèm mã đơn khớp. */
+export async function listTransactionsForAdmin(
+  db: D1Database,
+  opts: { unmatchedOnly?: boolean; transferType?: 'in' | 'out'; limit?: number } = {}
+): Promise<SepayTxnView[]> {
+  const conds: string[] = [];
+  const binds: unknown[] = [];
+  if (opts.unmatchedOnly) conds.push('t.matched_order_id IS NULL');
+  if (opts.transferType) {
+    conds.push('t.transfer_type = ?');
+    binds.push(opts.transferType);
+  }
+  const where = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+  const { results } = await db
+    .prepare(
+      `SELECT t.txn_id, t.gateway, t.transfer_type, t.amount_vnd, t.code, t.content, t.description,
+              t.received_at, t.matched_order_id, o.code AS matched_order_code
+       FROM sepay_transactions t
+       LEFT JOIN orders o ON o.id = t.matched_order_id
+       ${where}
+       ORDER BY t.received_at DESC LIMIT ?`
+    )
+    .bind(...binds, opts.limit ?? 50)
+    .all<{
+      txn_id: string;
+      gateway: string | null;
+      transfer_type: string;
+      amount_vnd: number;
+      code: string | null;
+      content: string | null;
+      description: string | null;
+      received_at: string;
+      matched_order_id: string | null;
+      matched_order_code: string | null;
+    }>();
+  return results.map((r) => ({
+    txnId: r.txn_id,
+    gateway: r.gateway,
+    transferType: r.transfer_type,
+    amountVnd: r.amount_vnd,
+    code: r.code,
+    content: r.content,
+    description: r.description,
+    receivedAt: r.received_at,
+    matchedOrderId: r.matched_order_id,
+    matchedOrderCode: r.matched_order_code,
+  }));
 }
 
 /**
@@ -286,19 +383,4 @@ export async function listOrdersForAdmin(db: D1Database, status: OrderStatus | n
     ? await db.prepare(`${base} WHERE o.status = ? ORDER BY o.created_at DESC LIMIT ?`).bind(status, limit).all<OrderDbRow & { user_email: string | null }>()
     : await db.prepare(`${base} ORDER BY o.created_at DESC LIMIT ?`).bind(limit).all<OrderDbRow & { user_email: string | null }>();
   return results.map((r) => ({ ...toOrder(r), userEmail: r.user_email }));
-}
-
-export interface SepayEventView {
-  txnId: string;
-  payloadJson: string;
-  receivedAt: string;
-  matchedOrderId: string | null;
-}
-
-export async function listUnmatchedEvents(db: D1Database, limit = 30): Promise<SepayEventView[]> {
-  const { results } = await db
-    .prepare('SELECT txn_id, payload_json, received_at, matched_order_id FROM sepay_events WHERE matched_order_id IS NULL ORDER BY received_at DESC LIMIT ?')
-    .bind(limit)
-    .all<{ txn_id: string; payload_json: string; received_at: string; matched_order_id: string | null }>();
-  return results.map((r) => ({ txnId: r.txn_id, payloadJson: r.payload_json, receivedAt: r.received_at, matchedOrderId: r.matched_order_id }));
 }

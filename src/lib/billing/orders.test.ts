@@ -6,12 +6,14 @@ import {
   decideReconciliation,
   generateOrderCode,
   getOrderByCode,
+  listTransactionsForAdmin,
   manualConfirm,
   markMismatch,
   markPaid,
-  recordSepayEvent,
-  setEventMatchedOrder,
+  markTxnMatched,
+  recordSepayTransaction,
   type OrderRow,
+  type SepayTxnRecord,
 } from './orders';
 
 // ADR-198 — đơn mua gói việc + đối soát SePay: mã memo 8 ký tự 1-lần-dùng,
@@ -120,24 +122,40 @@ describe('decideReconciliation — 3 điều kiện đối soát', () => {
 });
 
 describe('đối soát đầy đủ trên D1 thật', () => {
+  const txnRec = (over: Partial<SepayTxnRecord> = {}): SepayTxnRecord => ({
+    txnId: '92704',
+    gateway: 'BIDV',
+    accountNumber: '8886612856',
+    subAccount: null,
+    transferType: 'in',
+    amountVnd: 99_000,
+    code: null,
+    content: null,
+    description: null,
+    referenceCode: null,
+    transactionDate: '2026-11-08 14:00:00',
+    accumulatedVnd: null,
+    ...over,
+  });
+
   it('pay: markPaid cộng đúng số việc, webhook trùng không cộng đôi', async () => {
     const db = await setup();
     const created = await createOrder(db, USER, PACK_10);
     if (!created.ok) throw new Error('seed fail');
     const order = created.order;
 
-    // Webhook 1: txn mới → ghi event → pay
-    expect(await recordSepayEvent(db, '92704', '{}', null)).toBe(true);
+    // Webhook 1: txn mới → ghi sổ → pay
+    expect(await recordSepayTransaction(db, txnRec({ code: order.code }), '{}')).toBe(true);
     const txn = { txnId: '92704', accountNumber: '8886612856', transferType: 'in', code: order.code, transferAmount: 99_000 };
     const decision = decideReconciliation(txn, await getOrderByCode(db, order.code));
     expect(decision.kind).toBe('pay');
     if (decision.kind !== 'pay') return;
     expect(await markPaid(db, decision.order, '92704', 99_000, '{}')).toBe(true);
-    await setEventMatchedOrder(db, '92704', order.id);
+    await markTxnMatched(db, '92704', order.id);
     await expect(followups(db, USER)).resolves.toBe(3 + 10);
 
-    // Webhook 2 (SePay retry cùng txn id) → event dedup chặn trước markPaid
-    expect(await recordSepayEvent(db, '92704', '{}', null)).toBe(false);
+    // Webhook 2 (SePay retry cùng txn id) → dedup sổ giao dịch chặn trước markPaid
+    expect(await recordSepayTransaction(db, txnRec({ code: order.code }), '{}')).toBe(false);
     // Kể cả markPaid lặp trực tiếp: guard status='pending' chặn + EXISTS chặn cộng
     const paidOrder = (await getOrderByCode(db, order.code))!;
     expect(await markPaid(db, paidOrder, '92704', 99_000, '{}')).toBe(false);
@@ -150,9 +168,9 @@ describe('đối soát đầy đủ trên D1 thật', () => {
     if (!created.ok) throw new Error('seed fail');
     const order = created.order;
 
-    await recordSepayEvent(db, '555', '{}', null);
+    await recordSepayTransaction(db, txnRec({ txnId: '555', code: order.code, amountVnd: 150_000 }), '{}');
     await markMismatch(db, order, '555', 150_000, '{}');
-    await setEventMatchedOrder(db, '555', order.id);
+    await markTxnMatched(db, '555', order.id);
     await expect(followups(db, USER)).resolves.toBe(3); // chưa cộng
 
     const first = await manualConfirm(db, order.id, 'admin');
@@ -163,5 +181,61 @@ describe('đối soát đầy đủ trên D1 thật', () => {
     const second = await manualConfirm(db, order.id, 'admin'); // double-click
     expect(second?.credited).toBe(false);
     await expect(followups(db, USER)).resolves.toBe(3 + 25);
+  });
+});
+
+describe('sổ giao dịch sepay_transactions (ADR-199)', () => {
+  const rec = (over: Partial<SepayTxnRecord> = {}): SepayTxnRecord => ({
+    txnId: 't1',
+    gateway: 'BIDV',
+    accountNumber: '8886612856',
+    subAccount: null,
+    transferType: 'in',
+    amountVnd: 50_000,
+    code: null,
+    content: 'chuyen tien',
+    description: 'NGUYEN VAN A',
+    referenceCode: 'FT1',
+    transactionDate: '2026-11-08 14:00:00',
+    accumulatedVnd: 1_000_000,
+    ...over,
+  });
+
+  it('lưu tiền VÀO lẫn tiền RA, dedup theo txn_id', async () => {
+    const db = await setup();
+    expect(await recordSepayTransaction(db, rec({ txnId: 'in-1', transferType: 'in' }), '{}')).toBe(true);
+    expect(await recordSepayTransaction(db, rec({ txnId: 'out-1', transferType: 'out', amountVnd: 20_000 }), '{}')).toBe(true);
+    expect(await recordSepayTransaction(db, rec({ txnId: 'in-1' }), '{}')).toBe(false); // retry
+
+    const all = await listTransactionsForAdmin(db, {});
+    expect(all).toHaveLength(2);
+    expect(all.map((t) => t.transferType).sort()).toEqual(['in', 'out']);
+  });
+
+  it('lọc: unmatchedOnly (mặc định admin) / theo loại tiền', async () => {
+    const db = await setup();
+    await recordSepayTransaction(db, rec({ txnId: 'u1' }), '{}');
+    await recordSepayTransaction(db, rec({ txnId: 'm1' }), '{}');
+    await markTxnMatched(db, 'm1', 'ord-x');
+    await recordSepayTransaction(db, rec({ txnId: 'o1', transferType: 'out' }), '{}');
+
+    const unmatched = await listTransactionsForAdmin(db, { unmatchedOnly: true });
+    expect(unmatched.map((t) => t.txnId)).toEqual(['o1', 'u1']); // m1 đã khớp
+
+    const moneyIn = await listTransactionsForAdmin(db, { transferType: 'in' });
+    expect(moneyIn).toHaveLength(2);
+    const moneyOut = await listTransactionsForAdmin(db, { transferType: 'out' });
+    expect(moneyOut.map((t) => t.txnId)).toEqual(['o1']);
+  });
+
+  it('join mã đơn đã khớp cho admin đối soát nhanh', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    await recordSepayTransaction(db, rec({ txnId: 'j1', code: created.order.code }), '{}');
+    await markTxnMatched(db, 'j1', created.order.id);
+
+    const rows = await listTransactionsForAdmin(db, {});
+    expect(rows[0]?.matchedOrderCode).toBe(created.order.code);
   });
 });

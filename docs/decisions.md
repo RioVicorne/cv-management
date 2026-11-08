@@ -2466,3 +2466,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Sepay Test Mode = workspace riêng: staging cấu hình webhook TRONG Test Mode (nhận đúng giao dịch giả lập), production sau này cấu hình webhook live — không cần cờ phân biệt test/live trong payload.
 
 **Hệ quả:** `GET /api/orders/:code` chỉ trả đơn của chính user (ownership). Đơn hết 24h lazy chuyển `expired` — tiền về muộn vẫn do admin duyệt tay (event/unmatched nhìn thấy). vietqr.app là dịch vụ ảnh ngoài — luôn hiển thị song song STK/số tiền/mã + nút copy nên QR hỏng không chặn thanh toán. SePay gói Free 50 gd/tháng — đủ P1, vượt thì nâng gói. Rủi ro kẹt giữa 2 lệnh của manualConfirm (paid mà chưa cộng việc) rất hiếm — audit ghi actor để xử thủ công. Giá placeholder trong wrangler vars là cấu hình KHÔNG phải quyết định giá (pricing.md vẫn là nguồn sự thật của giá).
+
+## ADR-199 — 2026-11-08 — accepted — Sổ giao dịch ngân hàng sepay_transactions: lưu TOÀN BỘ giao dịch SePay gửi về (tiền vào lẫn tiền ra), thay bảng sepay_events thô
+
+**Bối cảnh:** owner yêu cầu "lưu lại toàn bộ transaction về" — bảng sepay_events (ADR-198) chỉ giữ payload JSON thô, khó tra/xuất/đối soát; và phạm vi lưu chốt là CẢ tiền vào lẫn tiền ra (webhook SePay đặt sự kiện "Cả hai", KHÔNG bật lọc "chỉ gửi khi có mã thanh toán" — bật lọc đó thì giao dịch không chứa mã VNH không bao giờ tới server).
+
+**Quyết định:**
+- Migration 0024: DROP sepay_events (chưa từng áp dụng ngoài local, dữ liệu đã dọn) → CREATE `sepay_transactions` với cột cấu trúc đầy đủ (txn_id PK, gateway, account_number, sub_account, transfer_type, amount_vnd, code, content, description, reference_code, transaction_date, accumulated_vnd, matched_order_id, payload_json) + index theo received/type/code. transfer_type KHÔNG CHECK cứng — phòng SePay thêm loại mới không làm webhook 500.
+- Webhook `/api/webhooks/sepay`: ghi sổ MỌI payload hợp lệ (tiền ra, sai tài khoản vẫn lưu — chỉ không xử lý), PK txn_id giữ nguyên vai trò dedup retry. Xử lý đối soát vẫn chỉ chạy cho tiền vào đúng `SEPAY_BANK_ACCOUNT`.
+- `/admin/payments`: section "Sổ giao dịch ngân hàng" thay "Webhook chưa khớp" — bộ lọc `?txn=unmatched|all|in|out`, tiền vào xanh +/tiền ra đỏ −, JOIN mã đơn đã khớp.
+- `listTransactionsForAdmin` + `recordSepayTransaction`/`markTxnMatched` thay hàm sepay_events cũ.
+
+**Hệ quả:** Payload gốc vẫn giữ nguyên trong payload_json (audit/đối chiếu khi SePay đổi schema). Rủi ro còn hở: SePay chỉ retry 7 lần — nếu server chết dài, giao dịch trong khoảng đó mất (không kéo lại được); khi mở bán thật cân nhắc cron kéo dự phòng qua SePay API GET /api/v1/transactions (API token riêng) — ghi nhận ở đây làm follow-up, chưa làm.

@@ -140,7 +140,7 @@ CV-Match
     └── 7.11 /admin/payments — đơn gói việc + đối soát SePay: tabs trạng thái, duyệt tay đơn pending/mismatch (island ConfirmOrderButton, audit order_confirm), section webhook chưa khớp đơn (US-51, ADR-198)
 └── 8. Gói việc & Thanh toán
     ├── 8.1 Vé "việc" (follow-up credit): users.followup_credits (default 3) + followup_tickets UNIQUE(user_id, job_id) 30 ngày 5 hạng mục gen_≤3 — xé vé khi LẦN ĐẦU tạo CV tối ưu cho 1 việc (tailor), roadmap/plan/coach yêu cầu vé còn hạn, MỚI POST /api/jobs/:id/rescore không trừ match credit; cache reuse không tính, LLM fail không tính; thay quota tháng tailor 5 lượt (US-49, ADR-197, pricing.md P1 §2)
-    ├── 8.2 Thanh toán SePay webhook + QR VietQR: orders (mã memo VNH+5, TTL 24h) + sepay_events dedup txn — POST /api/webhooks/sepay Apikey timing-safe, đối soát 3 điều kiện (pending + đúng tiền + txn mới), markPaid batch 1 transaction cộng followup_credits; sai tiền → mismatch admin duyệt, không khớp mã → event unmatched (US-50, ADR-198)
+    ├── 8.2 Thanh toán SePay webhook + QR VietQR: orders (mã memo VNH+5, TTL 24h) + sepay_transactions sổ giao dịch ĐẦY ĐỦ in+out (ADR-199 thay sepay_events) dedup txn — POST /api/webhooks/sepay Apikey timing-safe, đối soát 3 điều kiện (pending + đúng tiền + txn mới), markPaid batch 1 transaction cộng followup_credits; sai tiền → mismatch admin duyệt, không khớp mã → để admin (US-50, ADR-198/199)
     └── 8.3 Trang /pricing public (outcome-first, MỘT đơn vị "việc", nút mua ẨN chờ duyệt giá BILLING_ENABLED) + /checkout/[code] QR vietqr.app + island poll 4s tự xác nhận (US-50, ADR-198)
 ```
 
