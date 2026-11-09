@@ -176,25 +176,27 @@ const ctaHref = '/login?redirect=/pricing';
 
       <!-- ============ DESKTOP (md+): bảng so sánh dạng band — highlight cột Phổ biến nhất ============ -->
       <section class="mt-5 hidden md:block">
-        <div class="overflow-x-auto rounded-lg border border-border bg-card">
+        <div class="overflow-x-auto rounded-xl border border-foreground/15 bg-card shadow-lg shadow-slate-900/[0.07]">
           <div class="min-w-[760px]">
             <!-- Header 3 cột -->
-            <div class="grid grid-cols-[minmax(0,1.05fr)_repeat(3,minmax(0,1fr))] border-b border-border bg-muted/30">
+            <div class="grid grid-cols-[minmax(0,1.05fr)_repeat(3,minmax(0,1fr))] border-b border-foreground/15 bg-foreground text-background">
               <div class="flex items-center px-5 py-3.5">
-                <p class="font-mono text-[11px] uppercase tracking-[.08em] text-muted-foreground">So sánh gói</p>
+                <p class="font-mono text-[11px] uppercase tracking-[.08em] text-background/50">So sánh gói</p>
               </div>
               {
                 columns.map((col) => (
-                  <div class:list={['border-l border-border px-5 py-4', col.popular && 'bg-primary/[0.06]']}>
+                  <div class:list={['border-l px-5 py-4', col.popular ? 'border-l-primary-foreground/20 bg-primary' : 'border-background/10']}>
                     {col.popular ? (
-                      <span class="mb-1.5 inline-flex items-center rounded-full bg-primary px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-primary-foreground">
+                      <span class="mb-1.5 inline-flex items-center rounded-full bg-background px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-primary">
                         Phổ biến nhất
                       </span>
                     ) : null}
                     <p class="text-[15px] font-semibold">{col.name}</p>
-                    <p class="mt-0.5 text-[12.5px] text-muted-foreground">{col.tagline}</p>
-                    <p class="mt-2 text-[22px] font-bold tabular-nums tracking-[-.02em]">{col.price}</p>
-                    {col.perLabel ? <p class="mt-0.5 text-[12px] text-muted-foreground">{col.perLabel} · dùng dần, không tự gia hạn</p> : <p class="mt-0.5 text-[12px] text-muted-foreground">Dùng thử thật, không cần thẻ</p>}
+                    <p class:list={['mt-0.5 text-[12.5px]', col.popular ? 'text-background/80' : 'text-background/60']}>{col.tagline}</p>
+                    <p class="mt-2 text-[24px] font-bold tabular-nums tracking-[-.02em]">{col.price}</p>
+                    <p class:list={['mt-0.5 text-[12px]', col.popular ? 'text-background/75' : 'text-background/55']}>
+                      {col.perLabel ? `${col.perLabel} · dùng dần, không tự gia hạn` : 'Dùng thử thật, không cần thẻ'}
+                    </p>
                   </div>
                 ))
               }
@@ -203,10 +205,10 @@ const ctaHref = '/login?redirect=/pricing';
             <!-- Các hàng tính năng (zebra nhẹ) -->
             {
               compareRows.map((row, ri) => (
-                <div class:list={['grid grid-cols-[minmax(0,1.05fr)_repeat(3,minmax(0,1fr))] border-b border-border/60 last:border-b-0', ri % 2 === 1 && 'bg-muted/[0.15]']}>
+                <div class:list={['grid grid-cols-[minmax(0,1.05fr)_repeat(3,minmax(0,1fr))] border-b border-border/60 last:border-b-0', ri % 2 === 1 && 'bg-muted/[0.22]']}>
                   <div class="px-5 py-2.5 text-[13.5px] font-medium">{row.label}</div>
                   {row.values.map((v, ci) => (
-                    <div class:list={['border-l border-border/60 px-5 py-2.5 text-[13.5px]', columns[ci].popular ? 'bg-primary/[0.04] font-medium text-foreground' : 'text-muted-foreground']}>
+                    <div class:list={['border-l px-5 py-2.5 text-[13.5px]', columns[ci].popular ? 'border-l-primary/20' : 'border-border/60', columns[ci].popular ? 'bg-primary/[0.07] font-medium text-foreground' : 'text-muted-foreground']}>
                       {isCheck(v) ? (
                         <>
                           <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
@@ -228,7 +230,7 @@ const ctaHref = '/login?redirect=/pricing';
               </div>
               {
                 columns.map((col) => (
-                  <div class:list={['border-l border-border px-5 py-4', col.popular && 'bg-primary/[0.06]']}>
+                  <div class:list={['border-l px-5 py-4', col.popular ? 'border-l-primary/20 bg-primary/[0.08]' : 'border-border']}>
                     {col.buyPackId && enabled && authed ? (
                       <PricingBuyButton
                         client:visible
@@ -296,7 +298,7 @@ const ctaHref = '/login?redirect=/pricing';
               const popular = pack.id === pack10.id;
               const price = formatBudget(pack.amountVnd, pack.amountVnd, 'VND');
               return (
-                <div class:list={['flex flex-col rounded-lg border p-5', popular ? 'border-primary/40 bg-primary/[0.04]' : 'border-border']}>
+                <div class:list={['flex flex-col rounded-xl border p-5 shadow-md shadow-slate-900/5', popular ? 'border-primary/50 bg-primary/[0.07]' : 'border-border']}>
                   {popular ? (
                     <span class="mb-1.5 inline-flex w-fit items-center rounded-full bg-primary px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-primary-foreground">
                       Phổ biến nhất
