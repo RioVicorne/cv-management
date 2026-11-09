@@ -36,7 +36,7 @@ export default function FaqAccordion({ faqs }: FaqAccordionProps) {
             >
               <span className="text-[14.5px] font-medium">{faq.q}</span>
               <ChevronDownIcon
-                className={`size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                className={`size-4 shrink-0 text-foreground/70 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
                 aria-hidden="true"
               />
             </button>
