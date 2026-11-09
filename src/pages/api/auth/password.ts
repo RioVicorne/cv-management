@@ -27,10 +27,10 @@ export const POST: APIRoute = async ({ cookies, locals, request, url }) => {
 
   const current = typeof payload.currentPassword === 'string' && payload.currentPassword.length <= 128
     ? payload.currentPassword : '';
-  const next = typeof payload.newPassword === 'string' && payload.newPassword.length >= 12 && payload.newPassword.length <= 128
+  const next = typeof payload.newPassword === 'string' && payload.newPassword.length >= 8 && payload.newPassword.length <= 128
     ? payload.newPassword : '';
   if (!current || !next) {
-    return apiError(400, 'invalid_password', 'Nhập mật khẩu hiện tại và mật khẩu mới từ 12 đến 128 ký tự.');
+    return apiError(400, 'invalid_password', 'Nhập mật khẩu hiện tại và mật khẩu mới từ 8 đến 128 ký tự.');
   }
   // So sánh sớm trước khi chạm PBKDF2 (600k vòng) — trùng nhau thì trả 400 ngay.
   if (current === next) {

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { CheckIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 
 // ADR-034: đổi mật khẩu cho tài khoản email — bắt buộc mật khẩu hiện tại,
-// mật khẩu mới 12–128 ký tự; thành công thì các session khác bị thu hồi.
+// mật khẩu mới 8–128 ký tự (ADR-200); thành công thì các session khác bị thu hồi.
 // Restyle template bảo mật ADR-063: input mono, eye toggle, thanh độ mạnh 4 khe
 // tính client-side (độ dài + thành phần ký tự — thuần UX, không claim entropy).
 // ADR-115: onSuccess (modal Cài đặt) — gọi sau khi đổi thành công để refetch dữ
@@ -20,9 +20,9 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  // 4 tiêu chí: ≥ 12 ký tự · có chữ hoa+thường · có chữ số · có ký tự đặc biệt
+  // 4 tiêu chí: ≥ 8 ký tự · có chữ hoa+thường · có chữ số · có ký tự đặc biệt
   const checks = [
-    { label: '12+ ký tự', ok: next.length >= 12 },
+    { label: '8+ ký tự', ok: next.length >= 8 },
     { label: 'Chữ hoa & thường', ok: /[a-z]/.test(next) && /[A-Z]/.test(next) },
     { label: 'Chữ số', ok: /\d/.test(next) },
     { label: 'Ký tự đặc biệt', ok: /[^A-Za-z0-9]/.test(next) },
@@ -105,8 +105,8 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
     <form onSubmit={submit} className="flex flex-col gap-3">
       {field('password-current', 'Mật khẩu hiện tại', current, setCurrent, 'current-password', 'Nhập mật khẩu hiện tại', 'current')}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {field('password-next', 'Mật khẩu mới', next, setNext, 'new-password', 'Tối thiểu 12 ký tự…', 'next', 12)}
-        {field('password-confirm', 'Xác nhận mật khẩu mới', confirm, setConfirm, 'new-password', 'Nhập lại mật khẩu mới…', 'confirm', 12)}
+        {field('password-next', 'Mật khẩu mới', next, setNext, 'new-password', 'Tối thiểu 8 ký tự…', 'next', 8)}
+        {field('password-confirm', 'Xác nhận mật khẩu mới', confirm, setConfirm, 'new-password', 'Nhập lại mật khẩu mới…', 'confirm', 8)}
       </div>
 
       {/* Thanh độ mạnh — thuần client-side theo 4 tiêu chí phía trên */}

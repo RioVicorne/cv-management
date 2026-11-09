@@ -21,7 +21,9 @@ const ACCOUNT_LOCKED_BODY = { error: 'account_locked', message: 'Tài khoản đ
 // Sai mã, mã hết hạn hay email không có mã chờ đều trả cùng một câu — không lộ lý do
 const INVALID_CODE_BODY = { error: 'invalid_code', message: 'Mã xác minh không đúng hoặc đã hết hạn.' };
 // Chính sách mật khẩu dùng chung mọi luồng (register + verify-otp + reset)
-const PASSWORD_MIN_LENGTH = 12;
+// ADR-200: hạ 12 → 8 — mức chuẩn NIST SP 800-63B; brute-force đã chặn bởi
+// rate limit + khóa email 5 lần sai (ADR-058/186), min-length cao chỉ thêm friction.
+const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
 // TTL mã OTP xác minh/đặt lại mật khẩu (ADR-186) — bind modifier qua param (convention của cleanup.ts)
 const OTP_TTL_MINUTES = 10;
@@ -169,7 +171,7 @@ export async function handleEmailAction(options: {
   if (action === 'register') {
     const password = passwordValue(payload.password);
     if (!email || !password) {
-      return { status: 400, body: { error: 'invalid_input', message: 'Nhập email hợp lệ và mật khẩu từ 12 đến 128 ký tự.' } };
+      return { status: 400, body: { error: 'invalid_input', message: 'Nhập email hợp lệ và mật khẩu từ 8 đến 128 ký tự.' } };
     }
     const existing = await env.DB.prepare(
       `SELECT u.id, u.password_hash, e.verified_at
@@ -324,7 +326,7 @@ export async function handleEmailAction(options: {
   const code = codeValue(payload.code);
   const password = passwordValue(payload.password);
   if (!email || !code || !password) {
-    return { status: 400, body: { error: 'invalid_input', message: 'Nhập email, mã 6 số và mật khẩu mới từ 12 đến 128 ký tự.' } };
+    return { status: 400, body: { error: 'invalid_input', message: 'Nhập email, mã 6 số và mật khẩu mới từ 8 đến 128 ký tự.' } };
   }
   const failBucket = `reset-fail:${email}`;
   if (await isAuthBlocked(env.DB, failBucket, OTP_FAIL_EMAIL_LIMIT)) {

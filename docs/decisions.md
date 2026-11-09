@@ -2478,3 +2478,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - `listTransactionsForAdmin` + `recordSepayTransaction`/`markTxnMatched` thay hàm sepay_events cũ.
 
 **Hệ quả:** Payload gốc vẫn giữ nguyên trong payload_json (audit/đối chiếu khi SePay đổi schema). Rủi ro còn hở: SePay chỉ retry 7 lần — nếu server chết dài, giao dịch trong khoảng đó mất (không kéo lại được); khi mở bán thật cân nhắc cron kéo dự phòng qua SePay API GET /api/v1/transactions (API token riêng) — ghi nhận ở đây làm follow-up, chưa làm.
+
+## ADR-200 — 2026-11-09 — accepted — Hạ mật khẩu tối thiểu 12 → 8 ký tự (mọi luồng đặt mật khẩu)
+
+**Bối cảnh:** owner thấy min-length 12 gây friction cho người dùng chính là dân tìm việc nhập trên mobile (bàn phím Telex/VNI), trong khi app đang chạy ads trả tiền — mỗi signup bỏ dở giữa form là tiền quảng cáo mất. Mức 12 nằm trên chuẩn ngành: NIST SP 800-63B khuyến nghị tối thiểu 8; Google/Facebook/GitHub dùng 8; 12+ thường chỉ thấy ở sản phẩm tài chính/vault.
+
+**Quyết định:**
+- `PASSWORD_MIN_LENGTH` 12 → 8 (`src/lib/auth/email-flow.ts`) — dùng chung register + verify-otp + reset; `PASSWORD_MAX_LENGTH` giữ 128.
+- `POST /api/auth/password` (đổi mật khẩu, ADR-034) hạ ràng buộc tương ứng: 8–128 ký tự.
+- UI đồng bộ ngưỡng: `AuthScreen.tsx` (minLength, placeholder, hint), `ChangePasswordForm.tsx` (minLength, placeholder, khe độ mạnh đầu "8+ ký tự" — 3 khe còn lại giữ nguyên).
+- Thêm test boundary: 8 ký tự được chấp nhận, 7 bị chặn (`email-flow.test.ts`).
+
+**Hệ quả:** Brute-force không phụ thuộc min-length: đã chặn bởi rate limit theo action (ADR-058) + khóa email 5 lần sai/15 phút + PBKDF2-SHA256 100k vòng; passkey vẫn là đường đăng nhập khuyến khích. Tài khoản đã tạo KHÔNG bị ảnh hưởng — login chưa bao giờ kiểm min-length (chỉ kiểm max 128), độ dài chỉ kiểm lúc đặt/reset/đổi. Không migration, không re-hash. Test cũ dùng mật khẩu dài > 12 nên không đổi. US (đổi mật khẩu tại /profile) cập nhật "8–128 ký tự" cùng commit.

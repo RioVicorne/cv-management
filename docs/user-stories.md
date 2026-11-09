@@ -115,7 +115,7 @@ AC:
 - [ ] Provider chỉ tự liên kết với user có cùng email đã xác minh; không cho đăng nhập email chưa xác minh.
 - [ ] Route private (dashboard, cv, profile, profiles) redirect về login nếu chưa đăng nhập; logout xóa session.
 - [ ] Google và GitHub redirect URI cấu hình riêng cho staging và production.
-- [ ] Người dùng có mật khẩu đổi được mật khẩu tại `/profile` (mục Bảo mật): bắt buộc mật khẩu hiện tại, mật khẩu mới 12–128 ký tự và khác mật khẩu cũ; thành công thì mọi session khác bị thu hồi, session hiện tại giữ nguyên (ADR-034). Tài khoản Google/GitHub không có mật khẩu không thấy form.
+- [ ] Người dùng có mật khẩu đổi được mật khẩu tại `/profile` (mục Bảo mật): bắt buộc mật khẩu hiện tại, mật khẩu mới 8–128 ký tự (ADR-200) và khác mật khẩu cũ; thành công thì mọi session khác bị thu hồi, session hiện tại giữ nguyên (ADR-034). Tài khoản Google/GitHub không có mật khẩu không thấy form.
 - [ ] (ADR-058) Rate limit auth: mọi luồng đăng nhập/đăng ký email + admin + đổi mật khẩu limit theo IP (4–10 lần/15 phút tùy action); login mật khẩu thêm khóa theo EMAIL sau 5 lần sai liên tiếp (429, bất kể IP, tự mở khi đăng nhập đúng); 4 route OAuth (Google/GitHub start + callback) limit 20 lần/15 phút theo IP, vượt thì redirect `/login?error=rate_limited` với thông báo tiếng Việt.
 - [ ] (ADR-059) Passkey: đã đăng nhập thì thêm/xóa passkey ở phần Bảo mật `/wallet#bao-mat` (nhãn tùy chọn, danh sách kèm lần dùng cuối, xóa có popup xác nhận); đăng nhập passkey không cần gõ email (usernameless) bằng nút vân tay cạnh Google/GitHub ở `/login`; passkey gắn từng môi trường (localhost/staging/production riêng); trình duyệt không hỗ trợ thì ẩn nút và hiện ghi chú thay thế.
 

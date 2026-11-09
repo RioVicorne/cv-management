@@ -440,12 +440,12 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                 name="password"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 required
-                minLength={mode === 'login' ? 1 : 12}
+                minLength={mode === 'login' ? 1 : 8}
                 maxLength={128}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 className={`${inputCore} tracking-widest`}
-                placeholder={mode === 'login' ? '••••••••••••' : 'Ít nhất 12 ký tự'}
+                placeholder={mode === 'login' ? '••••••••••••' : 'Ít nhất 8 ký tự'}
               />
               <button
                 type="button"
@@ -457,7 +457,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               </button>
             </div>
             {(mode === 'register' || mode === 'reset') && (
-              <p className="text-[12px] leading-5 text-muted-foreground">Tối thiểu 12 ký tự — dùng cụm dài dễ nhớ an toàn hơn ký tự ngẫu nhiên.</p>
+              <p className="text-[12px] leading-5 text-muted-foreground">Tối thiểu 8 ký tự — dùng cụm dài dễ nhớ an toàn hơn ký tự ngẫu nhiên.</p>
             )}
           </Field>
         )}

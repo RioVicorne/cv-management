@@ -112,6 +112,13 @@ describe('handleEmailAction — register', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('ADR-200: mật khẩu đúng 8 ký tự được chấp nhận, 7 ký tự bị chặn', async () => {
+    const db = createAuthDb();
+    const { cookies } = createTestCookies();
+    expect((await call(db, cookies, 'register', { email: EMAIL, password: 'baykytu' })).status).toBe(400);
+    expect((await call(db, cookies, 'register', { email: EMAIL, password: 'day-la-8' })).status).toBe(202);
+  });
+
   it('Resend lỗi → ném lỗi (route trả 503) và token bị xóa sạch', async () => {
     fetchMock = vi.fn(async () => new Response('boom', { status: 500 }));
     vi.stubGlobal('fetch', fetchMock);
