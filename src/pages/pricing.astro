@@ -151,7 +151,7 @@ const ctaHref = '/login?redirect=/pricing';
       </div>
     </header>
 
-    <main class="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+    <main class="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
       <!-- Hero + trust chips -->
       <section>
         <p class="font-mono text-[11px] uppercase tracking-[.12em] text-muted-foreground">Giá cả</p>
@@ -162,7 +162,7 @@ const ctaHref = '/login?redirect=/pricing';
           Quét và gợi ý việc phù hợp luôn miễn phí. Khi bạn quyết định theo đuổi một việc, mỗi việc là một trọn bộ đưa bạn
           tới gần lời mời phỏng vấn — trả một lần, không đóng hàng tháng.
         </p>
-        <ul class="mt-5 flex flex-wrap gap-x-6 gap-y-2">
+        <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2">
           {
             trustItems.map((item) => (
               <li class="flex items-center gap-2 text-[13px] font-medium text-foreground/80">
@@ -175,12 +175,12 @@ const ctaHref = '/login?redirect=/pricing';
       </section>
 
       <!-- ============ DESKTOP (md+): bảng so sánh dạng band — highlight cột Phổ biến nhất ============ -->
-      <section class="mt-10 hidden md:block">
+      <section class="mt-8 hidden md:block">
         <div class="overflow-x-auto rounded-lg border border-border bg-card">
           <div class="min-w-[760px]">
             <!-- Header 3 cột -->
             <div class="grid grid-cols-[minmax(0,1.05fr)_repeat(3,minmax(0,1fr))] border-b border-border bg-muted/30">
-              <div class="px-5 py-4">
+              <div class="px-5 py-3.5">
                 <p class="font-mono text-[11px] uppercase tracking-[.08em] text-muted-foreground">So sánh gói</p>
                 <p class="mt-2 text-[12px] leading-5 text-muted-foreground">Mỗi việc = CV riêng + lộ trình + phỏng vấn + chấm lại điểm, dùng 30 ngày.</p>
               </div>
@@ -205,9 +205,9 @@ const ctaHref = '/login?redirect=/pricing';
             {
               compareRows.map((row, ri) => (
                 <div class:list={['grid grid-cols-[minmax(0,1.05fr)_repeat(3,minmax(0,1fr))] border-b border-border/60 last:border-b-0', ri % 2 === 1 && 'bg-muted/[0.15]']}>
-                  <div class="px-5 py-3 text-[13.5px] font-medium">{row.label}</div>
+                  <div class="px-5 py-2.5 text-[13.5px] font-medium">{row.label}</div>
                   {row.values.map((v, ci) => (
-                    <div class:list={['border-l border-border/60 px-5 py-3 text-[13.5px]', columns[ci].popular ? 'bg-primary/[0.04] font-medium text-foreground' : 'text-muted-foreground']}>
+                    <div class:list={['border-l border-border/60 px-5 py-2.5 text-[13.5px]', columns[ci].popular ? 'bg-primary/[0.04] font-medium text-foreground' : 'text-muted-foreground']}>
                       {isCheck(v) ? (
                         <>
                           <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
@@ -224,7 +224,7 @@ const ctaHref = '/login?redirect=/pricing';
 
             <!-- Hàng CTA cuối -->
             <div class="grid grid-cols-[minmax(0,1.05fr)_repeat(3,minmax(0,1fr))] bg-muted/20">
-              <div class="px-5 py-4 text-[12.5px] text-muted-foreground">
+              <div class="px-5 py-3.5 text-[12.5px] text-muted-foreground">
                 {enabled ? 'Chọn gói để bắt đầu' : 'Mở bán sắp tới'}
               </div>
               {
