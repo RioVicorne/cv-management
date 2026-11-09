@@ -24,6 +24,17 @@ const RESEND_COOLDOWN_SECONDS = 60;
 // trước khi chuyển tiếp/navigate
 const OTP_SUCCESS_DELAY_MS = 900;
 
+// Che giữa email khi nhắc lại trên màn OTP/reset (owner yêu cầu 09-11): giữ tối đa
+// 3 ký tự đầu của local part + "***" — đủ nhận ra là tài khoản mình mà không lộ
+// nguyên văn trên màn hình. Local part quá ngắn thì che gần hết.
+function maskEmail(email: string): string {
+  const at = email.indexOf('@');
+  if (at < 1 || at === email.length - 1) return email;
+  const local = email.slice(0, at);
+  const keep = local.length >= 6 ? 3 : local.length >= 3 ? 1 : 0;
+  return `${local.slice(0, keep)}***@${email.slice(at + 1)}`;
+}
+
 interface Props {
   redirectTo: string;
   initialMode: string;
@@ -287,13 +298,13 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     register: 'Miễn phí — chỉ cần email, xác minh và mở Ví hồ sơ của bạn.',
     otp: (
       <>
-        Nhập mã 6 số vừa gửi đến <strong className="font-semibold text-foreground">{email}</strong>.
+        Nhập mã 6 số vừa gửi đến <strong className="font-semibold text-foreground">{maskEmail(email)}</strong>.
       </>
     ),
     forgot: 'Nhập email đã đăng ký, chúng tôi sẽ gửi mã khôi phục 6 số.',
     reset: (
       <>
-        Mã đã được xác nhận. Đặt mật khẩu mới cho <strong className="font-semibold text-foreground">{email}</strong>.
+        Mã đã được xác nhận. Đặt mật khẩu mới cho <strong className="font-semibold text-foreground">{maskEmail(email)}</strong>.
       </>
     ),
   }[mode];
