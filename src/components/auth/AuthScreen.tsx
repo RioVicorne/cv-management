@@ -282,7 +282,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     reset: 'Đặt mật khẩu mới',
   }[mode];
   const formDesc = {
-    login: 'Đăng nhập để tiếp tục đối chiếu hồ sơ với thị trường việc freelance.',
+    // Màn login không còn dòng mô tả (owner yêu cầu gỡ 09-11) — các màn khác giữ
+    login: '',
     register: 'Miễn phí — chỉ cần email, xác minh và mở Ví hồ sơ của bạn.',
     otp: (
       <>
@@ -360,9 +361,9 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         </button>
       )}
 
-      <div className="mb-7">
+      <div className="mb-7 text-center">
         <h1 className="mb-1.5 text-[26px] font-bold leading-8 tracking-[-0.025em]">{formTitle}</h1>
-        <p className="text-[14px] leading-6 text-muted-foreground">{formDesc}</p>
+        {formDesc ? <p className="text-[14px] leading-6 text-muted-foreground">{formDesc}</p> : null}
       </div>
 
       {/* Tabs Đăng nhập / Tạo tài khoản — chỉ ở 2 mode chính, pill active đen (khớp landing) */}
@@ -435,11 +436,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               invalid={Boolean(error)}
               success={otpOk}
               errorNonce={otpErrorNonce}
-              describedBy="auth-code-hint"
             />
-            <p id="auth-code-hint" className="text-[12px] leading-5 text-muted-foreground">
-              Mã có hiệu lực 10 phút. Không thấy email? Kiểm tra cả mục Spam.
-            </p>
           </Field>
         )}
 

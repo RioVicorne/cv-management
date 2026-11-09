@@ -15,14 +15,13 @@ interface Props {
   // mới chuyển tiếp); mỗi lần sai cha tăng errorNonce để retrigger rung
   success?: boolean;
   errorNonce?: number;
-  describedBy?: string;
 }
 
 // Ô nhập mã OTP 6 số (ADR-186): MỘT <input> thật trong suốt phủ lên 6 ô hiển thị.
 // Gõ, xóa, dán cả mã, autofill one-time-code và bàn phím ảo Android (keydown không
 // có key) đều chạy tự nhiên vì trình duyệt chỉ thấy một ô — 6 ô chỉ là lớp vẽ, ô
 // "đang chờ" = vị trí số kế tiếp. Con trỏ luôn ghim cuối chuỗi để khớp lớp vẽ.
-export default function OtpCodeInput({ id, value, onChange, readOnly, autoFocus, invalid, success, errorNonce, describedBy }: Props) {
+export default function OtpCodeInput({ id, value, onChange, readOnly, autoFocus, invalid, success, errorNonce }: Props) {
   const [focused, setFocused] = useState(false);
   const activeIndex = Math.min(value.length, OTP_LENGTH - 1);
 
@@ -101,7 +100,6 @@ export default function OtpCodeInput({ id, value, onChange, readOnly, autoFocus,
         readOnly={readOnly}
         autoFocus={autoFocus}
         aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
         // text-base (16px) để iOS không tự zoom khi focus; chữ + caret trong suốt — lớp vẽ lo hiển thị
         className="absolute inset-0 h-full w-full cursor-text bg-transparent text-base text-transparent caret-transparent outline-none selection:bg-transparent"
       />
