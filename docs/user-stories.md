@@ -113,7 +113,6 @@ AC:
 - [ ] Email/password được hash bằng PBKDF2-HMAC-SHA256; tài khoản phải xác minh email trước đăng nhập.
 - [ ] (ADR-186) Đăng ký và quên mật khẩu xác minh bằng **mã OTP 6 số**, mỗi bước một màn riêng (không gộp form, không còn link email): mã hết hạn 10 phút, một lần, D1 chỉ lưu `sha256(userId:mã)`; dev local in mã ra console. **Đăng ký**: điền email + mật khẩu → màn CHỈ có ô OTP → mã đúng là tự xác minh + đăng nhập luôn. **Quên mật khẩu** 3 màn: nhập email → màn CHỈ có ô OTP → mã hợp lệ (server kiểm qua `check-otp`, không tiêu thụ) mới sang màn CHỈ có ô mật khẩu mới. "Gửi lại mã" cooldown 60s; sai 5 lần khóa email 15 phút (ADR-058 mở rộng); link email cũ trả trang "đã ngừng sử dụng" (410). Email gửi qua Resend.
 - [ ] Provider chỉ tự liên kết với user có cùng email đã xác minh; không cho đăng nhập email chưa xác minh.
-- [ ] (ADR-201) Form đăng ký có dòng consent inline: checkbox tròn (không tick sẵn) + "Tôi đồng ý với Chính sách bảo vệ dữ liệu cá nhân của Việc Nhanh AI" (link `/privacy` mở tab mới) ngay dưới nút submit; chưa tick thì nút "Đăng ký tài khoản" bị khóa. Các màn khác (login/OTP/quên mật khẩu) không hiển thị dòng chính sách nào (dòng link tĩnh cũ đã gỡ theo owner).
 - [ ] Route private (dashboard, cv, profile, profiles) redirect về login nếu chưa đăng nhập; logout xóa session.
 - [ ] Google và GitHub redirect URI cấu hình riêng cho staging và production.
 - [ ] Người dùng có mật khẩu đổi được mật khẩu tại `/profile` (mục Bảo mật): bắt buộc mật khẩu hiện tại, mật khẩu mới 8–128 ký tự (ADR-200) và khác mật khẩu cũ; thành công thì mọi session khác bị thu hồi, session hiện tại giữ nguyên (ADR-034). Tài khoản Google/GitHub không có mật khẩu không thấy form.
@@ -569,15 +568,15 @@ AC:
 - [ ] Hết 20 lượt: nút "Chạy đối chiếu" disabled + nhãn "Hết lượt AI tìm việc"; gọi thẳng API → 429 credits_exhausted kèm thông báo tiếng Việt; MCP run_match cũng bị chặn như web.
 - [ ] Dashboard hiện "Còn X/20 lượt AI"; toast sau lần chạy nêu số lượt còn lại.
 - [ ] Rate limit 3 lần/15 phút + guard ngân sách tháng vẫn hoạt động song song.
-## US-47 — Pixel đo lường & quảng cáo chỉ chạy sau khi tôi đồng ý (ADR-190, UI 2 tầng theo ADR-203)
+## US-47 — Pixel đo lường & quảng cáo chỉ chạy sau khi tôi đồng ý (ADR-190)
 
 Là khách truy cập, tôi muốn được hỏi trước khi trang tải script đo lường của Google/Meta/OpenAI, để dữ liệu của tôi không bị thu khi tôi chưa đồng ý — và là chủ sản phẩm, tôi cần GA4 + Meta Pixel + OpenAI Ads hoạt động ngay khi điền ID để đo chiến dịch launch.
 
 AC:
-- [ ] (ADR-203) Thẻ consent kiểu shadcn card hiện lần đầu (mobile flush inset-x-0 border-t; sm+ card nổi góc phải w-400 rounded-xl): tầng 1 có "Đồng ý tất cả" + "Tùy chỉnh cookie" ngang hàng và link "Từ chối tất cả" (parity, không giấu sau Tùy chỉnh); tầng 2 popover quyền với 2 nhóm Thống kê (GA4) / Quảng cáo (Meta + OpenAI + GTM), toggle mặc định TẮT, cookie phiên đăng nhập hiển thị "Luôn bật"; lựa chọn nhớ theo trình duyệt (JSON theo nhóm), không hỏi lại; có nút "Đặt lại lựa chọn cookie" ở /privacy (đọc được cả giá trị legacy).
-- [ ] Chưa đồng ý: KHÔNG request nào tới googletagmanager/connect.facebook/bzrcdn trong Network. Đồng ý nhóm nào: pixel của nhóm đó được nạp + sự kiện PageView; nhóm bị tắt không tải gì.
+- [ ] Banner consent hiện lần đầu (bar đáy, mobile flush hairline), 2 nút Đồng ý/Không + link /privacy; lựa chọn nhớ theo trình duyệt, không hỏi lại; có nút "Đặt lại lựa chọn cookie" ở /privacy.
+- [ ] Chưa đồng ý: KHÔNG request nào tới googletagmanager/connect.facebook/bzrcdn trong Network. Đồng ý: các pixel có ID được nạp + sự kiện PageView.
 - [ ] MARKETING_PIXELS_ENABLED=false hoặc cả 3 ID rỗng → không banner, không script. /admin + /mcp/connect không bao giờ có pixel; ID sai định dạng bị bỏ qua.
-- [ ] /privacy 1.1 nêu rõ 2 nhóm cookie + cách rút lại đồng ý; CSP đủ host 3 vendor (không lỗi violation console).
+- [ ] /privacy 1.1 nêu rõ nhóm cookie này + cách rút lại đồng ý; CSP đủ host 3 vendor (không lỗi violation console).
 - [ ] ID cấu hình qua wrangler.jsonc vars (đủ local/staging/production), không bị deploy xoá (không dùng dashboard vars).
 
 

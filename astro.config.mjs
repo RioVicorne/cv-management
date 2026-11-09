@@ -24,29 +24,6 @@ export default defineConfig({
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
-    optimizeDeps: {
-      // ADR-185 gốc lỗi "Outdated Optimize Dep" 504: các dep bare-import chỉ xuất
-      // hiện trong island LAZY (React.lazy — popup Kết nối AI / SettingsDialog)
-      // không được Vite phát hiện lúc khởi động → phát hiện trễ khi popup mở →
-      // re-bundle đổi browserHash → 504 mọi dep cũ + dynamic import chết vĩnh viễn
-      // trong tài liệu (browser module-map cache fail theo URL). Liệt kê sẵn để
-      // pre-bundle từ đầu, không còn re-optimize giữa phiên. Danh sách PHẢI đủ
-      // mọi bare import client-side (cả nháy đơn lẫn nháy kép — component shadcn
-      // dùng nháy kép): thiếu 1 dep → Vite discover trễ → chunk React bị nạp 2
-      // URL (có/không ?v=) → 2 bản React → "reading 'useState'" (board, ADR-192).
-      include: [
-        'lucide-react',
-        'sonner',
-        'react-icons/si',
-        'react-icons/ti',
-        '@simplewebauthn/browser',
-        'motion/react',
-        'zod',
-        'radix-ui',
-        'class-variance-authority',
-        'cn',
-      ],
-    },
     server: {
       // Vite (post-CVE) chặn mọi Host không phải localhost → 403 khi truy cập
       // dev server qua tunnel (quick tunnel *.trycloudflare.com và named tunnel

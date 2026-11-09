@@ -2399,19 +2399,6 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** compile 5 file .astro (astro-compiler + esbuild in-memory) sạch; script consent test trên DOM giả lập 6 kịch bản PASS; wrangler.jsonc parse JSON OK 3 block đủ 4 key; vitest flags 2/2; smoke runtime (curl trang + banner) sau deploy staging.
 
-## ADR-192 — 2026-11-07 — accepted — Chặn hẳn lớp lỗi 504 "Outdated Optimize Dep" của island lazy: pre-bundle `optimizeDeps.include` + cấm dev server song song dùng package manager khác (mở rộng ADR-185)
-
-**Bối cảnh:** owner báo "MCP bị mất" — popup Cài đặt → Kết nối AI hiện "Không tải được khu vực này" (ChunkErrorBoundary ADR-185), tái hiện cả sau full-reload (playwright, fresh context). Hồi tố 5 lớp: (1) session song song chạy `pnpm install` 19:11 xóa sạch `node_modules/.vite/deps` (cache pre-bundle) + viết lại node_modules theo layout `.pnpm`; (2) pnpm thiếu file `miniflare/dist/src/shared/dev-registry.worker.js` → panic ENOENT trong hook `astro:server:setup` lúc 19:11:58, Vite rơi trạng thái nửa vời; (3) các dep bare-import CHỈ xuất hiện trong island lazy (`react-icons/si` trong `ProviderLogo.tsx`, cùng `lucide-react`/`sonner`/`@simplewebauthn/browser` trong 3 island MCP) không có trong cache mới → Vite phát hiện trễ khi lazy resolve → re-optimize đổi `browserHash` → mọi URL dep cũ 504 → `import()` ConnectPanel chết → module-map browser cache fail vĩnh viễn (ADR-185); (4) dep mới không bao giờ vào được metadata (optimize abort giữa chừng) → vòng lặp vô hạn; (5) 2 dev server zombie (4326/4327 — server chết nhưng tree npm/sh/node còn sống) cùng share `node_modules/.vite/deps` và ghi đè lẫn nhau → cache bị "thở" theo server nào ghi cuối. Đáng chú ý: island EAGER không bao giờ hỏng thấy được (Vite tự full-reload sau re-optimize) — chỉ dynamic import là chết không tự lành.
-
-**Quyết định:**
-- **`astro.config.mjs` thêm `vite.optimizeDeps.include`** liệt kê ĐỦ mọi dep bare-import client-side: `lucide-react`, `sonner`, `react-icons/si`, `react-icons/ti`, `@simplewebauthn/browser`, `motion/react`, `zod`, `radix-ui`, `class-variance-authority`, `cn` → Vite pre-bundle cùng một lượt ngay lúc khởi động, không còn re-optimize giữa phiên đổi hash. Rule duy trì: **thêm bare import client-side mới (lazy HAY eager) = thêm vào `include` cùng commit**. *(Bổ sung cùng ngày, bug thật owner báo "board không hiện": bản đầu list chỉ 7 dep vì grep chỉ bắt nháy đơn — sót `radix-ui`/`class-variance-authority`/`cn` của component shadcn dùng nháy kép. Include một PHẦN còn tệ hơn không include: lượt optimize lúc khởi động commit ngay phần đã liệt kê, dep sót bị discover trễ ở lượt sau → `chunk-*.js` chứa React bị nạp qua 2 URL (`chunk-X.js` và `chunk-X.js?v=…`) → 2 bản React → `ApplicationBoard` crash `Cannot read properties of null (reading 'useState')`, không 504, không full-reload tự lành. Dấu hiệu chẩn đoán: cùng một trang có module deps nạp không kèm `?v=` hoặc cùng tên chunk 2 URL.)*
-- **Phục hồi node_modules bằng `npm install`** (layout npm là chuẩn của repo — `package-lock.json` đã commit; `pnpm-lock.yaml` là sản phẩm phụ của session chạy pnpm). Không chạy pnpm trong repo này nữa.
-- **Vệ sinh:** dọn 2 zombie dev-server (kill process group), reset `node_modules/.vite/deps`, restart dev server 4321.
-
-**Hệ quả:** lớp bug "Outdated Optimize Dep" của popup Kết nối AI không thể tái phát do phát hiện trễ (chỉ còn rủi ro deploy-mới-404 như ADR-185 đã xử bằng boundary + reload). Khi dev server tự nhiên 504 deps: nghi ngờ ĐẦU TIÊN = có tiến trình astro dev thứ hai đang chạy (check `ss -tlnp` + `ps -eo pid,cmd | grep astro`) hoặc node_modules vừa bị package manager khác cài đè — không phải sửa code.
-
-**Kiểm chứng:** playwright fresh load `/dashboard?popup=integrations`: 3 tab (Kết nối nhanh / Custom endpoint / Access tokens) render đầy đủ — ConnectPanel 5 client + endpoint + envNote cross-env, TokenManager 7 token; **0 lỗi console / 0 http ≥400**. Sau bổ sung 3 dep: sweep playwright 7 trang (`/dashboard/board`, `/dashboard`, `/dashboard/calendar`, `/overview`, `/jobs`, `/wallet`, popup integrations) — 0 pageerror, 0 http ≥400, 0 module deps nạp thiếu `?v=`, mọi entry dep chung 1 hash. `npm run build` pass. Lưu ý numbering: tail ADR-191 đồng bộ working tree / HEAD / origin/main trước khi mở 192.
-
 
 ## ADR-193 — 2026-11-07 — accepted — Google Tag Manager làm tầng phân phối tag quảng cáo (mở rộng ADR-190; quyết định vận hành: AD-010/AD-011)
 
@@ -2503,19 +2490,6 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Thêm test boundary: 8 ký tự được chấp nhận, 7 bị chặn (`email-flow.test.ts`).
 
 **Hệ quả:** Brute-force không phụ thuộc min-length: đã chặn bởi rate limit theo action (ADR-058) + khóa email 5 lần sai/15 phút + PBKDF2-SHA256 100k vòng; passkey vẫn là đường đăng nhập khuyến khích. Tài khoản đã tạo KHÔNG bị ảnh hưởng — login chưa bao giờ kiểm min-length (chỉ kiểm max 128), độ dài chỉ kiểm lúc đặt/reset/đổi. Không migration, không re-hash. Test cũ dùng mật khẩu dài > 12 nên không đổi. US (đổi mật khẩu tại /profile) cập nhật "8–128 ký tự" cùng commit.
-
-## ADR-201 — 2026-11-09 — accepted — Consent đăng ký inline checkbox thay dòng link tĩnh (đóng finding ĐỎ consent đăng ký của audit vn-law-check)
-
-**Bối cảnh:** owner duyệt mẫu Kimi (dòng "I agree to Terms of Service and Privacy Policy" với checkbox tròn nằm ngay dưới nút form) và yêu cầu đưa dòng consent tương tự vào form đăng ký thay cho dòng link tĩnh "Cách chúng tôi xử lý dữ liệu của bạn" bấm vào là rời form — không dùng dialog bật lên bắt bấm OK. Audit vn-law-check 07-11 xếp mục consent lúc đăng ký là finding ĐỎ còn nợ.
-
-**Quyết định:**
-- Form Đăng ký (`AuthScreen.tsx` mode `register`): checkbox tròn brand indigo + "Tôi đồng ý với Chính sách bảo vệ dữ liệu cá nhân của Việc Nhanh AI", đặt ngay dưới nút submit; link `/privacy` mở tab mới (`target="_blank" rel="noopener"`) để không mất state form đang gõ.
-- Opt-in chủ động: KHÔNG tick sẵn (khác mẫu Kimi chụp sẵn trạng thái tick) — Điều 5 NĐ 13/2023 + Luật 91/2025 đòi đồng ý chủ động, có lựa chọn; pre-ticked không tạo đồng ý hợp lệ.
-- Chưa tick → nút "Đăng ký tài khoản" disabled (chặn ở client).
-- Các mode khác (login/otp/forgot/reset): KHÔNG hiển thị dòng chính sách nào — owner gỡ nốt dòng link tĩnh "Cách chúng tôi xử lý dữ liệu của bạn" ngay trong cùng buổi; consent chỉ cần lúc tạo tài khoản (thu thập dữ liệu mới), user cũ đã cover bởi /privacy công bố + banner cookie ADR-190.
-
-**Hệ quả:** Server CHƯA lưu bằng chứng đồng ý (thời điểm/IP) — hiện chỉ chặn UI; nếu cần audit trail từng user thì follow-up bảng `consents` + gửi cờ `consent` trong `POST /api/auth/email/register`. Chưa có trang Điều khoản dịch vụ riêng — khi có sẽ thêm link thứ hai vào dòng consent. User đăng ký trước 09-11 không phải tick lại.
-
 ## ADR-202 — 2026-11-09 — accepted — Feedback ô OTP theo kết quả: mã đúng sóng glow xanh chạy qua 6 ô RỒI mới chuyển tiếp; mã sai cả dãy đỏ + rung
 
 **Bối cảnh:** owner yêu cầu phần nhập OTP phải cho biết kết quả ngay trên viền các ô: nhập đúng thì có animation viền rồi mới chuyển bước tiếp theo, sai thì viền đỏ. Trước đó mã đúng không có tín hiệu gì — verify-otp xong là redirect thẳng (register) hoặc nhảy màn reset (forgot); mã sai chỉ đổi màu viền các ô không focus + message lỗi.
@@ -2528,16 +2502,3 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Hệ quả:** Chuyển tiếp chậm hơn ~0,9s khi mã đúng — chủ đích cho người dùng thấy mã được xác nhận (cảm giác "mở khóa"). `busy` giữ true trong lúc chờ nên không double-submit, nút gửi lại mã khóa. Keyframes glow đè box-shadow (ring) trong 360ms chạy — cùng tông emerald nên không giật màu. Không đổi API/flow server — thuần UI island.
 
-## ADR-203 — 2026-11-09 — accepted — Banner consent 2 tầng kiểu shadcn card + đồng ý theo nhóm Thống kê/Quảng cáo (supersede phần UI banner của ADR-190; load-after-consent + CSP giữ nguyên)
-
-**Bối cảnh:** owner duyệt mẫu cookie consent kiểu shadcn (card nổi: icon cookie + "Allow all" / "Manage cookies", chụp 09-11) thay bar đáy 2 nút Đồng ý/Không hiện có; muốn người dùng có thể XEM từng nhóm quyền rồi bật nhóm mình chấp nhận hoặc chấp nhận tất cả. Đồng thời audit vn-law-check mục C xếp dữ liệu theo dõi hành vi vào nhóm nhạy cảm (điểm k khoản 1 Điều 4 NĐ 356/2025) — tách nhóm cho phép đồng ý "cụ thể" đúng Điều 9 (thống kê thuần ≠ quảng cáo theo hành vi khoản 8 Điều 28 Luật 91/2025). Nghiên cứu Nouwens (CHI 2020): granular ngay tầng 1 giảm consent 8–20 điểm → granular đặt SAU nút "Tùy chỉnh", tầng 1 giữ tối giản.
-
-**Quyết định:**
-- **Banner 2 tầng trong `MarketingPixels.astro`** (vẫn template-in-head + script mount xuống body, giữ gotcha parse5 của ADR-190): tầng 1 = icon cookie lucide + tiêu đề thân thiện "Chúng tôi dùng cookie để cải thiện trải nghiệm của bạn!" + 2 nút ngang "Đồng ý tất cả" (primary) / "Tùy chỉnh cookie" (outline) + link "Từ chối tất cả" NGAY tầng 1 (parity — không giấu từ chối sau Tùy chỉnh). Tầng 2 = popover quyền: hàng "Cookie phiên đăng nhập — LUÔN BẬT" + 2 toggle nhóm (mặc định TẮT, không pre-ticked) + "Chấp nhận tất cả" / "Lưu lựa chọn" / "Từ chối tất cả". Mobile flush inset-x-0 border-t (constraint 12), sm+ card nổi phải w-[400px] rounded-xl shadow.
-- **Consent theo nhóm:** localStorage `cvm_consent` đổi sang JSON `{analytics, marketing}`. Nhóm Thống kê = GA4; nhóm Quảng cáo = Meta + OpenAI + GTM (container GTM chỉ chứa tag quảng cáo bổ sung theo ADR-193/194 — thêm tag thống kê vào GTM sau này thì gán lại nhóm). Legacy ADR-190 'granted'/'denied' đọc tương đương bật/tắt cả 2 nhóm (không migration bắt buộc); lần lưu kế tiếp ghi đè JSON mới.
-- **Nạp chọn lọc theo nhóm đã đồng ý** — GA4 chỉ nạp khi analytics bật; Meta/OpenAI/GTM chỉ nạp khi marketing bật. Load-after-consent, vùng loại trừ /admin + /mcp/connect + query nhạy cảm (ADR-196) giữ nguyên.
-- `/privacy` §7 + bảng mục 2/5 mô tả lại 2 nhóm + nút mới; nút "Đặt lại lựa chọn cookie" sửa điều kiện hiển thị để nhận cả JSON mới (trước chỉ nhận 'granted'/'denied' — sẽ tắt màn với user đã chọn theo nhóm).
-
-**Hệ quả:** Người dùng chỉ bật GA4 mà không bật quảng cáo → mất coverage attribution Meta/OpenAI tương ứng (dự kiến: đa số chọn "Đồng ý tất cả"; Nouwens: tầng 1 đơn giản giữ tỉ lệ consent). Coverage số đo của owner GIẢM so với banner cũ ở nhóm người trước đây bấm "Đồng ý" but giờ chỉ bật Thống kê — đánh đổi cho hợp luật cụ thể hơn + đúng chuẩn checklist vn-law-check. GTM theo nhóm Quảng cáo: ai chỉ bật Thống kê sẽ không có dataLayer event sign_up từ GTM tag. Không đổi CSP, không đổi env/flag, không đổi vùng loại trừ.
-
-**Kiểm chứng:** `npm run build` + `npx vitest` pass; smoke runtime banner 2 tầng (mount → Tùy chỉnh → gạt 1 nhóm → Lưu; reload → pixel đúng nhóm nạp, banner không hiện lại); nút đặt lại /privacy hiện với cả JSON lẫn legacy.
