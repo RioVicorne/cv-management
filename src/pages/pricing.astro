@@ -2,14 +2,13 @@
 // Trang giá cả công khai (ADR-198, pricing.md P1). Nguyên tắc đóng gói của owner
 // (08-11): (1) DỄ HIỂU — một đơn vị "việc"; (2) OUTCOME — bán "trọn bộ săn 1 việc";
 // (3) BIZ-SUSTAIN — giá bậc thang từ vars.
-// Redesign 10-11 (theo ảnh tham chiếu của owner — monochrome minimal SaaS):
-// nền trang xám rất nhạt + card trắng pop · header căn giữa + hạt kim cương đen ·
-// 3 card: icon layer đen → tên → giá 40px + đơn vị nhỏ → mô tả → list khác biệt
-// từng gói (check đen, trái) → CTA pin đáy · card giữa: viền đen dày + badge đen
-// "Phổ biến nhất" nổi lên viền trên + nút solid đen (2 bên outline) — KHÔNG tím,
-// accent duy nhất là đen · checklist "Tất cả gói đều bao gồm" giữ (panel trắng).
-// Giữ NGUYÊN giá/số việc/giới hạn/trạng thái bán/logic CTA. Layout rộng 12b;
-// card = panel dữ liệu (HC#12 ok). Class precompute theo HC#13.
+// Thiết kế: 3 pricing cards trên nền xám rất nhạt (ảnh tham chiếu owner 10-11).
+// Vòng polish 10-11 (owner): giữ nguyên bố cục, tinh chỉnh — H1 text-balance;
+// featured card Gói 10: viền tím mảnh + badge tím gọn (bỏ viền đen dày);
+// phân cấp giá: giá chính 36px → đơn giá/việc semibold → mô tả muted; nút
+// "Dùng thử miễn phí" = primary tím; "Sắp mở bán" = disabled outline mờ;
+// check tím đồng nhất; hover/border/shadow tinh tế; mô tả gói viết tự nhiên hơn
+// (không đổi ý nghĩa). Giữ NGUYÊN giá/số việc/giới hạn/trạng thái/logic. HC#13.
 import '../styles/global.css';
 import BrandChip from '@/components/BrandChip.astro';
 import LogoMark from '@/components/LogoMark.astro';
@@ -47,8 +46,9 @@ interface PlanCard {
   name: string;
   tagline: string;
   price: string;
-  priceUnit: string | null;
   perLabel: string | null;
+  perTail: string | null;
+  freeTail: string | null;
   features: string[];
   popular: boolean;
   buyPackId: string | null;
@@ -58,11 +58,12 @@ const planCards: PlanCard[] = [
     id: 'free',
     icon: LayersIcon,
     name: 'Bắt đầu miễn phí',
-    tagline: 'Trải nghiệm trọn một hành trình thật',
+    tagline: 'Trải nghiệm trọn vẹn một hành trình săn việc',
     price: 'Miễn phí',
-    priceUnit: null,
     perLabel: null,
-    features: ['3 việc miễn phí', 'Hiệu lực mỗi việc 30 ngày', 'Tạo lại tối đa 2 lần mỗi hạng mục', 'Không cần thẻ'],
+    perTail: null,
+    freeTail: 'Không cần thẻ — dùng thử thật',
+    features: ['3 việc miễn phí', 'Hiệu lực mỗi việc 30 ngày', 'Tạo lại tối đa 2 lần mỗi hạng mục'],
     popular: false,
     buyPackId: null,
   },
@@ -70,10 +71,11 @@ const planCards: PlanCard[] = [
     id: pack10.id,
     icon: ZapIcon,
     name: pack10.title,
-    tagline: pack10.tagline,
+    tagline: 'Phù hợp cho một đợt săn việc nghiêm túc',
     price: price10,
-    priceUnit: 'một lần',
     perLabel: per10,
+    perTail: 'dùng dần, không tự gia hạn',
+    freeTail: null,
     features: ['+10 việc', 'Hiệu lực mỗi việc 30 ngày', 'Tạo lại tối đa 2 lần mỗi hạng mục', 'Thanh toán chuyển khoản QR'],
     popular: true,
     buyPackId: pack10.id,
@@ -82,25 +84,32 @@ const planCards: PlanCard[] = [
     id: pack25.id,
     icon: RocketIcon,
     name: pack25.title,
-    tagline: pack25.tagline,
+    tagline: 'Hợp lý hơn khi bạn săn việc dài hạn',
     price: price25,
-    priceUnit: 'một lần',
     perLabel: per25,
+    perTail: 'dùng dần, không tự gia hạn',
+    freeTail: null,
     features: ['+25 việc', 'Hiệu lực mỗi việc 30 ngày', 'Tạo lại tối đa 2 lần mỗi hạng mục', 'Thanh toán chuyển khoản QR'],
     popular: false,
     buyPackId: pack25.id,
   },
 ];
 
+// Featured = viền tím mảnh + shadow tím nhẹ (tinh tế, không phô trương)
 const cardCls = planCards.map((c) =>
   c.popular
-    ? 'relative flex flex-col items-center rounded-2xl border-2 border-foreground bg-card px-7 py-10 shadow-md shadow-foreground/[0.06] md:col-span-2 lg:col-span-1'
-    : 'relative flex flex-col items-center rounded-2xl border border-border bg-card px-7 py-10 shadow-sm transition-shadow hover:shadow-md md:col-span-2 lg:col-span-1'
+    ? 'relative flex flex-col items-center rounded-2xl border-[1.5px] border-primary/50 bg-card px-7 pb-8 pt-10 shadow-md shadow-primary/[0.08] transition-shadow hover:shadow-lg hover:shadow-primary/10 md:col-span-2 lg:col-span-1'
+    : 'relative flex flex-col items-center rounded-2xl border border-border/90 bg-card px-7 pb-8 pt-10 shadow-sm transition-shadow hover:shadow-md md:col-span-2 lg:col-span-1'
 );
-const btnSolidCls =
-  'inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50';
+const iconCls = planCards.map((c) => 'mt-1 size-9 ' + (c.popular ? 'text-primary' : 'text-foreground'));
+
+// Nút: primary tím (free / gói đề xuất) · outline (gói thường khi mở bán) · disabled mờ (chưa mở bán)
+const btnPrimaryCls =
+  'inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50';
 const btnOutlineCls =
-  'inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60';
+const btnDisabledCls =
+  'inline-flex h-11 w-full cursor-not-allowed items-center justify-center rounded-lg border border-border/70 bg-muted/30 px-5 text-sm font-semibold text-muted-foreground';
 
 // Quyền lợi chung của MỌI gói
 const includedFeatures = [
@@ -173,17 +182,17 @@ const ctaHref = '/login?redirect=/pricing';
     </header>
 
     <main class="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
-      <!-- Header căn giữa + trust chips (theo ảnh tham chiếu) -->
+      <!-- Header căn giữa: H1 text-balance chống ngắt dòng xấu -->
       <section class="flex flex-col items-center text-center">
-        <p class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[.12em] text-foreground/70">
+        <p class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[.12em] text-foreground/60">
           <span class="inline-block size-1.5 rotate-45 bg-foreground/70" aria-hidden="true"></span>
           Giá cả
           <span class="inline-block size-1.5 rotate-45 bg-foreground/70" aria-hidden="true"></span>
         </p>
-        <h1 class="mt-3 max-w-2xl text-[26px] font-bold leading-tight tracking-[-.02em] sm:text-[40px]">
+        <h1 class="mt-3 max-w-[620px] text-balance text-[24px] font-bold leading-[1.2] tracking-[-.02em] sm:text-[36px]">
           Trả cho từng việc bạn thật sự muốn
         </h1>
-        <p class="mt-3 max-w-xl text-[14.5px] leading-6 text-foreground/80">
+        <p class="mt-3 max-w-lg text-balance text-[14.5px] leading-6 text-foreground/75">
           Quét và gợi ý việc phù hợp luôn miễn phí. Mỗi việc là một trọn bộ đưa bạn tới gần lời mời phỏng vấn —
           trả một lần, không đóng hàng tháng.
         </p>
@@ -191,7 +200,7 @@ const ctaHref = '/login?redirect=/pricing';
           {
             trustItems.map((item) => (
               <li class="flex items-center gap-2 text-[13px] font-medium text-foreground/75">
-                <item.icon className="size-4 text-foreground" aria-hidden="true" />
+                <item.icon className="size-4 text-primary" aria-hidden="true" />
                 {item.text}
               </li>
             ))
@@ -199,53 +208,54 @@ const ctaHref = '/login?redirect=/pricing';
         </ul>
       </section>
 
-      <!-- ============ 3 pricing cards — card giữa nổi bật viền đen + badge ============ -->
+      <!-- ============ 3 pricing cards — featured tím tinh tế ============ -->
       <section class="mt-12">
         <div class="grid items-stretch gap-6 md:grid-cols-2 lg:grid-cols-3">
           {
             planCards.map((card, ci) => (
               <div class={cardCls[ci]}>
                 {card.popular ? (
-                  <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-background">
+                  <span class="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2.5 py-[3px] text-[10px] font-semibold uppercase tracking-wider text-primary-foreground shadow-sm">
                     Phổ biến nhất
                   </span>
                 ) : null}
 
-                <card.icon className="mt-1 size-9 text-foreground" aria-hidden="true" />
-                <p class="mt-4 text-[20px] font-semibold tracking-[-.01em]">{card.name}</p>
-                <p class="mt-1 flex items-baseline justify-center gap-1.5">
-                  <span class="text-[40px] font-bold leading-none tabular-nums tracking-[-.03em]">{card.price}</span>
-                  {card.priceUnit ? <span class="text-[13.5px] font-normal text-foreground/70">{card.priceUnit}</span> : null}
-                </p>
-                {card.perLabel ? (
-                  <p class="mt-1.5 text-[12.5px] text-foreground/70">{card.perLabel} · dùng dần, không tự gia hạn</p>
-                ) : (
-                  <p class="mt-1.5 text-[12.5px] text-foreground/70">Dùng thử thật, không cần thẻ</p>
-                )}
-                <p class="mt-2 text-[13.5px] text-foreground/70">{card.tagline}</p>
+                <card.icon className={iconCls[ci]} aria-hidden="true" />
+                <p class="mt-4 text-[19px] font-semibold tracking-[-.01em]">{card.name}</p>
+                <p class="mt-1 text-[13px] leading-5 text-foreground/60">{card.tagline}</p>
 
-                <ul class="mt-7 w-full space-y-3 text-left">
+                <p class="mt-6 text-[36px] font-bold leading-none tabular-nums tracking-[-.03em]">{card.price}</p>
+                {card.perLabel ? (
+                  <p class="mt-2 text-[12.5px]">
+                    <span class="font-semibold text-foreground">{card.perLabel}</span>
+                    <span class="text-foreground/60"> · {card.perTail}</span>
+                  </p>
+                ) : (
+                  <p class="mt-2 text-[12.5px] text-foreground/60">{card.freeTail}</p>
+                )}
+
+                <ul class="mt-7 w-full space-y-2.5 text-left">
                   {card.features.map((f) => (
                     <li class="flex items-start gap-2.5 text-[13.5px] leading-5">
-                      <CheckIcon className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden="true" />
+                      <CheckIcon className="mt-[3px] size-4 shrink-0 text-primary" aria-hidden="true" />
                       <span>{f}</span>
                     </li>
                   ))}
                 </ul>
 
-                <div class="mt-auto w-full pt-8">
+                <div class="mt-auto w-full pt-7">
                   {card.buyPackId && enabled && authed ? (
-                    <PricingBuyButton client:visible packId={card.buyPackId} label={`Mua ${card.name}`} className={card.popular ? btnSolidCls : btnOutlineCls} />
+                    <PricingBuyButton client:visible packId={card.buyPackId} label={`Mua ${card.name}`} className={card.popular ? btnPrimaryCls : btnOutlineCls} />
                   ) : card.buyPackId && enabled ? (
-                    <a href={ctaHref} class={card.popular ? btnSolidCls : btnOutlineCls}>
+                    <a href={ctaHref} class={card.popular ? btnPrimaryCls : btnOutlineCls}>
                       Đăng nhập để mua
                     </a>
                   ) : card.buyPackId ? (
-                    <button type="button" disabled class={btnOutlineCls}>
+                    <button type="button" disabled class={btnDisabledCls}>
                       Sắp mở bán
                     </button>
                   ) : (
-                    <a href={ctaHref} class={btnOutlineCls}>
+                    <a href={ctaHref} class={btnPrimaryCls}>
                       Dùng thử miễn phí
                     </a>
                   )}
@@ -256,7 +266,7 @@ const ctaHref = '/login?redirect=/pricing';
         </div>
         {
           !enabled && (
-            <p class="mt-5 text-center text-[12.5px] text-foreground/70">
+            <p class="mt-5 text-center text-[12.5px] text-foreground/60">
               Mua gói đang được hoàn tất — gói việc tặng miễn phí vẫn dùng được bình thường.
             </p>
           )
@@ -264,13 +274,13 @@ const ctaHref = '/login?redirect=/pricing';
       </section>
 
       <!-- ============ Quyền lợi chung — checklist dễ quét ============ -->
-      <section class="mt-12 rounded-2xl border border-border bg-card px-6 py-8 shadow-sm">
+      <section class="mt-12 rounded-2xl border border-border/90 bg-card px-6 py-8 shadow-sm">
         <h2 class="text-[16px] font-semibold tracking-[-.01em]">Tất cả gói đều bao gồm</h2>
-        <ul class="mt-4 grid gap-x-10 gap-y-3 sm:grid-cols-2">
+        <ul class="mt-4 grid gap-x-10 gap-y-3.5 sm:grid-cols-2">
           {
             includedFeatures.map((f) => (
               <li class="flex items-start gap-2.5 text-[13.5px] leading-6">
-                <CheckIcon className="mt-1 size-4 shrink-0 text-foreground" aria-hidden="true" />
+                <CheckIcon className="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span>{f}</span>
               </li>
             ))
@@ -292,7 +302,7 @@ const ctaHref = '/login?redirect=/pricing';
         </div>
         <a
           href={ctaHref}
-          class="inline-flex h-11 shrink-0 items-center justify-center rounded-lg bg-foreground px-6 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+          class="inline-flex h-11 shrink-0 items-center justify-center rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
         >
           Dùng thử miễn phí
         </a>
