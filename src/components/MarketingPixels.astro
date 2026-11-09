@@ -74,7 +74,7 @@ const active = flags.marketingPixelsEnabled && hasAnyPixel && !excluded;
         hidden
         role="region"
         aria-label="Thông báo cookie đo lường"
-        class="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 text-foreground backdrop-blur-md sm:left-auto sm:right-4 sm:bottom-4 sm:w-[400px] sm:rounded-xl sm:border sm:shadow-[0_16px_48px_-12px_rgba(15,23,42,0.25)]"
+        class="fixed inset-x-0 bottom-0 z-50 animate-in fade-in-0 slide-in-from-bottom-6 duration-300 motion-reduce:animate-none border-t border-border bg-background/95 text-foreground backdrop-blur-md sm:left-auto sm:right-4 sm:bottom-4 sm:w-[400px] sm:rounded-xl sm:border sm:shadow-[0_16px_48px_-12px_rgba(15,23,42,0.25)]"
       >
         {/* Tầng 1 (ADR-203): thông báo + 2 nút ngang + link "Từ chối tất cả"
             (parity: từ chối luôn ở tầng 1, không giấu sau Tùy chỉnh). */}
@@ -109,7 +109,7 @@ const active = flags.marketingPixelsEnabled && hasAnyPixel && !excluded;
         </div>
         {/* Tầng 2 (ADR-203): popover quyền chi tiết — toggle mặc định TẮT (opt-in,
             không pre-ticked: Điều 5 NĐ 13/2023 + Luật 91/2025). */}
-        <div data-cc-view="prefs" hidden class="px-4 py-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] sm:px-5 sm:pb-4">
+        <div data-cc-view="prefs" hidden class="animate-in fade-in-0 slide-in-from-bottom-2 duration-150 motion-reduce:animate-none px-4 py-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] sm:px-5 sm:pb-4">
           <div class="flex items-center justify-between gap-2">
             <p class="text-[13.5px] font-semibold">Tùy chỉnh quyền riêng tư</p>
             <button type="button" data-consent-back class="cursor-pointer text-[12.5px] font-medium text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground">Quay lại</button>
