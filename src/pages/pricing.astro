@@ -42,7 +42,7 @@ interface Column {
   popular: boolean;
 }
 const columns: Column[] = [
-  { id: 'free', name: 'Bắt đầu miễn phí', tagline: 'Trải nghiệm trọn một hành trình thật', price: '0đ', perLabel: null, buyPackId: null, popular: false },
+  { id: 'free', name: 'Bắt đầu miễn phí', tagline: 'Trải nghiệm trọn một hành trình thật', price: 'Miễn phí', perLabel: null, buyPackId: null, popular: false },
   { id: pack10.id, name: pack10.title, tagline: pack10.tagline, price: price10, perLabel: per10, buyPackId: pack10.id, popular: true },
   { id: pack25.id, name: pack25.title, tagline: pack25.tagline, price: price25, perLabel: per25, buyPackId: pack25.id, popular: false },
 ];
@@ -309,7 +309,7 @@ const ctaCellCls = columns.map((col) =>
         <div class="border-y border-border py-4">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <p class="text-[15px] font-semibold">Bắt đầu miễn phí</p>
-            <p class="font-mono text-[12px] uppercase tracking-[.08em] text-muted-foreground">0đ</p>
+            <p class="font-mono text-[12px] uppercase tracking-[.08em] text-muted-foreground">Miễn phí</p>
           </div>
           <p class="mt-1 text-[13.5px] text-muted-foreground">
             3 việc đầu tiên miễn phí — đủ để trải trọn một hành trình thực sự trước khi mua thêm.
