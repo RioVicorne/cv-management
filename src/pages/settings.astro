@@ -58,14 +58,14 @@ const securityRows = [
 const MOBILE_ITEMS: Array<{ href: string; label: string; desc: string; icon: typeof UserIcon }> = [
   { href: '/settings?tab=account', label: 'Tài khoản', desc: 'Tên, ảnh, hồ sơ & ví', icon: UserIcon },
   { href: '/security', label: 'Bảo mật', desc: 'Passkey, mật khẩu, phiên đăng nhập', icon: ShieldCheckIcon },
-  { href: '/settings?tab=appearance', label: 'Giao diện', desc: 'Chủ đề màu, thanh bên', icon: PaletteIcon },
+  { href: '/settings?tab=appearance', label: 'Giao diện', desc: 'Thanh bên mặc định', icon: PaletteIcon },
   { href: '/mcp', label: 'Kết nối AI', desc: 'Claude, ChatGPT, token truy cập', icon: PlugZapIcon },
 ];
 // Trang con mobile (ADR-128): header dùng chung SettingsSubpageShell —
 // back + tiêu đề cùng hàng ngoài card, subtitle dưới, panel dùng chung desktop
 const MOBILE_TAB_META: Record<'account' | 'appearance', { title: string; subtitle: string }> = {
   account: { title: 'Tài khoản', subtitle: 'Tên, ảnh đại diện và thông tin cơ bản.' },
-  appearance: { title: 'Giao diện', subtitle: 'Chủ đề màu và trạng thái thanh bên.' },
+  appearance: { title: 'Giao diện', subtitle: 'Trạng thái thanh bên.' },
 };
 ---
 

@@ -10,7 +10,6 @@ import BrandChip from '@/components/BrandChip.astro';
 import { Toaster } from '@/components/ui/sonner';
 import MobileNav from '@/components/layout/MobileNav';
 import SidebarUserMenu from '@/components/layout/SidebarUserMenu';
-import ThemeToggle from '@/components/layout/ThemeToggle';
 import LogoMark from '@/components/LogoMark.astro';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
 import MarketingPixels from '@/components/MarketingPixels.astro';
@@ -151,17 +150,14 @@ const pageLabel =
     <meta name="description" content={description} />
     <!-- Trang user-space sau đăng nhập — không cho máy tìm kiếm lập chỉ mục -->
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f9ff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1222" />
+    <!-- ADR-203: app chỉ có light — theme-color = token --background -->
+    <meta name="theme-color" content="#f5f7fb" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <script is:inline>
       (function() {
         try {
-          const stored = localStorage.getItem('theme');
-          const isDark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          document.documentElement.classList.toggle('dark', isDark);
-          // Trạng thái thu gọn sidebar — set trước paint để không nháy (giống theme)
+          // Trạng thái thu gọn sidebar — set trước paint để không nháy
           if (localStorage.getItem('sidebar') === 'collapsed') {
             document.documentElement.setAttribute('data-sidebar', 'collapsed');
           }
@@ -345,7 +341,6 @@ const pageLabel =
           </div>
           <div class="flex items-center gap-2">
             <span class="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[.04em] text-muted-foreground sm:inline-block">{pageLabel}</span>
-            <ThemeToggle client:load />
           </div>
         </header>
 
@@ -354,9 +349,6 @@ const pageLabel =
             <span>Không gian nghề nghiệp</span>
             <span aria-hidden="true" class="text-border">/</span>
             <span class="font-medium text-foreground">Việc Nhanh AI</span>
-          </div>
-          <div class="flex items-center gap-3">
-            <ThemeToggle client:load />
           </div>
         </div>
 

@@ -10,7 +10,6 @@ import { Toaster } from '@/components/ui/sonner';
 import AdminLogoutRow from '@/components/layout/AdminLogoutRow';
 import AdminLogoutButton from '@/components/layout/AdminLogoutButton';
 import AdminMobileNav from '@/components/admin/AdminMobileNav';
-import ThemeToggle from '@/components/layout/ThemeToggle';
 import LogoMark from '@/components/LogoMark.astro';
 import {
   BriefcaseIcon,
@@ -95,19 +94,10 @@ const MOBILE_NAV_ITEMS = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+    <!-- ADR-203: app chỉ có light — theme-color = token --background -->
+    <meta name="theme-color" content="#f5f7fb" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
-    <script is:inline>
-      (function() {
-        try {
-          const stored = localStorage.getItem('theme');
-          const isDark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          document.documentElement.classList.toggle('dark', isDark);
-        } catch (_) {}
-      })();
-    </script>
   </head>
   <body class="min-h-svh bg-background font-sans text-foreground antialiased selection:bg-accent selection:text-accent-foreground">
     <a href="#main-content" class="sr-only z-[60] rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
@@ -162,7 +152,6 @@ const MOBILE_NAV_ITEMS = [
             <span class="folio-stamp stamp-outline ml-2">Console</span>
           </div>
           <div class="flex items-center gap-2.5">
-            <ThemeToggle client:load />
             <span class="folio-stamp stamp-neutral">Phiên quản trị</span>
           </div>
         </div>

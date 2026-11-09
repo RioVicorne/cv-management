@@ -1,7 +1,7 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-// Astro không có next-themes — project hiện chỉ có light theme nên theme cố định "light".
+// ADR-203: app chỉ có light — theme toast cố định "light".
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner

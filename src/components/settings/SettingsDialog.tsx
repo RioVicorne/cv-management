@@ -133,7 +133,7 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: 
 
 const SECTIONS: Record<SectionId, { title: string; desc: string }> = {
   account: { title: 'Tài khoản', desc: 'Thông tin đăng nhập và danh tính của bạn.' },
-  appearance: { title: 'Giao diện', desc: 'Chủ đề màu và trạng thái thanh bên.' },
+  appearance: { title: 'Giao diện', desc: 'Trạng thái thanh bên.' },
   security: { title: 'Bảo mật', desc: 'Passkey, mật khẩu và phiên đăng nhập.' },
   integrations: { title: 'Kết nối AI', desc: 'Kết nối AI agent với dữ liệu của bạn.' },
 };

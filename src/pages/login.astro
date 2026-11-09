@@ -1,10 +1,9 @@
 ---
 // Trang xác thực "/" (ADR-154): layout chia đôi bất đối xứng — aside giá trị
 // (lg+, gradient indigo đậm + halo, đồng bộ ngôn ngữ landing ADR-152) + panel
-// form sáng/dark phải. Mobile: chỉ form, flush trên canvas (#12) + halo mờ.
+// form sáng phải. Mobile: chỉ form, flush trên canvas (#12) + halo mờ.
 import AuthLayout from '@/layouts/Auth.astro';
 import AuthScreen from '@/components/auth/AuthScreen';
-import ThemeToggle from '@/components/layout/ThemeToggle';
 import { LogoMarkIcon } from '@/components/LogoMarkIcon';
 import { CheckIcon } from 'lucide-react';
 import { sanitizeRedirect } from '@/lib/auth/index';
@@ -72,11 +71,6 @@ const asidePoints = [
     <!-- Panel form — items-center: căn form theo trục ngang của panel (ADR-154;
          justify-center chỉ là trục dọc, mặc định stretch sẽ ép form max-w chặn trái) -->
     <div class="relative flex w-full flex-1 flex-col items-center justify-center bg-card lg:w-[54%]">
-      <!-- Đổi theme ngay ở trang auth (cùng ThemeToggle topbar app) — góc trên
-           phải panel form, absolute để không xô lệch form căn giữa -->
-      <div class="absolute right-4 top-4 z-10 sm:right-6 sm:top-6">
-        <ThemeToggle client:load />
-      </div>
       <AuthScreen client:load redirectTo={next} initialMode={mode} token={token} authError={error} />
     </div>
   </main>
