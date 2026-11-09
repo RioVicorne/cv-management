@@ -121,6 +121,29 @@ const faqs = [
 ];
 
 const ctaHref = '/login?redirect=/pricing';
+
+// ---- Class dựng sẵn cho từng cột gói (HC#13: precompute, template không chứa logic) ----
+const headerCellCls = columns.map((col) =>
+  col.popular
+    ? 'border-l-2 border-l-primary-foreground/30 bg-primary px-5 py-4'
+    : 'border-l border-background/10 px-5 py-4'
+);
+const taglineCls = columns.map((col) =>
+  'mt-0.5 text-[12.5px] ' + (col.popular ? 'text-background/85' : 'text-background/70')
+);
+const priceSubCls = columns.map((col) =>
+  'mt-0.5 text-[12px] ' + (col.popular ? 'text-background/80' : 'text-background/65')
+);
+const bodyCellCls = columns.map((col) =>
+  col.popular
+    ? 'border-l-2 border-l-primary/60 bg-primary/[0.07] px-5 py-2.5 text-[13.5px] font-medium text-foreground'
+    : 'border-l border-border/60 px-5 py-2.5 text-[13.5px] text-muted-foreground'
+);
+const ctaCellCls = columns.map((col) =>
+  col.popular
+    ? 'border-l-2 border-l-primary/60 bg-primary/[0.08] px-5 py-4'
+    : 'border-l border-border px-5 py-4'
+);
 ---
 
 <!doctype html>
@@ -184,17 +207,17 @@ const ctaHref = '/login?redirect=/pricing';
                 <p class="font-mono text-[11px] uppercase tracking-[.08em] text-background/50">So sánh gói</p>
               </div>
               {
-                columns.map((col) => (
-                  <div class:list={['border-l px-5 py-4', col.popular ? 'border-l-2 border-l-primary-foreground/30 bg-primary' : 'border-l border-background/10'}>
+                columns.map((col, ci) => (
+                  <div class={headerCellCls[ci]}>
                     {col.popular ? (
                       <span class="mb-1.5 inline-flex items-center rounded-full bg-background px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-primary">
                         Phổ biến nhất
                       </span>
                     ) : null}
                     <p class="text-[15px] font-semibold">{col.name}</p>
-                    <p class:list={['mt-0.5 text-[12.5px]', col.popular ? 'text-background/85' : 'text-background/70']}>{col.tagline}</p>
+                    <p class={taglineCls[ci]}>{col.tagline}</p>
                     <p class="mt-2 text-[24px] font-bold tabular-nums tracking-[-.02em]">{col.price}</p>
-                    <p class:list={['mt-0.5 text-[12px]', col.popular ? 'text-background/80' : 'text-background/65']}>
+                    <p class={priceSubCls[ci]}>
                       {col.perLabel ? `${col.perLabel} · dùng dần, không tự gia hạn` : 'Dùng thử thật, không cần thẻ'}
                     </p>
                   </div>
@@ -208,7 +231,7 @@ const ctaHref = '/login?redirect=/pricing';
                 <div class:list={['grid grid-cols-[minmax(0,1.05fr)_repeat(3,minmax(0,1fr))] border-b border-border/60 last:border-b-0', ri % 2 === 1 && 'bg-muted/[0.22]']}>
                   <div class="px-5 py-2.5 text-[13.5px] font-medium">{row.label}</div>
                   {row.values.map((v, ci) => (
-                    <div class:list={['border-l px-5 py-2.5 text-[13.5px]', columns[ci].popular ? 'border-l-2 border-l-primary/60' : 'border-l border-border/60', columns[ci].popular ? 'bg-primary/[0.07] font-medium text-foreground' : 'text-muted-foreground']}>
+                    <div class={bodyCellCls[ci]}>
                       {isCheck(v) ? (
                         <>
                           <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
@@ -229,8 +252,8 @@ const ctaHref = '/login?redirect=/pricing';
                 {enabled ? 'Chọn gói để bắt đầu' : 'Mở bán sắp tới'}
               </div>
               {
-                columns.map((col) => (
-                  <div class:list={['border-l px-5 py-4', col.popular ? 'border-l-2 border-l-primary/60 bg-primary/[0.08]' : 'border-l border-border']}>
+                columns.map((col, ci) => (
+                  <div class={ctaCellCls[ci]}>
                     {col.buyPackId && enabled && authed ? (
                       <PricingBuyButton
                         client:visible
