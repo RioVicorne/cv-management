@@ -1,6 +1,9 @@
-// Phiên đăng nhập quản trị riêng (ADR-046) — KHÔNG dùng bảng users/sessions:
-// cookie `cvm_admin` chứa payload base64url {exp} + HMAC-SHA256(AUTH_SECRET)
-// (cùng pattern token OAuth state trong state.ts). Không ghi DB, TTL ngắn.
+// Phiên đăng nhập quản trị riêng (ADR-046, tách miền chữ ký ADR-204) — KHÔNG dùng bảng
+// users/sessions: cookie `cvm_admin` = payload base64url {typ:'admin', exp} + HMAC-SHA256(AUTH_SECRET)
+// ký trên `ADMIN_SESSION_DOMAIN + payload`. AUTH_SECRET còn ký OAuth state (state.ts — mint
+// CÔNG KHAI qua /api/auth/login) với cùng format body.sig: thiếu tiền tố miền thì state token qua
+// được verifyAdminSession (audit run-2 F01). Body state là base64url (không bao giờ chứa ':')
+// nên không chữ ký state nào khớp được chuỗi có tiền tố. Không ghi DB, TTL ngắn.
 // Credentials: ADMIN_USERNAME + ADMIN_PASSWORD_HASH (PBKDF2 cùng format users.password_hash).
 
 import { timingSafeEqualString, toBase64Url, fromBase64Url } from './codec';
@@ -8,6 +11,8 @@ import { verifyPassword } from './password';
 
 export const ADMIN_SESSION_COOKIE = 'cvm_admin';
 export const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 giờ — phiên vận hành ngắn
+// Đổi version = vô hiệu hóa mọi phiên quản trị đang sống (đăng nhập lại)
+const ADMIN_SESSION_DOMAIN = 'cvm-admin-session.v1:';
 
 const encoder = new TextEncoder();
 
@@ -27,8 +32,8 @@ export async function createAdminSession(secret: string, now = Date.now()): Prom
   // WebCrypto từ chối HMAC key rỗng — thiếu AUTH_SECRET trả token rỗng (caller phải
   // check secret trước khi set cookie; verifyAdminSession cũng từ chối secret rỗng)
   if (!secret) return '';
-  const payload = toBase64Url(encoder.encode(JSON.stringify({ exp: now + ADMIN_SESSION_TTL_MS })));
-  const sig = await hmacHex(secret, payload);
+  const payload = toBase64Url(encoder.encode(JSON.stringify({ typ: 'admin', exp: now + ADMIN_SESSION_TTL_MS })));
+  const sig = await hmacHex(secret, ADMIN_SESSION_DOMAIN + payload);
   return `${payload}.${sig}`;
 }
 
@@ -39,10 +44,10 @@ export async function verifyAdminSession(secret: string, token: string, now = Da
   if (dot <= 0) return false;
   const body = token.slice(0, dot);
   const sig = token.slice(dot + 1);
-  if (!timingSafeEqualString(sig, await hmacHex(secret, body))) return false;
+  if (!timingSafeEqualString(sig, await hmacHex(secret, ADMIN_SESSION_DOMAIN + body))) return false;
   try {
-    const { exp } = JSON.parse(new TextDecoder().decode(fromBase64Url(body))) as { exp?: unknown };
-    return typeof exp === 'number' && exp >= now;
+    const { typ, exp } = JSON.parse(new TextDecoder().decode(fromBase64Url(body))) as { typ?: unknown; exp?: unknown };
+    return typ === 'admin' && typeof exp === 'number' && exp >= now;
   } catch {
     return false;
   }
