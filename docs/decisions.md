@@ -2490,3 +2490,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Thêm test boundary: 8 ký tự được chấp nhận, 7 bị chặn (`email-flow.test.ts`).
 
 **Hệ quả:** Brute-force không phụ thuộc min-length: đã chặn bởi rate limit theo action (ADR-058) + khóa email 5 lần sai/15 phút + PBKDF2-SHA256 100k vòng; passkey vẫn là đường đăng nhập khuyến khích. Tài khoản đã tạo KHÔNG bị ảnh hưởng — login chưa bao giờ kiểm min-length (chỉ kiểm max 128), độ dài chỉ kiểm lúc đặt/reset/đổi. Không migration, không re-hash. Test cũ dùng mật khẩu dài > 12 nên không đổi. US (đổi mật khẩu tại /profile) cập nhật "8–128 ký tự" cùng commit.
+## ADR-202 — 2026-11-09 — accepted — Feedback ô OTP theo kết quả: mã đúng sóng glow xanh chạy qua 6 ô RỒI mới chuyển tiếp; mã sai cả dãy đỏ + rung
+
+**Bối cảnh:** owner yêu cầu phần nhập OTP phải cho biết kết quả ngay trên viền các ô: nhập đúng thì có animation viền rồi mới chuyển bước tiếp theo, sai thì viền đỏ. Trước đó mã đúng không có tín hiệu gì — verify-otp xong là redirect thẳng (register) hoặc nhảy màn reset (forgot); mã sai chỉ đổi màu viền các ô không focus + message lỗi.
+
+**Quyết định:**
+- `OtpCodeInput` thêm props `success` + `errorNonce`; độ ưu tiên tone đổi thành success > invalid > active: sai là CẢ 6 ô đỏ (kể cả ô đang focus), đúng là CẢ 6 ô viền xanh emerald.
+- Keyframes `otp-success-glow` (glow box-shadow emerald + nhấc nhẹ ô, delay tăng dần `index*55ms` = sóng chạy qua 6 ô) và `otp-shake` (rung ngang cả dãy) trong `global.css`, dùng qua `motion-safe:animate-[...]` — tôn trọng prefers-reduced-motion (bỏ animation, màu viền vẫn báo trạng thái).
+- Rung retrigger bằng React `key={errorNonce}` trên lưới vẽ (remount lưới thuần hiển thị; `<input>` thật nằm ngoài nên không mất focus).
+- `AuthScreen`: state `otpOk`/`otpErrorNonce`; mã đúng → `otpOk=true`, chờ `OTP_SUCCESS_DELAY_MS` (900ms ≈ 5×55 + 360ms keyframes) rồi mới `window.location.assign` (register) hoặc `setMode('reset')` (forgot); mỗi lần sai tăng nonce. Nhánh reset fail `invalid_code` quay về màn OTP cũng tăng nonce.
+
+**Hệ quả:** Chuyển tiếp chậm hơn ~0,9s khi mã đúng — chủ đích cho người dùng thấy mã được xác nhận (cảm giác "mở khóa"). `busy` giữ true trong lúc chờ nên không double-submit, nút gửi lại mã khóa. Keyframes glow đè box-shadow (ring) trong 360ms chạy — cùng tông emerald nên không giật màu. Không đổi API/flow server — thuần UI island.
+

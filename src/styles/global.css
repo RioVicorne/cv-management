@@ -438,3 +438,42 @@
     transform: scale(1);
   }
 }
+
+/* Feedback ô OTP (ADR-202): mã ĐÚNG — sóng glow xanh chạy qua từng ô (delay tăng
+   dần per-box bằng inline style, dùng qua `motion-safe:animate-[otp-success-glow_360ms_ease-out]`);
+   mã SAI — rung ngang cả dãy (`motion-safe:animate-[otp-shake_380ms_ease-in-out]`).
+   motion-safe tôn trọng prefers-reduced-motion; keyframes đè box-shadow (ring) trong
+   lúc chạy nhưng glow cùng tông nên không giật màu. */
+@keyframes otp-success-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0);
+    transform: translateY(0);
+  }
+  35% {
+    box-shadow: 0 0 0 4px rgb(16 185 129 / 0.22);
+    transform: translateY(-2px);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes otp-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-6px);
+  }
+  38% {
+    transform: translateX(5px);
+  }
+  58% {
+    transform: translateX(-3px);
+  }
+  78% {
+    transform: translateX(2px);
+  }
+}

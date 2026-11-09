@@ -11,6 +11,10 @@ interface Props {
   readOnly?: boolean;
   autoFocus?: boolean;
   invalid?: boolean;
+  // ADR-202: mã ĐÚNG — viền xanh + sóng glow chạy qua 6 ô (cha chờ animation xong
+  // mới chuyển tiếp); mỗi lần sai cha tăng errorNonce để retrigger rung
+  success?: boolean;
+  errorNonce?: number;
   describedBy?: string;
 }
 
@@ -18,7 +22,7 @@ interface Props {
 // Gõ, xóa, dán cả mã, autofill one-time-code và bàn phím ảo Android (keydown không
 // có key) đều chạy tự nhiên vì trình duyệt chỉ thấy một ô — 6 ô chỉ là lớp vẽ, ô
 // "đang chờ" = vị trí số kế tiếp. Con trỏ luôn ghim cuối chuỗi để khớp lớp vẽ.
-export default function OtpCodeInput({ id, value, onChange, readOnly, autoFocus, invalid, describedBy }: Props) {
+export default function OtpCodeInput({ id, value, onChange, readOnly, autoFocus, invalid, success, errorNonce, describedBy }: Props) {
   const [focused, setFocused] = useState(false);
   const activeIndex = Math.min(value.length, OTP_LENGTH - 1);
 
@@ -40,21 +44,39 @@ export default function OtpCodeInput({ id, value, onChange, readOnly, autoFocus,
   const boxes = Array.from({ length: OTP_LENGTH }, (_, index) => {
     const digit = value[index] ?? '';
     const active = focused && index === activeIndex;
-    const tone = active
-      ? 'border-indigo-400 ring-2 ring-indigo-500/25 dark:border-indigo-500/60'
+    // Ưu tiên trạng thái kết quả (ADR-202) lên trước cả ô đang focus: sai là CẢ 6 ô
+    // đỏ, đúng là CẢ 6 ô xanh — người dùng nhìn lớp vẽ là biết kết quả ngay
+    const tone = success
+      ? 'border-emerald-500/70 ring-2 ring-emerald-500/20 dark:border-emerald-400/60'
       : invalid
-        ? 'border-destructive/50'
-        : digit
-          ? 'border-foreground/25'
-          : 'border-input';
-    return { index, digit, showCaret: active && !digit, className: `flex h-12 items-center justify-center rounded-xl border bg-card text-xl font-semibold tabular-nums text-foreground transition-all sm:h-14 ${tone}` };
+        ? 'border-destructive/60 ring-2 ring-destructive/15'
+        : active
+          ? 'border-indigo-400 ring-2 ring-indigo-500/25 dark:border-indigo-500/60'
+          : digit
+            ? 'border-foreground/25'
+            : 'border-input';
+    return {
+      index,
+      digit,
+      showCaret: active && !digit,
+      className:
+        `flex h-12 items-center justify-center rounded-xl border bg-card text-xl font-semibold tabular-nums transition-all sm:h-14 ${tone} ` +
+        (success ? 'motion-safe:animate-[otp-success-glow_360ms_ease-out] text-emerald-700 dark:text-emerald-300' : 'text-foreground'),
+      style: success ? { animationDelay: `${index * 55}ms` } : undefined,
+    };
   });
 
   return (
     <div className="relative">
-      <div className="grid grid-cols-6 gap-2" aria-hidden="true">
+      {/* key theo errorNonce: mỗi lần sai tăng nonce → remount lưới vẽ → CSS
+          animation chạy lại từ đầu (input thật nằm ngoài nên không mất focus) */}
+      <div
+        key={invalid && errorNonce ? `otp-shake-${errorNonce}` : 'otp-steady'}
+        className={`grid grid-cols-6 gap-2 ${invalid ? 'motion-safe:animate-[otp-shake_380ms_ease-in-out]' : ''}`}
+        aria-hidden="true"
+      >
         {boxes.map((box) => (
-          <div key={box.index} className={box.className}>
+          <div key={box.index} className={box.className} style={box.style}>
             {box.digit}
             {box.showCaret && <span className="h-6 w-px animate-pulse bg-foreground" />}
           </div>

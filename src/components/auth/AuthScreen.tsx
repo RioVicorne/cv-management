@@ -20,6 +20,9 @@ type Mode = 'login' | 'register' | 'otp' | 'forgot' | 'reset';
 const URL_MODES: Mode[] = ['login', 'register', 'forgot', 'reset'];
 // Chờ giữa 2 lần "Gửi lại mã" — server còn chặn 4 lần/15 phút mỗi IP
 const RESEND_COOLDOWN_SECONDS = 60;
+// ADR-202: thời gian chờ sóng glow xác nhận mã đúng (5×55ms delay + 360ms keyframes)
+// trước khi chuyển tiếp/navigate
+const OTP_SUCCESS_DELAY_MS = 900;
 
 interface Props {
   redirectTo: string;
@@ -103,6 +106,10 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  // ADR-202: feedback OTP — mã đúng chạy animation viền xanh xong MỚI chuyển
+  // tiếp/navigate; mỗi lần sai tăng nonce để OtpCodeInput retrigger rung
+  const [otpOk, setOtpOk] = useState(false);
+  const [otpErrorNonce, setOtpErrorNonce] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   // Optimistic mặc định TRUE để SSR render nút passkey (window chưa có lúc SSR);
   // effect ẩn nút nếu trình duyệt thật sự không hỗ trợ WebAuthn.
@@ -164,7 +171,12 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     setNotice('');
     setPassword('');
     setCode('');
+    setOtpOk(false);
   };
+
+  // ADR-202: chờ sóng glow xanh chạy hết 6 ô (delay cuối 5×55ms + 360ms) rồi mới
+  // chuyển tiếp — người dùng thấy mã ĐÚNG được xác nhận trước khi màn hình đổi
+  const otpSuccessPause = () => new Promise((resolve) => setTimeout(resolve, OTP_SUCCESS_DELAY_MS));
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -184,6 +196,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           // verify-otp gửi kèm mật khẩu vừa đặt: mật khẩu chốt theo người nhập đúng mã (ADR-186)
           const result = await postEmailAction('verify-otp', { email, code, password, redirect: redirectTo });
           if (result.redirect) {
+            setOtpOk(true);
+            await otpSuccessPause();
             window.location.assign(result.redirect);
             return;
           }
@@ -191,6 +205,9 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           // Quên mật khẩu: mã phải hợp lệ (server kiểm, KHÔNG tiêu thụ) mới sang
           // màn đặt mật khẩu mới — owner yêu cầu tách bước (ADR-186 bổ sung)
           await postEmailAction('check-otp', { email, code });
+          setOtpOk(true);
+          await otpSuccessPause();
+          setOtpOk(false);
           setMode('reset');
         }
       } else if (mode === 'register' || mode === 'forgot') {
@@ -208,20 +225,25 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           setMode('login');
           setPassword('');
           setCode('');
+          setOtpOk(false);
           window.history.replaceState(null, '', '/login');
         } catch (caught) {
           // Mã hết hạn/dùng rồi sau khi đã qua cửa kiểm → quay về màn mã để gửi lại
           if (caught instanceof Error && (caught as Error & { code?: string }).code === 'invalid_code') {
+            setOtpOk(false);
             setMode('otp');
             setCode('');
             setPassword('');
             setError('Mã đã hết hạn hoặc đã dùng. Hãy gửi lại mã.');
+            setOtpErrorNonce((nonce) => nonce + 1);
             return;
           }
           throw caught;
         }
       }
     } catch (caught) {
+      // ADR-202: đang ở màn OTP mà sai mã → rung dãy ô
+      if (mode === 'otp') setOtpErrorNonce((nonce) => nonce + 1);
       setError(caught instanceof Error ? caught.message : 'Không thể kết nối. Hãy thử lại.');
     } finally {
       setBusy(false);
@@ -411,6 +433,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               readOnly={busy}
               autoFocus
               invalid={Boolean(error)}
+              success={otpOk}
+              errorNonce={otpErrorNonce}
               describedBy="auth-code-hint"
             />
             <p id="auth-code-hint" className="text-[12px] leading-5 text-muted-foreground">
