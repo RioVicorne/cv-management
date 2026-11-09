@@ -93,13 +93,12 @@ export default function CheckoutStatus({
 
   if (status === 'paid') {
     return (
-      <div className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-5 text-center">
-        <p className="text-4xl">✅</p>
-        <p className="mt-2 text-base font-semibold text-emerald-800">Đã thanh toán thành công</p>
+      <div className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-5">
+        <p className="text-[15px] font-semibold text-emerald-800">Đã thanh toán thành công</p>
         <p className="mt-1 text-sm text-emerald-700">+{credits} việc đã được cộng vào tài khoản của bạn.</p>
         <a
           href="/dashboard"
-          className="mt-4 inline-flex items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="mt-4 inline-flex h-10 items-center justify-center rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
         >
           Về Dashboard
         </a>
@@ -109,14 +108,14 @@ export default function CheckoutStatus({
 
   if (status === 'expired') {
     return (
-      <div className="mt-6 rounded-lg border border-border bg-muted/30 p-5 text-center">
-        <p className="text-base font-semibold">Đơn đã hết hạn (24 giờ)</p>
+      <div className="mt-6 rounded-lg border border-border bg-muted/30 p-5">
+        <p className="text-[15px] font-semibold">Đơn đã hết hạn (24 giờ)</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Đơn này đã quá thời hạn thanh toán. Nếu bạn đã chuyển khoản, đội ngũ sẽ đối soát và xử lý — tạo đơn mới để tiếp tục.
         </p>
         <a
           href="/pricing"
-          className="mt-4 inline-flex items-center justify-center rounded-md bg-foreground px-4 py-2 text-sm font-semibold text-background hover:opacity-90"
+          className="mt-4 inline-flex h-10 items-center justify-center rounded-md bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90"
         >
           Tạo đơn mới
         </a>
@@ -126,8 +125,8 @@ export default function CheckoutStatus({
 
   if (status === 'mismatch' || status === 'cancelled') {
     return (
-      <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-5 text-center">
-        <p className="text-base font-semibold text-amber-800">Giao dịch chờ kiểm tra</p>
+      <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-5">
+        <p className="text-[15px] font-semibold text-amber-800">Giao dịch chờ kiểm tra</p>
         <p className="mt-1 text-sm text-amber-700">
           Chúng tôi nhận được chuyển khoản của bạn nhưng chưa khớp hoàn toàn với đơn — đội ngũ sẽ kiểm tra và kích hoạt trong
           ít phút.

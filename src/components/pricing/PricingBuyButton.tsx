@@ -38,7 +38,7 @@ export default function PricingBuyButton({ packId, label, className }: PricingBu
   };
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
+    <div className="flex flex-col items-start gap-1.5">
       <button
         type="button"
         onClick={buy}
