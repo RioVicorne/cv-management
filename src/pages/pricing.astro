@@ -401,19 +401,17 @@ const ctaCellCls = columns.map((col) =>
       <!-- FAQ 2 cột -->
       <section class="mt-14">
         <h2 class="text-[18px] font-semibold tracking-[-.01em]">Câu hỏi thường gặp</h2>
-        <div class="mt-5 grid gap-x-10 md:grid-cols-2">
+        <ul class="mt-4">
           {
             faqs.map((faq) => (
-              <details class="group border-b border-border py-4">
-                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[14.5px] font-medium [&::-webkit-details-marker]:hidden">
-                  {faq.q}
-                  <span class="font-mono text-muted-foreground transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <p class="mt-2.5 text-[13.5px] leading-6 text-muted-foreground">{faq.a}</p>
-              </details>
+              <li class="flex flex-col gap-1 border-b border-border py-3 sm:flex-row sm:items-baseline sm:gap-3">
+                <span class="shrink-0 text-[14px] font-medium">{faq.q}</span>
+                <span class="hidden shrink-0 text-border sm:inline" aria-hidden="true">—</span>
+                <span class="text-[13.5px] leading-6 text-muted-foreground">{faq.a}</span>
+              </li>
             ))
           }
-        </div>
+        </ul>
       </section>
 
       <!-- Final CTA — free, luôn hoạt động cả khi ẩn bán -->
