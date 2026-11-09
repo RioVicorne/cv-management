@@ -17,9 +17,9 @@ import { COACH_KIND_LABELS, type CoachQuestion, type InterviewCoachPrep } from '
 export type CoachStage = InterviewCoachPrep['stages'][number];
 
 const KIND_BADGE: Record<string, string> = {
-  technical: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
-  behavioral: 'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300',
-  trap: 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
+  technical: 'bg-sky-100 text-sky-700',
+  behavioral: 'bg-violet-100 text-violet-700',
+  trap: 'bg-amber-100 text-amber-800',
 };
 
 const STAR_ROWS: Array<[keyof CoachQuestion['star'], string]> = [
@@ -49,7 +49,7 @@ function QuestionBlock({ question }: { question: CoachQuestion }) {
         ))}
       </div>
       {question.tip && (
-        <p className="mt-2 flex items-start gap-1.5 text-[13px] leading-relaxed text-amber-800 dark:text-amber-300">
+        <p className="mt-2 flex items-start gap-1.5 text-[13px] leading-relaxed text-amber-800">
           <ShieldAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>
             <span className="font-semibold">Hóa giải:</span> {question.tip}
@@ -92,10 +92,10 @@ export function PrepSteps({ prep }: { prep: string[] }) {
 export function StagePredictions({ stage }: { stage: CoachStage }) {
   return (
     <div className="flex flex-col">
-      <div className="rounded-md border border-emerald-200/70 bg-emerald-50/80 px-3.5 py-2.5 dark:border-emerald-400/20 dark:bg-emerald-400/10">
-        <p className="text-[13px] leading-relaxed text-emerald-900 dark:text-emerald-100">
+      <div className="rounded-md border border-emerald-200/70 bg-emerald-50/80 px-3.5 py-2.5">
+        <p className="text-[13px] leading-relaxed text-emerald-900">
           <span className="font-bold">Tiêu chí thắng: </span>
-          <span className="text-emerald-800/90 dark:text-emerald-200/90">{stage.winStrategy}</span>
+          <span className="text-emerald-800/90">{stage.winStrategy}</span>
         </p>
       </div>
 
@@ -155,7 +155,7 @@ export function CoachSkeleton() {
   }, []);
   return (
     <>
-      <div className="border-b border-border bg-muted/60 p-1.5 dark:bg-input/50">
+      <div className="border-b border-border bg-muted/60 p-1.5">
         <div className="flex items-center gap-0.5" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className={cn('flex min-w-0 items-center gap-0.5', i < 3 && 'flex-auto')}>
@@ -180,7 +180,7 @@ export function CoachSkeleton() {
         </p>
         <div className="mt-4 flex flex-col gap-2.5" aria-hidden="true">
           <div className="h-3 w-3/5 animate-pulse rounded bg-muted" />
-          <div className="h-12 animate-pulse rounded-md bg-emerald-50/90 dark:bg-emerald-400/10" />
+          <div className="h-12 animate-pulse rounded-md bg-emerald-50/90" />
           <div className="h-3 w-5/6 animate-pulse rounded bg-muted/70" />
           <div className="h-3 w-2/3 animate-pulse rounded bg-muted/70" />
           <div className="h-24 animate-pulse rounded-md bg-muted/60" />

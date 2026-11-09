@@ -121,14 +121,14 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {checks.map((c) => (
-            <div key={c.label} className={c.ok ? 'h-2 rounded bg-emerald-600 dark:bg-emerald-400' : 'h-2 rounded bg-muted'} />
+            <div key={c.label} className={c.ok ? 'h-2 rounded bg-emerald-600' : 'h-2 rounded bg-muted'} />
           ))}
         </div>
         <span className="text-[11px] text-muted-foreground">
           {checks.map((c, i) => (
             <span key={c.label}>
               {i > 0 && ' '}
-              <span className={c.ok ? 'text-emerald-700 dark:text-emerald-400' : undefined}>{c.ok ? '✓' : '○'} {c.label}</span>
+              <span className={c.ok ? 'text-emerald-700' : undefined}>{c.ok ? '✓' : '○'} {c.label}</span>
             </span>
           ))}
         </span>

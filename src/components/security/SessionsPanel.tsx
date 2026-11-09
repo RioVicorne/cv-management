@@ -48,7 +48,7 @@ export default function SessionsPanel({ sessions, hasPassword, onManagePassword,
             key={s.id}
             className={
               s.current
-                ? 'flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-600/30 bg-emerald-50/40 p-3 dark:border-emerald-400/20 dark:bg-emerald-400/5'
+                ? 'flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-600/30 bg-emerald-50/40 p-3'
                 : 'flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3'
             }
           >
@@ -56,7 +56,7 @@ export default function SessionsPanel({ sessions, hasPassword, onManagePassword,
               <span
                 className={
                   s.current
-                    ? 'grid size-9 shrink-0 place-items-center rounded-lg bg-card text-emerald-700 shadow-sm dark:text-emerald-400'
+                    ? 'grid size-9 shrink-0 place-items-center rounded-lg bg-card text-emerald-700 shadow-sm'
                     : 'grid size-9 shrink-0 place-items-center rounded-lg bg-card text-muted-foreground shadow-sm'
                 }
               >

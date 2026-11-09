@@ -208,8 +208,8 @@ const accordionSections = hoSoSections.map((s) => ({
 const skillCount = bundle ? bundle.skills.length : 0;
 const skillReady = skillCount >= 3;
 const skillCountClass = skillReady
-  ? 'text-emerald-700 dark:text-emerald-300'
-  : 'text-amber-700 dark:text-amber-300';
+  ? 'text-emerald-700'
+  : 'text-amber-700';
 const skillCountLabel = skillReady ? 'đủ điều kiện đối chiếu' : `cần thêm ${3 - skillCount} để đối chiếu`;
 const missingSections = hoSoSections.filter((s) => !s.hasContent);
 const progressWidthStyle = `width:${String(pct)}%`;
@@ -225,7 +225,7 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
       </div>
       <div class="flex items-center gap-2.5">
         {isVerified ? (
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
             <BadgeCheckIcon className="size-3.5" aria-hidden="true" />
             Đã xác thực
           </span>
@@ -312,7 +312,7 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
               <span class="text-sm font-semibold tabular-nums">{filledInfo.filled}/{filledInfo.total}</span>
             </div>
             <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label="Mức hoàn thiện ví">
-              <span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style={progressWidthStyle}></span>
+              <span class="block h-full rounded-full bg-emerald-600" style={progressWidthStyle}></span>
             </div>
             <div class="mt-3 flex items-baseline justify-between gap-2">
               <span class="text-[13px] text-muted-foreground">Kỹ năng</span>
@@ -401,7 +401,7 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
                     <span class="text-[13px] text-muted-foreground">Tạo ngày {d.date}</span>
                   </span>
                   <span class="flex shrink-0 items-center gap-2">
-                    <span class:list={['rounded-full px-2.5 py-1 text-xs font-medium', d.strong ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-muted text-muted-foreground']}>
+                    <span class:list={['rounded-full px-2.5 py-1 text-xs font-medium', d.strong ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground']}>
                       {d.scoreLabel}
                     </span>
                     <span class="hidden text-xs font-medium text-muted-foreground group-hover:text-foreground sm:inline">Xem &amp; xuất PDF</span>
@@ -426,8 +426,8 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
     {activeTab === 'tai-lieu' && flags.walletEnabled && (
       <div class="flex flex-col gap-4">
         {expiringRows.length > 0 && (
-          <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-400/25 dark:bg-amber-400/10" role="status">
-            <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-card text-amber-700 shadow-sm dark:text-amber-400">
+          <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4" role="status">
+            <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-card text-amber-700 shadow-sm">
               <TriangleAlertIcon className="size-4" aria-hidden="true" />
             </span>
             <div class="flex min-w-0 flex-col gap-1">

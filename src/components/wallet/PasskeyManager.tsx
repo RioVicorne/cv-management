@@ -122,7 +122,7 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
 
   if (!supported) {
     return (
-      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-[13px] leading-5 text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300">
+      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-[13px] leading-5 text-amber-800">
         <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         Trình duyệt này không hỗ trợ passkey. Hãy dùng Chrome, Safari, Edge hoặc Firefox phiên bản mới.
       </div>
@@ -162,8 +162,8 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-[14px] font-medium">{passkey.name ?? 'Passkey'}</span>
                     {passkey.lastUsedAt ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
-                        <span className="size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                        <span className="size-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
                         Đang hoạt động
                       </span>
                     ) : (

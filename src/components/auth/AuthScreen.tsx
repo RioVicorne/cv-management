@@ -320,7 +320,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   }[mode];
   const resendLabel = resendIn > 0 ? `Gửi lại mã sau ${resendIn}s` : 'Gửi lại mã';
   const inputShell =
-    'flex items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-3 transition-all focus-within:border-indigo-400 focus-within:bg-card focus-within:ring-2 focus-within:ring-indigo-500/25 dark:focus-within:border-indigo-500/60';
+    'flex items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-3 transition-all focus-within:border-indigo-400 focus-within:bg-card focus-within:ring-2 focus-within:ring-indigo-500/25';
   const inputCore =
     'w-full min-w-0 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60';
 
@@ -434,7 +434,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                 type="button"
                 onClick={resendCode}
                 disabled={busy || resendIn > 0}
-                className="text-[13px] font-medium text-indigo-600 tabular-nums transition-colors hover:text-indigo-500 disabled:cursor-not-allowed disabled:text-muted-foreground dark:text-indigo-400 dark:hover:text-indigo-300"
+                className="text-[13px] font-medium text-indigo-600 tabular-nums transition-colors hover:text-indigo-500 disabled:cursor-not-allowed disabled:text-muted-foreground"
               >
                 {resendLabel}
               </button>
@@ -463,7 +463,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
             hint={
               mode === 'login' ? (
-                <button type="button" onClick={() => switchMode('forgot')} className="text-[13px] font-medium text-indigo-600 transition-colors hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300">
+                <button type="button" onClick={() => switchMode('forgot')} className="text-[13px] font-medium text-indigo-600 transition-colors hover:text-indigo-500">
                   Quên mật khẩu?
                 </button>
               ) : undefined
@@ -506,7 +506,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </p>
         )}
         {notice && (
-          <p role="status" className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-[13px] leading-5 text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-200">
+          <p role="status" className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-[13px] leading-5 text-emerald-900">
             <CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             {notice}
           </p>

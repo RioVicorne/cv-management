@@ -156,28 +156,28 @@ function fmtBudget(min: number | null, max: number | null, currency: string | nu
 // Nhận diện màu + icon cho từng nguồn (badge tinted, tự thích dark mode)
 const SOURCE_META: Record<string, { badge: string; icon: typeof GlobeIcon }> = {
   freelancer: {
-    badge: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300',
+    badge: 'border-sky-500/25 bg-sky-500/10 text-sky-700',
     icon: HandshakeIcon,
   },
   vlance: {
-    badge: 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:border-violet-400/25 dark:bg-violet-400/10 dark:text-violet-300',
+    badge: 'border-violet-500/25 bg-violet-500/10 text-violet-700',
     icon: FlagIcon,
   },
   remoteok: {
-    badge: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300',
+    badge: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700',
     icon: GlobeIcon,
   },
   remotive: {
-    badge: 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-300',
+    badge: 'border-rose-500/25 bg-rose-500/10 text-rose-700',
     icon: WifiIcon,
   },
   manual: {
-    badge: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-700 dark:border-zinc-400/25 dark:bg-zinc-400/10 dark:text-zinc-300',
+    badge: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-700',
     icon: PenLineIcon,
   },
 };
 const SOURCE_META_FALLBACK = {
-  badge: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-700 dark:border-zinc-400/25 dark:bg-zinc-400/10 dark:text-zinc-300',
+  badge: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-700',
   icon: RssIcon,
 };
 
@@ -200,9 +200,9 @@ const rows = jobs.map((j) => {
 const activePct = stats.total > 0 ? Math.round((stats.active / stats.total) * 100) : 0;
 const statCards = [
   { label: 'Tổng việc làm', value: stats.total, sub: 'mọi nguồn, mọi trạng thái', icon: BriefcaseIcon, tint: 'border-border bg-muted/50 text-muted-foreground' },
-  { label: 'Đang còn hạn', value: stats.active, sub: `${activePct}% kho việc`, icon: BadgeCheckIcon, tint: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
-  { label: 'Mới trong 24 giờ', value: stats.new24h, sub: 'theo thời điểm cào về', icon: SparklesIcon, tint: 'border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400' },
-  { label: 'Việc đã có match', value: stats.withMatch, sub: '≥ 1 lượt đối chiếu AI', icon: TargetIcon, tint: 'border-violet-500/25 bg-violet-500/10 text-violet-600 dark:text-violet-400' },
+  { label: 'Đang còn hạn', value: stats.active, sub: `${activePct}% kho việc`, icon: BadgeCheckIcon, tint: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600' },
+  { label: 'Mới trong 24 giờ', value: stats.new24h, sub: 'theo thời điểm cào về', icon: SparklesIcon, tint: 'border-sky-500/25 bg-sky-500/10 text-sky-600' },
+  { label: 'Việc đã có match', value: stats.withMatch, sub: '≥ 1 lượt đối chiếu AI', icon: TargetIcon, tint: 'border-violet-500/25 bg-violet-500/10 text-violet-600' },
 ];
 
 const hasFilter = !!(q || source || status || remote || matched || employmentFilter || categoryFilter);
@@ -336,8 +336,8 @@ const filters: Record<string, string | undefined> = {
                     {sourceLabel(d.source)}
                   </span>
                   {d.active
-                    ? <span class="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"><BadgeCheckIcon className="size-3" aria-hidden="true" />Còn hạn</span>
-                    : <span class="inline-flex items-center gap-1 rounded-md border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-[10px] font-semibold text-orange-700 dark:border-orange-400/30 dark:bg-orange-400/10 dark:text-orange-300"><HourglassIcon className="size-3" aria-hidden="true" />Hết hạn</span>}
+                    ? <span class="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><BadgeCheckIcon className="size-3" aria-hidden="true" />Còn hạn</span>
+                    : <span class="inline-flex items-center gap-1 rounded-md border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-[10px] font-semibold text-orange-700"><HourglassIcon className="size-3" aria-hidden="true" />Hết hạn</span>}
                   {d.match_count > 0 && (
                     <span class="badge-success inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold">
                       <UsersRoundIcon className="size-3" aria-hidden="true" />
@@ -357,7 +357,7 @@ const filters: Record<string, string | undefined> = {
                     class="min-w-0 truncate underline decoration-transparent underline-offset-4 transition-colors hover:decoration-border"
                   >{d.title}</a>
                   {d.fresh && (
-                    <span class="shrink-0 rounded bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sky-700 dark:bg-sky-400/10 dark:text-sky-300">Mới</span>
+                    <span class="shrink-0 rounded bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sky-700">Mới</span>
                   )}
                   {isSafeHttpUrl(d.url) && (
                     <a
@@ -375,13 +375,13 @@ const filters: Record<string, string | undefined> = {
                 {(d.budget || d.remote === 1 || d.location || d.skills.length > 0) && (
                   <p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                     {d.budget && (
-                      <span class="inline-flex items-center gap-1 font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span class="inline-flex items-center gap-1 font-mono font-semibold text-emerald-700">
                         <BanknoteIcon className="size-3" aria-hidden="true" />
                         {d.budget}
                       </span>
                     )}
                     {d.remote === 1 && (
-                      <span class="inline-flex items-center gap-1 font-medium text-sky-700 dark:text-sky-300">
+                      <span class="inline-flex items-center gap-1 font-medium text-sky-700">
                         <WifiIcon className="size-3" aria-hidden="true" />
                         Remote
                       </span>
@@ -410,13 +410,13 @@ const filters: Record<string, string | undefined> = {
               </span>
               {d.active
                 ? (
-                  <span class="hidden w-fit lg:inline-flex lg:items-center lg:gap-1 lg:rounded-md lg:border lg:border-emerald-500/25 lg:bg-emerald-500/10 lg:px-2 lg:py-1 lg:text-[10px] lg:font-semibold lg:text-emerald-700 lg:dark:border-emerald-400/25 lg:dark:bg-emerald-400/10 lg:dark:text-emerald-300">
+                  <span class="hidden w-fit lg:inline-flex lg:items-center lg:gap-1 lg:rounded-md lg:border lg:border-emerald-500/25 lg:bg-emerald-500/10 lg:px-2 lg:py-1 lg:text-[10px] lg:font-semibold lg:text-emerald-700">
                     <BadgeCheckIcon className="size-3" aria-hidden="true" />
                     Còn hạn
                   </span>
                 )
                 : (
-                  <span class="hidden w-fit lg:inline-flex lg:items-center lg:gap-1 lg:rounded-md lg:border lg:border-orange-500/30 lg:bg-orange-500/10 lg:px-2 lg:py-1 lg:text-[10px] lg:font-semibold lg:text-orange-700 lg:dark:border-orange-400/30 lg:dark:bg-orange-400/10 lg:dark:text-orange-300">
+                  <span class="hidden w-fit lg:inline-flex lg:items-center lg:gap-1 lg:rounded-md lg:border lg:border-orange-500/30 lg:bg-orange-500/10 lg:px-2 lg:py-1 lg:text-[10px] lg:font-semibold lg:text-orange-700">
                     <HourglassIcon className="size-3" aria-hidden="true" />
                     Hết hạn
                   </span>

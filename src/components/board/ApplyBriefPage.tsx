@@ -127,7 +127,7 @@ interface ApplyBriefPageProps {
 
 function scorePillClass(score: number | null): string {
   if (score === null) return 'bg-muted text-muted-foreground';
-  if (score >= 80) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300';
+  if (score >= 80) return 'bg-emerald-100 text-emerald-800';
   if (score >= 70) return 'bg-primary/10 text-primary';
   return 'bg-muted text-muted-foreground';
 }
@@ -694,7 +694,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         {/* Frame header — stepper bar các vòng */}
         {generating || !round ? null : (
           <div
-            className="border-b border-border bg-muted/60 p-1.5 dark:bg-input/50"
+            className="border-b border-border bg-muted/60 p-1.5"
             role="tablist"
             aria-label="Các vòng ứng tuyển"
             onKeyDown={(e) => {
@@ -813,7 +813,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                     <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-foreground/55">
                       Vòng {idx + 1}/{rounds.length}
                       {round.step?.state === 'done' && (
-                        <span className="text-emerald-600 dark:text-emerald-400"> · đã xong</span>
+                        <span className="text-emerald-600"> · đã xong</span>
                       )}
                     </span>
                     {editingStepId === round.step?.id ? (
@@ -945,7 +945,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-8 gap-1.5 border-red-300 px-3 text-[12px] font-semibold text-red-700 hover:bg-red-50 hover:text-red-800 dark:border-red-400/30 dark:text-red-300 dark:hover:bg-red-400/10"
+                            className="h-8 gap-1.5 border-red-300 px-3 text-[12px] font-semibold text-red-700 hover:bg-red-50 hover:text-red-800"
                             onClick={() => void chooseOutcome(round.step!, 'reject')}
                             disabled={busyStepId === round.step.id}
                           >
@@ -1033,7 +1033,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                     {/* Section header violet + icon AI — dễ phân biệt với panel
                         "Việc cần làm" indigo bên trái. */}
                     <div className="flex items-center gap-2">
-                      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-violet-500/10 text-violet-600 dark:bg-violet-400/10 dark:text-violet-400">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-violet-500/10 text-violet-600">
                         <SparklesIcon className="size-3.5" aria-hidden="true" />
                       </span>
                       <span className="text-[12px] font-semibold text-foreground">Dự đoán của AI</span>

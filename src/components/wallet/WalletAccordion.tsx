@@ -92,7 +92,7 @@ export default function WalletAccordion({ sections }: { sections: AccordionSecti
               </span>
               <span className="flex shrink-0 items-center gap-2">
                 {data.filled ? (
-                  <CheckCircle2Icon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <CheckCircle2Icon className="size-4 text-emerald-600" aria-hidden="true" />
                 ) : (
                   <CircleIcon className="size-4 text-amber-500" aria-hidden="true" />
                 )}

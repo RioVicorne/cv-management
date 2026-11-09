@@ -60,7 +60,7 @@ const stages = (await db.prepare('SELECT SUM(CASE WHEN score >= 80 THEN 1 ELSE 0
 const stageRows = [
   { key: 'hi', label: 'Rất phù hợp · ≥ 80', n: stages.hi ?? 0, dot: 'bg-emerald-500' },
   { key: 'mid', label: `Đủ apply · ${READY_SCORE}–79`, n: stages.mid ?? 0, dot: 'bg-amber-500' },
-  { key: 'low', label: `Cần bổ sung · < ${READY_SCORE}`, n: stages.low ?? 0, dot: 'bg-zinc-300 dark:bg-zinc-600' },
+  { key: 'low', label: `Cần bổ sung · < ${READY_SCORE}`, n: stages.low ?? 0, dot: 'bg-zinc-300' },
 ];
 const stageSegs = stageRows.map((s) => ({ ...s, pct: matchCount > 0 ? Math.round((s.n / matchCount) * 100) : 0 }));
 
@@ -146,11 +146,11 @@ const areaCharts = [
 ].map((c) => ({ ...c, geometry: chartGeometry(c.series, c.max) }));
 
 const SOURCE_DOTS = [
-  'bg-zinc-900 dark:bg-zinc-100',
+  'bg-zinc-900',
   'bg-emerald-500',
   'bg-amber-500',
   'bg-zinc-400',
-  'bg-zinc-300 dark:bg-zinc-600',
+  'bg-zinc-300',
 ];
 const totalSourceJobs = sourceRows.reduce((sum, s) => sum + s.n, 0);
 let donutCum = 0;
@@ -183,7 +183,7 @@ function fmtUsd(v: number): string {
 const budgetPct = budget.enabled ? Math.min(100, Math.round(budget.ratio * 100)) : 0;
 const budgetBarClass =
   !budget.enabled
-    ? 'bg-zinc-300 dark:bg-zinc-600'
+    ? 'bg-zinc-300'
     : budget.warnLevel === '100'
       ? 'bg-red-500'
       : budget.warnLevel === '90'
@@ -261,7 +261,7 @@ const statCards: Array<{ label: string; value: number; sub: string; icon: typeof
     <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {statCards.map((s, i) => {
         const Icon = s.icon;
-        const hairline = ['bg-foreground', 'bg-emerald-600 dark:bg-emerald-400', 'bg-amber-500', 'bg-border'][i % 4];
+        const hairline = ['bg-foreground', 'bg-emerald-600', 'bg-amber-500', 'bg-border'][i % 4];
         return (
         <div class="relative flex flex-col justify-between overflow-hidden rounded-lg bg-card p-4 shadow-sm">
           <div class="flex items-start justify-between gap-3">

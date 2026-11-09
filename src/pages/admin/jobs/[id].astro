@@ -181,7 +181,7 @@ const matchedByAi = new Set(matchRows.map((m) => m.user_id));
         </p>
         <!-- ADR-052: JD là markdown thô của nguồn — render qua markdown-lite
              (escape-first, chỉ link http(s)) rồi mới set:html -->
-        <div class="prose prose-sm prose-neutral dark:prose-invert max-w-none text-foreground/90 prose-headings:tracking-tight prose-a:text-foreground prose-a:decoration-border prose-a:underline-offset-4 hover:prose-a:decoration-foreground prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:text-[0.85em] prose-code:before:content-none prose-code:after:content-none prose-hr:border-border">
+        <div class="prose prose-sm prose-neutral max-w-none text-foreground/90 prose-headings:tracking-tight prose-a:text-foreground prose-a:decoration-border prose-a:underline-offset-4 hover:prose-a:decoration-foreground prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:text-[0.85em] prose-code:before:content-none prose-code:after:content-none prose-hr:border-border">
           <Fragment set:html={renderMarkdownLite(job.description)} />
         </div>
       </div>
@@ -215,7 +215,7 @@ const matchedByAi = new Set(matchRows.map((m) => m.user_id));
                 {s.matched.slice(0, 6).map((skill) => <span class="rounded-md border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-foreground">{skill}</span>)}
                 {s.matched.length > 6 && <span class="font-mono text-[10px] text-muted-foreground">+{s.matched.length - 6}</span>}
               </div>
-              <span class={cn('w-16 shrink-0 text-right font-mono text-sm font-semibold tabular-nums', s.score >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground')}>{s.score}%</span>
+              <span class={cn('w-16 shrink-0 text-right font-mono text-sm font-semibold tabular-nums', s.score >= 70 ? 'text-emerald-600' : 'text-foreground')}>{s.score}%</span>
             </li>
           ))}
         </ul>
@@ -238,7 +238,7 @@ const matchedByAi = new Set(matchRows.map((m) => m.user_id));
                 <a href={`/admin/users/${m.user_id}`} class="truncate text-sm font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{m.email}</a>
                 <p class="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">đối chiếu {fmtDay(m.created_at)}</p>
               </div>
-              <span class={cn('shrink-0 font-mono text-sm font-semibold tabular-nums', m.score >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground')}>{m.score}/100</span>
+              <span class={cn('shrink-0 font-mono text-sm font-semibold tabular-nums', m.score >= 70 ? 'text-emerald-600' : 'text-foreground')}>{m.score}/100</span>
             </li>
           ))}
         </ul>

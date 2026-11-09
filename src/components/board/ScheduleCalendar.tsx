@@ -89,7 +89,7 @@ const WEEKDAYS_FULL_VI = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 
 const KIND_STYLE: Record<string, { dot: string; tint: string; solid: string }> = {
   deadline: {
     dot: 'bg-red-500',
-    tint: 'bg-red-500/10 text-red-700 dark:text-red-300',
+    tint: 'bg-red-500/10 text-red-700',
     solid: 'bg-red-600 text-white shadow-sm',
   },
   interview: {
@@ -99,7 +99,7 @@ const KIND_STYLE: Record<string, { dot: string; tint: string; solid: string }> =
   },
   followup: {
     dot: 'bg-amber-500',
-    tint: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
+    tint: 'bg-amber-500/10 text-amber-800',
     solid: 'bg-amber-500 text-white shadow-sm',
   },
   reminder: {
@@ -979,7 +979,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 className="flex items-center justify-between text-[13px] font-semibold text-foreground"
               >
                 <span>
-                  Tiêu đề sự kiện <span className="text-red-600 dark:text-red-400">*</span>
+                  Tiêu đề sự kiện <span className="text-red-600">*</span>
                 </span>
                 <span className="text-[11px] font-normal text-muted-foreground">Tối đa 120 ký tự</span>
               </label>

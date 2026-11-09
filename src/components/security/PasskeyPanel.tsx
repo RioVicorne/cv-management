@@ -50,7 +50,7 @@ export default function PasskeyPanel({ passkeys, onChange, showHeader = true }: 
             <p className="text-[13px] text-muted-foreground">Đăng nhập an toàn bằng sinh trắc học hoặc khóa bảo mật.</p>
           </div>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-600/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-600/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
           <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
           Khuyến nghị
         </span>
@@ -82,7 +82,7 @@ export default function PasskeyPanel({ passkeys, onChange, showHeader = true }: 
           </div>
 
           <div className="flex items-start gap-2.5 rounded-xl bg-muted/40 p-3">
-            <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden="true" />
             <div className="flex flex-col gap-1 text-[12px] leading-5">
               <p className="font-medium text-foreground">Chuẩn FIDO2 / WebAuthn</p>
               <p className="text-muted-foreground">

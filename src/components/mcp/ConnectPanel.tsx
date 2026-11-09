@@ -411,7 +411,7 @@ export default function ConnectPanel({
       {/* ADR-164: endpoint khác môi trường trang đang xem — token kết nối ghi
           nhận bên kia, poll bên này vô nghĩa; nói rõ trước khi user bấm. */}
       {envNote && (
-        <p className="mt-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-4 text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300">
+        <p className="mt-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-4 text-amber-800">
           <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>
             {envNote}{' '}
@@ -477,7 +477,7 @@ export default function ConnectPanel({
                     </span>
                     <p className="min-h-[32px] text-[12px] leading-4 text-muted-foreground">{client.waitHint}</p>
                     {envNote && (
-                      <p className="text-[12px] leading-4 text-amber-600 dark:text-amber-400">{envNote}</p>
+                      <p className="text-[12px] leading-4 text-amber-600">{envNote}</p>
                     )}
                     <div className="flex items-center gap-2">
                       <Button

@@ -888,17 +888,17 @@ function SkillEditor({ items, hideHeader = false }: { items: WalletItemProp[]; h
 
       {count < 3 && (
         <div className="border-t border-border/60 py-2">
-          <p className="flex items-center gap-2 text-[13px] text-amber-800 dark:text-amber-300">
-            <AlertCircleIcon className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          <p className="flex items-center gap-2 text-[13px] text-amber-800">
+            <AlertCircleIcon className="size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
             Cần tối thiểu 3 kỹ năng để mở khóa đối chiếu việc làm (hiện có {count}/3).
           </p>
         </div>
       )}
       {count >= 3 && (
         <div className="border-t border-border/60 py-2">
-          <p className="flex items-center justify-between gap-2 text-[13px] text-emerald-700 dark:text-emerald-300">
+          <p className="flex items-center justify-between gap-2 text-[13px] text-emerald-700">
             <span className="flex items-center gap-2">
-              <CheckCircle2Icon className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <CheckCircle2Icon className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
               Đã đủ điều kiện đối chiếu việc làm ({count} kỹ năng).
             </span>
             <a href="/dashboard" className="inline-flex shrink-0 items-center gap-1 font-medium hover:underline">

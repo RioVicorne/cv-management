@@ -133,7 +133,7 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
           side={collapsed ? 'right' : 'top'}
           sideOffset={8}
           className={cn(
-            "rounded-xl border border-border/80 bg-popover/95 backdrop-blur-md shadow-xl shadow-black/8 dark:shadow-black/50 p-1.5 duration-150 ring-1 ring-black/5 dark:ring-white/10",
+            "rounded-xl border border-border/80 bg-popover/95 backdrop-blur-md shadow-xl shadow-black/8 p-1.5 duration-150 ring-1 ring-black/5",
             collapsed
               ? "w-64"
               : "w-[var(--radix-dropdown-menu-trigger-width,224px)] min-w-[220px]"

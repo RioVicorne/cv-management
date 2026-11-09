@@ -894,7 +894,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                                 aria-label={`Xóa ${app.jobTitle} khỏi bảng`}
                                 title="Xóa khỏi bảng"
                                 onClick={() => setDeleteApp(app)}
-                                className="grid size-6 cursor-pointer place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400"
+                                className="grid size-6 cursor-pointer place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-red-50 hover:text-red-600"
                               >
                                 <Trash2Icon className="size-3.5" aria-hidden="true" />
                               </button>
@@ -1042,7 +1042,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
       <AlertDialog open={deleteApp !== null} onOpenChange={(open) => !open && setDeleteApp(null)}>
         <AlertDialogContent className="gap-0 rounded-xl p-5 sm:max-w-sm">
           <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-red-600/10 text-red-600 dark:bg-red-400/10 dark:text-red-400">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-red-600/10 text-red-600">
               <Trash2Icon className="size-5" aria-hidden="true" />
             </span>
             <div className="flex min-w-0 flex-col gap-1 pt-0.5">

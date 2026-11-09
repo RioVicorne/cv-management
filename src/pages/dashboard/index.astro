@@ -263,7 +263,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                 ]}
               >
                 {c.done ? (
-                  <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600" />
                 ) : (
                   <CircleIcon className="size-4 shrink-0 text-muted-foreground/60" />
                 )}
@@ -285,9 +285,9 @@ const dismissedViews = dismissedApps.map((a) => ({
       ) : (
         <>
           {!isWalletReady && (
-            <section class="rounded-xl border border-dashed border-amber-600/40 bg-amber-50/60 p-4 sm:p-5 dark:border-amber-400/30 dark:bg-amber-400/5">
+            <section class="rounded-xl border border-dashed border-amber-600/40 bg-amber-50/60 p-4 sm:p-5">
               <div class="flex flex-wrap items-start gap-3">
-                <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">
+                <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-900">
                   <TargetIcon className="size-4" />
                 </span>
                 <div class="min-w-0 flex-1">
@@ -311,7 +311,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                       ]}
                     >
                       {c.done ? (
-                        <CheckCircle2Icon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <CheckCircle2Icon className="size-3.5 text-emerald-600" />
                       ) : (
                         <CircleIcon className="size-3.5 text-muted-foreground/60" />
                       )}
@@ -326,7 +326,7 @@ const dismissedViews = dismissedApps.map((a) => ({
           {isWalletReady && (
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/50 px-4 py-2.5">
               <div class="flex min-w-0 items-center gap-2.5">
-                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700">
                   <CheckCircle2Icon className="size-4" aria-hidden="true" />
                 </span>
                 <span class="truncate text-[13px] font-medium text-foreground">
@@ -341,7 +341,7 @@ const dismissedViews = dismissedApps.map((a) => ({
               </div>
               <div class="flex shrink-0 items-center gap-3">
                 <span class="folio-stamp stamp-success gap-1.5 px-2.5 py-1">
-                  <span class="size-1.5 animate-pulse rounded-full bg-emerald-700 dark:bg-emerald-300" aria-hidden="true" />
+                  <span class="size-1.5 animate-pulse rounded-full bg-emerald-700" aria-hidden="true" />
                   Ví đạt chuẩn ({walletPct}%)
                 </span>
                 <a
@@ -390,8 +390,8 @@ const dismissedViews = dismissedApps.map((a) => ({
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="folio-kicker">Ứng tuyển</span>
                   <span class="size-1 rounded-full bg-border" aria-hidden="true" />
-                  <span class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                    <span class="size-1.5 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
+                  <span class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
+                    <span class="size-1.5 animate-pulse rounded-full bg-emerald-600" aria-hidden="true" />
                     Theo dữ liệu thật của ví
                   </span>
                 </div>
@@ -402,12 +402,12 @@ const dismissedViews = dismissedApps.map((a) => ({
             <div class="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border shadow-xs">
               <div
                 title="Kết quả đối chiếu phù hợp nhưng bạn chưa quyết — thêm lên board Tiến độ hoặc bỏ qua."
-                class="flex flex-col gap-2.5 bg-gradient-to-b from-amber-50/90 to-transparent p-3 dark:from-amber-400/[0.08] sm:p-4"
+                class="flex flex-col gap-2.5 bg-gradient-to-b from-amber-50/90 to-transparent p-3 sm:p-4"
               >
-                <span class="grid size-8 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
+                <span class="grid size-8 place-items-center rounded-lg bg-amber-100 text-amber-700">
                   <Clock3Icon className="size-4" aria-hidden="true" />
                 </span>
-                <span class="text-[26px] font-bold leading-none tabular-nums text-amber-600 dark:text-amber-400">{pendingViews.length}</span>
+                <span class="text-[26px] font-bold leading-none tabular-nums text-amber-600">{pendingViews.length}</span>
                 <span class="flex flex-col gap-0.5">
                   <span class="text-xs font-semibold leading-4 text-foreground">Chờ quyết định</span>
                   <span class="text-[11px] leading-4 text-muted-foreground">từ kết quả đối chiếu</span>
@@ -415,12 +415,12 @@ const dismissedViews = dismissedApps.map((a) => ({
               </div>
               <div
                 title="Việc đã thêm vào board Tiến độ (Sẽ ứng tuyển / Đã nộp / Phỏng vấn…) và chưa bị bỏ qua."
-                class="flex flex-col gap-2.5 bg-gradient-to-b from-indigo-50/90 to-transparent p-3 dark:from-indigo-400/[0.08] sm:p-4"
+                class="flex flex-col gap-2.5 bg-gradient-to-b from-indigo-50/90 to-transparent p-3 sm:p-4"
               >
-                <span class="grid size-8 place-items-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300">
+                <span class="grid size-8 place-items-center rounded-lg bg-indigo-100 text-indigo-700">
                   <KanbanIcon className="size-4" aria-hidden="true" />
                 </span>
-                <span class="text-[26px] font-bold leading-none tabular-nums text-indigo-600 dark:text-indigo-400">{boardApps.length}</span>
+                <span class="text-[26px] font-bold leading-none tabular-nums text-indigo-600">{boardApps.length}</span>
                 <span class="flex flex-col gap-0.5">
                   <span class="text-xs font-semibold leading-4 text-foreground">Đang theo dõi</span>
                   <span class="text-[11px] leading-4 text-muted-foreground">trên board Tiến độ</span>
@@ -428,12 +428,12 @@ const dismissedViews = dismissedApps.map((a) => ({
               </div>
               <div
                 title={readyTitle}
-                class="flex flex-col gap-2.5 bg-gradient-to-b from-emerald-50/90 to-transparent p-3 dark:from-emerald-400/[0.08] sm:p-4"
+                class="flex flex-col gap-2.5 bg-gradient-to-b from-emerald-50/90 to-transparent p-3 sm:p-4"
               >
-                <span class="grid size-8 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
+                <span class="grid size-8 place-items-center rounded-lg bg-emerald-100 text-emerald-700">
                   <CheckCircle2Icon className="size-4" aria-hidden="true" />
                 </span>
-                <span class="text-[26px] font-bold leading-none tabular-nums text-emerald-600 dark:text-emerald-400">{readyCount}</span>
+                <span class="text-[26px] font-bold leading-none tabular-nums text-emerald-600">{readyCount}</span>
                 <span class="flex flex-col gap-0.5">
                   <span class="text-xs font-semibold leading-4 text-foreground">Đủ điều kiện nộp</span>
                   <span class="text-[11px] leading-4 text-muted-foreground">{readyHint}</span>
@@ -535,7 +535,7 @@ const dismissedViews = dismissedApps.map((a) => ({
               </section>
             ) : pendingViews.length === 0 ? (
               <section class="folio-panel border-dashed p-6 text-center sm:p-10">
-                <span class="mx-auto grid size-11 place-items-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
+                <span class="mx-auto grid size-11 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
                   <CheckCircle2Icon className="size-5" />
                 </span>
                 <h2 class="mt-3 text-base font-semibold text-foreground">Bạn đã quyết định hết</h2>

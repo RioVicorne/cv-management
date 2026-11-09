@@ -270,7 +270,7 @@ export default function Roadmap({ matchId }: { matchId: string }) {
             </ol>
 
             <div className="flex items-start gap-2 border-t border-border pt-3 text-[11px] text-muted-foreground">
-              <ClockIcon className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <ClockIcon className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
               <span>
                 Tiến độ được lưu cục bộ trên thiết bị này — tổng thời lượng ước tính{' '}
                 <strong className="font-bold text-foreground">~{roadmap.totalHours} giờ</strong>.

@@ -46,11 +46,11 @@ export default function OtpCodeInput({ id, value, onChange, readOnly, autoFocus,
     // Ưu tiên trạng thái kết quả (ADR-202) lên trước cả ô đang focus: sai là CẢ 6 ô
     // đỏ, đúng là CẢ 6 ô xanh — người dùng nhìn lớp vẽ là biết kết quả ngay
     const tone = success
-      ? 'border-emerald-500/70 ring-2 ring-emerald-500/20 dark:border-emerald-400/60'
+      ? 'border-emerald-500/70 ring-2 ring-emerald-500/20'
       : invalid
         ? 'border-destructive/60 ring-2 ring-destructive/15'
         : active
-          ? 'border-indigo-400 ring-2 ring-indigo-500/25 dark:border-indigo-500/60'
+          ? 'border-indigo-400 ring-2 ring-indigo-500/25'
           : digit
             ? 'border-foreground/25'
             : 'border-input';
@@ -60,7 +60,7 @@ export default function OtpCodeInput({ id, value, onChange, readOnly, autoFocus,
       showCaret: active && !digit,
       className:
         `flex h-12 items-center justify-center rounded-xl border bg-card text-xl font-semibold tabular-nums transition-all sm:h-14 ${tone} ` +
-        (success ? 'motion-safe:animate-[otp-success-glow_360ms_ease-out] text-emerald-700 dark:text-emerald-300' : 'text-foreground'),
+        (success ? 'motion-safe:animate-[otp-success-glow_360ms_ease-out] text-emerald-700' : 'text-foreground'),
       style: success ? { animationDelay: `${index * 55}ms` } : undefined,
     };
   });

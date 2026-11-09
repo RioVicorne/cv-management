@@ -86,8 +86,8 @@ function isExpired(t: TokenRow): boolean {
  *  còn lại là active — không suy đoán từ tên/ngày tạo (ADR-109). */
 function statusOf(t: TokenRow): { label: string; Icon: typeof BanIcon; className: string } {
   if (t.revokedAt) return { label: 'Đã thu hồi', Icon: BanIcon, className: 'text-muted-foreground' };
-  if (isExpired(t)) return { label: 'Đã hết hạn', Icon: ClockIcon, className: 'text-amber-600 dark:text-amber-400' };
-  return { label: 'Đang hoạt động', Icon: CheckCircle2Icon, className: 'text-emerald-600 dark:text-emerald-400' };
+  if (isExpired(t)) return { label: 'Đã hết hạn', Icon: ClockIcon, className: 'text-amber-600' };
+  return { label: 'Đang hoạt động', Icon: CheckCircle2Icon, className: 'text-emerald-600' };
 }
 
 /** Quyền cơ bản luôn cấp cho mọi PAT (READ_SCOPES của ADR-064 — backend cố
@@ -608,7 +608,7 @@ export default function TokenManager() {
                         <span className="flex flex-wrap items-center gap-1.5 font-medium leading-4">
                           Cho AI thêm thông tin cá nhân vào ví
                           <code className="rounded bg-muted px-1 font-mono text-[10px] font-normal text-muted-foreground">wallet:write</code>
-                          <span className="rounded bg-amber-100/70 px-1 py-px text-[10px] font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">Ghi dữ liệu</span>
+                          <span className="rounded bg-amber-100/70 px-1 py-px text-[10px] font-medium text-amber-800">Ghi dữ liệu</span>
                         </span>
                         <span className="text-[12px] leading-4 text-muted-foreground">Quyền ghi — AI chỉ được THÊM mục, không sửa/xóa. Giới hạn 30 lần/15 phút.</span>
                       </span>

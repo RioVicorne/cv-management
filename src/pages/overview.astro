@@ -124,7 +124,7 @@ if (matchRows.length > 0) {
     title: top.title ?? 'Việc không tên',
     metaLine: [top.company ?? null, top.remote ? 'Remote' : top.location, formatBudget(top.budget_min, top.budget_max, top.currency), employmentLabel(top.employment_type)].filter(Boolean).join(' · '),
     scoreText: String(top.score),
-    scoreClass: isStrong(top.score) ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground',
+    scoreClass: isStrong(top.score) ? 'text-emerald-600' : 'text-foreground',
     // Dot-matrix 10 chấm — infographic tạp chí thay thanh bar cho feature.
     dotClasses: Array.from({ length: 10 }, (_, i) => (i < Math.round(top.score / 10) ? 'bg-primary' : 'bg-muted-foreground/20')),
     matchedCount: matched.length,
@@ -132,7 +132,7 @@ if (matchRows.length > 0) {
     matchWidthStyle: `width:${String(ratio)}%`,
     missingNames: missing.slice(0, 3).map(formatSkillLabel).join(', '),
     missingSuffix: missingMore > 0 ? ` +${String(missingMore)}` : '',
-    barClass: isStrong(top.score) ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-foreground/70 dark:bg-background/70',
+    barClass: isStrong(top.score) ? 'bg-emerald-600' : 'bg-foreground/70',
   };
   nextMatches.push(
     ...matchRows.slice(1).map((r, i) => ({
@@ -141,8 +141,8 @@ if (matchRows.length > 0) {
       title: r.title ?? 'Việc không tên',
       metaLine: [r.company ?? null, r.remote ? 'Remote' : r.location, employmentLabel(r.employment_type)].filter(Boolean).join(' · '),
       scoreText: String(r.score),
-      scoreClass: isStrong(r.score) ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground',
-      barClass: isStrong(r.score) ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-foreground/60 dark:bg-background/60',
+      scoreClass: isStrong(r.score) ? 'text-emerald-600' : 'text-foreground',
+      barClass: isStrong(r.score) ? 'bg-emerald-600' : 'bg-foreground/60',
       widthStyle: `width:${String(r.score)}%`,
     }))
   );
@@ -200,14 +200,14 @@ const activityItems = activityRows.map((r) => {
     action: isMatch ? 'Đối chiếu' : isApp ? 'Đưa lên bảng' : (EVENT_LABELS[r.kind ?? ''] ?? 'Sự kiện'),
     title: r.title,
     scoreText: isMatch && r.score !== null ? `${r.score}/100` : '',
-    scoreClass: isMatch && r.score !== null && isStrong(r.score) ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground',
+    scoreClass: isMatch && r.score !== null && isStrong(r.score) ? 'text-emerald-600' : 'text-muted-foreground',
     time: agoLabel(r.at),
     Icon: isMatch ? GaugeIcon : isApp ? BriefcaseIcon : CalendarClockIcon,
     iconClass: isMatch
       ? 'bg-primary/10 text-primary'
       : isApp
-        ? 'bg-emerald-600/10 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-400'
-        : 'bg-amber-500/10 text-amber-600 dark:bg-amber-400/10 dark:text-amber-400',
+        ? 'bg-emerald-600/10 text-emerald-600'
+        : 'bg-amber-500/10 text-amber-600',
   };
 });
 
@@ -307,7 +307,7 @@ const microStats = [
           </div>
           <div class="flex min-w-0 flex-col gap-2.5">
             {isComplete ? (
-              <p class="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
+              <p class="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
                 <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" />
                 Đủ {String(walletFilled.total)} nhóm giấy tờ
               </p>
@@ -318,7 +318,7 @@ const microStats = [
                   {missingSections.map((m, i) => (
                     <Fragment>
                       {i > 0 && <span class="text-muted-foreground/40"> · </span>}
-                      <a href={m.href} class="text-amber-700 underline decoration-amber-300 underline-offset-2 transition-colors hover:decoration-amber-600 dark:text-amber-400 dark:decoration-amber-400/40">{m.label}</a>
+                      <a href={m.href} class="text-amber-700 underline decoration-amber-300 underline-offset-2 transition-colors hover:decoration-amber-600">{m.label}</a>
                     </Fragment>
                   ))}
                 </p>
@@ -393,7 +393,7 @@ const microStats = [
                       <p class="text-[13px] font-semibold">Kỹ năng khớp <span class="font-mono font-bold">{String(featured.matchedCount)}/{String(featured.skillTotal)}</span></p>
                       {featured.skillTotal > 0 && featured.missingNames && (
                         <p class="hidden text-[12.5px] text-muted-foreground sm:block">
-                          Còn thiếu <span class="font-medium text-amber-700 dark:text-amber-400">{featured.missingNames}</span>{featured.missingSuffix}
+                          Còn thiếu <span class="font-medium text-amber-700">{featured.missingNames}</span>{featured.missingSuffix}
                         </p>
                       )}
                     </div>
@@ -402,7 +402,7 @@ const microStats = [
                     </div>
                     {featured.skillTotal > 0 && featured.missingNames && (
                       <p class="mt-2 text-[12.5px] text-muted-foreground sm:hidden">
-                        Còn thiếu <span class="font-medium text-amber-700 dark:text-amber-400">{featured.missingNames}</span>{featured.missingSuffix}
+                        Còn thiếu <span class="font-medium text-amber-700">{featured.missingNames}</span>{featured.missingSuffix}
                       </p>
                     )}
                   </div>

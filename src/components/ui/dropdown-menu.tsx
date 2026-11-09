@@ -77,7 +77,7 @@ function DropdownMenuItem({
         variant === "default" &&
           "text-foreground focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground hover:bg-accent hover:text-accent-foreground",
         variant === "destructive" &&
-          "text-destructive focus:bg-destructive/10 focus:text-destructive data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive hover:bg-destructive/10 hover:text-destructive dark:focus:bg-destructive/20 dark:data-[highlighted]:bg-destructive/20",
+          "text-destructive focus:bg-destructive/10 focus:text-destructive data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive hover:bg-destructive/10 hover:text-destructive",
         inset && "pl-8",
         className
       )}

@@ -126,7 +126,7 @@ const matchTotal = match ? match.matched.length + match.missing.length : 0;
 const fitPct = match && matchTotal > 0 ? Math.round((match.matched.length / matchTotal) * 100) : 100;
 const isReady = !!match && match.score >= 70;
 const filledTicks = Math.round(fitPct / 10);
-const tickColor = isReady ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500';
+const tickColor = isReady ? 'bg-emerald-600' : 'bg-amber-500';
 
 // Nhãn kỹ năng chuẩn hoá hiển thị (ADR-180) — precompute ở frontmatter theo
 // ADR-072; data-skill gửi nhãn đã chuẩn hoá để tên skill trong ví khớp UI.
@@ -200,7 +200,7 @@ const existingApp = await env.DB
               {job.location && <span class="text-border" aria-hidden="true">·</span>}
               {job.location && <span class="text-[11px] text-muted-foreground">{job.location}</span>}
               {safeUrl && (
-                <a href={job.url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 border-b border-foreground pb-0.5 text-[11px] text-foreground transition-colors hover:border-emerald-700 hover:text-emerald-700 dark:hover:border-emerald-400 dark:hover:text-emerald-400">
+                <a href={job.url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 border-b border-foreground pb-0.5 text-[11px] text-foreground transition-colors hover:border-emerald-700 hover:text-emerald-700">
                   <span>Xem tin gốc</span>
                   <ExternalLinkIcon className="size-3" aria-hidden="true" />
                 </a>
@@ -263,7 +263,7 @@ const existingApp = await env.DB
           </p>
           <!-- ADR-052: JD là markdown thô của nguồn — render qua markdown-lite
                (escape-first, chỉ link http(s)) rồi mới set:html -->
-          <div class="prose prose-sm prose-neutral dark:prose-invert max-w-none text-foreground/90 prose-headings:tracking-tight prose-a:text-foreground prose-a:decoration-border prose-a:underline-offset-4 hover:prose-a:decoration-foreground prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:text-[0.85em] prose-code:before:content-none prose-code:after:content-none prose-hr:border-border">
+          <div class="prose prose-sm prose-neutral max-w-none text-foreground/90 prose-headings:tracking-tight prose-a:text-foreground prose-a:decoration-border prose-a:underline-offset-4 hover:prose-a:decoration-foreground prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:text-[0.85em] prose-code:before:content-none prose-code:after:content-none prose-hr:border-border">
             <Fragment set:html={renderMarkdownLite(job.description)} />
           </div>
         </article>
@@ -283,7 +283,7 @@ const existingApp = await env.DB
               <div class="flex min-w-0 flex-col">
                 <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Độ phù hợp hồ sơ</span>
                 <span class="mt-0.5 text-lg font-bold leading-6">{scoreLabel(match.score)}</span>
-                <span class:list={['text-[11px]', isReady ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400']}>
+                <span class:list={['text-[11px]', isReady ? 'text-emerald-700' : 'text-amber-700']}>
                   {isReady ? 'Đủ điều kiện nộp đơn ngay lập tức' : 'Nên bổ sung kỹ năng trước khi apply'}
                 </span>
               </div>
@@ -335,13 +335,13 @@ const existingApp = await env.DB
             <div class="flex flex-col gap-2 pt-1">
               <div class="flex items-center justify-between text-[11px]">
                 <span class="font-bold uppercase text-foreground">Kỹ năng đã đáp ứng ({String(match.matched.length).padStart(2, '0')}/{matchTotal})</span>
-                <span class="font-semibold text-emerald-700 dark:text-emerald-400">Match {fitPct}%</span>
+                <span class="font-semibold text-emerald-700">Match {fitPct}%</span>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 {matchedChips.length > 0 ? (
                   matchedChips.map((skill) => (
                     <span class="inline-flex items-center gap-1 rounded border border-border bg-muted/40 px-2 py-1 text-[11px] text-foreground">
-                      <CheckIcon className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      <CheckIcon className="size-3 text-emerald-600" aria-hidden="true" />
                       {skill}
                     </span>
                   ))
@@ -356,15 +356,15 @@ const existingApp = await env.DB
               <div class="flex flex-col gap-2 pt-1">
                 <div class="flex items-center justify-between text-[11px]">
                   <span class="font-bold uppercase text-foreground">Kỹ năng còn thiếu ({String(missingChips.length).padStart(2, '0')})</span>
-                  <span class="font-semibold text-amber-700 dark:text-amber-400">Cần bổ trợ</span>
+                  <span class="font-semibold text-amber-700">Cần bổ trợ</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                   {missingChips.map((skill) => (
-                    <span class="inline-flex items-center gap-1 rounded border border-dashed border-amber-600/50 bg-amber-100/40 px-2 py-1 text-[11px] text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200">
+                    <span class="inline-flex items-center gap-1 rounded border border-dashed border-amber-600/50 bg-amber-100/40 px-2 py-1 text-[11px] text-amber-900">
                       <span>{skill}</span>
                       <button
                         type="button"
-                        class="add-skill-btn ml-1 rounded p-0.5 text-amber-900 transition-colors hover:bg-amber-200/70 dark:text-amber-200 dark:hover:bg-amber-400/20"
+                        class="add-skill-btn ml-1 rounded p-0.5 text-amber-900 transition-colors hover:bg-amber-200/70"
                         data-skill={skill}
                         title={`Thêm "${skill}" vào Ví hồ sơ`}
                       >
@@ -397,7 +397,7 @@ const existingApp = await env.DB
                   href={`/dashboard/board/${existingApp.id}`}
                   className="h-11 w-full gap-2 text-sm font-semibold"
                 >
-                  <CheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
                   <span>Đang theo dõi — mở lộ trình ứng tuyển</span>
                 </Button>
               ) : (
@@ -524,7 +524,7 @@ const existingApp = await env.DB
         });
         const body = (await res.json()) as { ok?: boolean; message?: string; error?: string };
         if (!res.ok || !body.ok) throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
-        btn.innerHTML = '<span class="text-emerald-600 dark:text-emerald-400">✓ đã thêm</span>';
+        btn.innerHTML = '<span class="text-emerald-600">✓ đã thêm</span>';
         toast.success(`Đã thêm "${skill}" vào Ví hồ sơ — lần đối chiếu sau sẽ tính kỹ năng này.`);
       } catch (err) {
         toast.error(`Không thêm được: ${(err as Error).message}`);
