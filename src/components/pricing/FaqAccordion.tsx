@@ -48,7 +48,7 @@ export default function FaqAccordion({ faqs }: FaqAccordionProps) {
               style={{ gridTemplateRows: open ? '1fr' : '0fr' }}
             >
               <div className="min-h-0 overflow-hidden">
-                <p className="px-1 pb-4 pr-10 text-[13.5px] leading-6 text-muted-foreground">{faq.a}</p>
+                <p className="px-1 pb-4 pr-10 text-[13.5px] leading-6 text-foreground/75">{faq.a}</p>
               </div>
             </div>
           </div>

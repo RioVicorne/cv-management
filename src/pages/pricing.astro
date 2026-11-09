@@ -175,7 +175,7 @@ const ctaHref = '/login?redirect=/pricing';
     <main class="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
       <!-- Header căn giữa + trust chips (theo ảnh tham chiếu) -->
       <section class="flex flex-col items-center text-center">
-        <p class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[.12em] text-muted-foreground">
+        <p class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[.12em] text-foreground/70">
           <span class="inline-block size-1.5 rotate-45 bg-foreground/70" aria-hidden="true"></span>
           Giá cả
           <span class="inline-block size-1.5 rotate-45 bg-foreground/70" aria-hidden="true"></span>
@@ -183,7 +183,7 @@ const ctaHref = '/login?redirect=/pricing';
         <h1 class="mt-3 max-w-2xl text-[26px] font-bold leading-tight tracking-[-.02em] sm:text-[40px]">
           Trả cho từng việc bạn thật sự muốn
         </h1>
-        <p class="mt-3 max-w-xl text-[14.5px] leading-6 text-muted-foreground">
+        <p class="mt-3 max-w-xl text-[14.5px] leading-6 text-foreground/80">
           Quét và gợi ý việc phù hợp luôn miễn phí. Mỗi việc là một trọn bộ đưa bạn tới gần lời mời phỏng vấn —
           trả một lần, không đóng hàng tháng.
         </p>
@@ -215,14 +215,14 @@ const ctaHref = '/login?redirect=/pricing';
                 <p class="mt-4 text-[20px] font-semibold tracking-[-.01em]">{card.name}</p>
                 <p class="mt-1 flex items-baseline justify-center gap-1.5">
                   <span class="text-[40px] font-bold leading-none tabular-nums tracking-[-.03em]">{card.price}</span>
-                  {card.priceUnit ? <span class="text-[13.5px] font-normal text-muted-foreground">{card.priceUnit}</span> : null}
+                  {card.priceUnit ? <span class="text-[13.5px] font-normal text-foreground/70">{card.priceUnit}</span> : null}
                 </p>
                 {card.perLabel ? (
-                  <p class="mt-1.5 text-[12.5px] text-muted-foreground">{card.perLabel} · dùng dần, không tự gia hạn</p>
+                  <p class="mt-1.5 text-[12.5px] text-foreground/70">{card.perLabel} · dùng dần, không tự gia hạn</p>
                 ) : (
-                  <p class="mt-1.5 text-[12.5px] text-muted-foreground">Dùng thử thật, không cần thẻ</p>
+                  <p class="mt-1.5 text-[12.5px] text-foreground/70">Dùng thử thật, không cần thẻ</p>
                 )}
-                <p class="mt-2 text-[13.5px] text-muted-foreground/90">{card.tagline}</p>
+                <p class="mt-2 text-[13.5px] text-foreground/70/90">{card.tagline}</p>
 
                 <ul class="mt-7 w-full space-y-3 text-left">
                   {card.features.map((f) => (
@@ -256,7 +256,7 @@ const ctaHref = '/login?redirect=/pricing';
         </div>
         {
           !enabled && (
-            <p class="mt-5 text-center text-[12.5px] text-muted-foreground">
+            <p class="mt-5 text-center text-[12.5px] text-foreground/70">
               Mua gói đang được hoàn tất — gói việc tặng miễn phí vẫn dùng được bình thường.
             </p>
           )
@@ -288,7 +288,7 @@ const ctaHref = '/login?redirect=/pricing';
       <section class="mt-14 flex flex-col gap-4 border-t border-border pt-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p class="text-[16px] font-semibold">Bắt đầu với 3 việc miễn phí</p>
-          <p class="mt-1 text-[13.5px] text-muted-foreground">Không cần thẻ, không cam kết — đủ để trải trọn một hành trình săn việc thật.</p>
+          <p class="mt-1 text-[13.5px] text-foreground/70">Không cần thẻ, không cam kết — đủ để trải trọn một hành trình săn việc thật.</p>
         </div>
         <a
           href={ctaHref}
