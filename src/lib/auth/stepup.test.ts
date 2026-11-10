@@ -132,3 +132,47 @@ describe('step-up passkey khi OAuth approve (ADR-097)', () => {
     expect((deny.headers.get('location') ?? '')).toContain('error=access_denied');
   });
 });
+
+// F03 (ADR-211): đổi tập passkey phải step-up — kẻ cầm session bị cắp không thể
+// xóa passkey (tháo gate mint) hay thêm passkey của mình rồi dùng nó để step-up.
+import { DELETE as deletePasskeyRoute } from '@/pages/api/auth/passkey/[id]';
+
+describe('step-up passkey khi xóa passkey (ADR-211 / F03)', () => {
+  it('user CÓ passkey: DELETE thiếu assertion hoặc assertion rác → 403 passkey_required, passkey còn nguyên', async () => {
+    const db = createAuthDb();
+    await setupUser(db, 'u-pk');
+    await seedPasskey(db, 'u-pk');
+    const url = 'https://app.example.com/api/auth/passkey/pk-test';
+
+    for (const body of [undefined, { stepup: { id: 'pk-test', rác: true } }]) {
+      const req = body
+        ? jsonRequest(url, body, 'DELETE')
+        : new Request(url, { method: 'DELETE', headers: { origin: new URL(url).origin } });
+      const res = await deletePasskeyRoute({
+        request: req,
+        locals: locals(db, 'u-pk'),
+        url: new URL(url),
+        params: { id: 'pk-test' },
+      } as unknown as Parameters<typeof deletePasskeyRoute>[0]);
+      expect(res.status).toBe(403);
+      expect(((await res.json()) as { error: string }).error).toBe('passkey_required');
+    }
+
+    const left = await db.prepare('SELECT COUNT(*) AS n FROM passkey_credentials').first<{ n: number }>();
+    expect(left?.n).toBe(1);
+  });
+
+  it('assertion đúng user nhưng sai khóa công khai (passkey người khác) → vẫn 403', async () => {
+    const db = createAuthDb();
+    await setupUser(db, 'u-pk');
+    await seedPasskey(db, 'u-pk'); // public_key giả 'AAAA' → verify fail
+    const url = 'https://app.example.com/api/auth/passkey/pk-test';
+    const res = await deletePasskeyRoute({
+      request: jsonRequest(url, { stepup: { id: 'pk-test', response: { clientDataJSON: 'e30', authenticatorData: 'AZk', signature: 'AA', userHandle: null } } }, 'DELETE'),
+      locals: locals(db, 'u-pk'),
+      url: new URL(url),
+      params: { id: 'pk-test' },
+    } as unknown as Parameters<typeof deletePasskeyRoute>[0]);
+    expect(res.status).toBe(403);
+  });
+});

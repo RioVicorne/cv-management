@@ -2602,3 +2602,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Mã OTP đang chờ (< 10 phút, tối đa 1 mã/user/purpose) mất hiệu lực ngay khi deploy — người dùng đang giữa luồng verify/reset phải yêu cầu mã mới. Không đổi schema (`auth_tokens.token_hash` vẫn hex 64).
 
 **Kiểm chứng:** Test register/resend assert `token_hash === hmacHex(AUTH_SECRET, 'otp.v1:…')` VÀ khác công thức sha256 cũ (regression F26).
+
+## ADR-211 — 2026-11-10 — accepted — Đổi tập passkey phải step-up bằng passkey hiện có (vá HIGH audit run-2 F03)
+
+**Bối cảnh:** Gate step-up khi mint token MCP (ADR-097) điều kiện trên `userHasPasskey` — state do chính session sửa được: kẻ cầm session bị cắp XÓA hết passkey (route DELETE chỉ cần session) rồi mint PAT thủ công (không hết hạn) / OAuth chain thoải mái; hoặc ngược lại ĐĂNG KÝ passkey của kẻ đó (ceremony create không cần factor nào của chủ thật) rồi用它 step-up. Cả hai hướng đều biến step-up thành rào rỗng (audit run-2 F03, HIGH; MCP đã bật production).
+
+**Quyết định:** Mọi thay đổi tập passkey phải qua ceremony của factor hiện có:
+- **DELETE `/api/auth/passkey/[id]`**: luôn yêu cầu assertion step-up hợp lệ (xóa thì chắc chắn còn ≥1 passkey để xác thực). Thiếu/rác → 403 `passkey_required`.
+- **POST `/api/auth/passkey/register/verify`**: user ĐÃ có ≥1 passkey → body phải kèm `stepup` assertion hợp lệ; lần đăng ký ĐẦU TIÊN miễn (không chặn onboarding).
+- Gate mint (tokens/authorize) giữ nguyên `userHasPasskey` — giờ vững vì tập passkey chỉ đổi được qua step-up.
+
+**Hệ quả:** UX — thêm passkey thứ hai trở đi và xóa passkey đều phải chạm authenticator thêm một lần (ceremony get). Kẻ chỉ có session KHÔNG còn đường nào biến đổi tập passkey. Client `PasskeyManager` chạy ceremony step-up (reuse options endpoint `/api/mcp/tokens/passkey-options`, challenge purpose `stepup`) trước khi gọi DELETE/register-verify.
+
+**Kiểm chứng:** Test mới trong `stepup.test.ts`: DELETE thiếu/rác/sai-khóa assertion → 403 và passkey còn nguyên. `tsc` + vitest pass.

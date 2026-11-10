@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { startRegistration } from '@simplewebauthn/browser';
+import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { FingerprintIcon, KeyRoundIcon, PlusIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react';
 import {
   AlertDialog,
@@ -47,6 +47,16 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
   const [label, setLabel] = useState('');
   const [pendingDelete, setPendingDelete] = useState<PasskeyItem | null>(null);
 
+  // F03 (ADR-211): đổi tập passkey (thêm khi ĐÃ có, xóa) phải step-up bằng passkey
+  // hiện có — session bị cắp không thể tự thêm passkey của kẻ khác rồi dùng nó để
+  // mint token MCP. Lần đăng ký ĐẦU TIÊN thì không cần (chưa có gì để xác thực).
+  const stepUpWithExistingPasskey = async () => {
+    const optionsRes = await fetch('/api/mcp/tokens/passkey-options');
+    if (!optionsRes.ok) throw new Error('Không tạo được yêu cầu xác minh passkey.');
+    const options = (await optionsRes.json()) as Parameters<typeof startAuthentication>[0]['optionsJSON'];
+    return startAuthentication({ optionsJSON: options });
+  };
+
   const addPasskey = async () => {
     if (busy) return;
     setBusy(true);
@@ -58,10 +68,12 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
       if (!optionsRes.ok) throw new Error(((await optionsRes.json().catch(() => ({}))) as { message?: string }).message ?? 'Không tạo được yêu cầu passkey.');
       const options = (await optionsRes.json()) as Parameters<typeof startRegistration>[0]['optionsJSON'];
       const attestation = await startRegistration({ optionsJSON: options });
+      // Đã có passkey → kèm assertion step-up cho verify (challenge purpose 'stepup')
+      const stepup = passkeys.length > 0 ? await stepUpWithExistingPasskey() : null;
       const verifyRes = await fetch('/api/auth/passkey/register/verify', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: label || null, response: attestation }),
+        body: JSON.stringify({ name: label || null, response: attestation, stepup }),
       });
       const result = (await verifyRes.json().catch(() => ({}))) as { message?: string };
       if (!verifyRes.ok) throw new Error(result.message ?? 'Không lưu được passkey.');
@@ -85,14 +97,24 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
     if (busy) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/auth/passkey/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      // F03 (ADR-211): xóa passkey phải xác minh bằng một passkey còn lại
+      const stepup = await stepUpWithExistingPasskey();
+      const res = await fetch(`/api/auth/passkey/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ stepup }),
+      });
       const result = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(result.message ?? 'Không xóa được passkey.');
       toast.success('Đã xóa passkey.');
       if (onChange) onChange();
       else window.location.reload();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không xóa được passkey.');
+      if (error instanceof Error && error.name === 'NotAllowedError') {
+        toast.info('Đã hủy xác minh passkey.');
+      } else {
+        toast.error(error instanceof Error ? error.message : 'Không xóa được passkey.');
+      }
     } finally {
       setBusy(false);
     }

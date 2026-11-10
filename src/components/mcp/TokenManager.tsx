@@ -18,6 +18,7 @@ import {
   EyeIcon,
   LockIcon,
   MoreHorizontalIcon,
+  PlusIcon,
   SearchIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -105,6 +106,10 @@ export default function TokenManager() {
 
   // Modal tạo token (ADR-107)
   const [createOpen, setCreateOpen] = useState(false);
+  // ADR-212: popup Cài đặt (desktop) không có nút "Tạo token" SSR ở header
+  // (nút đó chỉ tồn tại trên trang /mcp — mà desktop redirect về popup) →
+  // island tự render nút fallback khi không tìm thấy #mcp-create-token.
+  const [hasHeaderButton, setHasHeaderButton] = useState(true);
   const [name, setName] = useState('');
   const [allowRunMatch, setAllowRunMatch] = useState(false);
   const [allowWalletWrite, setAllowWalletWrite] = useState(false);
@@ -120,10 +125,14 @@ export default function TokenManager() {
   // Hàng mở rộng xem scope + metadata phụ (ADR-109)
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  // Nút "Tạo token" nằm ở header panel (SSR) — island gắn listener mở modal
+  // Nút "Tạo token" nằm ở header panel (SSR) — island gắn listener mở modal.
+  // Không tìm thấy (popup Cài đặt ADR-184) → bật nút fallback trong toolbar.
   useEffect(() => {
     const btn = document.getElementById('mcp-create-token');
-    if (!btn) return;
+    if (!btn) {
+      setHasHeaderButton(false);
+      return;
+    }
     const open = () => setCreateOpen(true);
     btn.addEventListener('click', open);
     return () => btn.removeEventListener('click', open);
@@ -267,7 +276,8 @@ export default function TokenManager() {
   return (
     <div className="flex flex-col">
       {/* Toolbar: tabs trạng thái + search + đếm — nút Tạo token nằm ở header
-          panel phía trên (ADR-109), không còn form thường trực ở trang. */}
+          panel phía trên (ADR-109), không còn form thường trực ở trang; trong
+          popup Cài đặt (không có header đó) island tự render nút (ADR-212). */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Lọc token theo trạng thái">
           {FILTERS.map((f) => (
@@ -286,6 +296,12 @@ export default function TokenManager() {
           ))}
         </div>
         <div className="flex items-center gap-2.5">
+          {!hasHeaderButton && (
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <PlusIcon className="size-3.5" aria-hidden="true" />
+              Tạo token
+            </Button>
+          )}
           {tokens !== null && (
             <span className="text-[12px] tabular-nums text-muted-foreground">
               {visible?.length ?? 0}/{tokens.length} token
