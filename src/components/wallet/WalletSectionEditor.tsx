@@ -591,7 +591,8 @@ function BasicInfoEditor({
   next?: string;
   hideHeader?: boolean;
 }) {
-  const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '';
+  // F33 (ADR-214): chặn backslash + control chars (mirror sanitizeRedirect auth)
+  const safeNext = next.startsWith('/') && !next.startsWith('//') && !/[\\\u0000-\u001f]/.test(next) ? next : '';
   const [open, setOpen] = useState(!item || onboarding);
   const [draft, setDraft] = useState<Draft>(() =>
     item

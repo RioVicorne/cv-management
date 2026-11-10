@@ -2670,3 +2670,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** JD bệnh học (dày tag hỏng, entity) giờ xử lý tuyến tính; không đổi output với JD thật (16 test cũ pass nguyên). `tsc` sạch.
 
 **Kiểm chứng:** 4 test pathological-input mới (dãy `<` 20k, unclosed strong×2000, anchor-href lặp, `<body>`/`<img>` không bọc nhầm) + toàn bộ 620+ test pass.
+
+## ADR-214 — 2026-11-10 — accepted — Cứng hóa MCP/wallet theo consent đã hứa (F07/F24/F25/F33/F34 — audit run-2)
+
+**Quyết định:**
+- **F07:** `get_wallet` (scope `profile:read` — LUÔN được cấp) strip `email/phone/dateOfBirth/location` khỏi basicInfo trước khi trả — khớp lại lời hứa "không gồm thông tin liên lạc" trên trang consent (get_profile đã redact từ trước). Giữ fullName/headline/summary/links nghề nghiệp. Mô tả tool ghi rõ.
+- **F24:** `add_wallet_item` basic_info THẬT SỰ chỉ thêm: trường đã có giá trị không bị ghi đè (response liệt kê `skippedExisting`) — token wallet:write lộ không còn đổi được contact của user. Supersede mệnh đề "gộp trường được gửi" của ADR-099 pt.3 theo hướng hẹp hơn, đúng pt.5 "chỉ THÊM".
+- **F25:** text consent match:run sửa thành "Mỗi lần chạy thành công trừ 1 lượt AI tìm việc (20 lượt/tài khoản, lượt đầu miễn phí) — giới hạn 3 lần/15 phút" (đúng quota.ts + ADR-189; trước ghi sai "5 lần" và giấu tiêu credit).
+- **F33:** redirect sau onboarding sanitize bằng đúng `sanitizeRedirect` của auth ở server (`wallet/index.astro`) + cả 2 bản client (OnboardingBoard, WalletSectionEditor) thêm chặn backslash/control chars — tắt open redirect `/\evil.com`.
+- **F34:** `walletSkillSchema.name` cap 200 ký tự — name chảy nguyên văn vào `skill_assessments` (kể cả PK); trước đây không giới hạn.
+
+**Hệ quả:** Agent AI kết nối thấy cấu trúc ví nhưng không thấy/biết contact; muốn đổi contact phải vào app. Test cũ assert hành vi ghi đè được đảo chiều theo semantics mới.
+
+**Kiểm chứng:** wallet-tools.test.ts cập nhật + test F24 mới (skip field đã có, DB khớp); get_wallet assert response sạch contact. 100/100 MCP+wallet tests, tsc sạch.

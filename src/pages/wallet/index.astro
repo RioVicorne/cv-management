@@ -7,6 +7,7 @@
 // về tab tương ứng (shim ở từng file đó).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
+import { sanitizeRedirect } from '@/lib/auth';
 import { displayName } from '@/lib/utils';
 import { getFeatureFlags } from '@/lib/flags';
 import { getWalletBundle, listWalletDocuments } from '@/lib/wallet';
@@ -33,7 +34,9 @@ import {
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 const userRef = `#RF-${user.id.slice(0, 4).toUpperCase()}`;
-const nextParam = Astro.url.searchParams.get('next') ?? '';
+// F33 (ADR-214, audit run-2): sanitize server-side bằng đúng helper auth — chống
+// backslash/control-char bypass ('/\evil.com' qua startsWith-only cũ)
+const nextParam = sanitizeRedirect(Astro.url.searchParams.get('next'));
 
 const flags = getFeatureFlags(env);
 // ADR-134 Phase 1 — ngữ cảnh nghề nghiệp (flag careerIntelEnabled, mặc định OFF)

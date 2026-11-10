@@ -400,6 +400,7 @@ AC:
 AC:
 - Tạo token /mcp và consent OAuth /mcp/connect đều có **checkbox riêng "Cho AI thêm thông tin cá nhân vào ví"** — mặc định KHÔNG tick; token cũ không có scope `wallet:write` gọi tool ghi nhận `insufficient_scope` (đúng hành vi test 2026-10-27).
 - Tool `add_wallet_item` chỉ làm MỘT việc: **THÊM** mục `{kind, data}` với 7 loại ví; AI không sửa/xóa được mục đã có qua MCP.
+- (ADR-214) `get_wallet` không trả thông tin liên lạc (email/phone/ngày sinh/địa điểm); basic_info add-only thật — giá trị đã có không bị đè, response liệt kê `skippedExisting`; consent match:run ghi đúng 3 lần/15p + tiêu 1 lượt/20; `?next=` sau onboarding qua `sanitizeRedirect`; tên skill cap 200 ký tự (audit run-2 F07/F24/F25/F33/F34).
 - AI thêm `basic_info` (mục đơn) thì các trường gửi vào được **GỘP** vào dữ liệu hiện có — thêm số điện thoại không làm mất tên đã lưu; `skill` trùng tên (không phân biệt hoa thường) không tạo bản sao, trả id mục cũ.
 - Mọi mục thêm qua MCP đi đúng ràng buộc của UI: validate zod schema từng loại, ownership theo user, và **tự chiếu lại active profile** (ADR-041) — mục mới hiện ngay ở /wallet và các lần match sau.
 - Tool `get_wallet` đọc toàn bộ ví **kèm id từng mục** để AI biết cấu trúc trước khi ghi (scope đọc profile:read, không cần scope ghi).

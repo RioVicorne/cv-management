@@ -68,7 +68,9 @@ export const walletBasicSchema = z.object({
 // import/seed LLM tạo đánh dấu 'extracted' và chờ user xác nhận; phân tích
 // (Phase 2) ưu tiên user_confirmed.
 export const walletSkillSchema = z.object({
-  name: requiredString,
+  // F34 (ADR-214, audit run-2): cap 200 — name chảy nguyên văn vào skill_assessments
+  // (cả PRIMARY KEY); thiếu max cho phép row MB-sized qua API thường.
+  name: requiredString.pipe(z.string().max(200)),
   level: z.enum(SKILL_LEVELS).optional(),
   years: z.number().min(0).max(60).optional(),
   evidenceRefs: z.array(evidenceRefSchema).max(5).default([]),

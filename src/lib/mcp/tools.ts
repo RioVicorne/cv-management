@@ -292,13 +292,18 @@ const getProfile: McpTool = {
 const getWallet: McpTool = {
   name: 'get_wallet',
   description:
-    'Toàn bộ ví hồ sơ (/wallet) kèm id từng mục: basic_info, experiences, education, certifications, skills, languages, projects. Gọi trước add_wallet_item để biết mục nào đã có và data từng loại trông thế nào.',
+    'Toàn bộ ví hồ sơ (/wallet) kèm id từng mục: basic_info (KHÔNG gồm thông tin liên lạc — email/phone/ngày sinh/địa điểm), experiences, education, certifications, skills, languages, projects. Gọi trước add_wallet_item để biết mục nào đã có và data từng loại trông thế nào.',
   scope: 'profile:read',
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   run: async ({ env, auth }) => {
     const bundle = await getWalletBundle(env.DB, auth.userId);
+    // F07 (ADR-214, audit run-2): scope profile:read là scope LUÔN được cấp —
+    // consent connect.astro hứa 'không gồm thông tin liên lạc' nên strip email/
+    // phone/dateOfBirth/location khỏi basicInfo (giữ fullName/headline/summary/
+    // links nghề nghiệp). get_profile đã redact từ trước; giờ get_wallet khớp lại.
+    const { email, phone, dateOfBirth, location, ...basicInfoSafe } = bundle.basicInfo?.data ?? {};
     return {
-      basicInfo: bundle.basicInfo,
+      basicInfo: bundle.basicInfo ? { ...bundle.basicInfo, data: basicInfoSafe } : null,
       experiences: bundle.experiences,
       education: bundle.education,
       certifications: bundle.certifications,
@@ -362,15 +367,25 @@ const addWalletItem: McpTool = {
     // gửi {phone} không được phép làm mất fullName đã có (schema default '').
     if (kind === 'basic_info') {
       const bundle = await getWalletBundle(env.DB, auth.userId);
-      const merged: Record<string, unknown> = { ...(bundle.basicInfo?.data ?? {}) };
+      const existing: Record<string, unknown> = bundle.basicInfo?.data ?? {};
+      const merged: Record<string, unknown> = { ...existing };
+      // F24 (ADR-214, audit run-2): tool 'chỉ THÊM' (ADR-099 pt.5) — trường ĐÃ CÓ
+      // giá trị không bị ghi đè nữa; chỉ trường đang trống mới được thêm. Trước đây
+      // token wallet:write lộ có thể đổi email/phone của user rồi lan vào CV tối ưu.
+      const skippedExisting: string[] = [];
       for (const [key, value] of Object.entries(data)) {
         if (value === undefined || value === null) continue;
         if (typeof value === 'string' && value.trim() === '') continue;
+        const current = existing[key];
+        if (current !== undefined && current !== null && String(current).trim() !== '') {
+          skippedExisting.push(key);
+          continue;
+        }
         merged[key] = value;
       }
       const saved = await saveWalletItem(env.DB, auth.userId, 'basic_info', merged);
       if (!saved.ok) throw new McpToolError(saved.code ?? 'item_invalid', saved.message ?? 'Dữ liệu mục ví không hợp lệ.');
-      return { id: saved.id, kind, mergedFields: Object.keys(data).length, existed: !!bundle.basicInfo };
+      return { id: saved.id, kind, addedFields: Object.keys(data).length - skippedExisting.length, skippedExisting, existed: !!bundle.basicInfo };
     }
 
     // Skill trùng tên (case-insensitive) là bản sao — trả id cũ thay vì thêm.

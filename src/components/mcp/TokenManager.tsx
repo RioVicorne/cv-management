@@ -542,7 +542,7 @@ export default function TokenManager() {
                           Cho chạy đối chiếu mới
                           <code className="rounded bg-muted px-1 font-mono text-[10px] font-normal text-muted-foreground">match:run</code>
                         </span>
-                        <span className="text-[12px] leading-4 text-muted-foreground">Tốn quota LLM mỗi lần chạy — giới hạn 5 lần/15 phút.</span>
+                        <span className="text-[12px] leading-4 text-muted-foreground">Mỗi lần chạy thành công trừ 1 lượt AI tìm việc (20 lượt/tài khoản, lượt đầu miễn phí) — giới hạn 3 lần/15 phút.</span>
                       </span>
                     </label>
                     <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">

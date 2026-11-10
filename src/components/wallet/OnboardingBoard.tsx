@@ -49,7 +49,9 @@ const JOB_INTEREST_OPTIONS: ReadonlyArray<{ value: JobInterest; label: string }>
 ];
 
 function safeNext(next: string): string {
-  return next.startsWith('/') && !next.startsWith('//') ? next : '';
+  // F33 (ADR-214): chặn thêm backslash + control chars — '/\evil.com' vẫn qua
+  // startsWith-only rồi browser chuẩn hóa '\' thành '/' (mirror sanitizeRedirect auth)
+  return next.startsWith('/') && !next.startsWith('//') && !/[\\\u0000-\u001f]/.test(next) ? next : '';
 }
 
 function optional(value: string | undefined): string | undefined {

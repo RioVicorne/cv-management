@@ -66,7 +66,7 @@ describe('MCP wallet tools (ADR-099)', () => {
   });
 
   it('add_wallet_item thêm basic_info và GỘP trường — lần sau không mất trường lần trước', async () => {
-    const { env, token } = await setup();
+    const { env, token, db } = await setup();
     const first = payload(await callTool(env, token, 'add_wallet_item', {
       kind: 'basic_info',
       data: { fullName: 'Tran Rio', phone: '0900123456' },
@@ -83,8 +83,25 @@ describe('MCP wallet tools (ADR-099)', () => {
     const wallet = await getWalletData(env, token);
     const basic = wallet.basicInfo as { data: Record<string, unknown> };
     expect(basic.data.fullName).toBe('Tran Rio');
-    expect(basic.data.phone).toBe('0900123456');
-    expect(basic.data.location).toBe('Ho Chi Minh City');
+    // F07 (ADR-214): contact (phone/location/…) không trả qua get_wallet nữa —
+    // đối chiếu qua DB; response phải SẠCH contact
+    expect(basic.data.phone).toBeUndefined();
+    expect(basic.data.location).toBeUndefined();
+    const row = await db.prepare("SELECT data_json FROM wallet_items WHERE user_id = ? AND kind = 'basic_info'").bind(USER).first<{ data_json: string }>();
+    expect(JSON.parse(row!.data_json)).toMatchObject({ fullName: 'Tran Rio', phone: '0900123456', location: 'Ho Chi Minh City' });
+  });
+
+  it('F24: basic_info THẬT SỰ chỉ thêm — giá trị đã có không bị ghi đè (token lộ cũng không đổi được contact)', async () => {
+    const { env, token, db } = await setup();
+    await callTool(env, token, 'add_wallet_item', { kind: 'basic_info', data: { fullName: 'Tran Rio', phone: '0900123456' } });
+    const res = payload(await callTool(env, token, 'add_wallet_item', {
+      kind: 'basic_info',
+      data: { phone: '0999000000', headline: 'Senior Dev' }, // phone ĐÃ CÓ → skip; headline trống → thêm
+    }));
+    expect(res.skippedExisting).toEqual(['phone']);
+    expect(res.addedFields).toBe(1);
+    const row = await db.prepare("SELECT data_json FROM wallet_items WHERE user_id = ? AND kind = 'basic_info'").bind(USER).first<{ data_json: string }>();
+    expect(JSON.parse(row!.data_json)).toMatchObject({ phone: '0900123456', headline: 'Senior Dev' });
   });
 
   it('add_wallet_item ghi ví → tự sinh active profile (write-through ADR-041)', async () => {
@@ -165,7 +182,11 @@ describe('MCP wallet tools (ADR-099)', () => {
     const wallet = await getWalletData(env, token);
     const basic = wallet.basicInfo as { data: Record<string, unknown> };
     // Trước fix: seed chạy SAU merge trong saveWalletItem → fullName bị đè thành ''
-    expect(basic.data).toMatchObject({ fullName: 'Tran Rio', headline: 'Senior Dev', phone: '0912345678' });
+    // F07: phone không trả qua get_wallet — kiểm DB
+    expect(basic.data).toMatchObject({ fullName: 'Tran Rio', headline: 'Senior Dev' });
+    expect(basic.data.phone).toBeUndefined();
+    const row = await db.prepare("SELECT data_json FROM wallet_items WHERE user_id = ? AND kind = 'basic_info'").bind(USER).first<{ data_json: string }>();
+    expect(JSON.parse(row!.data_json)).toMatchObject({ fullName: 'Tran Rio', headline: 'Senior Dev', phone: '0912345678' });
 
     // Skill profile đã seed phải bị dedupe bắt ngay cả khi đây là lượt skill đầu tiên
     const dup = payload(await callTool(env, token, 'add_wallet_item', { kind: 'skill', data: { name: 'GraphQL' } }));
