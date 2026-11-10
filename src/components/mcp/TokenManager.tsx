@@ -106,7 +106,7 @@ export default function TokenManager() {
 
   // Modal tạo token (ADR-107)
   const [createOpen, setCreateOpen] = useState(false);
-  // ADR-212: popup Cài đặt (desktop) không có nút "Tạo token" SSR ở header
+  // ADR-215: popup Cài đặt (desktop) không có nút "Tạo token" SSR ở header
   // (nút đó chỉ tồn tại trên trang /mcp — mà desktop redirect về popup) →
   // island tự render nút fallback khi không tìm thấy #mcp-create-token.
   const [hasHeaderButton, setHasHeaderButton] = useState(true);
@@ -277,7 +277,7 @@ export default function TokenManager() {
     <div className="flex flex-col">
       {/* Toolbar: tabs trạng thái + search + đếm — nút Tạo token nằm ở header
           panel phía trên (ADR-109), không còn form thường trực ở trang; trong
-          popup Cài đặt (không có header đó) island tự render nút (ADR-212). */}
+          popup Cài đặt (không có header đó) island tự render nút (ADR-215). */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Lọc token theo trạng thái">
           {FILTERS.map((f) => (

@@ -2400,6 +2400,19 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Kiểm chứng:** compile 5 file .astro (astro-compiler + esbuild in-memory) sạch; script consent test trên DOM giả lập 6 kịch bản PASS; wrangler.jsonc parse JSON OK 3 block đủ 4 key; vitest flags 2/2; smoke runtime (curl trang + banner) sau deploy staging.
 
 
+## ADR-192 — 2026-11-07 — accepted — Chặn hẳn lớp lỗi 504 "Outdated Optimize Dep" của island lazy: pre-bundle `optimizeDeps.include` + cấm dev server song song dùng package manager khác (mở rộng ADR-185)
+
+**Bối cảnh:** owner báo "MCP bị mất" — popup Cài đặt → Kết nối AI hiện "Không tải được khu vực này" (ChunkErrorBoundary ADR-185), tái hiện cả sau full-reload (playwright, fresh context). Hồi tố 5 lớp: (1) session song song chạy `pnpm install` 19:11 xóa sạch `node_modules/.vite/deps` (cache pre-bundle) + viết lại node_modules theo layout `.pnpm`; (2) pnpm thiếu file `miniflare/dist/src/shared/dev-registry.worker.js` → panic ENOENT trong hook `astro:server:setup` lúc 19:11:58, Vite rơi trạng thái nửa vời; (3) các dep bare-import CHỈ xuất hiện trong island lazy (`react-icons/si` trong `ProviderLogo.tsx`, cùng `lucide-react`/`sonner`/`@simplewebauthn/browser` trong 3 island MCP) không có trong cache mới → Vite phát hiện trễ khi lazy resolve → re-optimize đổi `browserHash` → mọi URL dep cũ 504 → `import()` ConnectPanel chết → module-map browser cache fail vĩnh viễn (ADR-185); (4) dep mới không bao giờ vào được metadata (optimize abort giữa chừng) → vòng lặp vô hạn; (5) 2 dev server zombie (4326/4327 — server chết nhưng tree npm/sh/node còn sống) cùng share `node_modules/.vite/deps` và ghi đè lẫn nhau → cache bị "thở" theo server nào ghi cuối. Đáng chú ý: island EAGER không bao giờ hỏng thấy được (Vite tự full-reload sau re-optimize) — chỉ dynamic import là chết không tự lành.
+
+**Quyết định:**
+- **`astro.config.mjs` thêm `vite.optimizeDeps.include`** liệt kê ĐỦ mọi dep bare-import client-side: `lucide-react`, `sonner`, `react-icons/si`, `react-icons/ti`, `@simplewebauthn/browser`, `motion/react`, `zod`, `radix-ui`, `class-variance-authority`, `cn` → Vite pre-bundle cùng một lượt ngay lúc khởi động, không còn re-optimize giữa phiên đổi hash. Rule duy trì: **thêm bare import client-side mới (lazy HAY eager) = thêm vào `include` cùng commit**. *(Bổ sung cùng ngày, bug thật owner báo "board không hiện": bản đầu list chỉ 7 dep vì grep chỉ bắt nháy đơn — sót `radix-ui`/`class-variance-authority`/`cn` của component shadcn dùng nháy kép. Include một PHẦN còn tệ hơn không include: lượt optimize lúc khởi động commit ngay phần đã liệt kê, dep sót bị discover trễ ở lượt sau → `chunk-*.js` chứa React bị nạp qua 2 URL (`chunk-X.js` và `chunk-X.js?v=…`) → 2 bản React → `ApplicationBoard` crash `Cannot read properties of null (reading 'useState')`, không 504, không full-reload tự lành. Dấu hiệu chẩn đoán: cùng một trang có module deps nạp không kèm `?v=` hoặc cùng tên chunk 2 URL.)*
+- **Phục hồi node_modules bằng `npm install`** (layout npm là chuẩn của repo — `package-lock.json` đã commit; `pnpm-lock.yaml` là sản phẩm phụ của session chạy pnpm). Không chạy pnpm trong repo này nữa.
+- **Vệ sinh:** dọn 2 zombie dev-server (kill process group), reset `node_modules/.vite/deps`, restart dev server 4321.
+
+**Hệ quả:** lớp bug "Outdated Optimize Dep" của popup Kết nối AI không thể tái phát do phát hiện trễ (chỉ còn rủi ro deploy-mới-404 như ADR-185 đã xử bằng boundary + reload). Khi dev server tự nhiên 504 deps: nghi ngờ ĐẦU TIÊN = có tiến trình astro dev thứ hai đang chạy (check `ss -tlnp` + `ps -eo pid,cmd | grep astro`) hoặc node_modules vừa bị package manager khác cài đè — không phải sửa code.
+
+**Kiểm chứng:** playwright fresh load `/dashboard?popup=integrations`: 3 tab (Kết nối nhanh / Custom endpoint / Access tokens) render đầy đủ — ConnectPanel 5 client + endpoint + envNote cross-env, TokenManager 7 token; **0 lỗi console / 0 http ≥400**. Sau bổ sung 3 dep: sweep playwright 7 trang (`/dashboard/board`, `/dashboard`, `/dashboard/calendar`, `/overview`, `/jobs`, `/wallet`, popup integrations) — 0 pageerror, 0 http ≥400, 0 module deps nạp thiếu `?v=`, mọi entry dep chung 1 hash. `npm run build` pass. Lưu ý numbering: tail ADR-191 đồng bộ working tree / HEAD / origin/main trước khi mở 192.
+
 ## ADR-193 — 2026-11-07 — accepted — Google Tag Manager làm tầng phân phối tag quảng cáo (mở rộng ADR-190; quyết định vận hành: AD-010/AD-011)
 
 **Bối cảnh:** owner tự tạo GTM container `GTM-WFD4LSPK` và gửi snippet. Hardcode từng vendor (ADR-190) buộc mỗi lần thêm/bớt nền tảng quảng cáo phải sửa code + deploy.
@@ -2490,6 +2503,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Thêm test boundary: 8 ký tự được chấp nhận, 7 bị chặn (`email-flow.test.ts`).
 
 **Hệ quả:** Brute-force không phụ thuộc min-length: đã chặn bởi rate limit theo action (ADR-058) + khóa email 5 lần sai/15 phút + PBKDF2-SHA256 100k vòng; passkey vẫn là đường đăng nhập khuyến khích. Tài khoản đã tạo KHÔNG bị ảnh hưởng — login chưa bao giờ kiểm min-length (chỉ kiểm max 128), độ dài chỉ kiểm lúc đặt/reset/đổi. Không migration, không re-hash. Test cũ dùng mật khẩu dài > 12 nên không đổi. US (đổi mật khẩu tại /profile) cập nhật "8–128 ký tự" cùng commit.
+## ADR-201 — 2026-11-09 — accepted — Consent đăng ký inline checkbox thay dòng link tĩnh (đóng finding ĐỎ consent đăng ký của audit vn-law-check)
+
+**Bối cảnh:** owner duyệt mẫu Kimi (dòng "I agree to Terms of Service and Privacy Policy" với checkbox tròn nằm ngay dưới nút form) và yêu cầu đưa dòng consent tương tự vào form đăng ký thay cho dòng link tĩnh "Cách chúng tôi xử lý dữ liệu của bạn" bấm vào là rời form — không dùng dialog bật lên bắt bấm OK. Audit vn-law-check 07-11 xếp mục consent lúc đăng ký là finding ĐỎ còn nợ.
+
+**Quyết định:**
+- Form Đăng ký (`AuthScreen.tsx` mode `register`): checkbox tròn brand indigo + "Tôi đồng ý với Chính sách bảo vệ dữ liệu cá nhân của Việc Nhanh AI", đặt ngay dưới nút submit; link `/privacy` mở tab mới (`target="_blank" rel="noopener"`) để không mất state form đang gõ.
+- Opt-in chủ động: KHÔNG tick sẵn (khác mẫu Kimi chụp sẵn trạng thái tick) — Điều 5 NĐ 13/2023 + Luật 91/2025 đòi đồng ý chủ động, có lựa chọn; pre-ticked không tạo đồng ý hợp lệ.
+- Chưa tick → nút "Đăng ký tài khoản" disabled (chặn ở client).
+- Các mode khác (login/otp/forgot/reset): KHÔNG hiển thị dòng chính sách nào — owner gỡ nốt dòng link tĩnh "Cách chúng tôi xử lý dữ liệu của bạn" ngay trong cùng buổi; consent chỉ cần lúc tạo tài khoản (thu thập dữ liệu mới), user cũ đã cover bởi /privacy công bố + banner cookie ADR-190.
+
+**Hệ quả:** Server CHƯA lưu bằng chứng đồng ý (thời điểm/IP) — hiện chỉ chặn UI; nếu cần audit trail từng user thì follow-up bảng `consents` + gửi cờ `consent` trong `POST /api/auth/email/register`. Chưa có trang Điều khoản dịch vụ riêng — khi có sẽ thêm link thứ hai vào dòng consent. User đăng ký trước 09-11 không phải tick lại.
+
 ## ADR-202 — 2026-11-09 — accepted — Feedback ô OTP theo kết quả: mã đúng sóng glow xanh chạy qua 6 ô RỒI mới chuyển tiếp; mã sai cả dãy đỏ + rung
 
 **Bối cảnh:** owner yêu cầu phần nhập OTP phải cho biết kết quả ngay trên viền các ô: nhập đúng thì có animation viền rồi mới chuyển bước tiếp theo, sai thì viền đỏ. Trước đó mã đúng không có tín hiệu gì — verify-otp xong là redirect thẳng (register) hoặc nhảy màn reset (forgot); mã sai chỉ đổi màu viền các ô không focus + message lỗi.
@@ -2616,7 +2641,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** Test mới trong `stepup.test.ts`: DELETE thiếu/rác/sai-khóa assertion → 403 và passkey còn nguyên. `tsc` + vitest pass.
 
-## ADR-212 — 2026-11-10 — accepted — TokenManager tự render nút "Tạo token" khi không có nút SSR (desktop popup Cài đặt mất toàn bộ lối tạo PAT)
+## ADR-215 — 2026-11-10 — accepted — TokenManager tự render nút "Tạo token" khi không có nút SSR (desktop popup Cài đặt mất toàn bộ lối tạo PAT)
 
 **Bối cảnh:** owner kết nối MCP từ editor cần PAT thủ công, mở Cài đặt (desktop) → Kết nối AI → Access tokens nhưng KHÔNG có nút "Tạo token" nào. Nút duy nhất nằm ở header panel SSR của trang `/mcp` (ADR-109, id `mcp-create-token`), nhưng ADR-184 cho desktop redirect `/mcp` về popup Cài đặt — nút trở nên không thể tới được; island TokenManager trong popup chỉ gắn listener vào phần tử không tồn tại. Mobile vẫn dùng trang `/mcp` bình thường. Cũng làm rõ: chữ "x/y token" trên toolbar là bộ đếm hiển thị của filter, không phải hạn mức — quota thật (MAX_ACTIVE_TOKENS=10, ADR-089) chỉ tính token chưa thu hồi + chưa hết hạn nên 9 token OAuth hết hạn không chặn tạo mới.
 
@@ -2625,19 +2650,6 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Desktop có lại lối tạo token trong chính popup; không đổi API, không đổi `/mcp`. Giới hạn một nút mở modal — listener DOM-lookup cũ giữ nguyên để nút SSR tiếp tục hoạt động.
 
 **Kiểm chứng:** `npm run build` pass; vitest 619/620 — test fail duy nhất (`stepup.test.ts` F03/ADR-211 của session khác đang làm dở, file dirty) không liên quan thay đổi này (đảo chứng: thay đổi chỉ chạm TokenManager.tsx — UI island không dính route passkey).
-
-## ADR-211 — 2026-11-10 — accepted — Đổi tập passkey phải step-up bằng passkey hiện có (vá HIGH audit run-2 F03)
-
-**Bối cảnh:** Gate step-up khi mint token MCP (ADR-097) điều kiện trên `userHasPasskey` — state do chính session sửa được: kẻ cầm session bị cắp XÓA hết passkey (route DELETE chỉ cần session) rồi mint PAT thủ công (không hết hạn) / OAuth chain thoải mái; hoặc ngược lại ĐĂNG KÝ passkey của kẻ đó (ceremony create không cần factor nào của chủ thật) rồi用它 step-up. Cả hai hướng đều biến step-up thành rào rỗng (audit run-2 F03, HIGH; MCP đã bật production).
-
-**Quyết định:** Mọi thay đổi tập passkey phải qua ceremony của factor hiện có:
-- **DELETE `/api/auth/passkey/[id]`**: luôn yêu cầu assertion step-up hợp lệ (xóa thì chắc chắn còn ≥1 passkey để xác thực). Thiếu/rác → 403 `passkey_required`.
-- **POST `/api/auth/passkey/register/verify`**: user ĐÃ có ≥1 passkey → body phải kèm `stepup` assertion hợp lệ; lần đăng ký ĐẦU TIÊN miễn (không chặn onboarding).
-- Gate mint (tokens/authorize) giữ nguyên `userHasPasskey` — giờ vững vì tập passkey chỉ đổi được qua step-up.
-
-**Hệ quả:** UX — thêm passkey thứ hai trở đi và xóa passkey đều phải chạm authenticator thêm một lần (ceremony get). Kẻ chỉ có session KHÔNG còn đường nào biến đổi tập passkey. Client `PasskeyManager` chạy ceremony step-up (reuse options endpoint `/api/mcp/tokens/passkey-options`, challenge purpose `stepup`) trước khi gọi DELETE/register-verify.
-
-**Kiểm chứng:** Test mới trong `stepup.test.ts`: DELETE thiếu/rác/sai-khóa assertion → 403 và passkey còn nguyên. `tsc` + vitest pass.
 
 ## ADR-212 — 2026-11-10 — accepted — Cứng hóa toàn bộ luồng tiền SePay sau audit run-2 (F05/F06/F17/F18/F19/F20/F21/F22)
 
