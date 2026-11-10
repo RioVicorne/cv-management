@@ -2641,7 +2641,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** Test mới trong `stepup.test.ts`: DELETE thiếu/rác/sai-khóa assertion → 403 và passkey còn nguyên. `tsc` + vitest pass.
 
-## ADR-215 — 2026-11-10 — accepted — TokenManager tự render nút "Tạo token" khi không có nút SSR (desktop popup Cài đặt mất toàn bộ lối tạo PAT)
+## ADR-218 — 2026-11-10 — accepted — TokenManager tự render nút "Tạo token" khi không có nút SSR (desktop popup Cài đặt mất toàn bộ lối tạo PAT)
 
 **Bối cảnh:** owner kết nối MCP từ editor cần PAT thủ công, mở Cài đặt (desktop) → Kết nối AI → Access tokens nhưng KHÔNG có nút "Tạo token" nào. Nút duy nhất nằm ở header panel SSR của trang `/mcp` (ADR-109, id `mcp-create-token`), nhưng ADR-184 cho desktop redirect `/mcp` về popup Cài đặt — nút trở nên không thể tới được; island TokenManager trong popup chỉ gắn listener vào phần tử không tồn tại. Mobile vẫn dùng trang `/mcp` bình thường. Cũng làm rõ: chữ "x/y token" trên toolbar là bộ đếm hiển thị của filter, không phải hạn mức — quota thật (MAX_ACTIVE_TOKENS=10, ADR-089) chỉ tính token chưa thu hồi + chưa hết hạn nên 9 token OAuth hết hạn không chặn tạo mới.
 
