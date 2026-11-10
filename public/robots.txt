@@ -1,9 +1,10 @@
 # Việc Nhanh AI — viecnhanhai.com
-# Trang public: /, /login, /privacy. Còn lại là vùng user-space sau đăng nhập.
+# Trang public: /, /login, /privacy, /terms. Còn lại là vùng user-space sau đăng nhập.
 User-agent: *
 Allow: /
 Allow: /login
 Allow: /privacy
+Allow: /terms
 Disallow: /admin
 Disallow: /cv
 Disallow: /dashboard

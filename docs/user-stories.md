@@ -632,3 +632,13 @@ AC:
 - [ ] DELETE /api/account: guard session + same-origin (ADR-037); dọn R2 2 prefix cvs/ + users/; D1 batch xoá tay followup_tickets/passkey_challenges rồi users (còn lại cascade FK); giữ orders/sepay/admin_audit_logs.
 - [ ] Sau khi xoá: cookie session bị clear, về trang chủ; mọi phiên chết ngay; gọi lại 401 (idempotent).
 - [ ] R2 lỗi giữa chừng → 503, account còn nguyên để thử lại (không xoá nửa vời).
+
+## US-54 — Người dùng xem Điều khoản sử dụng trước/khi đăng ký (ADR-207)
+
+Là người dùng, tôi muốn đọc Điều khoản sử dụng của dịch vụ (tài khoản, gói việc, hoàn tiền, nội dung AI) và đồng ý rõ ràng lúc đăng ký, để biết quyền và nghĩa vụ của mình trước khi trả tiền.
+
+AC:
+- [ ] /terms công khai 10 mục tiếng Việt, phiên bản + ngày cập nhật ở đầu trang; không cần đăng nhập.
+- [ ] Checkbox đăng ký đồng ý cả Điều khoản sử dụng lẫn Chính sách bảo vệ dữ liệu (2 link riêng, target _blank); nút vẫn disabled khi chưa tick (ADR-201 giữ nguyên).
+- [ ] Footer index/pricing/privacy/terms đều dẫn tới /terms; sitemap.xml + robots.txt có /terms.
+- [ ] /terms nêu: hoàn tiền 7 ngày làm việc khi lỗi kỹ thuật, khiếu nại support@ xác nhận trong 3 ngày làm việc, nội dung AI chỉ tham khảo, trần bồi thường = tiền gói 30 ngày.

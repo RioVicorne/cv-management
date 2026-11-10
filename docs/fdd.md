@@ -191,6 +191,7 @@ CV-Match
 | 6.12 | US-47 | F6 — Nền tảng: marketing pixels GA4/Meta/OpenAI consent-gated + CSP mở rộng (ADR-190); GTM container làm tầng tag (ADR-193); banner 2 tầng + consent theo nhóm (ADR-203) |
 | 6.13 | US-52 | F6 — Nền tảng: công bố kênh liên hệ pháp lý support@viecnhanhai.com — /privacy mục 1 + footer 3 trang công khai (ADR-205) |
 | 6.14 | US-53 | F6 — Nền tảng: xoá tài khoản tự phục vụ DELETE /api/account + DeleteAccountSection (ADR-206) |
+| 6.15 | US-54 | F6 — Nền tảng: trang Điều khoản sử dụng /terms + đồng ý 2 văn bản lúc đăng ký (ADR-207) |
 
 ## F8 — Career Intelligence & Compensation (ADR-134→148)
 

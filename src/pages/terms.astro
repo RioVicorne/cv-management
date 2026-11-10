@@ -1,0 +1,171 @@
+---
+// Điều khoản sử dụng (trang công khai, không cần đăng nhập) — ADR-207.
+// Đóng finding ĐỎ #3 audit vn-law-check 10/11/2026: site bán gói credit nhưng
+// không có văn bản nào quy định quyền/nghĩa vụ dịch vụ; checkbox đăng ký chỉ
+// đồng ý /privacy. Nội dung bám thiết kế thật: credit (ADR-197), thanh toán
+// chuyển khoản QR đối soát SePay (ADR-198), nội dung AI chỉ tham khảo
+// (ADR-005 chống bịa), xoá tài khoản tự phục vụ (ADR-206).
+// Bản NHÁP theo kit vn-law-check — nên nhờ người làm luật xem lại trước khi
+// coi là văn bản chính thức.
+import '../styles/global.css';
+import BrandChip from '@/components/BrandChip.astro';
+import LogoMark from '@/components/LogoMark.astro';
+import MarketingPixels from '@/components/MarketingPixels.astro';
+
+const TERMS_VERSION = '1.0';
+const TERMS_DATE = '10/11/2026';
+const CONTACT_EMAIL = 'support@viecnhanhai.com';
+---
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Điều khoản sử dụng — Việc Nhanh AI</title>
+    <meta name="description" content="Điều khoản sử dụng dịch vụ Việc Nhanh AI: tài khoản, gói việc & thanh toán, hoàn tiền, nội dung AI, quyền và nghĩa vụ hai bên." />
+    <link rel="canonical" href="https://viecnhanhai.com/terms" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Việc Nhanh AI" />
+    <meta property="og:url" content="https://viecnhanhai.com/terms" />
+    <meta property="og:title" content="Điều khoản sử dụng — Việc Nhanh AI" />
+    <meta property="og:description" content="Tài khoản, gói việc & thanh toán, hoàn tiền, nội dung AI, quyền và nghĩa vụ hai bên." />
+    <meta name="twitter:card" content="summary" />
+    <MarketingPixels />
+  </head>
+  <body class="bg-background font-sans text-foreground antialiased">
+    <header class="border-b border-border/60">
+      <div class="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-4 sm:px-6">
+        <BrandChip />
+        <a href="/" class="text-[13px] text-muted-foreground transition-colors hover:text-foreground">Về trang chủ</a>
+      </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+      <p class="font-mono text-[11px] uppercase tracking-[.14em] text-muted-foreground">Điều khoản sử dụng</p>
+      <h1 class="pt-2 text-[26px] font-semibold leading-tight tracking-[-.01em] sm:text-[32px]">
+        Điều khoản sử dụng Việc Nhanh AI
+      </h1>
+      <p class="pt-2 font-mono text-[11px] uppercase tracking-[.08em] text-muted-foreground">
+        Phiên bản {TERMS_VERSION} · {TERMS_DATE}
+      </p>
+      <p class="mt-4 text-[14px] leading-7 text-muted-foreground">
+        Khi tạo tài khoản hoặc sử dụng bất kỳ tính năng nào của Việc Nhanh AI, bạn đồng ý với các điều khoản dưới đây.
+        Cách chúng tôi xử lý dữ liệu cá nhân được quy định riêng tại
+        <a href="/privacy" class="font-medium text-foreground underline underline-offset-2">Chính sách bảo vệ dữ liệu cá nhân</a>.
+      </p>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">1. Dịch vụ cung cấp</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Việc Nhanh AI giúp bạn quản lý hồ sơ nghề nghiệp, đối chiếu hồ sơ với tin tuyển dụng thu thập từ nguồn công
+          khai, gợi ý lộ trình học kỹ năng còn thiếu và tạo bản CV phỏng vấn cho từng vị trí. Dịch vụ do cá nhân vận
+          hành, chưa đăng ký doanh nghiệp (xem mục 1 của Chính sách bảo vệ dữ liệu cá nhân).
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">2. Tài khoản</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Bạn đăng ký bằng email (có xác minh), tài khoản Google/GitHub hoặc khóa truy cập (passkey). Bạn đủ 15 tuổi
+          trở lên; người chưa thành niên cần sự đồng ý của người đại diện theo pháp luật. Bạn chịu trách nhiệm giữ kín
+          thông tin đăng nhập và mọi hoạt động xảy ra trên tài khoản của mình. Chúng tôi có thể tạm ngừng hoặc khóa
+          tài khoản vi phạm điều khoản này.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">3. Gói việc và thanh toán</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Tính năng đối chiếu hồ sơ tiêu thụ "vé việc" (credit) theo từng tin tuyển dụng. Bạn nạp credit bằng cách mua
+          gói việc với giá niêm yết tại trang Giá (đơn vị VND, đã trọn gói, không phụ thu). Thanh toán thực hiện bằng
+          chuyển khoản qua mã QR tự tạo cho từng đơn; đơn chưa nhận tiền tự hết hạn sau 24 giờ. Không có thuê bao,
+          không tự gia hạn. Mỗi lần chạy đối chiếu mới tiêu 1 vé; kết quả cũ được tái dùng miễn phí khi hồ sơ và tin
+          việc chưa đổi.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">4. Hoàn tiền</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Gói việc là dịch vụ số. Nếu lỗi kỹ thuật phía chúng tôi khiến bạn không dùng được credit đã mua, chúng tôi
+          hoàn lại số tiền tương ứng phần chưa dùng được qua chuyển khoản trong 07 ngày làm việc kể từ khi nhận được
+          yêu cầu. Đơn đã tạo nhưng chưa thanh toán không phát sinh khoản nào và tự hết hạn. Trường hợp chuyển khoản
+          sai số tiền hoặc sai nội dung, liên hệ {CONTACT_EMAIL} để được đối soát thủ công.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">5. Nội dung do AI tạo</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Điểm phù hợp, lộ trình học, bản CV phỏng vấn và gợi ý phỏng vấn do hệ thống trí tuệ nhân tạo sinh tự động
+          dựa trên dữ liệu bạn cung cấp và tin tuyển dụng công khai. Nội dung này chỉ mang tính tham khảo, có thể sai
+          lệch so với thực tế tuyển dụng; hãy kiểm chứng trước khi sử dụng. CV tạo ra chỉ gồm thông tin có thật trong
+          hồ sơ của bạn. Chúng tôi không đảm bảo bạn nhận được việc làm, phỏng vấn hay mức lương cụ thể nào.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">6. Nghĩa vụ của bạn</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Bạn cam kết: cung cấp thông tin hồ sơ chân thực của chính mình; không tải lên giấy tờ tùy thân hoặc dữ liệu
+          nhạy cảm của người khác; không can thiệp, gầy tải tự động, quá tải hệ thống; không sử dụng dịch vụ cho mục
+          đích trái pháp luật Việt Nam.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">7. Giới hạn trách nhiệm</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Dịch vụ được cung cấp "nguyên trạng" trong phạm vi mô tả tại mục 1. Chúng tôi không chịu trách nhiệm về
+          quyết định tuyển dụng, nội dung hay tính chính xác của tin tuyển dụng từ nguồn bên thứ ba, và không bảo đảm
+          dịch vụ hoạt động không gián đoạn. Khi có thiệt hại do lỗi của chúng tôi, mức bồi thường tối đa không vượt
+          số tiền bạn đã trả cho gói việc liên quan trong 30 ngày trước đó. Điều này không loại trừ trách nhiệm pháp
+          luật bắt buộc khác theo pháp luật Việt Nam.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">8. Khiếu nại và giải quyết tranh chấp</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Mọi khiếu nại, phản ánh gửi về {CONTACT_EMAIL}. Chúng tôi xác nhận đã tiếp nhận trong 03 ngày làm việc và
+          phản hồi giải pháp trong thời gian hợp lý. Tranh chấp không giải quyết được bằng thương lượng sẽ giải quyết
+          theo pháp luật Việt Nam.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">9. Xóa tài khoản và chấm dứt sử dụng</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Bạn có thể chấm dứt sử dụng bất cứ lúc nào bằng nút "Xoá tài khoản" trong Cài đặt → Tài khoản — toàn bộ dữ
+          liệu cá nhân của bạn bị xóa vĩnh viễn theo Chính sách bảo vệ dữ liệu cá nhân; đơn mua đã thanh toán chỉ còn
+          lại chứng từ kế toán không kèm thông tin định danh.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-[18px] font-semibold tracking-[-.01em]">10. Thay đổi điều khoản</h2>
+        <p class="mt-3 text-[14px] leading-7">
+          Khi cần thay đổi điều khoản, chúng tôi công bố bản mới trên trang này và ghi rõ phiên bản, ngày cập nhật ở
+          đầu trang. Thay đổi lớn ảnh hưởng đến quyền của bạn sẽ được thông báo trước ít nhất 07 ngày. Việc bạn tiếp
+          tục sử dụng dịch vụ sau thời điểm áp dụng đồng nghĩa với việc chấp nhận bản mới.
+        </p>
+      </section>
+    </main>
+
+    <footer class="border-t border-border/60">
+      <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div class="flex items-center gap-2">
+          <LogoMark class="size-5" />
+          <span class="text-[13px] font-semibold tracking-[-.01em]">Việc Nhanh<span class="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
+        </div>
+        <div class="flex items-center gap-4 text-[13px] text-muted-foreground">
+          <a href="/" class="transition-colors hover:text-foreground">Trang chủ</a>
+          <a href="/privacy" class="transition-colors hover:text-foreground">Chính sách bảo mật</a>
+          <a href="mailto:support@viecnhanhai.com" class="transition-colors hover:text-foreground">support@viecnhanhai.com</a>
+          <span class="font-mono text-[10px] uppercase tracking-[.1em]">© 2026</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
