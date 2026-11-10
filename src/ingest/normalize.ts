@@ -89,7 +89,9 @@ export async function upsertJobs(db: D1Database, jobs: NormalizedJob[]): Promise
     // nằm gần cuối, cắt sớm sẽ mất (ADR-051). HTML nguồn chuyển sang
     // markdown-lite để GIỮ cấu trúc heading/bullet/link (ADR-052) — hiển thị
     // qua renderMarkdownLite, đọc như text thường cho extract/prompt.
-    const rawText = htmlToMarkdownLite(job.description ?? '');
+    // F11 (ADR-213): cap TRƯỚC transform — regex bên trong siêu tuyến tính trên tag
+    // hỏng/lặp; truncat 8k sau này không cứu được CPU đã đốt. 50k dư cho JD thật.
+    const rawText = htmlToMarkdownLite((job.description ?? '').slice(0, 50_000));
     const description = truncateDescription(rawText);
     const title = (job.title ?? '').trim();
     const url = (job.url ?? '').trim();

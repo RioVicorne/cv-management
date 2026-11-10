@@ -108,3 +108,31 @@ describe('renderMarkdownLite', () => {
     expect(renderMarkdownLite('• Vietnamese fluency')).toContain('<li>Vietnamese fluency</li>');
   });
 });
+
+// F11 (ADR-213) — đầu vào bệnh học không được làm regex siêu tuyến tính chết request
+describe('htmlToMarkdownLite — pathological inputs (F11)', () => {
+  it('dãy "<" không có ">" dài 20k hoàn thành tuyến tính (text giữ nguyên, render phía trên escape-first)', async () => {
+    const start = Date.now();
+    const out = htmlToMarkdownLite('<'.repeat(20_000) + 'x');
+    expect(Date.now() - start).toBeLessThan(2_000);
+    expect(out.endsWith('x')).toBe(true);
+  });
+
+  it('tag mở không đóng (lazy scan) không quét tuyệt đối — hoàn thành', () => {
+    const start = Date.now();
+    htmlToMarkdownLite('<strong>'.repeat(2_000) + 'nội dung' + '</strong>');
+    expect(Date.now() - start).toBeLessThan(2_000);
+  });
+
+  it('anchor unclosed với href lặp — hoàn thành, text còn nguyên', () => {
+    const start = Date.now();
+    const out = htmlToMarkdownLite("<a href='x' ".repeat(2_000) + '>label</a>tail');
+    expect(Date.now() - start).toBeLessThan(2_000);
+    expect(out).toContain('tail');
+  });
+
+  it('<body>/<img> không bị khớp nhầm là <b>/<i> (word-boundary sau tên tag)', () => {
+    expect(htmlToMarkdownLite('<body>x</body>')).not.toContain('**');
+    expect(htmlToMarkdownLite('<img src="a">y')).not.toContain('*y*');
+  });
+});

@@ -70,6 +70,10 @@ export async function extractProfile(
   const text = rawText.slice(0, 60_000);
 
   const { data, provider, attempts } = await chatJson(env, {
+    // F28 (ADR-213): thiếu 2 field này khiến resolveModel bỏ qua LLM_MODEL_EXTRACT
+    // (rơi về model bulk mặc định — đắt hơn) và usage không quy được theo user.
+    task: 'extract',
+    userId,
     tier: 'bulk',
     system: SYSTEM_PROMPT,
     user: `Nội dung CV:\n\n<cv>\n${text}\n</cv>\n\nTrả về JSON theo schema profile.`,

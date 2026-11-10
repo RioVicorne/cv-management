@@ -66,22 +66,22 @@ export function htmlToMarkdownLite(html: string): string {
   // ngắt dòng cứng
   out = out.replace(/<br\s*\/?>/gi, '\n');
   // link trước strong/em để text bên trong còn nguyên khi bọc
-  out = out.replace(/<a\s[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, label: string) => {
-    const clean = label.replace(/<[^>]+>/g, '').trim();
+  out = out.replace(/<a\s[^<>]*href=["']([^"']+)["'][^<>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, label: string) => {
+    const clean = label.replace(/<[^<>]+>/g, '').trim();
     return /^https?:\/\//i.test(href) && clean ? `[${clean}](${href})` : clean;
   });
   out = out
-    .replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, body: string) => `**${body.trim()}**`)
-    .replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, body: string) => `*${body.trim()}*`)
-    .replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, (_m, body: string) => `\`${body.trim()}\``)
-    .replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_m, level: string, body: string) => {
-      return `\n${'#'.repeat(Number(level))} ${body.replace(/<[^>]+>/g, '').trim()}\n`;
+    .replace(/<(strong|b)\b[^<>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, body: string) => `**${body.trim()}**`)
+    .replace(/<(em|i)\b[^<>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, body: string) => `*${body.trim()}*`)
+    .replace(/<code\b[^<>]*>([\s\S]*?)<\/code>/gi, (_m, body: string) => `\`${body.trim()}\``)
+    .replace(/<h([1-6])\b[^<>]*>([\s\S]*?)<\/h\1>/gi, (_m, level: string, body: string) => {
+      return `\n${'#'.repeat(Number(level))} ${body.replace(/<[^<>]+>/g, '').trim()}\n`;
     })
-    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_m, body: string) => `\n- ${body.replace(/<[^>]+>/g, '').trim()}`)
+    .replace(/<li\b[^<>]*>([\s\S]*?)<\/li>/gi, (_m, body: string) => `\n- ${body.replace(/<[^<>]+>/g, '').trim()}`)
     .replace(/<hr\s*\/?>/gi, '\n---\n')
     .replace(/<\/(p|div|section|article|ul|ol|blockquote|table|tr)>/gi, '\n');
   // tag còn sót → khoảng trắng
-  out = out.replace(/<[^>]+>/g, ' ');
+  out = out.replace(/<[^<>]+>/g, ' ');
   // decode entity như stripHtml
   out = out
     .replace(/&nbsp;/g, ' ')

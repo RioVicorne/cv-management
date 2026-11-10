@@ -3,6 +3,7 @@ import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 import { allowUserAction } from '@/lib/auth/rate-limit';
+import { guardLlmBudget } from '@/lib/llm/quota';
 import { getOwnedParsedProfile } from '@/lib/profiles';
 import { getMatchByJob } from '@/lib/matches';
 import {
@@ -69,6 +70,10 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
   if (!(await ticketAllowsGen(env.DB, ticket.id, 'plan'))) {
     return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
   }
+
+  // F29 (ADR-213): plan là route thứ 3 thiếu guardLlmBudget (coach có sẵn)
+  const budget = await guardLlmBudget(env.DB, env);
+  if (!budget.ok) return apiError(429, budget.code, budget.message);
 
   const owned = await getOwnedParsedProfile(env.DB, user.id, null);
   if (!owned.ok) return apiError(owned.status, owned.code, owned.message);

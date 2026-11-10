@@ -6,7 +6,10 @@ import { allowUserAction } from '@/lib/auth/rate-limit';
 import { normalizeText, parseCvFile } from '@/lib/parsers';
 import { parseCVProfile, type CVProfile } from '@/lib/schemas/profile';
 import { extractProfile } from '@/lib/llm/extract-profile';
+import { LlmError } from '@/lib/llm/client';
+import { toUsageAttempts } from '@/lib/llm/usage';
 import { recordUsage } from '@/lib/llm/usage';
+import { guardLlmBudget } from '@/lib/llm/quota';
 import { cvFileKey, putCvFile } from '@/lib/r2';
 
 // ADR-048: cap kích thước đầu vào — chống đốt R2/quota LLM bằng file/text khổng lồ
@@ -27,6 +30,11 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   if (!(await allowUserAction(env.DB, 'cv-upload', user.id, EXTRACT_ATTEMPT_LIMIT))) {
     return apiError(429, 'rate_limited', 'Bạn đã tải lên quá nhiều CV trong thời gian ngắn — vui lòng thử lại sau ít phút.');
   }
+
+  // F29 (ADR-213): budget tháng cũng phải chặn extract — 2 route extract là 2 trong
+  // 3 đường LLM duy nhất thiếu guard (kẹt ngân sách vẫn tiêu tiếp, audit run-2)
+  const cvBudget = await guardLlmBudget(env.DB, env);
+  if (!cvBudget.ok) return apiError(429, cvBudget.code, cvBudget.message);
 
   let formData: FormData;
   try {
@@ -74,6 +82,10 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     provider = extracted.provider;
   } catch (err) {
     console.error('[cv] extract failed:', err);
+    // F27 (ADR-213): attempt lỗi vẫn đốt token thật — ghi đủ để budget/dashboard không đếm thiếu
+    if (err instanceof LlmError) {
+      await recordUsage(env.DB, user.id, toUsageAttempts('extract', err.attempts));
+    }
     return apiError(502, 'llm_failed', `Trích xuất bằng AI thất bại: ${(err as Error).message}`);
   }
 

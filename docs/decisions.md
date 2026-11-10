@@ -2656,3 +2656,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Row `mismatch` mới không còn sinh ra (status enum giữ cho dữ liệu cũ). Webhook SePay gửi payload trường dài >cap sẽ nhận 400 — không thấy trong dữ liệu thật (chuỗi ngân hàng ngắn). Lượt chạy match đầu tiên tiêu-before nhưng KHÔNG trừ credit; nếu LLM hỏng hết sau khi đã trừ → hoàn 1.
 
 **Kiểm chứng:** `orders.test.ts` viết lại nhánh mismatch (F22: sai tiền giữ pending → đúng tiền pay 1 lần; F05: duyệt expired) + `credits.test.ts` (F17 bump-capped; F19 first-run không trừ / lần hai trừ / hết → từ chối / refund) + `packs.test.ts` (F20). Toàn bộ 628/628 pass, `tsc` sạch.
+
+## ADR-213 — 2026-11-10 — accepted — Đóng 4 finding LLM/ingest của audit run-2 (F11/F27/F28/F29)
+
+**Bối cảnh:** Audit run-2: regex ingest siêu tuyến tính trên JD không cap (F11, nâng từ needs_validation lên confirmed); 2 route extract không ghi usage nhánh fail (F27); chatJson extract thiếu task/userId nên `LLM_MODEL_EXTRACT` bị bỏ qua (F28); 3/9 route LLM thiếu guard ngân sách tháng (F29).
+
+**Quyết định:**
+- **F11:** `normalize.ts` cap description 50.000 ký tự TRƯỚC `htmlToMarkdownLite` (truncat 8k sau transform không cứu CPU); trong `markdown-lite.ts` đổi mọi lớp ký tự `[^>]` → `[^<>]` (tag không chứa `<` — chặn backtracking) và thêm `\b` sau tên nhóm tag `<(strong|b)\b`, `<(em|i)\b`, `<code\b`, `<li\b`, `<h([1-6])\b` — `<body>`/`<img>` không khớp nhầm `<b…`/`<i…>`.
+- **F27:** catch của `/api/cv` và `/api/wallet/import` ghi `recordUsage(toUsageAttempts('extract', err.attempts))` khi `LlmError` — attempt schema_error/fabrication đốt token thật, trước đây invisible với budget + dashboard.
+- **F28:** chatJson của `extractProfile` truyền `task: 'extract', userId` — model đúng theo var + usage quy user.
+- **F29:** 3 route thiếu guard (`/api/cv`, `/api/wallet/import`, plan) thêm `guardLlmBudget` y hệt coach — ngân sách tháng giờ chặn đủ 9/9 đường LLM.
+
+**Hệ quả:** JD bệnh học (dày tag hỏng, entity) giờ xử lý tuyến tính; không đổi output với JD thật (16 test cũ pass nguyên). `tsc` sạch.
+
+**Kiểm chứng:** 4 test pathological-input mới (dãy `<` 20k, unclosed strong×2000, anchor-href lặp, `<body>`/`<img>` không bọc nhầm) + toàn bộ 620+ test pass.

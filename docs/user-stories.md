@@ -71,6 +71,7 @@ AC:
 
 AC:
 - [ ] Dashboard hiển thị: điểm, tên job, công ty, budget, matched/missing skills.
+- [ ] (ADR-213) Mọi route gọi LLM đều guardLlmBudget (9/9); extract ghi usage cả nhánh fail; chatJson extract truyền task/userId (model đúng var); ingest cap 50k ký tự trước markdown-lite + regex tag `[^<>]`+`\b` (audit run-2 F11/F27/F28/F29).
 - [ ] Sắp theo score giảm dần; nhóm Tabs Tất cả / Đủ apply (≥ 70) / Cần bổ sung (< 70) + tìm kiếm từ khóa (ADR-044).
 - [ ] (ADR-074) Layout 2 vùng: "Cơ hội sẵn sàng" (featured cards, ≥ 70) + "Cần bổ sung" (ledger rows đánh số) + rail pipeline sticky; số đếm animate bằng CountingNumber (animate-ui), reveal stagger tôn trọng reduced-motion.
 - [ ] (ADR-044) Không hiển thị nguồn cào ở bất kỳ đâu trên UI user; `/jobs/[id]` là trang riêng tư "Chi tiết đối chiếu & lộ trình học".

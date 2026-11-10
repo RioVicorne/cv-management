@@ -5,6 +5,9 @@ import { requireUser } from '@/lib/auth/session';
 import { allowUserAction } from '@/lib/auth/rate-limit';
 import { normalizeText, parseCvFile } from '@/lib/parsers';
 import { extractProfile } from '@/lib/llm/extract-profile';
+import { LlmError } from '@/lib/llm/client';
+import { toUsageAttempts } from '@/lib/llm/usage';
+import { guardLlmBudget } from '@/lib/llm/quota';
 import { recordUsage } from '@/lib/llm/usage';
 import { getWalletBundle, planWalletImport, saveWalletImportBatch } from '@/lib/wallet';
 
@@ -41,6 +44,10 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     return apiError(429, 'rate_limited', 'Bạn đã nhập quá nhiều CV trong thời gian ngắn — vui lòng thử lại sau ít phút.');
   }
 
+  // F29 (ADR-213): budget tháng chặn cả đường extract này (trước đây thiếu guard)
+  const budget = await guardLlmBudget(env.DB, env);
+  if (!budget.ok) return apiError(429, budget.code, budget.message);
+
   let formData: FormData;
   try {
     formData = await request.formData();
@@ -72,6 +79,10 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     provider = extracted.provider;
   } catch (err) {
     console.error('[wallet-import] extract failed:', err);
+    // F27 (ADR-213): attempt lỗi vẫn đốt token thật — ghi để budget không đếm thiếu
+    if (err instanceof LlmError) {
+      await recordUsage(env.DB, user.id, toUsageAttempts('extract', err.attempts));
+    }
     return apiError(502, 'llm_failed', 'Trích xuất bằng AI thất bại — vui lòng thử lại sau.');
   }
 
