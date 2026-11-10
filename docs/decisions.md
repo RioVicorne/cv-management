@@ -2615,3 +2615,26 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** UX — thêm passkey thứ hai trở đi và xóa passkey đều phải chạm authenticator thêm một lần (ceremony get). Kẻ chỉ có session KHÔNG còn đường nào biến đổi tập passkey. Client `PasskeyManager` chạy ceremony step-up (reuse options endpoint `/api/mcp/tokens/passkey-options`, challenge purpose `stepup`) trước khi gọi DELETE/register-verify.
 
 **Kiểm chứng:** Test mới trong `stepup.test.ts`: DELETE thiếu/rác/sai-khóa assertion → 403 và passkey còn nguyên. `tsc` + vitest pass.
+
+## ADR-212 — 2026-11-10 — accepted — TokenManager tự render nút "Tạo token" khi không có nút SSR (desktop popup Cài đặt mất toàn bộ lối tạo PAT)
+
+**Bối cảnh:** owner kết nối MCP từ editor cần PAT thủ công, mở Cài đặt (desktop) → Kết nối AI → Access tokens nhưng KHÔNG có nút "Tạo token" nào. Nút duy nhất nằm ở header panel SSR của trang `/mcp` (ADR-109, id `mcp-create-token`), nhưng ADR-184 cho desktop redirect `/mcp` về popup Cài đặt — nút trở nên không thể tới được; island TokenManager trong popup chỉ gắn listener vào phần tử không tồn tại. Mobile vẫn dùng trang `/mcp` bình thường. Cũng làm rõ: chữ "x/y token" trên toolbar là bộ đếm hiển thị của filter, không phải hạn mức — quota thật (MAX_ACTIVE_TOKENS=10, ADR-089) chỉ tính token chưa thu hồi + chưa hết hạn nên 9 token OAuth hết hạn không chặn tạo mới.
+
+**Quyết định:** TokenManager khi mount dò `document.getElementById('mcp-create-token')` — không có (ngữ cảnh popup) thì render nút fallback "Tạo token" (size sm, icon cộng) ở đầu cụm phải toolbar, mở đúng modal tạo ADR-107 (kèm step-up passkey ADR-097 như thường). Trang `/mcp` mobile giữ nguyên nút SSR ở header panel — không render đôi.
+
+**Hệ quả:** Desktop có lại lối tạo token trong chính popup; không đổi API, không đổi `/mcp`. Giới hạn một nút mở modal — listener DOM-lookup cũ giữ nguyên để nút SSR tiếp tục hoạt động.
+
+**Kiểm chứng:** `npm run build` pass; vitest 619/620 — test fail duy nhất (`stepup.test.ts` F03/ADR-211 của session khác đang làm dở, file dirty) không liên quan thay đổi này (đảo chứng: thay đổi chỉ chạm TokenManager.tsx — UI island không dính route passkey).
+
+## ADR-211 — 2026-11-10 — accepted — Đổi tập passkey phải step-up bằng passkey hiện có (vá HIGH audit run-2 F03)
+
+**Bối cảnh:** Gate step-up khi mint token MCP (ADR-097) điều kiện trên `userHasPasskey` — state do chính session sửa được: kẻ cầm session bị cắp XÓA hết passkey (route DELETE chỉ cần session) rồi mint PAT thủ công (không hết hạn) / OAuth chain thoải mái; hoặc ngược lại ĐĂNG KÝ passkey của kẻ đó (ceremony create không cần factor nào của chủ thật) rồi用它 step-up. Cả hai hướng đều biến step-up thành rào rỗng (audit run-2 F03, HIGH; MCP đã bật production).
+
+**Quyết định:** Mọi thay đổi tập passkey phải qua ceremony của factor hiện có:
+- **DELETE `/api/auth/passkey/[id]`**: luôn yêu cầu assertion step-up hợp lệ (xóa thì chắc chắn còn ≥1 passkey để xác thực). Thiếu/rác → 403 `passkey_required`.
+- **POST `/api/auth/passkey/register/verify`**: user ĐÃ có ≥1 passkey → body phải kèm `stepup` assertion hợp lệ; lần đăng ký ĐẦU TIÊN miễn (không chặn onboarding).
+- Gate mint (tokens/authorize) giữ nguyên `userHasPasskey` — giờ vững vì tập passkey chỉ đổi được qua step-up.
+
+**Hệ quả:** UX — thêm passkey thứ hai trở đi và xóa passkey đều phải chạm authenticator thêm một lần (ceremony get). Kẻ chỉ có session KHÔNG còn đường nào biến đổi tập passkey. Client `PasskeyManager` chạy ceremony step-up (reuse options endpoint `/api/mcp/tokens/passkey-options`, challenge purpose `stepup`) trước khi gọi DELETE/register-verify.
+
+**Kiểm chứng:** Test mới trong `stepup.test.ts`: DELETE thiếu/rác/sai-khóa assertion → 403 và passkey còn nguyên. `tsc` + vitest pass.
