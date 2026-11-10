@@ -62,9 +62,12 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
 
   const profile = parseCVProfile(match.profile);
 
-  // Sinh lộ trình mới (missingSkills rỗng → generateRoadmap tự trả steps rỗng, không gọi LLM)
+  // Sinh lộ trình mới (missingSkills rỗng → generateRoadmap tự trả steps rỗng, không gọi LLM).
+  // `usage` khai báo ở function scope: dòng bumpTicketGen dưới try cần đọc sau khối —
+  // để `generated` trong try thì ngoài scope → TS2304 + ReferenceError runtime (F12).
   let roadmap: Roadmap;
   let provider: string;
+  let generatedUsage: Awaited<ReturnType<typeof generateRoadmap>>['usage'] = [];
   try {
     const generated = await generateRoadmap(env, {
       jobTitle: match.jobTitle,
@@ -79,6 +82,7 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
     });
     roadmap = generated.roadmap;
     provider = generated.provider;
+    generatedUsage = generated.usage;
     await recordUsage(env.DB, user.id, generated.usage);
   } catch (err) {
     console.error('[roadmap] generate failed:', err);
@@ -93,7 +97,7 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
   const id = await saveRoadmap(env.DB, matchId, roadmap);
   // ADR-197: đếm lần sinh mới khi LLM thực sự chạy — missingSkills rỗng thì
   // generateRoadmap trả steps rỗng 0 call, không tốn lượt.
-  if (generated.usage.length > 0) await bumpTicketGen(env.DB, ticket.id, 'roadmap');
+  if (generatedUsage.length > 0) await bumpTicketGen(env.DB, ticket.id, 'roadmap');
 
   return Response.json({ id, roadmap, provider }, { status: 201 });
 };

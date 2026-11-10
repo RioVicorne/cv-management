@@ -4,6 +4,8 @@ import { handleEmailAction, type EmailAction } from '@/lib/auth/email-flow';
 import { verifyPassword } from '@/lib/auth/password';
 import { createSession } from '@/lib/auth/session';
 import { hashAuthToken } from '@/lib/auth/tokens';
+import { hmacHex } from '@/lib/auth/codec';
+import { AUTH_SECRET } from '@/testing/d1';
 import { createAuthDb, createTestCookies, testEnv, testRequest, type TestCookies } from '@/testing/d1';
 
 const BASE = 'https://app.example.com';
@@ -70,14 +72,17 @@ describe('handleEmailAction — register', () => {
     expect(mail.subject).toBe('Mã xác minh Việc Nhanh AI');
     expect(mail.html).not.toContain('href=');
     const code = codeFromLastEmail();
-    // D1 chỉ lưu hash của "<userId>:<mã>", TTL 10 phút
+    // D1 chỉ lưu hash CÓ KHÓA của mã (F26/ADR-210: HMAC AUTH_SECRET, tiền tố 'otp.v1:')
+    // — không còn là sha256(userId:code) không khóa (offline brute-force được khi đọc D1)
     const token = await db.prepare(
       `SELECT token_hash, purpose, used_at,
         expires_at > datetime('now', '+9 minutes') AND expires_at <= datetime('now', '+10 minutes') AS ttl_ok
        FROM auth_tokens WHERE user_id = ?`
     ).bind(user?.id).first<{ token_hash: string; purpose: string; used_at: string | null; ttl_ok: number }>();
     expect(token).toMatchObject({ purpose: 'verify_email', used_at: null, ttl_ok: 1 });
-    expect(token?.token_hash).toBe(await hashAuthToken(`${user?.id}:${code}`));
+    expect(token?.token_hash).toBe(await hmacHex(AUTH_SECRET, `otp.v1:${user?.id}:${code}`));
+    // regression F26: hash MỚI phải khác công thức cũ không khóa
+    expect(token?.token_hash).not.toBe(await hashAuthToken(`${user?.id}:${code}`));
   });
 
   it('email chưa verify đăng ký lại → gửi mã mới (202), mã cũ bị thay, không nhân bản user', async () => {
@@ -92,7 +97,7 @@ describe('handleEmailAction — register', () => {
     const userId = await userIdOf(db);
     const rows = (await db.prepare('SELECT token_hash FROM auth_tokens WHERE user_id = ?').bind(userId).all<{ token_hash: string }>()).results;
     expect(rows).toHaveLength(1);
-    expect(rows[0].token_hash).toBe(await hashAuthToken(`${userId}:${codeFromLastEmail()}`));
+    expect(rows[0].token_hash).toBe(await hmacHex(AUTH_SECRET, `otp.v1:${userId}:${codeFromLastEmail()}`));
   });
 
   it('email đã verify → 409, không gửi email', async () => {
@@ -370,6 +375,13 @@ describe('handleEmailAction — forgot/reset (mã OTP)', () => {
     const userId = await userIdOf(db);
     // user đang có 1 session đang chạy (thiết bị cũ)
     await createSession(db, userId);
+    // F04 (ADR-209): kèm cả credential lập trình — PAT thủ công (không hết hạn)
+    // + OAuth refresh chain; reset mật khẩu phải giết cả hai
+    await db.batch([
+      db.prepare("INSERT INTO mcp_tokens (id, user_id, name, token_hash) VALUES ('pat-1', ?, 'Old PAT', 'th-pat')").bind(userId),
+      db.prepare("INSERT INTO oauth_clients (id, name, redirect_uris_json) VALUES ('cli-1', 'Test client', '[]')"),
+      db.prepare("INSERT INTO oauth_refresh_tokens (id, token_hash, client_id, user_id, mcp_token_id, expires_at) VALUES ('rt-1', 'th-rt', 'cli-1', ?, 'pat-1', datetime('now', '+30 days'))").bind(userId),
+    ]);
 
     await call(db, cookies, 'forgot', { email: EMAIL });
     expect(sentEmails().at(-1)!.subject).toBe('Mã đặt lại mật khẩu Việc Nhanh AI');
@@ -382,8 +394,13 @@ describe('handleEmailAction — forgot/reset (mã OTP)', () => {
     const sessions = await db.prepare('SELECT COUNT(*) AS n FROM sessions').first<{ n: number }>();
     expect(sessions?.n).toBe(0);
     const tokenRow = await db.prepare('SELECT used_at FROM auth_tokens WHERE token_hash = ?')
-      .bind(await hashAuthToken(`${userId}:${code}`)).first<{ used_at: string | null }>();
+      .bind(await hmacHex(AUTH_SECRET, `otp.v1:${userId}:${code}`)).first<{ used_at: string | null }>();
     expect(tokenRow?.used_at).not.toBeNull();
+    // F04: PAT + refresh chain đều bị thu hồi
+    const pat = await db.prepare("SELECT revoked_at FROM mcp_tokens WHERE id = 'pat-1'").first<{ revoked_at: string | null }>();
+    expect(pat?.revoked_at).not.toBeNull();
+    const rt = await db.prepare("SELECT revoked_at FROM oauth_refresh_tokens WHERE id = 'rt-1'").first<{ revoked_at: string | null }>();
+    expect(rt?.revoked_at).not.toBeNull();
 
     // mã đã dùng → 400
     const replay = await call(db, cookies, 'reset', { email: EMAIL, code, password: NEW_PASSWORD });

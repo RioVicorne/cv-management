@@ -6,6 +6,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import type { AstroCookies } from 'astro';
 
+// Secret dùng chung cho các test cần ký token (OTP F26) — trùng giá trị trong testEnv ở dưới
+export const AUTH_SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
+
 export function createAuthDb(): D1Database {
   const sqlite = new DatabaseSync(':memory:');
   const migrationsDir = new URL('../../migrations/', import.meta.url);
@@ -65,7 +68,7 @@ export function wrapD1(sqlite: DatabaseSync): D1Database {
 const BASE_ENV = {
   ENVIRONMENT: 'local',
   AUTH_BASE_URL: 'https://app.example.com',
-  AUTH_SECRET: 'test-secret-0123456789abcdef0123456789abcdef',
+  AUTH_SECRET: AUTH_SECRET,
   RESEND_API_KEY: 're_test_key',
   AUTH_EMAIL_FROM: 'Việc Nhanh AI <no-reply@example.com>',
 } as CloudflareEnv;

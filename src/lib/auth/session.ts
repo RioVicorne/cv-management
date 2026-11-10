@@ -95,6 +95,20 @@ export async function deleteOtherSessionsStmt(
     .bind(userId, await sha256Hex(keepRawSessionId ?? ''));
 }
 
+/**
+ * Statements thu hồi toàn bộ credential lập trình (MCP PAT + OAuth refresh chain)
+ * của user — F04 (audit run-2): đổi/reset mật khẩu và admin revoke-sessions phải
+ *_invalid được cả lớp token này, không chỉ sessions (PAT thủ công không bao giờ
+ * hết hạn; refresh chain tự gia hạn 30 ngày mỗi lần dùng). Trả mảng để spread
+ * vào db.batch của sự kiện gọi.
+ */
+export function revokeProgrammaticTokensStmts(db: D1Database, userId: string): D1PreparedStatement[] {
+  return [
+    db.prepare("UPDATE mcp_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL").bind(userId),
+    db.prepare("UPDATE oauth_refresh_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL").bind(userId),
+  ];
+}
+
 export function sessionCookieOptions(env: CloudflareEnv) {
   return {
     path: '/',

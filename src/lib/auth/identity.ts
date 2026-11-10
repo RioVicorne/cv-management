@@ -37,10 +37,15 @@ export async function resolveOAuthUser(
   }
 
   // A verified provider email safely links to a password account or another OAuth account.
+  // F02 (audit run-2): email CHƯA verified thuộc tài khoản do ai đó đăng ký trước qua
+  // /register (chưa chứng minh sở hữu hộp thư) — kẻ đó có thể là người khác (pre-hijack).
+  // Provider đã xác minh email nên link vẫn đúng chủ; nhưng password của tài khoản đó
+  // không thể tin (đặt khi email chưa verify) → vô hiệu hóa, chủ thật muốn dùng mật khẩu
+  // thì đặt lại qua OTP. Email ĐÃ verify (chủ thật từng qua OTP) → giữ nguyên password.
   const emailOwner = await db
-    .prepare('SELECT user_id FROM user_emails WHERE email = ? COLLATE NOCASE')
+    .prepare('SELECT user_id, verified_at FROM user_emails WHERE email = ? COLLATE NOCASE')
     .bind(email)
-    .first<{ user_id: string }>();
+    .first<{ user_id: string; verified_at: string | null }>();
   if (emailOwner) {
     await db.batch([
       db.prepare('INSERT INTO auth_identities (provider, subject, user_id, profile_json) VALUES (?, ?, ?, ?)')
@@ -49,6 +54,13 @@ export async function resolveOAuthUser(
         .bind(emailOwner.user_id),
       db.prepare('UPDATE users SET name = COALESCE(name, ?), avatar_url = COALESCE(avatar_url, ?) WHERE id = ?')
         .bind(identity.name, identity.avatarUrl, emailOwner.user_id),
+      ...(emailOwner.verified_at
+        ? []
+        : [
+            db.prepare(
+              'UPDATE users SET password_hash = NULL WHERE id = ?'
+            ).bind(emailOwner.user_id),
+          ]),
     ]);
     const linked = await db.prepare('SELECT id, onboarded FROM users WHERE id = ?').bind(emailOwner.user_id)
       .first<{ id: string; onboarded: number }>();

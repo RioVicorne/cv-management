@@ -1,7 +1,8 @@
 import type { AstroCookies } from 'astro';
 import { sendAuthEmail } from '@/lib/auth/email';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
-import { hashAuthToken, newOtpCode } from '@/lib/auth/tokens';
+import { newOtpCode } from '@/lib/auth/tokens';
+import { hmacHex } from '@/lib/auth/codec';
 import { allowAuthAttempt, clearAuthBucket, isAuthBlocked, recordAuthFailure } from '@/lib/auth/rate-limit';
 import { sanitizeRedirect } from '@/lib/auth/index';
 import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
@@ -79,8 +80,15 @@ function emailDelivery(env: CloudflareEnv, request: Request): EmailDelivery {
 
 // Mã 6 số dễ trùng giữa các user mà token_hash là PRIMARY KEY → gắn user id vào
 // trước khi hash. D1 vẫn chỉ lưu hash, mã thô chỉ nằm trong email (ADR-016/186).
-function otpHash(userId: string, code: string): Promise<string> {
-  return hashAuthToken(`${userId}:${code}`);
+// F26 (audit run-2): hash CÓ KHÓA bằng AUTH_SECRET (tiền tố miền 'otp.v1:' theo
+// quy ước ADR-204) — kẻ chỉ đọc được D1 không thể offline brute-force 10^6 mã nữa;
+// trước đây sha256(userId:code) không khóa nên suy ngược được ngay.
+function otpHash(secret: string | undefined, userId: string, code: string): Promise<string> {
+  if (!secret) {
+    // Thiếu AUTH_SECRET = cấu hình sai: không cấp và không xác minh được mã nào
+    return Promise.reject(new Error('AUTH_SECRET chưa cấu hình — không thể hash mã OTP'));
+  }
+  return hmacHex(secret, `otp.v1:${userId}:${code}`);
 }
 
 // Mốc tiêu thụ token: vừa ghi used_at vừa làm khóa EXISTS cho các UPDATE cùng
@@ -98,7 +106,7 @@ async function sendOtpEmail(options: {
   purpose: OtpPurpose;
 }): Promise<void> {
   const code = newOtpCode();
-  const tokenHash = await otpHash(options.userId, code);
+  const tokenHash = await otpHash(options.env.AUTH_SECRET, options.userId, code);
   // Mỗi user + purpose chỉ 1 mã còn hiệu lực — gửi lại mã thì mã cũ hết tác dụng
   await options.db
     .prepare('DELETE FROM auth_tokens WHERE user_id = ? AND purpose = ?')
@@ -135,8 +143,19 @@ async function sendOtpEmail(options: {
 
 // Mã còn hiệu lực (đúng user + purpose, chưa dùng, chưa hết hạn) → trả hash để
 // bước tiêu thụ khóa đúng dòng đó; không khớp → null.
-async function findOtp(db: D1Database, userId: string, code: string, purpose: OtpPurpose): Promise<string | null> {
-  const tokenHash = await otpHash(userId, code);
+async function findOtp(
+  db: D1Database,
+  secret: string | undefined,
+  userId: string,
+  code: string,
+  purpose: OtpPurpose
+): Promise<string | null> {
+  let tokenHash: string;
+  try {
+    tokenHash = await otpHash(secret, userId, code);
+  } catch {
+    return null; // thiếu AUTH_SECRET → mọi mã đều "sai" (fail-closed)
+  }
   const row = await db.prepare(
     `SELECT 1 AS found FROM auth_tokens WHERE token_hash = ? AND user_id = ? AND purpose = ?
      AND used_at IS NULL AND expires_at > datetime('now')`
@@ -216,7 +235,7 @@ export async function handleEmailAction(options: {
       `SELECT u.id, u.onboarded FROM user_emails e JOIN users u ON u.id = e.user_id
        WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NULL`
     ).bind(email).first<{ id: string; onboarded: number }>();
-    const tokenHash = user ? await findOtp(env.DB, user.id, code, 'verify_email') : null;
+    const tokenHash = user ? await findOtp(env.DB, env.AUTH_SECRET, user.id, code, 'verify_email') : null;
     if (!user || !tokenHash) {
       await recordAuthFailure(env.DB, failBucket);
       return { status: 400, body: INVALID_CODE_BODY };
@@ -268,7 +287,7 @@ export async function handleEmailAction(options: {
       `SELECT u.id FROM user_emails e JOIN users u ON u.id = e.user_id
        WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NOT NULL`
     ).bind(email).first<{ id: string }>();
-    const tokenHash = user ? await findOtp(env.DB, user.id, code, 'reset_password') : null;
+    const tokenHash = user ? await findOtp(env.DB, env.AUTH_SECRET, user.id, code, 'reset_password') : null;
     if (!user || !tokenHash) {
       await recordAuthFailure(env.DB, failBucket);
       return { status: 400, body: INVALID_CODE_BODY };
@@ -336,7 +355,7 @@ export async function handleEmailAction(options: {
     `SELECT u.id FROM user_emails e JOIN users u ON u.id = e.user_id
      WHERE e.email = ? COLLATE NOCASE AND e.verified_at IS NOT NULL`
   ).bind(email).first<{ id: string }>();
-  const tokenHash = user ? await findOtp(env.DB, user.id, code, 'reset_password') : null;
+  const tokenHash = user ? await findOtp(env.DB, env.AUTH_SECRET, user.id, code, 'reset_password') : null;
   if (!user || !tokenHash) {
     await recordAuthFailure(env.DB, failBucket);
     return { status: 400, body: INVALID_CODE_BODY };
@@ -356,6 +375,20 @@ export async function handleEmailAction(options: {
       `DELETE FROM sessions WHERE user_id = ? AND EXISTS (
         SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?
       )`
+    ).bind(user.id, tokenHash, consumedAt),
+    // F04 (ADR-209): reset mật khẩu cũng thu hồi MCP PAT + OAuth refresh chain,
+    // cùng khóa EXISTS tiêu thụ OTP như hai statement trên
+    env.DB.prepare(
+      `UPDATE mcp_tokens SET revoked_at = datetime('now')
+       WHERE user_id = ? AND revoked_at IS NULL AND EXISTS (
+         SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?
+       )`
+    ).bind(user.id, tokenHash, consumedAt),
+    env.DB.prepare(
+      `UPDATE oauth_refresh_tokens SET revoked_at = datetime('now')
+       WHERE user_id = ? AND revoked_at IS NULL AND EXISTS (
+         SELECT 1 FROM auth_tokens WHERE token_hash = ? AND used_at = ?
+       )`
     ).bind(user.id, tokenHash, consumedAt),
   ]);
   if (!results[0]?.meta.changes) return { status: 400, body: INVALID_CODE_BODY };

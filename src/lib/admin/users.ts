@@ -31,8 +31,16 @@ export async function unlockUser(db: D1Database, userId: string): Promise<boolea
   return (res.meta.changes ?? 0) > 0;
 }
 
-/** Xóa toàn bộ session của user — trả số phiên đã thu hồi. */
+/**
+ * Thu hồi toàn bộ credential của user: sessions + MCP PAT + OAuth refresh chain
+ * (F04, ADR-209 — trước đây chỉ xóa sessions nên token MCP đã lộ vẫn sống qua
+ * cả đổi/reset mật khẩu). Trả số phiên trình duyệt đã thu hồi.
+ */
 export async function revokeUserSessions(db: D1Database, userId: string): Promise<number> {
-  const res = await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
-  return res.meta.changes ?? 0;
+  const results = await db.batch([
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+    db.prepare("UPDATE mcp_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL").bind(userId),
+    db.prepare("UPDATE oauth_refresh_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL").bind(userId),
+  ]);
+  return results[0]?.meta.changes ?? 0;
 }

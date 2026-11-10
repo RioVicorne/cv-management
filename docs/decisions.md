@@ -2572,3 +2572,33 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Cả 3 finding ĐỎ của audit vn-law-check 10/11 đã đóng trong code. Tick checkbox đăng ký giờ ràng buộc 2 văn bản — đã đăng ký trước 10/11 không phải đồng ý lại (điều khoản áp dụng "nguyên trạng" cho dịch vụ đang chạy, thông báo thay đổi theo mục 10). Ghi chú staging: edit checkbox (thêm link Điều khoản vào text ADR-201) nằm chồng lên block ADR-201 chưa commit của session song song trong `AuthScreen.tsx` — không tách hunk được, để working tree và commit cùng nội dung đó ngay sau khi ADR-201 vào main; footer/sitemap đã đủ dẫn tới /terms từ commit này.
 
 **Kiểm chứng:** `curl /terms` 200, H1 + phiên bản + email render; link /terms có trên /, /pricing, /privacy (SSR login không có vì checkbox chỉ render mode register — island client-side); sitemap/robots chứa /terms; `npm run build` pass. `npx vitest`: 616/618 — 2 fail ở `src/lib/auth/email-flow.test.ts` (OTP token_hash) do session song song đang sửa `src/lib/auth/identity.ts` (finding F02 audit run-2), không liên quan thay đổi này (batch không đụng module auth nào).
+
+## ADR-208 — 2026-11-10 — accepted — OAuth link vào tài khoản email chưa verify: giữ link nhưng vô hiệu hóa mật khẩu đăng ký trước (vá HIGH audit run-2 F02)
+
+**Bối cảnh:** `/register` tạo tài khoản + `user_emails` (verified_at NULL) cho email bất kỳ mà không cần chứng minh sở hữu. `resolveOAuthUser` khi link OAuth chỉ so khớp email, không xem `verified_at`, và không đụng `password_hash` → kẻ gian đăng ký trước bằng email nạn nhân, chờ nạn nhân đăng nhập Google/GitHub lần đầu thì session rơi vào tài khoản của kẻ gian (mọi dữ liệu nạn nhân nhập → kẻ gian đọc được bằng mật khẩu của mình). Audit run-2 F02 (HIGH).
+
+**Quyết định:** Provider OAuth đã xác minh email nên **link vẫn đúng** (người đăng nhập OAuth là chủ thật). Nhưng nếu `user_emails.verified_at` của email lúc link còn NULL thì mật khẩu hiện tại không thể tin (đặt khi chưa chứng minh sở hữu) → batch link thêm `UPDATE users SET password_hash = NULL`. Email đã verify (chủ thật từng qua OTP) → giữ nguyên mật khẩu. Chủ thật muốn dùng mật khẩu đặt lại qua "quên mật khẩu". Khớp đường lối chống chiếm trước đã có của nhánh OTP (ADR-186: mật khẩu chốt theo người nhập đúng mã).
+
+**Hệ quả:** Kẻ đăng ký trước bằng email người khác mất vĩnh viễn đường vào bằng mật khẩu ngay khi nạn nhân đăng nhập OAuth lần đầu — pre-hijack chết. Tài khoản email-mật khẩu hợp lệ chưa verify bị chủ thật link OAuth sẽ buộc reset mật khẩu một lần (hiếm, chấp nhận được).
+
+**Kiểm chứng:** 2 test mới trong `identity.test.ts` (link unverified → password NULL; link verified → giữ password). `npx vitest` auth 119/119.
+
+## ADR-209 — 2026-11-10 — accepted — Mọi sự kiện đổi credential thu hồi cả MCP PAT + OAuth refresh chain (vá MEDIUM audit run-2 F04)
+
+**Bối cảnh:** Đổi mật khẩu, reset qua OTP, admin revoke-sessions trước đây chỉ xóa `sessions`. PAT thủ công không bao giờ hết hạn (`expires_at NULL`), refresh chain tự gia hạn 30 ngày mỗi lần dùng và không kiểm `users.status` → credential MCP đã lộ sống sót qua đúng biện pháp khắc phục chuẩn (audit run-2 F04). Lock user vẫn cắt truy cập qua JOIN status (ADR-153) nhưng là công cụ mù, reversible.
+
+**Quyết định:** Ba sự kiện trên đều thêm vào cùng `db.batch` hai statement `UPDATE mcp_tokens / oauth_refresh_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL` (helper `revokeProgrammaticTokensStmts` trong `src/lib/auth/session.ts`; nhánh reset OTP giữ khóa EXISTS tiêu thụ token như các statement cùng batch). User kết nối AI client phải cấp lại token — đúng ngữ nghĩa "đổi mật khẩu vì nghi lộ".
+
+**Hệ quả:** User THẬT đổi mật khẩu định kỳ sẽ phải kết nối lại MCP client (chấp nhận: an toàn hơn việc token sống qua reset). Lock/unlock không đổi (unlock phục hồi token cũ — hành vi giữ nguyên).
+
+**Kiểm chứng:** Test reset trong `email-flow.test.ts` seed PAT + refresh rồi assert cả hai `revoked_at` set sau reset.
+
+## ADR-210 — 2026-11-10 — accepted — Hash mã OTP có khóa bằng AUTH_SECRET (tiền tố miền `otp.v1:`) — vá LOW audit run-2 F26
+
+**Bối cảnh:** OTP 6 số lưu `sha256(userId:code)` không khóa — ai đọc được D1 (backup/snapshot) brute-force 10^6 mã offline ngay, OTP còn sống trong 10 phút cho phép đặt lại mật khẩu (audit run-2 F26).
+
+**Quyết định:** `otpHash` chuyển sang HMAC-SHA256 với `AUTH_SECRET`, message `otp.v1:${userId}:${code}` theo quy ước tách miền của ADR-204. Thiếu `AUTH_SECRET`: fail-closed (không cấp, không xác minh mã nào). Hàm `hmacHex` đưa về `src/lib/auth/codec.ts` làm primitive chung.
+
+**Hệ quả:** Mã OTP đang chờ (< 10 phút, tối đa 1 mã/user/purpose) mất hiệu lực ngay khi deploy — người dùng đang giữa luồng verify/reset phải yêu cầu mã mới. Không đổi schema (`auth_tokens.token_hash` vẫn hex 64).
+
+**Kiểm chứng:** Test register/resend assert `token_hash === hmacHex(AUTH_SECRET, 'otp.v1:…')` VÀ khác công thức sha256 cũ (regression F26).

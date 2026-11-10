@@ -31,6 +31,23 @@ export async function sha256Hex(value: string): Promise<string> {
   return toHex(new Uint8Array(digest));
 }
 
+/**
+ * HMAC-SHA256 hex có khóa. Quy ước ADR-204: mọi token mới ký bằng AUTH_SECRET
+ * PHẢI có tiền tố miền riêng trong message (vd 'otp.v1:...', 'cvm-admin-session.v1:...')
+ * để token loại này không thể bị verify nhầm sang loại khác cùng secret.
+ */
+export async function hmacHex(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(message));
+  return toHex(new Uint8Array(sig));
+}
+
 /** So sánh chuỗi thời gian-hằng (chống timing attack trên signature/token). */
 export function timingSafeEqualString(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
