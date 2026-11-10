@@ -7,6 +7,12 @@
   // Adapter @astrojs/cloudflare 12.x: server bundle là thư mục dist/_worker.js (entry index.js),
   // static assets nằm ngay gốc dist/ (có _routes.json điều hướng worker vs static)
   "main": "dist/_worker.js/index.js",
+  // ADR-217 (audit run-2 F13): ép rebuild trước mỗi lần upload (kể cả deploy tay)
+  // — không còn ship dist/ stale build từ tree chưa commit. Deploy chuẩn vẫn là
+  // CI (npm ci từ lockfile đã commit — .github/workflows/deploy.yml).
+  "build": {
+    "command": "npm run build"
+  },
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
@@ -131,13 +137,16 @@
       // apex + www qua CLASSIC ROUTE (không phải custom_domain) — hostname có
       // sẵn record proxied do Cloudflare sinh lúc thêm site (email forwarding
       // Namecheap), token wrangler không đủ scope xóa DNS record; route Workers
-      // đè lên origin proxied mà không cần đụng DNS. workers.dev giữ sống
-      // song song làm đường rollback (wrangler mặc định TẮT khi có routes).
+      // đè lên origin proxied mà không cần đụng DNS.
+      // ADR-217 (audit run-2 F23): workers.dev TẮT từ 10-11 — hostname thứ hai
+      // song song (cùng D1 prod) là mặt tiền không giám sát (pixel/GA4 chỉ đo
+      // domain chính) + làm phân mảnh passkey rpID/OAuth issuer theo Host.
+      // Cần rollback qua workers.dev: bật lại "workers_dev": true (1 dòng).
       "routes": [
         "viecnhanhai.com/*",
         "www.viecnhanhai.com/*"
       ],
-      "workers_dev": true,
+      "workers_dev": false,
       "vars": {
         "ENVIRONMENT": "production",
         "WALLET_ENABLED": "true",

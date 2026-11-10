@@ -126,6 +126,7 @@ AC:
 AC:
 - [ ] GitHub Actions: PR → install + build + test.
 - [ ] Merge main → deploy `--env staging` + apply D1 migrations staging.
+- [ ] (ADR-217) wrangler.jsonc có build.command (deploy tay luôn rebuild); production workers_dev=false (rollback = bật lại 1 dòng); bun.lock xóa khỏi git, pnpm-lock.yaml xóa khỏi đĩa; node_modules/.pnpm dọn khi hết session dev (audit run-2 F13/F23/F30/F31; F32 chờ session khác).
 - [ ] Production deploy cần duyệt tay (environment protection).
 
 ## US-14 — Career Folio Design System: làm mới toàn bộ UI/UX (FDD 6.6, ADR-042) — SUPERSEDED bởi US-19 (ADR-043)

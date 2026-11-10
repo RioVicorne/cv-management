@@ -2719,3 +2719,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Admin chạy repair theo từng 500 row, lặp tới khi `nextCursor` null. Enum audit + CHECK mở rộng 'job_repair' (rebuild pattern 0023).
 
 **Kiểm chứng:** tsc sạch; admin tests 17/17 (schema test nạp đủ chain migrations gồm 0025).
+
+## ADR-217 — 2026-11-10 — accepted — Provenance deploy + thu hẹp mặt tiền production + dọn lockfile rác (F13/F23/F30/F31 — audit run-2)
+
+**Quyết định:**
+- **F13:** `wrangler.jsonc` thêm `build.command: "npm run build"` — MỌI lần upload (kể cả `wrangler deploy` thủ công) tự rebuild từ tree hiện tại, hết ship `dist/` stale. Lưu ý: bound này chặn dist-cũ chứ không ép lockfile — đường deploy chuẩn vẫn là CI (`npm ci` từ lockfile đã commit, deploy.yml); deploy thủ công nên làm từ cây sạch.
+- **F23:** production `workers_dev: false` — hostname workers.dev song song (cùng D1 prod) là mặt tiền không giám sát (pixel/GA4 chỉ đo domain chính) và làm phân mảnh passkey rpID/OAuth issuer theo Host header. Rollback đường cũ nếu cần: bật lại flag (1 dòng, config-only).
+- **F31:** xóa `bun.lock` khỏi git (commit d719b9a cũ hơn cả passkey/motion — một lệnh `bun install` là tạo ra bộ phân giải thứ tư + tự ghi đè).
+- **F30 (một phần):** xóa `pnpm-lock.yaml` untracked (tàn dư sự cố 07-11). PHẦN CÒN LẠI: dọn `node_modules/.pnpm` + `.modules.yaml` trên máy dev — hoãn vì session khác đang chạy `wrangler dev` (đụng node_modules khi dev đang chạy từng gây sự cố ADR-192; chạy khi không còn session nào: `rm -rf node_modules && npm install`).
+
+**F32 (không thực hiện, chờ session khác):** dependency `@animate-ui/react` nằm trong `package.json` **chưa commit** của session song song — không thể gỡ mà không phá việc đang làm dở của họ; giữ nguyên hiện trạng, có ADR này làm vết.
+
+**Kiểm chứng:** `wrangler deploy --dry-run` chạy build hook thành công; staging deploy sau đó thực tế từ worktree sạch commit cuối.
