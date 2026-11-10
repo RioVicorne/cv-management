@@ -55,12 +55,10 @@ const sectionOrder = [
 const secNum = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2, '0');
 ---
 
-<Base
-  // F09 (ADR-215, audit run-2): không ghép họ tên user vào document.title —
-  // pixel đo lường (GA4/Meta/OpenAI) đọc title mặc định; scope đã đồng ý chỉ
-  // là "trang đã xem", không phải dữ liệu định danh.
-  title={`CV tối ưu theo vị trí — ${jobTitleShort} — Việc Nhanh AI`}
->
+<!-- F09 (ADR-215, audit run-2): title KHÔNG chứa họ tên — pixel đo lường
+     (GA4/Meta/OpenAI) đọc document.title mặc định; scope đồng ý chỉ là
+     "trang đã xem", không phải dữ liệu định danh. -->
+<Base title={`CV tối ưu theo vị trí — ${jobTitleShort} — Việc Nhanh AI`}>
   <!-- Thanh công cụ sticky: ẩn khi in (ADR-061) -->
   <div class="no-print sticky top-14 z-30 -mx-4 mb-2 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:rounded-lg lg:border lg:bg-card lg:px-4 lg:shadow-sm xl:-mx-8 xl:px-8">
     <div class="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-3">
