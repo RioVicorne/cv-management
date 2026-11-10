@@ -2709,3 +2709,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Đăng ký dở dang >7 ngày mất mã OTP cũ (phải đăng ký lại — hợp lý). Sổ giao dịch chỉ còn dữ liệu có mục đích đối soát/kế toán. Không pixel nào còn nhận họ tên.
 
 **Kiểm chứng:** test purgeSepayLedger (xóa đúng unmatched >90d, giữ matched + mới) + purgeUnverifiedUsers (giữ verified/mới, cascade sạch) — 4/4; tsc sạch.
+
+## ADR-216 — 2026-11-10 — accepted — Cứng hóa mutation admin: repair có giới hạn + marker + audit, audit money đủ vết (F14/F15 — audit run-2)
+
+**Quyết định:**
+- **F15 — repair remoteok (migration 0025):** SELECT có `LIMIT 500` theo cursor (`?cursor=<id cuối>`, response trả `nextCursor`); cột `jobs.text_repaired_at` làm marker — repair chỉ xét row chưa đánh dấu, row sạch cũng được đánh dấu → idempotent THẬT (trước đây comment tự nhận idempotent nhưng decode 1 lớp/lần khiến chạy lại bóc tiếp entity row double-escaped; partial-failure + rerun = corruption âm thầm); ghi audit `job_repair` (ok + error) — từng là mutation admin duy nhất không audit.
+- **F14 — audit money:** confirm 404 (dò/đơn sai) giờ ghi audit `result:'error'` trước khi trả; `writeAdminAudit` bọc `.catch` đúng thiết kế best-effort (trước đây lỗi INSERT audit sau khi credits ĐÃ cộng làm 500 hóa route thành công).
+
+**Hệ quả:** Admin chạy repair theo từng 500 row, lặp tới khi `nextCursor` null. Enum audit + CHECK mở rộng 'job_repair' (rebuild pattern 0023).
+
+**Kiểm chứng:** tsc sạch; admin tests 17/17 (schema test nạp đủ chain migrations gồm 0025).

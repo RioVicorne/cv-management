@@ -549,6 +549,7 @@ AC:
 - [ ] Job remoteok mới sync: description không còn cặp `\n` literal; mojibake kiểu "fÃ¼r"/"Youâll" sửa về "für"/"You’ll"; title/company/location không còn `&amp;`.
 - [ ] Chuỗi hợp lệ chứa ký tự Latin-1 thật (tiếng Việt "Ngã Tư Ngã Sáu") KHÔNG bị sửa oan — guard >0xFF + fatal decode; text thuần ASCII bất biến.
 - [ ] `POST /api/admin/jobs/repair` dọn row cũ: chỉ UPDATE dòng đổi (chạy lần 2 repaired=0), guard admin session + same-origin.
+- [ ] (ADR-216) POST /api/admin/jobs/repair: LIMIT 500 theo cursor + marker jobs.text_repaired_at (idempotent thật) + audit 'job_repair' ok/error; confirm 404 ghi audit result:error; writeAdminAudit bọc .catch đúng best-effort (audit run-2 F14/F15).
 - [ ] Adapter khác (remotive, manual) không đổi hành vi; test cũ remoteok/normalize vẫn xanh.
 
 ## US-45 — Onboarding 4 field xong là thấy việc phù hợp ngay (ADR-188)
