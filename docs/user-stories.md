@@ -614,3 +614,11 @@ AC:
 - [ ] Duyệt tay đơn pending/mismatch: AlertDialog xác nhận → API guard admin + same-origin + audit order_confirm; bấm lần 2 KHÔNG cộng đôi.
 - [ ] Section "Webhook chưa khớp đơn nào": nội dung chuyển khoản, mã trích, số tiền, txn/bank — để đối soát thủ công.
 - [ ] Mọi thao tác ghi admin_audit_logs (actor, action order_confirm, result).
+
+## US-52 — Người dùng thấy kênh liên hệ pháp lý của chủ site (ADR-205)
+
+Là người dùng, tôi muốn thấy địa chỉ email liên hệ của chủ site ở mọi trang công khai và trong chính sách bảo vệ dữ liệu, để biết gửi yêu cầu dữ liệu cá nhân (xem/sửa/xóa/rút đồng ý) hoặc khiếu nại đi đâu.
+
+AC:
+- [ ] /privacy mục 1 hiển thị support@viecnhanhai.com làm kênh tiếp nhận yêu cầu (bản 1.2 · 10/11/2026).
+- [ ] Footer index/pricing/privacy đều có mailto support@viecnhanhai.com ngang hàng các link chính sách.

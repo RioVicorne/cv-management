@@ -2530,3 +2530,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Supersedes:** phần "Cookie phiên quản trị `cvm_admin`: payload base64url `{exp}` + HMAC-SHA256 bằng AUTH_SECRET (cùng pattern token OAuth state)" của ADR-046. Phần còn lại của ADR-046 (credentials, form login, rate limit, middleware) giữ nguyên.
 
 **Kiểm chứng:** 4 regression test mới trong `src/lib/auth/admin-session.test.ts` — chạy trên code cũ thì 3 test FAIL (state token được chấp nhận làm phiên quản trị = tái hiện lỗ hổng), trên code mới PASS; `npx vitest` toàn bộ 616/616 pass; worktree sạch (`npm ci` từ lockfile đã commit) `npm run build` pass, `tsc` không thêm lỗi mới (lỗi `roadmap/[matchId].ts:96` có sẵn từ trước, finding F12). E2E trên bundle đã build (`wrangler dev --env staging --local`): state token mint từ `/api/auth/login` → `/admin` 302 về `/admin/login`, `POST /api/admin/orders/:id/confirm` 401; đăng nhập quản trị thật → 303 `/admin`, cookie mang `{"typ":"admin"}`, `/admin` + `/admin/payments` 200.
+
+## ADR-205 — 2026-11-10 — accepted — Công bố kênh liên hệ pháp lý support@viecnhanhai.com trên /privacy + footer mọi trang công khai (đóng finding ĐỎ #1 audit vn-law-check 10/11)
+
+**Bối cảnh:** Audit pháp lý vn-law-check (10/11/2026, mức 3) phát hiện: toàn site không có kênh liên hệ thật — `contactNote` ở `src/pages/privacy.astro` đang là TODO "email đang cập nhật", footer 3 trang công khai (index/pricing/privacy) chỉ có logo + ©. Mọi quyền của chủ thể dữ liệu theo Điều 4 khoản 1 Luật BVDLCN 91/2025 (xem/sửa/xóa/rút đồng ý/khiếu nại) và nghĩa vụ công bố thông tin nền tảng theo Điều 11 Luật TMĐT 122/2025 đều treo vào một email chưa tồn tại. Chủ site là cá nhân chưa đăng ký kinh doanh (ghi nhận tại chính /privacy mục 1) nên chưa có MST/ĐKKD để công bố.
+
+**Quyết định:**
+- Chọn địa chỉ **support@viecnhanhai.com** — nhận qua Cloudflare Email Routing (DNS đã quản tại Cloudflare) forward về mailbox cá nhân của chủ dự án; không tạo mailbox riêng, không dịch vụ mail bên ngoài. Việc bật route là thao tác owner ở CF dashboard, code chỉ hiển thị địa chỉ.
+- Mức công bố **"tên dự án + email"**: mailto `support@viecnhanhai.com` trong cụm link footer của cả 3 trang công khai + `contactNote` /privacy (bản 1.2 · 10/11/2026) nêu email làm kênh duy nhất tiếp nhận yêu cầu chủ thể. Không công bố tên cá nhân/SĐT/địa chỉ nhà — lộ PII của chủ site; bổ sung đầy đủ theo Điều 11 khi đăng ký hộ kinh doanh/doanh nghiệp.
+- Sửa 1 chỗ duy nhất khi đổi địa chỉ: biến `contactNote` (footer 3 trang giữ link tĩnh mailto).
+
+**Hệ quả:** Finding ĐỎ #1 của audit đóng phần "có kênh liên hệ". Thư gửi tới support@ rời Cloudflare về mailbox cá nhân — chủ site tự chịu trách nhiệm phản hồi trong thời hạn Điều 5 NĐ 356/2025 đã cam kết trong chính sách (2/10/15/20 ngày theo loại yêu cầu). Các finding ĐỎ còn lại (#2 xóa tài khoản, #3 điều khoản sử dụng) xử lý ở ADR-206/207.
+
+**Kiểm chứng:** `curl -s localhost /privacy | grep support@` thấy email trong mục 1; footer index/pricing/privacy render mailto; `npm run build` pass.

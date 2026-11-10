@@ -7,8 +7,9 @@
 // tải SAU khi visitor đồng ý banner consent (src/components/MarketingPixels.astro).
 // Đây là nhóm DUY NHẤT được đích danh vendor trong nội dung render (owner yêu cầu
 // 3 pixel này 07/11/2026 — người dùng cần biết ai đặt cookie khi họ bấm "Đồng ý").
-// TODO: điền email tiếp nhận yêu cầu khi chủ dự án chuyển sang tên miền/email
-// mới (đã ghi chú ở mục 1 và mục 7 — sửa 1 chỗ là đủ).
+// Email tiếp nhận yêu cầu (ADR-205): support@viecnhanhai.com — nhận qua
+// Cloudflare Email Routing forward về mailbox cá nhân của chủ dự án, không
+// mailbox riêng; chỉ cần đổi 1 biến contactNote dưới đây là đủ.
 // Bản NHÁP theo kit vn-law-check — nên nhờ người làm luật xem lại trước khi
 // coi là văn bản chính thức. Các comment "Căn cứ:..." để đối chiếu, xoá khi đăng chính thức.
 // Quy tắc trình bày (07/11/2026, theo yêu cầu chủ dự án): KHÔNG đích danh
@@ -21,8 +22,8 @@ import BrandChip from '@/components/BrandChip.astro';
 import LogoMark from '@/components/LogoMark.astro';
 import MarketingPixels from '@/components/MarketingPixels.astro';
 
-const POLICY_VERSION = '1.1';
-const POLICY_DATE = '07/11/2026';
+const POLICY_VERSION = '1.2';
+const POLICY_DATE = '10/11/2026';
 
 // Mục 2: dữ liệu thu thập — mỗi dòng phải truy được về code thật.
 const dataRows = [
@@ -120,7 +121,7 @@ const rightsTimeline = [
   { action: 'Xóa dữ liệu', days: '20 ngày (30 ngày nếu cần bên thứ ba cùng xóa)' },
 ];
 
-const contactNote = 'Email tiếp nhận yêu cầu đang được cập nhật — dự án sắp chuyển sang tên miền và email mới. Trong thời gian chờ, bạn vẫn xem và chỉnh sửa dữ liệu trực tiếp trong Ví hồ sơ sau khi đăng nhập.';
+const contactNote = 'Mọi yêu cầu về dữ liệu cá nhân của bạn (xem, chỉnh sửa, xóa, rút lại sự đồng ý, khiếu nại) gửi về support@viecnhanhai.com — chúng tôi phản hồi theo thời hạn nêu ở bảng trên.';
 ---
 
 <!doctype html>
@@ -402,6 +403,7 @@ const contactNote = 'Email tiếp nhận yêu cầu đang được cập nhật 
         </div>
         <div class="flex items-center gap-4 text-[13px] text-muted-foreground">
           <a href="/" class="transition-colors hover:text-foreground">Trang chủ</a>
+          <a href="mailto:support@viecnhanhai.com" class="transition-colors hover:text-foreground">support@viecnhanhai.com</a>
           <span class="font-mono text-[10px] uppercase tracking-[.1em]">© 2026</span>
         </div>
       </div>
