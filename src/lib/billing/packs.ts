@@ -16,8 +16,12 @@ const DEFAULT_PACK_10_VND = 99_000;
 const DEFAULT_PACK_25_VND = 199_000;
 
 function readAmountVnd(raw: string | undefined, fallback: number): number {
-  const n = Number.parseInt(raw ?? '', 10);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
+  // F20 (ADR-212): strict — chỉ chuỗi toàn CHỮ SỐ, kèm biên sanity. parseInt cũ
+  // cắt âm thầm '99.000'/'199,000' (thói quen VN) thành 99/199đ rồi cả chuỗi
+  // tạo-đơn → QR → đối soát cùng bán rẻ đúng giá sai đó.
+  const t = (raw ?? '').trim();
+  const n = /^\d+$/.test(t) ? Number(t) : NaN;
+  return Number.isFinite(n) && n >= 10_000 && n <= 100_000_000 ? n : fallback;
 }
 
 /** Bán hàng bật/tắt bằng var BILLING_ENABLED ('true'/'1') — giá chốt xong mới bật. */

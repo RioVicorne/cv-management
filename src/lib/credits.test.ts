@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createAuthDb } from '@/testing/d1';
 import {
   bumpTicketGen,
+  consumeMatchCreditOrFirstRun,
   ensureTicket,
   FOLLOWUP_CREDITS_DEFAULT,
   getActiveTicket,
   getFollowupCredits,
+  getMatchCredits,
+  refundMatchCredit,
   ticketAllowsGen,
   TICKET_FEATURE_GEN_LIMIT,
 } from './credits';
@@ -112,5 +115,45 @@ describe('ticketAllowsGen / bumpTicketGen — giới hạn sinh mới', () => {
     if (!res.ok) throw new Error('seed fail');
     await db.prepare("UPDATE followup_tickets SET expires_at = datetime('now', '-1 day')").bind().run();
     await expect(ticketAllowsGen(db, res.ticket.id, 'plan')).resolves.toBe(false);
+  });
+});
+
+// F17/F19 (ADR-212) — cap bump trong SQL + credit match tiêu-trước/hoàn
+describe('bumpTicketGen — cap trong SQL (F17)', () => {
+  it('bump trực tiếp khi counter đã = 3 → KHÔNG tăng (chặn TOCTOU song song)', async () => {
+    const db = await setup();
+    const res = await ensureTicket(db, USER, 'job-cap');
+    if (!res.ok) throw new Error('seed fail');
+    await db.prepare("UPDATE followup_tickets SET gen_tailor = 3 WHERE id = ?").bind(res.ticket.id).run();
+    await bumpTicketGen(db, res.ticket.id, 'tailor');
+    const row = await db.prepare('SELECT gen_tailor AS v FROM followup_tickets WHERE id = ?').bind(res.ticket.id).first<{ v: number }>();
+    expect(row?.v).toBe(3);
+  });
+});
+
+describe('consumeMatchCreditOrFirstRun — tiêu trước, hoàn khi rỗng (F19)', () => {
+  it('lượt đầu miễn phí: không trừ credit', async () => {
+    const db = await setup();
+    const ent = await consumeMatchCreditOrFirstRun(db, USER);
+    expect(ent).toEqual({ ok: true, usedCredit: false });
+    await expect(getMatchCredits(db, USER)).resolves.toBe(20);
+  });
+
+  it('đã từng chạy ok → trừ 1 credit; hết credit → { ok: false }', async () => {
+    const db = await setup();
+    await db.prepare("INSERT INTO llm_usage (id, user_id, task, provider, model, status, cache_hit, created_at) VALUES ('u1', ?, 'match', 'x', 'y', 'ok', 0, datetime('now'))").bind(USER).run();
+    const ent = await consumeMatchCreditOrFirstRun(db, USER);
+    expect(ent).toEqual({ ok: true, usedCredit: true });
+    await expect(getMatchCredits(db, USER)).resolves.toBe(19);
+
+    await db.prepare('UPDATE users SET match_credits = 0 WHERE id = ?').bind(USER).run();
+    await expect(consumeMatchCreditOrFirstRun(db, USER)).resolves.toEqual({ ok: false, usedCredit: false });
+  });
+
+  it('refundMatchCredit hoàn đúng 1', async () => {
+    const db = await setup();
+    await db.prepare('UPDATE users SET match_credits = 5 WHERE id = ?').bind(USER).run();
+    await refundMatchCredit(db, USER);
+    await expect(getMatchCredits(db, USER)).resolves.toBe(6);
   });
 });

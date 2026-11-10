@@ -16,14 +16,17 @@ import { timingSafeEqualString } from '@/lib/auth/codec';
 import { sepayWebhookSchema } from '@/lib/schemas/sepay';
 import {
   decideReconciliation,
+  expireStaleOrders,
   getOrderByCode,
-  markMismatch,
   markPaid,
   markTxnMatched,
   recordSepayTransaction,
 } from '@/lib/billing/orders';
 
 const APIKEY_PREFIX = 'Apikey ';
+// F06 (ADR-212): chặn thân tin lớn — key holder không nhồi D1 bằng payload_json khổng lồ
+const MAX_BODY_BYTES = 64 * 1024;
+const MAX_RAW_LEDGER_CHARS = 4_000;
 
 function ok(): Response {
   return Response.json({ success: true });
@@ -41,6 +44,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!timingSafeEqualString(authHeader.slice(APIKEY_PREFIX.length).trim(), secret)) {
     return apiError(401, 'invalid_sepay_key', 'Webhook SePay chưa được cấu hình hoặc key sai.');
   }
+  // F06: content-length khai báo quá lớn → từ chối sớm (không đọc/parse body)
+  const declaredLength = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    return apiError(413, 'payload_too_large', 'Payload webhook vượt kích thước cho phép.');
+  }
 
   const parsed = await parseJsonBody<unknown>(request);
   if (!parsed.ok) return parsed.response;
@@ -52,7 +60,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
   }
   const txn = payload.data;
   const txnId = String(txn.id);
-  const raw = JSON.stringify(txn);
+  // F06: cắt bớt bản lưu sổ — schema đã cap từng trường, phòng chuỗi ghép dài
+  const raw = JSON.stringify(txn).slice(0, MAX_RAW_LEDGER_CHARS);
 
   // ---- Ghi sổ + dedup tuyệt đối theo txn id TRƯỚC mọi xử lý (ADR-199) ----
   const isNew = await recordSepayTransaction(
@@ -78,7 +87,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
   // ---- Xử lý: chỉ tiền VÀO đúng tài khoản nhận (tiền ra chỉ ghi sổ) ----
   const expectAccount = env.SEPAY_BANK_ACCOUNT?.trim();
   if (txn.transferType !== 'in') return ok();
-  if (expectAccount && txn.accountNumber !== expectAccount) return ok();
+  // F21 (ADR-212): fail-closed — thiếu cấu hình tài khoản nhận thì KHÔNG đối soát gì,
+  // đối xứng với check Apikey ở trên (trước đây thiếu var = chấp nhận mọi tài khoản)
+  if (!expectAccount || txn.accountNumber !== expectAccount) return ok();
+
+  // F05 (ADR-212): đơn quá 24h phải hết hạn TRƯỚC khi khớp memo — hết hạn lazy
+  // trước đây khiến việc muộn tự động pay tùy việc user có mở trang checkout hay không
+  await expireStaleOrders(env.DB);
 
   // ---- Tìm đơn pending theo mã memo rồi quyết định đối soát ----
   const code = (txn.code ?? '').trim().toUpperCase();
@@ -92,7 +107,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const paid = await markPaid(env.DB, decision.order, txnId, txn.transferAmount, raw);
     if (paid) await markTxnMatched(env.DB, txnId, decision.order.id);
   } else if (decision.kind === 'mismatch') {
-    await markMismatch(env.DB, decision.order, txnId, txn.transferAmount, raw);
+    // F22 (ADR-212): sai số tiền KHÔNG khóa đơn — chỉ ghi sổ + liên kết để admin xem;
+    // đơn giữ nguyên 'pending' nên giao dịch ĐÚNG số tiền sau đó vẫn auto-pay
+    // (trước đây 1 giao dịch nháp bôi memo nạn nhân tắt luôn đường tự động)
     await markTxnMatched(env.DB, txnId, decision.order.id);
   }
   // 'unmatched': đã ghi sổ, matched_order_id NULL — admin xem ở /admin/payments

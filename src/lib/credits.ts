@@ -220,8 +220,50 @@ export async function ticketAllowsGen(db: D1Database, ticketId: string, feature:
 /** Đếm +1 lần sinh mới cho hạng mục — gọi SAU khi sinh thành công (route tự quyết). */
 export async function bumpTicketGen(db: D1Database, ticketId: string, feature: TicketFeature): Promise<void> {
   const col = `gen_${feature}`;
+  // F17 (ADR-212): guard trong SQL — check-then-act cũ cho phép N request song song
+  // cùng qua check ở biên counter=2 rồi cùng bump, vượt cap 3 lần/vé (ADR-197).
   await db
-    .prepare(`UPDATE followup_tickets SET ${col} = ${col} + 1 WHERE id = ?`)
+    .prepare(`UPDATE followup_tickets SET ${col} = ${col} + 1 WHERE id = ? AND ${col} < ${TICKET_FEATURE_GEN_LIMIT}`)
     .bind(ticketId)
     .run();
+}
+
+/**
+ * F19 (ADR-212): tiêu 1 credit match TRƯỚC khi chạy LLM — 1 statement atomic gộp
+ * luôn điều kiện "lượt đầu miễn phí" (chưa có llm_usage match ok nào), chặn TOCTOU
+ * giữa 2 kênh web × MCP cùng đọc "còn 1 credit"/"chưa chạy lần nào" rồi cùng chạy.
+ * số trừ = (có credit VÀ đã từng chạy ok) — lượt đầu miễn phí KHÔNG trừ
+ * (SQLite bool = 0/1). Trả { ok } + usedCredit (lượt này có trừ credit thật
+ * không — caller hoàn lại bằng refundMatchCredit khi chạy không ra kết quả).
+ */
+export async function consumeMatchCreditOrFirstRun(
+  db: D1Database,
+  userId: string
+): Promise<{ ok: boolean; usedCredit: boolean }> {
+  const res = await db
+    .prepare(
+      `UPDATE users
+       SET match_credits = match_credits - (
+         match_credits > 0 AND EXISTS (
+           SELECT 1 FROM llm_usage WHERE user_id = ? AND task = 'match' AND status = 'ok' AND cache_hit = 0
+         )
+       )
+       WHERE id = ?
+         AND (match_credits > 0 OR NOT EXISTS (
+           SELECT 1 FROM llm_usage WHERE user_id = ? AND task = 'match' AND status = 'ok' AND cache_hit = 0
+         ))`
+    )
+    .bind(userId, userId, userId)
+    .run();
+  const ok = (res.meta.changes ?? 0) > 0;
+  if (!ok) return { ok: false, usedCredit: false };
+  // Đã từng chạy thành công → entitlement lần này chắc chắn là credit thật
+  // (usage của lần HIỆN TẠI chưa ghi — recordUsage chạy sau LLM).
+  const usedCredit = await hasSuccessfulMatchRun(db, userId);
+  return { ok: true, usedCredit };
+}
+
+/** F19: hoàn 1 credit khi run đã tiêu nhưng không chấm được việc mới nào (toàn cache / LLM hỏng hết). */
+export async function refundMatchCredit(db: D1Database, userId: string): Promise<void> {
+  await db.prepare('UPDATE users SET match_credits = match_credits + 1 WHERE id = ?').bind(userId).run();
 }

@@ -4,11 +4,11 @@ import type { CreditPack } from '@/lib/billing/packs';
 import {
   createOrder,
   decideReconciliation,
+  expireStaleOrders,
   generateOrderCode,
   getOrderByCode,
   listTransactionsForAdmin,
   manualConfirm,
-  markMismatch,
   markPaid,
   markTxnMatched,
   recordSepayTransaction,
@@ -162,16 +162,40 @@ describe('đối soát đầy đủ trên D1 thật', () => {
     await expect(followups(db, USER)).resolves.toBe(3 + 10);
   });
 
-  it('mismatch: sai số tiền → không cộng việc; admin duyệt tay cộng đúng 1 lần', async () => {
+  it('F22: sai số tiền → đơn GIỮ pending (không khóa auto-pay); giao dịch ĐÚNG tiền sau đó vẫn pay 1 lần', async () => {
     const db = await setup();
     const created = await createOrder(db, USER, PACK_25);
     if (!created.ok) throw new Error('seed fail');
     const order = created.order;
 
+    // Giao dịch nháp: đúng memo, sai tiền (trước đây markMismatch khóa đơn vĩnh viễn)
     await recordSepayTransaction(db, txnRec({ txnId: '555', code: order.code, amountVnd: 150_000 }), '{}');
-    await markMismatch(db, order, '555', 150_000, '{}');
+    const wrong = decideReconciliation(
+      { txnId: '555', accountNumber: '8886612856', transferType: 'in', code: order.code, transferAmount: 150_000 },
+      await getOrderByCode(db, order.code)
+    );
+    expect(wrong.kind).toBe('mismatch'); // webhook giờ chỉ ghi sổ + markTxnMatched, KHÔNG đổi status
     await markTxnMatched(db, '555', order.id);
-    await expect(followups(db, USER)).resolves.toBe(3); // chưa cộng
+    await expect(followups(db, USER)).resolves.toBe(3);
+    expect((await getOrderByCode(db, order.code))?.status).toBe('pending');
+
+    // Giao dịch ĐÚNG số tiền đến sau → vẫn auto-pay đúng 1 lần
+    await recordSepayTransaction(db, txnRec({ txnId: '556', code: order.code }), '{}');
+    const right = decideReconciliation(
+      { txnId: '556', accountNumber: '8886612856', transferType: 'in', code: order.code, transferAmount: 199_000 },
+      await getOrderByCode(db, order.code)
+    );
+    expect(right.kind).toBe('pay');
+    if (right.kind !== 'pay') return;
+    expect(await markPaid(db, right.order, '556', 199_000, '{}')).toBe(true);
+    await expect(followups(db, USER)).resolves.toBe(3 + 25);
+  });
+
+  it('admin duyệt tay (pending) cộng đúng 1 lần, double-click không cộng đôi', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_25);
+    if (!created.ok) throw new Error('seed fail');
+    const order = created.order;
 
     const first = await manualConfirm(db, order.id, 'admin');
     expect(first?.credited).toBe(true);
@@ -181,6 +205,21 @@ describe('đối soát đầy đủ trên D1 thật', () => {
     const second = await manualConfirm(db, order.id, 'admin'); // double-click
     expect(second?.credited).toBe(false);
     await expect(followups(db, USER)).resolves.toBe(3 + 25);
+  });
+
+  it('F05: admin duyệt được đơn EXPIRED có tiền về muộn — cộng đúng 1 lần', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    // Ép đơn hết hạn (qua 24h) rồi có tiền về — trước đây dead-end vĩnh viễn
+    await db.prepare("UPDATE orders SET expires_at = datetime('now', '-1 hour') WHERE id = ?").bind(created.order.id).run();
+    await expireStaleOrders(db);
+    expect((await getOrderByCode(db, created.order.code))?.status).toBe('expired');
+
+    const res = await manualConfirm(db, created.order.id, 'admin');
+    expect(res?.credited).toBe(true);
+    expect(res?.order.status).toBe('paid');
+    await expect(followups(db, USER)).resolves.toBe(3 + 10);
   });
 });
 

@@ -328,44 +328,48 @@ export async function markPaid(
   return (results[0].meta.changes ?? 0) > 0;
 }
 
-/** Đơn khớp mã nhưng sai số tiền → để admin duyệt tay (không cộng việc). */
-export async function markMismatch(db: D1Database, order: OrderRow, txnId: string, paidAmountVnd: number, metaJson: string): Promise<void> {
-  await db
-    .prepare(
-      `UPDATE orders
-       SET status = 'mismatch', sepay_txn_id = ?, paid_amount_vnd = ?, meta_json = ?
-       WHERE id = ? AND status = 'pending'`
-    )
-    .bind(txnId, paidAmountVnd, metaJson, order.id)
-    .run();
-}
+// F22 (ADR-212): markMismatch đã XÓA — sai số tiền không đổi status đơn nữa.
+// Trước đây đúng 1 giao dịch nháp bôi đúng memo là khóa vĩnh viễn auto-pay của
+// đơn (giao dịch ĐÚNG tiền sau đó thành 'unmatched'). Giờ giao dịch sai tiền
+// chỉ được ghi sổ + liên kết matched_order_id (webhook), đơn giữ 'pending';
+// 'mismatch' cũ (nếu còn row) vẫn duyệt tay được qua manualConfirm.
 
 /**
- * Admin duyệt tay đơn pending/mismatch (tiền thực đã về nhưng lệch đối soát tự
- * động) → paid + cộng việc. Tuần tự có early-return theo status: click lần 2
- * (hoặc 2 admin song song) không bao giờ cộng đôi — ai nhận được changes>0
- * người đó cộng. Rủi ro kẹt giữa 2 lệnh (paid mà chưa cộng việc) rất hiếm với
- * thao tác admin; audit log ghi rõ actor để xử lý thủ công nếu xảy ra.
+ * Admin duyệt tay đơn pending/mismatch/expired (tiền thực đã về nhưng lệch
+ * đối soát tự động — kể cả đơn đã lazy-expire, F05) → paid + cộng việc trong
+ * MỘT db.batch (F18 — trước đây 2 lệnh rời, crash giữa chừng làm đơn paid mà
+ * mất việc vĩnh viễn vì retry trả credited:false). Early-return theo status
+ * + guard changes>0: click lần 2 (hoặc 2 admin song song) không cộng đôi.
  */
 export async function manualConfirm(db: D1Database, orderId: string, actor: string): Promise<{ order: OrderRow; credited: boolean } | null> {
   const order = await db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = ?`).bind(orderId).first<OrderDbRow>();
   if (!order) return null;
-  if (order.status !== 'pending' && order.status !== 'mismatch') return { order: toOrder(order), credited: false };
+  // F05 (ADR-212): nhận cả 'expired' — tiền về muộn cho đơn hết hạn vẫn được
+  // duyệt tay cộng việc, đúng lời hứa "đội ngũ sẽ đối soát và xử lý" trên UI
+  // checkout và comment thiết kế (migration 0023).
+  if (order.status !== 'pending' && order.status !== 'mismatch' && order.status !== 'expired') {
+    return { order: toOrder(order), credited: false };
+  }
 
   const meta = JSON.stringify({ confirmedBy: actor, confirmedAt: new Date().toISOString(), prevStatus: order.status });
-  const res = await db
-    .prepare(
-      `UPDATE orders
-       SET status = 'paid', paid_amount_vnd = COALESCE(paid_amount_vnd, amount_vnd),
-           paid_at = datetime('now'), meta_json = ?
-       WHERE id = ? AND status IN ('pending','mismatch')`
-    )
-    .bind(meta, orderId)
-    .run();
-  const credited = (res.meta.changes ?? 0) > 0;
-  if (credited) {
-    await db.prepare('UPDATE users SET followup_credits = followup_credits + ? WHERE id = ?').bind(order.credits, order.user_id).run();
-  }
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE orders
+         SET status = 'paid', paid_amount_vnd = COALESCE(paid_amount_vnd, amount_vnd),
+             paid_at = datetime('now'), meta_json = ?
+         WHERE id = ? AND status IN ('pending','mismatch','expired')`
+      )
+      .bind(meta, orderId),
+    // Cộng việc chỉ ăn khi statement 1 (cùng transaction, tuần tự) vừa set paid
+    db
+      .prepare(
+        `UPDATE users SET followup_credits = followup_credits + ?
+         WHERE id = ? AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'paid' AND paid_at IS NOT NULL)`
+      )
+      .bind(order.credits, order.user_id, orderId),
+  ]);
+  const credited = (results[0].meta.changes ?? 0) > 0;
   const updated = await db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = ?`).bind(orderId).first<OrderDbRow>();
   if (!updated) return null;
   return { order: toOrder(updated), credited };

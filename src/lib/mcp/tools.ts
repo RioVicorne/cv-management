@@ -18,10 +18,11 @@ import { isSafeHttpUrl } from '@/lib/url';
 import { EMPLOYMENT_TYPES } from '@/ingest/types';
 import { ensureWalletSeededFromProfile, getWalletBundle, saveWalletItem } from '@/lib/wallet';
 import {
-  consumeMatchCredit,
-  getMatchCredits,
-  hasSuccessfulMatchRun,
   CREDITS_EXHAUSTED_MESSAGE,
+  consumeMatchCredit,
+  consumeMatchCreditOrFirstRun,
+  getMatchCredits,
+  refundMatchCredit,
 } from '@/lib/credits';
 import { WALLET_KINDS } from '@/lib/schemas/wallet';
 import type { AuthenticatedMcpToken } from '@/lib/mcp/tokens';
@@ -410,11 +411,10 @@ const runMatch: McpTool = {
     }
     const budget = await guardLlmBudget(env.DB, env as unknown as CloudflareEnv);
     if (!budget.ok) throw new McpToolError(budget.code, budget.message);
-    // ADR-189: credit tài khoản dùng chung với web — lượt đầu miễn phí, từ lượt
-    // thứ hai cần ≥1 credit (một user một pool, không nhân đôi qua kênh MCP).
-    const firstMatchRun = !(await hasSuccessfulMatchRun(env.DB, auth.userId));
-    const credits = await getMatchCredits(env.DB, auth.userId);
-    if (!firstMatchRun && credits <= 0) {
+    // ADR-189 + F19 (ADR-212): credit dùng chung với web, tiêu TRƯỚC khi chạy —
+    // statement atomic gộp điều kiện lượt-đầu-miễn-phí, chặn TOCTOU web×MCP.
+    const entitlement = await consumeMatchCreditOrFirstRun(env.DB, auth.userId);
+    if (!entitlement.ok) {
       throw new McpToolError('credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
     }
     const owned = await getOwnedParsedProfile(env.DB, auth.userId, null);
@@ -447,11 +447,11 @@ const runMatch: McpTool = {
         provider: m.provider,
       }))
     );
-    // ADR-189: trừ credit sau khi chạy xong — chỉ trừ khi có gọi LLM và chấm được ≥1 việc.
-    let creditsLeft = credits;
-    if (!firstMatchRun && toMatch.length > 0 && matches.length > 0) {
-      if (await consumeMatchCredit(env.DB, auth.userId)) creditsLeft -= 1;
+    // F19: hoàn credit khi đã tiêu nhưng không chấm được việc mới (toàn cache / LLM hỏng hết)
+    if (entitlement.usedCredit && !(toMatch.length > 0 && matches.length > 0)) {
+      await refundMatchCredit(env.DB, auth.userId);
     }
+    const creditsLeft = await getMatchCredits(env.DB, auth.userId);
     return {
       processed: candidates.length,
       updated: matches.length,

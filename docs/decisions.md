@@ -2638,3 +2638,21 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** UX — thêm passkey thứ hai trở đi và xóa passkey đều phải chạm authenticator thêm một lần (ceremony get). Kẻ chỉ có session KHÔNG còn đường nào biến đổi tập passkey. Client `PasskeyManager` chạy ceremony step-up (reuse options endpoint `/api/mcp/tokens/passkey-options`, challenge purpose `stepup`) trước khi gọi DELETE/register-verify.
 
 **Kiểm chứng:** Test mới trong `stepup.test.ts`: DELETE thiếu/rác/sai-khóa assertion → 403 và passkey còn nguyên. `tsc` + vitest pass.
+
+## ADR-212 — 2026-11-10 — accepted — Cứng hóa toàn bộ luồng tiền SePay sau audit run-2 (F05/F06/F17/F18/F19/F20/F21/F22)
+
+**Bối cảnh:** 8 finding medium/low của audit run-2 (`~/audits/cv-match/run-2`) trên webhook SePay, đối soát đơn, vé "việc" và credit match.
+
+**Quyết định:**
+- **F05 — expiry nhất quán:** webhook gọi `expireStaleOrders` trước khi khớp memo (hết tiền về muộn không tự pay đơn >24h tùy việc user có mở trang); `manualConfirm` + nút duyệt admin nhận thêm status `'expired'` — tiền thật về muộn cho đơn hết hạn giờ có đường cộng việc (đúng lời hứa trên UI checkout).
+- **F06 — webhook defense-in-depth:** schema SePay cap độ dài mọi chuỗi + `int().nonnegative()` cho tiền/id; `payload_json` cắt 4.000 ký tự; từ chối sớm body khai báo >64KB (413).
+- **F21 — fail-closed tài khoản nhận:** thiếu `SEPAY_BANK_ACCOUNT` → không đối soát gì (đối xứng check Apikey), bỏ nhánh "thiếu var = chấp mọi tài khoản".
+- **F22 — mismatch không khóa đơn:** giao dịch sai số tiền chỉ ghi sổ + liên kết `matched_order_id`, đơn GIỮ `pending` — giao dịch đúng tiền sau đó vẫn auto-pay. Xóa `markMismatch` (row `mismatch` cũ vẫn duyệt tay được). Supersede mệnh đề "sai tiền → chuyển mismatch" của ADR-198 (mệnh đề 3 điều kiện đối soát còn lại giữ nguyên).
+- **F18 — manualConfirm atomic:** 2 statement (set paid + cộng việc) gộp 1 `db.batch`, cộng việc guard EXISTS trên cùng transaction — hết kẽ "paid mà mất việc vĩnh viễn".
+- **F17 — cap vé trong SQL:** `bumpTicketGen` thêm `AND gen_x < 3` — counter không thể vượt cap dù N request song song.
+- **F19 — credit match tiêu-trước:** `consumeMatchCreditOrFirstRun` 1 statement atomic (điều kiện lượt-đầu-miễn-phí gộp trong WHERE; số trừ = có-credit VÀ đã-từng-chạy) thay check-then-consume sau — chặn TOCTOU web×MCP (2 request cùng đọc "còn 1 credit" rồi cùng chạy). `refundMatchCredit` hoàn khi run không chấm được việc mới nào. Cả 2 kênh `/api/match` và MCP `run_match` dùng chung; `creditsLeft` đọc mới sau run.
+- **F20 — giá strict:** `readAmountVnd` chỉ nhận chuỗi thuần chữ số trong biên 10.000–100.000.000, còn lại fallback default — "99.000" không còn thành 99đ.
+
+**Hệ quả:** Row `mismatch` mới không còn sinh ra (status enum giữ cho dữ liệu cũ). Webhook SePay gửi payload trường dài >cap sẽ nhận 400 — không thấy trong dữ liệu thật (chuỗi ngân hàng ngắn). Lượt chạy match đầu tiên tiêu-before nhưng KHÔNG trừ credit; nếu LLM hỏng hết sau khi đã trừ → hoàn 1.
+
+**Kiểm chứng:** `orders.test.ts` viết lại nhánh mismatch (F22: sai tiền giữ pending → đúng tiền pay 1 lần; F05: duyệt expired) + `credits.test.ts` (F17 bump-capped; F19 first-run không trừ / lần hai trừ / hết → từ chối / refund) + `packs.test.ts` (F20). Toàn bộ 628/628 pass, `tsc` sạch.

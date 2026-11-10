@@ -17,7 +17,7 @@ import { guardLlmBudget, llmLimits } from '@/lib/llm/quota';
 import { getFeatureFlags } from '@/lib/flags';
 import { getOccupationSkillNames, getPrimaryContext } from '@/lib/careers';
 import { getWalletBundle } from '@/lib/wallet';
-import { consumeMatchCredit, hasSuccessfulMatchRun, CREDITS_EXHAUSTED_MESSAGE } from '@/lib/credits';
+import { consumeMatchCreditOrFirstRun, getMatchCredits, refundMatchCredit, CREDITS_EXHAUSTED_MESSAGE } from '@/lib/credits';
 
 // Giới hạn CỨNG số job gửi LLM mỗi lần chạy — không nhận giá trị lớn hơn từ client
 // 10 việc/lần: gói Free Workers cap 50 subrequest/invocation — mỗi việc 1 lượt LLM
@@ -40,10 +40,11 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
 
-  // ADR-189: credit tài khoản — lượt chạy ĐẦU miễn phí (auto-run sau onboarding),
-  // từ lượt thứ hai cần ≥1 credit còn lại.
-  const firstMatchRun = !(await hasSuccessfulMatchRun(env.DB, user.id));
-  if (!firstMatchRun && user.matchCredits <= 0) {
+  // ADR-189 + F19 (ADR-212): tiêu credit TRƯỚC khi chạy — 1 statement atomic gộp
+  // điều kiện lượt-đầu-miễn-phí, chặn TOCTOU 2 request song song (web×MCP) cùng
+  // đọc "còn 1 credit" rồi cùng chạy free. Hết quyền → 429 như cũ.
+  const entitlement = await consumeMatchCreditOrFirstRun(env.DB, user.id);
+  if (!entitlement.ok) {
     return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
   }
 
@@ -126,12 +127,13 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   await recordUsage(env.DB, user.id, usage); // mọi attempt (kể cả job fail) — tiền thật
 
-  // ADR-189: trừ credit SAU khi chạy xong — chỉ trừ khi đã gọi LLM (có job mới
-  // cần chấm) và chấm được ≥1 việc; chạy toàn cache (TTL reuse) hoặc hỏng hết → không trừ.
-  let creditsLeft = user.matchCredits;
-  if (!firstMatchRun && toMatch.length > 0 && matches.length > 0) {
-    if (await consumeMatchCredit(env.DB, user.id)) creditsLeft -= 1;
+  // ADR-189 + F19 (ADR-212): credit đã trừ trước. Hoàn lại khi đã tiêu credit
+  // thật nhưng run không chấm được việc mới nào (toàn cache — TTL reuse, hoặc
+  // LLM hỏng hết) — giữ nguyên semantics cũ "không chấm việc thì không tốn".
+  if (entitlement.usedCredit && !(toMatch.length > 0 && matches.length > 0)) {
+    await refundMatchCredit(env.DB, user.id);
   }
+  const creditsLeft = await getMatchCredits(env.DB, user.id);
 
   // skipped = job đã match gần đây; failed = job bị bỏ qua do LLM lỗi
   const skipped = candidates.length - toMatch.length;
