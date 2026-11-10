@@ -47,3 +47,49 @@ export async function purgeExpiredAuthData(
     passkeyChallenges: passkeyChallenges.meta.changes ?? 0,
   };
 }
+
+// ---------------------------------------------------------------------------
+// ADR-215 (audit run-2 F10/F16): retention sổ ngân hàng + tài khoản never-verified
+
+export interface PurgedSepayLedger {
+  unmatchedTxns: number;
+}
+
+/**
+ * F10: sổ sepay_transactions lưu MỌI biến động số dư của tài khoản nhận (ADR-199)
+ * kể cả giao dịch không liên quan app — dữ liệu cá nhân của người chuyển chưa
+ * từng dùng dịch vụ. /privacy v1.3 hứa: khớp đơn giữ cho kế toán; KHÔNG khớp
+ * đơn nào (matched_order_id NULL) quá 90 ngày → xóa.
+ */
+export async function purgeSepayLedger(db: D1Database, now: Date = new Date(), retentionDays = 90): Promise<PurgedSepayLedger> {
+  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, '');
+  const res = await db
+    .prepare("DELETE FROM sepay_transactions WHERE matched_order_id IS NULL AND received_at <= ?")
+    .bind(cutoff)
+    .run();
+  return { unmatchedTxns: res.meta.changes ?? 0 };
+}
+
+export interface PurgedUnverifiedUsers {
+  users: number;
+}
+
+/**
+ * F16: /register công khai tạo users + user_emails + auth_identities (unverified)
+ * cho địa chỉ bất kỳ; trước đây không bao giờ bị dọn → D1 tích rác + PII của
+ * người chưa từng đồng ý. Tài khoản onboarded=0, chưa verify email, quá 7 ngày
+ * → xóa (FK cascade dọn user_emails/auth_identities/sessions theo migrations).
+ */
+export async function purgeUnverifiedUsers(db: D1Database, now: Date = new Date(), retentionDays = 7): Promise<PurgedUnverifiedUsers> {
+  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, '');
+  const res = await db
+    .prepare(
+      `DELETE FROM users
+       WHERE onboarded = 0
+         AND created_at <= ?
+         AND NOT EXISTS (SELECT 1 FROM user_emails WHERE user_id = users.id AND verified_at IS NOT NULL)`
+    )
+    .bind(cutoff)
+    .run();
+  return { users: res.meta.changes ?? 0 };
+}

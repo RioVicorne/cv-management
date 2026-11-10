@@ -31,6 +31,9 @@ if (!row) return new Response('Không tìm thấy CV tailored', { status: 404 })
 const { cv, provider } = unwrapTailoredContent(row.content_json);
 if (!cv) return new Response('Dữ liệu CV không hợp lệ', { status: 404 });
 
+// HC#13: precompute ở frontmatter — title không chứa họ tên (F09/ADR-215)
+const jobTitleShort = (row.job_title ?? 'vị trí ứng tuyển').slice(0, 80);
+
 // Dòng liên hệ: email/phone/location/website cách nhau bởi •
 const contactParts = [cv.contact.email, cv.contact.phone, cv.contact.location, cv.contact.website].filter(
   (part): part is string => Boolean(part)
@@ -52,7 +55,12 @@ const sectionOrder = [
 const secNum = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2, '0');
 ---
 
-<Base title={`${cv.contact.fullName} — CV tối ưu theo vị trí — Việc Nhanh AI`}>
+<Base
+  // F09 (ADR-215, audit run-2): không ghép họ tên user vào document.title —
+  // pixel đo lường (GA4/Meta/OpenAI) đọc title mặc định; scope đã đồng ý chỉ
+  // là "trang đã xem", không phải dữ liệu định danh.
+  title={`CV tối ưu theo vị trí — ${jobTitleShort} — Việc Nhanh AI`}
+>
   <!-- Thanh công cụ sticky: ẩn khi in (ADR-061) -->
   <div class="no-print sticky top-14 z-30 -mx-4 mb-2 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:rounded-lg lg:border lg:bg-card lg:px-4 lg:shadow-sm xl:-mx-8 xl:px-8">
     <div class="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-3">

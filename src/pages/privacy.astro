@@ -22,7 +22,7 @@ import BrandChip from '@/components/BrandChip.astro';
 import LogoMark from '@/components/LogoMark.astro';
 import MarketingPixels from '@/components/MarketingPixels.astro';
 
-const POLICY_VERSION = '1.2';
+const POLICY_VERSION = '1.3';
 const POLICY_DATE = '10/11/2026';
 
 // Mục 2: dữ liệu thu thập — mỗi dòng phải truy được về code thật.
@@ -68,6 +68,13 @@ const dataRows = [
     purpose: 'Kiểm soát chi phí và hạn mức sử dụng. Không dùng để quảng cáo',
   },
   {
+    // ADR-215: luồng thanh toán chuyển khoản (ADR-198/199) — bản ghi giao dịch
+    // ngân hàng của tài khoản nhận, gồm cả giao dịch mua gói của chính bạn.
+    data: 'Bản ghi biến động số dư tài khoản nhận thanh toán: số tiền, mã đơn, nội dung chuyển khoản, tên người chuyển theo ngân hàng ghi',
+    when: 'Khi bạn chuyển khoản mua gói việc (dịch vụ đối soát ngân hàng đẩy bản ghi về hệ thống)',
+    purpose: 'Đối soát tự động/simple đơn hàng đã thanh toán. Giao dịch không khớp đơn nào bị xóa/khử nhận dạng sau 90 ngày',
+  },
+  {
     data: 'Số liệu truy cập ẩn danh, không dùng cookie',
     when: 'Khi bạn mở website',
     purpose: 'Thống kê lượng truy cập tổng hợp, không nhận dạng từng người dùng',
@@ -104,6 +111,18 @@ const thirdParties = [
     party: 'Dịch vụ gửi email tự động',
     data: 'Địa chỉ email của bạn',
     reason: 'Gửi email xác thực tài khoản và khôi phục mật khẩu',
+  },
+  {
+    // ADR-215: VietQR nhận dữ liệu ngay từ trình duyệt người mua khi vẽ mã QR
+    party: 'Dịch vụ sinh mã QR chuyển khoản ngân hàng',
+    data: 'Số tài khoản nhận, số tiền, mã đơn của bạn (kèm địa chỉ IP/trình duyệt do nguyên lý HTTP)',
+    reason: 'Vẽ mã QR chuyển khoản trên trang thanh toán — không có dịch vụ này thì không hiện được mã để bạn quét',
+  },
+  {
+    // ADR-215: SePay đẩy webhook biến động số dư về hệ thống
+    party: 'Dịch vụ giám sát biến động số dư ngân hàng',
+    data: 'Bản ghi giao dịch vào/ra của tài khoản nhận: số tiền, nội dung, mã tham chiếu, tên người chuyển theo ngân hàng ghi',
+    reason: 'Đối soát đơn hàng đã thanh toán (mục 2). Bản ghi không khớp đơn nào bị xóa/khử nhận dạng sau 90 ngày',
   },
   {
     // ADR-190/203: nhóm duy nhất được đích danh vendor (xem ghi chú đầu file).
@@ -276,7 +295,10 @@ const contactNote = 'Mọi yêu cầu về dữ liệu cá nhân của bạn (xe
           Phiên đăng nhập hết hạn sau 30 ngày. Dữ liệu tài khoản, hồ sơ và tệp CV được lưu cho tới khi bạn yêu cầu
           xóa — bạn có thể tự xóa ngay trong Cài đặt → Tài khoản → Xoá tài khoản. Bản ghi kỹ thuật (log vận hành)
           được giữ trong thời gian cần thiết để vận hành dịch vụ, sau đó xóa
-          hoặc khử nhận dạng, trừ khi pháp luật yêu cầu lưu lâu hơn.
+          hoặc khử nhận dạng, trừ khi pháp luật yêu cầu lưu lâu hơn. Riêng sổ
+          bản ghi giao dịch ngân hàng dùng đối soát: giao dịch khớp đơn được
+          giữ phục vụ kế toán; giao dịch không khớp đơn nào bị xóa/khử nhận dạng
+          sau 90 ngày.
         </p>
       </section>
 

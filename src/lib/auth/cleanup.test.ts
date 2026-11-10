@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { purgeExpiredAuthData } from '@/lib/auth/cleanup';
 import { createAuthDb } from '@/testing/d1';
+import { purgeSepayLedger, purgeUnverifiedUsers } from './cleanup';
 
 const NOW = new Date('2026-01-01T12:00:00Z');
 // cutoff mà purgeExpiredAuthData sẽ dùng: '2026-01-01 12:00:00' (không Z)
@@ -45,5 +46,46 @@ describe('purgeExpiredAuthData (cron dọn dữ liệu auth hết hạn)', () =>
   it('DB rỗng → trả về 0, không ném lỗi', async () => {
     const db = createAuthDb();
     expect(await purgeExpiredAuthData(db, NOW)).toEqual({ sessions: 0, tokens: 0, rateLimits: 0, passkeyChallenges: 0 });
+  });
+});
+
+// ADR-215 (audit run-2 F10/F16) — retention sổ ngân hàng + tài khoản never-verified
+describe('purgeSepayLedger (F10)', () => {
+  it('xóa giao dịch KHÔNG khớp đơn quá 90 ngày; giữ giao dịch khớp đơn + giao dịch mới', async () => {
+    const db = createAuthDb();
+    await db.prepare("INSERT INTO users (id, primary_auth_key, email, onboarded) VALUES ('u1', 'google:s1', 'u1@example.com', 1)").run();
+    await db.prepare("INSERT INTO sepay_transactions (txn_id, account_number, transfer_type, amount_vnd, payload_json, received_at) VALUES ('old-unmatched', '8886', 'in', 1000, '{}', datetime('now', '-100 days'))").run();
+    await db.prepare("INSERT INTO sepay_transactions (txn_id, account_number, transfer_type, amount_vnd, payload_json, received_at, matched_order_id) VALUES ('old-matched', '8886', 'in', 2000, '{}', datetime('now', '-100 days'), 'ord-1')").run();
+    await db.prepare("INSERT INTO sepay_transactions (txn_id, account_number, transfer_type, amount_vnd, payload_json, received_at) VALUES ('new-unmatched', '8886', 'in', 3000, '{}', datetime('now', '-10 days'))").run();
+
+    const purged = await purgeSepayLedger(db);
+    expect(purged.unmatchedTxns).toBe(1);
+    const left = (await db.prepare('SELECT txn_id FROM sepay_transactions ORDER BY txn_id').all<{ txn_id: string }>()).results.map((r) => r.txn_id);
+    expect(left).toEqual(['new-unmatched', 'old-matched']);
+  });
+});
+
+describe('purgeUnverifiedUsers (F16)', () => {
+  it('xóa tài khoản >7 ngày chưa verify & chưa onboard; giữ tài khoản đã verify / mới / đã onboard', async () => {
+    const db = createAuthDb();
+    // old-unverified: đúng điều kiện xóa
+    await db.prepare("INSERT INTO users (id, primary_auth_key, email, onboarded) VALUES ('old-uv', 'email:a@x', 'a@x', 0)").run();
+    await db.prepare("INSERT INTO user_emails (email, user_id) VALUES ('a@x', 'old-uv')").run();
+    await db.prepare("UPDATE users SET created_at = datetime('now', '-10 days') WHERE id = 'old-uv'").run();
+    // old-verified: đã verify → giữ
+    await db.prepare("INSERT INTO users (id, primary_auth_key, email, onboarded) VALUES ('old-v', 'email:b@x', 'b@x', 0)").run();
+    await db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES ('b@x', 'old-v', datetime('now'))").run();
+    await db.prepare("UPDATE users SET created_at = datetime('now', '-10 days') WHERE id = 'old-v'").run();
+    // new-unverified: mới → giữ
+    await db.prepare("INSERT INTO users (id, primary_auth_key, email, onboarded) VALUES ('new-uv', 'email:c@x', 'c@x', 0)").run();
+    await db.prepare("INSERT INTO user_emails (email, user_id) VALUES ('c@x', 'new-uv')").run();
+
+    const purged = await purgeUnverifiedUsers(db);
+    expect(purged.users).toBe(1);
+    const left = (await db.prepare('SELECT id FROM users ORDER BY id').all<{ id: string }>()).results.map((r) => r.id);
+    expect(left).toEqual(['new-uv', 'old-v']);
+    // FK cascade dọn user_emails của tài khoản bị xóa
+    const emails = (await db.prepare('SELECT email FROM user_emails').all<{ email: string }>()).results.map((r) => r.email);
+    expect(emails).toEqual(['b@x', 'c@x']);
   });
 });

@@ -6,7 +6,7 @@
 
 import { syncAll } from '../src/ingest/sync';
 import type { SyncResult } from '../src/ingest/sync';
-import { purgeExpiredAuthData } from '../src/lib/auth/cleanup';
+import { purgeExpiredAuthData, purgeSepayLedger, purgeUnverifiedUsers } from '../src/lib/auth/cleanup';
 
 interface Env {
   DB: D1Database;
@@ -37,6 +37,11 @@ export default {
         // ĐỘC LẬP để sync lỗi thì dọn dẹp vẫn chạy, và ngược lại.
         try {
           const purged = await purgeExpiredAuthData(env.DB);
+          // ADR-215 (audit run-2 F10/F16): retention sổ giao dịch ngân hàng (90 ngày,
+          // chỉ bản ghi không khớp đơn) + dọn tài khoản đăng ký mà không bao giờ verify
+          const purgedLedger = await purgeSepayLedger(env.DB);
+          const purgedUnverified = await purgeUnverifiedUsers(env.DB);
+          console.log('[cron] purged sepay ledger:', JSON.stringify(purgedLedger), 'unverified users:', JSON.stringify(purgedUnverified));
           console.log(
             `[ingest] auth cleanup: sessions=${purged.sessions} tokens=${purged.tokens} rate_limits=${purged.rateLimits}`,
           );

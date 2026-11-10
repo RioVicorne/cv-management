@@ -2695,3 +2695,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Agent AI kết nối thấy cấu trúc ví nhưng không thấy/biết contact; muốn đổi contact phải vào app. Test cũ assert hành vi ghi đè được đảo chiều theo semantics mới.
 
 **Kiểm chứng:** wallet-tools.test.ts cập nhật + test F24 mới (skip field đã có, DB khớp); get_wallet assert response sạch contact. 100/100 MCP+wallet tests, tsc sạch.
+
+## ADR-215 — 2026-11-10 — accepted — Công bố + retention dữ liệu thanh toán, xóa tên khỏi title pixel, dọn tài khoản never-verified (F08/F09/F10/F16 — audit run-2)
+
+**Bối cảnh:** Luồng thanh toán SePay/VietQR (ADR-198/199) ship sau /privacy v1.1 mà không cập nhật chính sách; pixel đo lường đọc `document.title` chứa họ tên user; `/register` công khai đẻ tài khoản unverified vĩnh viễn không ai dọn.
+
+**Quyết định:**
+- **F08+F10 — /privacy v1.3:** thêm dòng dữ liệu "bản ghi biến động số dư tài khoản nhận" (mục 2); thêm 2 nhóm bên thứ ba "Dịch vụ sinh mã QR chuyển khoản ngân hàng" (VietQR nhận STK/số tiền/mã đơn ngay từ trình duyệt người mua) và "Dịch vụ giám sát biến động số dư ngân hàng" (đối soát); mục 6 ghi retention: giao dịch khớp đơn giữ cho kế toán, KHÔNG khớp đơn nào xóa/khử nhận dạng sau 90 ngày.
+- **F10 — retention code:** cron ingest chạy thêm `purgeSepayLedger` (xóa `sepay_transactions` WHERE `matched_order_id IS NULL AND received_at <= now-90d`) — sổ hiện lưu cả giao dịch không liên quan app (PII người chuyển chưa từng dùng dịch vụ).
+- **F09:** title trang `/cv/[id]` bỏ họ tên — "CV tối ưu theo vị trí — <tên việc> — Việc Nhanh AI"; pixel GA4/Meta/OpenAI đọc `document.title` mặc định, scope đồng ý chỉ là "trang đã xem".
+- **F16:** cron chạy thêm `purgeUnverifiedUsers` — tài khoản `onboarded=0`, email chưa verify, quá 7 ngày → DELETE (FK cascade dọn user_emails/auth_identities). Chặn D1 tích rác từ register công khai (4/15p/IP, xoay IP không giới hạn).
+
+**Hệ quả:** Đăng ký dở dang >7 ngày mất mã OTP cũ (phải đăng ký lại — hợp lý). Sổ giao dịch chỉ còn dữ liệu có mục đích đối soát/kế toán. Không pixel nào còn nhận họ tên.
+
+**Kiểm chứng:** test purgeSepayLedger (xóa đúng unmatched >90d, giữ matched + mới) + purgeUnverifiedUsers (giữ verified/mới, cascade sạch) — 4/4; tsc sạch.
