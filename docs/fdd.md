@@ -190,6 +190,7 @@ CV-Match
 | 6.11 | US-31 | F6 — Nền tảng UI: landing standalone tại "/" + Tổng quan /overview (ADR-072; UI dựng lại Modern Minimal SaaS 2 cột 60/40 + bỏ nền lưới toàn trang — ADR-116; landing EDITORIAL theo mockup Figma: kem #F4F1EC — ADR-177, supersedes composition dashboard ADR-152; font một-nhất Be Vietnam Pro — ADR-179; hero WORKFLOW-FIRST ADR-184: hành trình 5 chặng tin tuyển dụng → thư mời làm nhân vật chính — job card fit 87/100 → gap/lộ trình → tờ CV trắng thu nhỏ làm chặng phụ → phỏng vấn → tem thư mời, #quy-trinh lên vị trí 02 mở 5 bước, #mau-cv hạ 03; journey thành Interactive Journey Timeline ADR-187 — brand card "Việc Nhanh AI" làm hub trung tâm giữa 01 và 05 (mở thì ẩn brand, chỉ còn điều khiển thu gọn), bấm card unfold 02·03·04 stagger CSS thuần) |; Overview Editorial SaaS ADR-179 (rev 2 của 176): hero headline kể chuyện theo dữ liệu thật + gauge SVG bán nguyệt tím + micro-stats 2×2, feature tạp chí (điểm lớn + dot-matrix 10 chấm + skills thật), cột "tiếp theo" phân cấp khoảng trắng, activity mảnh — thay ADR-116/176 |
 | 6.12 | US-47 | F6 — Nền tảng: marketing pixels GA4/Meta/OpenAI consent-gated + CSP mở rộng (ADR-190); GTM container làm tầng tag (ADR-193); banner 2 tầng + consent theo nhóm (ADR-203) |
 | 6.13 | US-52 | F6 — Nền tảng: công bố kênh liên hệ pháp lý support@viecnhanhai.com — /privacy mục 1 + footer 3 trang công khai (ADR-205) |
+| 6.14 | US-53 | F6 — Nền tảng: xoá tài khoản tự phục vụ DELETE /api/account + DeleteAccountSection (ADR-206) |
 
 ## F8 — Career Intelligence & Compensation (ADR-134→148)
 

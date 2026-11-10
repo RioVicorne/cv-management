@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import AccountPanel from '@/components/settings/AccountPanel';
+import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
 import PasskeyPanel from '@/components/security/PasskeyPanel';
 import PasswordPanel from '@/components/security/PasswordPanel';
@@ -455,6 +456,8 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
                 onNavigate={handleClose}
               />
             )}
+
+            {section === 'account' && <DeleteAccountSection />}
 
             {section === 'appearance' && <AppearanceSettings />}
 

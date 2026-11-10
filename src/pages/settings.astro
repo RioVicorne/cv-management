@@ -8,6 +8,7 @@
 import Base from '@/layouts/Base.astro';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
 import AccountPanel from '@/components/settings/AccountPanel';
+import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
 import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
 import DesktopPopupRedirect from '@/components/settings/DesktopPopupRedirect.astro';
 import { displayName } from '@/lib/utils';
@@ -144,6 +145,8 @@ const MOBILE_TAB_META: Record<'account' | 'appearance', { title: string; subtitl
       <section class="min-w-0 rounded-none border-0 p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-5">
         {tab === 'account' && (
           <AccountPanel name={name} email={user.email} avatarUrl={user.avatarUrl} initials={initials || 'U'} userId={user.id} />
+          <!-- AccountPanel SSR tĩnh (ADR-129) — xoá tài khoản cần state nên là island riêng (ADR-206) -->
+          <DeleteAccountSection client:load />
         )}
 
         {tab === 'appearance' && <AppearanceSettings client:load />}

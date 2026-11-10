@@ -622,3 +622,13 @@ Là người dùng, tôi muốn thấy địa chỉ email liên hệ của chủ
 AC:
 - [ ] /privacy mục 1 hiển thị support@viecnhanhai.com làm kênh tiếp nhận yêu cầu (bản 1.2 · 10/11/2026).
 - [ ] Footer index/pricing/privacy đều có mailto support@viecnhanhai.com ngang hàng các link chính sách.
+
+## US-53 — Người dùng tự xoá tài khoản trong Cài đặt (ADR-206)
+
+Là người dùng, tôi muốn tự xoá vĩnh viễn tài khoản và toàn bộ dữ liệu của mình ngay trong Cài đặt, để thực hiện quyền xoá dữ liệu mà không phải chờ email.
+
+AC:
+- [ ] Cài đặt → Tài khoản có "Xoá tài khoản" (vùng destructive) → AlertDialog nêu rõ cái gì bị xoá vĩnh viễn và cái gì giữ lại (đơn mua chỉ còn chứng từ kế toán, không PII).
+- [ ] DELETE /api/account: guard session + same-origin (ADR-037); dọn R2 2 prefix cvs/ + users/; D1 batch xoá tay followup_tickets/passkey_challenges rồi users (còn lại cascade FK); giữ orders/sepay/admin_audit_logs.
+- [ ] Sau khi xoá: cookie session bị clear, về trang chủ; mọi phiên chết ngay; gọi lại 401 (idempotent).
+- [ ] R2 lỗi giữa chừng → 503, account còn nguyên để thử lại (không xoá nửa vời).

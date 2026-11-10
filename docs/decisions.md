@@ -2543,3 +2543,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Finding ĐỎ #1 của audit đóng phần "có kênh liên hệ". Thư gửi tới support@ rời Cloudflare về mailbox cá nhân — chủ site tự chịu trách nhiệm phản hồi trong thời hạn Điều 5 NĐ 356/2025 đã cam kết trong chính sách (2/10/15/20 ngày theo loại yêu cầu). Các finding ĐỎ còn lại (#2 xóa tài khoản, #3 điều khoản sử dụng) xử lý ở ADR-206/207.
 
 **Kiểm chứng:** `curl -s localhost /privacy | grep support@` thấy email trong mục 1; footer index/pricing/privacy render mailto; `npm run build` pass.
+
+## ADR-206 — 2026-11-10 — accepted — Xoá tài khoản tự phục vụ DELETE /api/account: hard-delete R2 + D1, giữ orders/audit làm chứng từ (đóng finding ĐỎ #2 audit vn-law-check 10/11)
+
+**Bối cảnh:** /privacy cam kết "dữ liệu lưu cho tới khi bạn yêu cầu xoá" (khoản 4 Điều 5 NĐ 356/2025: xoá trong 20 ngày) nhưng KHÔNG có kênh kỹ thuật nào — grep toàn `src/`, `workers/`, `migrations/` không thấy endpoint/flow xoá tài khoản; `users`, `sessions`, `wallet_items`, `llm_usage`… không có đường xoá. Audit vn-law-check xếp ĐỎ vì mâu thuẫn giữa chính sách công bố và khả năng thực tế.
+
+**Quyết định:**
+- Hard-delete tự phục vụ qua `DELETE /api/account` (session + `assertSameOrigin` theo ADR-037), nút "Xoá tài khoản" trong AccountPanel — Cài đặt → Tài khoản (cả /settings mobile lẫn SettingsDialog desktop).
+- Thứ tự: dọn R2 TRƯỚC theo 2 prefix `cvs/<userId>/` + `users/<userId>/` (helper mới `deleteAllUserFiles` trong `src/lib/r2.ts`, list phân trang + batch delete) — nếu R2 lỗi thì trả 503 và account còn nguyên để retry; sau đó 1 D1 `batch()` (transaction): xoá tay 2 bảng không FK (`followup_tickets` 0022, `passkey_challenges` 0008) rồi `DELETE FROM users` — toàn bộ bảng còn lại cascade theo FK ON DELETE CASCADE (sessions, profiles + matches/roadmaps/tailored, wallet_items, documents, passkey_credentials, mcp_tokens, oauth_*, job_applications + steps/events, assessment stack, llm_usage, interview_coach…).
+- GIỮ có chủ đích: `orders` (chứng từ kế toán/đối soát SePay — chỉ UUID + số tiền + trạng thái, không PII), `sepay_transactions` (không có user_id), `admin_audit_logs` (cố ý không FK từ 0018/0023 — audit sống sót khi user bị xoá). Chọn theo hướng quyền chủ thể tối đa mà vẫn giữ sổ kế toán hợp lệ.
+- `DeleteAccountSection` là island riêng (`client:load`) vì AccountPanel SSR tĩnh (ADR-129) không hydrate ở /settings; AlertDialog pattern LogoutConfirmDialog, giữ dialog mở đến khi fetch xong, lỗi hiển thị inline.
+- Cookie `cvm_session` xoá `path=/` như logout; phiên chết ngay theo cascade nên gọi lại 401 (idempotent).
+
+**Hệ quả:** Finding ĐỎ #2 đóng. /privacy mục 6 + 8 cập nhật: nút xoá hiệu lực ngay thay vì chỉ "gửi email". Consent cookie vẫn nằm localStorage client (`cvm_consent`, ADR-203) — không đụng được từ server, chấp nhận (không phải dữ liệu cá nhân định danh). UserDefaults các jobs ingest không liên quan user.
+
+**Kiểm chứng:** E2E trên `astro dev` (D1 + R2 local env staging): tạo user test + session thủ công (đúng ADR-036: D1 lưu SHA-256 của session id) + 2 object R2 `cvs/<uid>/e2e-cv-01.pdf`, `users/<uid>/e2e-doc-02.pdf` → `DELETE /api/account` 200 `{"ok":true}` → R2 get 2 object NotFound, D1 users + sessions rỗng, user khác không bị đụng, gọi DELETE lần 2 → 401. Lưu ý môi trường: astro dev chạy `environment: 'staging'` (astro.config.mjs) nên binding STORAGE = bucket `cvmatch-staging`, KHÔNG phải `cvmatch-local` của root config — E2E R2 phải put theo bucket staging.
