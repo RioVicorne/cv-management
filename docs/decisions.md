@@ -2187,7 +2187,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** build pass, grep dist không còn Playfair/Space Mono/JetBrains, screenshot landing sau đổi font.
 
-## ADR-179 — 2026-11-01 — accepted — Overview Editorial SaaS rev 2: hero headline kể chuyện theo dữ liệu thật + gauge SVG bán nguyệt, feature tạp chí với dot-matrix điểm, cột phụ phân cấp bằng khoảng trắng — supersedes composition của ADR-176 (bị chủ project chê "vẫn dashboard KPI")
+## ADR-221 — 2026-11-01 — accepted — Overview Editorial SaaS rev 2: hero headline kể chuyện theo dữ liệu thật + gauge SVG bán nguyệt, feature tạp chí với dot-matrix điểm, cột phụ phân cấp bằng khoảng trắng — supersedes composition của ADR-176 (bị chủ project chê "vẫn dashboard KPI")
 
 **Bối cảnh:** rev ADR-176 vẫn bị nhận là dashboard thống kê cơ bản (title + rule + KPI strip + list chữ + card ink chứa %). Chủ project yêu cầu redesign composition thật sự: hero visual, bất đối xứng, nhiều hình thức trình bày dữ liệu, premium.
 
@@ -2746,7 +2746,7 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** vitest 9/9 tokens.test.ts (token sống chặn 409-guard; đã thu hồi xóa được; hết hạn xóa + refresh cascade; bulk đúng phạm vi user + trạng thái). `npm run build` pass.
 
-## ADR-219 — 2026-11-11 — accepted — Vá 3 kết quả audit run-3: double-credit manualConfirm, credit-mất-trên-đường-lỗi, xoá tài khoản cần xác nhận (supersede phần "chỉ session" của ADR-206)
+## ADR-220 — 2026-11-11 — accepted — Vá 3 kết quả audit run-3: double-credit manualConfirm, credit-mất-trên-đường-lỗi, xoá tài khoản cần xác nhận (supersede phần "chỉ session" của ADR-206)
 
 **Bối cảnh:** Audit run-3 (verification re-run, `~/audits/cv-match/run-3`) adversarial-review chính batch fix: bắt được 2 regression do ADR-212 gây ra + 1 hardening gap ở route xoá tài khoản của ADR-206.
 

@@ -1,5 +1,5 @@
 // Xoá tài khoản tự phục vụ (ADR-206 — finding ĐỎ #2 audit vn-law-check 10/11;
-// xác nhận bắt buộc theo ADR-219). Render ở 2 nơi: /settings mobile (island
+// xác nhận bắt buộc theo ADR-220). Render ở 2 nơi: /settings mobile (island
 // client:load) và SettingsDialog desktop. Row style khớp AccountPanel (ADR-129).
 
 import { useState } from 'react';
@@ -22,7 +22,7 @@ export default function DeleteAccountSection() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // ADR-219: server trả 403 confirmation_required kèm method — client thu thập
+  // ADR-220: server trả 403 confirmation_required kèm method — client thu thập
   // bằng chứng (passkey ceremony hoặc mật khẩu) rồi gửi lại.
   const [proofMethod, setProofMethod] = useState<ProofMethod | null>(null);
   const [password, setPassword] = useState('');

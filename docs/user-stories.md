@@ -114,6 +114,7 @@ AC:
 - [ ] Email/password được hash bằng PBKDF2-HMAC-SHA256; tài khoản phải xác minh email trước đăng nhập.
 - [ ] (ADR-186) Đăng ký và quên mật khẩu xác minh bằng **mã OTP 6 số**, mỗi bước một màn riêng (không gộp form, không còn link email): mã hết hạn 10 phút, một lần, D1 chỉ lưu `sha256(userId:mã)`; dev local in mã ra console. **Đăng ký**: điền email + mật khẩu → màn CHỈ có ô OTP → mã đúng là tự xác minh + đăng nhập luôn. **Quên mật khẩu** 3 màn: nhập email → màn CHỈ có ô OTP → mã hợp lệ (server kiểm qua `check-otp`, không tiêu thụ) mới sang màn CHỈ có ô mật khẩu mới. "Gửi lại mã" cooldown 60s; sai 5 lần khóa email 15 phút (ADR-058 mở rộng); link email cũ trả trang "đã ngừng sử dụng" (410). Email gửi qua Resend.
 - [ ] Provider chỉ tự liên kết với user có cùng email đã xác minh; không cho đăng nhập email chưa xác minh.
+- [ ] (ADR-201) Form đăng ký có dòng consent inline: checkbox tròn (không tick sẵn) + "Tôi đồng ý với Chính sách bảo vệ dữ liệu cá nhân của Việc Nhanh AI" (link `/privacy` mở tab mới) ngay dưới nút submit; chưa tick thì nút "Đăng ký tài khoản" bị khóa. Các màn khác (login/OTP/quên mật khẩu) không hiển thị dòng chính sách nào (dòng link tĩnh cũ đã gỡ theo owner).
 - [ ] Route private (dashboard, cv, profile, profiles) redirect về login nếu chưa đăng nhập; logout xóa session.
 - [ ] Google và GitHub redirect URI cấu hình riêng cho staging và production.
 - [ ] Người dùng có mật khẩu đổi được mật khẩu tại `/profile` (mục Bảo mật): bắt buộc mật khẩu hiện tại, mật khẩu mới 8–128 ký tự (ADR-200) và khác mật khẩu cũ; thành công thì mọi session khác bị thu hồi, session hiện tại giữ nguyên (ADR-034). Tài khoản Google/GitHub không có mật khẩu không thấy form.
@@ -636,7 +637,7 @@ Là người dùng, tôi muốn tự xoá vĩnh viễn tài khoản và toàn b�
 
 AC:
 - [ ] Cài đặt → Tài khoản có "Xoá tài khoản" (vùng destructive) → AlertDialog nêu rõ cái gì bị xoá vĩnh viễn và cái gì giữ lại (đơn mua chỉ còn chứng từ kế toán, không PII).
-- [ ] (ADR-219) DELETE /api/account yêu cầu xác nhận: step-up passkey khi có passkey / nhập lại mật khẩu với tài khoản mật khẩu / OAuth-only đi qua session+same-origin; rate limit 5/15p; client hỏi server method rồi thu thập (403 confirmation_required). Kèm vá run-3: manualConfirm chống double-credit bằng meta nonce; match/run_match hoàn credit trên mọi đường lỗi sau consume; usedCredit nguyên tử qua RETURNING.
+- [ ] (ADR-220) DELETE /api/account yêu cầu xác nhận: step-up passkey khi có passkey / nhập lại mật khẩu với tài khoản mật khẩu / OAuth-only đi qua session+same-origin; rate limit 5/15p; client hỏi server method rồi thu thập (403 confirmation_required). Kèm vá run-3: manualConfirm chống double-credit bằng meta nonce; match/run_match hoàn credit trên mọi đường lỗi sau consume; usedCredit nguyên tử qua RETURNING.
 - [ ] DELETE /api/account: guard session + same-origin (ADR-037); dọn R2 2 prefix cvs/ + users/; D1 batch xoá tay followup_tickets/passkey_challenges rồi users (còn lại cascade FK); giữ orders/sepay/admin_audit_logs.
 - [ ] Sau khi xoá: cookie session bị clear, về trang chủ; mọi phiên chết ngay; gọi lại 401 (idempotent).
 - [ ] R2 lỗi giữa chừng → 503, account còn nguyên để thử lại (không xoá nửa vời).

@@ -20,7 +20,7 @@ export const DELETE: APIRoute = async ({ cookies, locals, request, url }) => {
   if (!assertSameOrigin(request, url)) return apiError(403, 'origin_mismatch', 'Yêu cầu không hợp lệ.');
   const env = getEnv(locals);
 
-  // Run-3 / ADR-219 (supersede phần "chỉ session" của ADR-206): xoá tài khoản là
+  // Run-3 / ADR-220 (supersede phần "chỉ session" của ADR-206): xoá tài khoản là
   // hành động HỦY DIỆT credential vĩnh viễn — mạnh hơn xoá 1 passkey (ADR-211 vẫn
   // cần step-up) nên phải có yếu tố xác nhận: có passkey → step-up WebAuthn;
   // tài khoản mật khẩu → nhập lại mật khẩu; OAuth-only (không còn factor nào

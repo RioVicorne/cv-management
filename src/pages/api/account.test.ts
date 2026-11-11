@@ -1,9 +1,10 @@
+import type { AstroCookies } from 'astro';
 import { describe, expect, it } from 'vitest';
 import { createAuthDb, testEnv, AUTH_SECRET } from '@/testing/d1';
 import { hashPassword } from '@/lib/auth/password';
 import { DELETE as deleteAccount } from './account';
 
-// ADR-219 (run-3): xoá tài khoản cần yếu tố xác nhận — passkey step-up khi có
+// ADR-220 (run-3): xoá tài khoản cần yếu tố xác nhận — passkey step-up khi có
 // passkey, mật khẩu khi tài khoản mật khẩu, OAuth-only thì session+same-origin.
 
 const BASE = 'https://app.example.com';
@@ -42,7 +43,7 @@ async function seed(db: D1Database, userId: string, passwordHash: string | null)
   await db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES (?, ?, datetime('now'))").bind(`${userId}@x`, userId).run();
 }
 
-describe('DELETE /api/account — cổng xác nhận (ADR-219)', () => {
+describe('DELETE /api/account — cổng xác nhận (ADR-220)', () => {
   it('tài khoản mật khẩu: thiếu/sai mật khẩu → 403 confirmation_required (method=password); đúng mật khẩu → xoá', async () => {
     const db = createAuthDb();
     await seed(db, 'u-pw', await hashPassword('mat-khau-manh'));
