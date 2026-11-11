@@ -32,7 +32,9 @@
     "staging": {
       "name": "cv-match-mcp-staging",
       // Custom domain (ADR-089): endpoint ngắn gọn thay vì URL workers.dev dài —
-      // Cloudflare tự tạo DNS record + cert khi deploy. URL workers.dev cũ vẫn sống song song.
+      // Cloudflare tự tạo DNS record + cert khi deploy. ADR-217/219: workers.dev TẮT
+      // tường minh — MCP endpoint chỉ phục vụ qua custom domain (thu hẹp mặt tiền).
+      "workers_dev": false,
       // 07/11/2026: thêm mcp-staging.viecnhanhai.com (bỏ dần khoa.engineer), giữ route cũ song song.
       "routes": [
         { "pattern": "mcp-staging.viecnhanhai.com", "custom_domain": true },
@@ -55,7 +57,8 @@
     "production": {
       "name": "cv-match-mcp-production",
       // Go-to-market ADR-182 (runbook docs/runbook-domain-migration.md):
-      // custom domain mcp.viecnhanhai.com; workers.dev cũ vẫn sống song song.
+      // custom domain mcp.viecnhanhai.com; workers.dev TẮT tường minh (ADR-217/219).
+      "workers_dev": false,
       "routes": [
         { "pattern": "mcp.viecnhanhai.com", "custom_domain": true }
       ],
