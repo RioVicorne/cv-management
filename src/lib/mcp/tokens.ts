@@ -133,6 +133,38 @@ export async function revokeMcpToken(db: D1Database, userId: string, tokenId: st
 }
 
 /**
+ * Xóa hẳn (hard delete) MỘT token ĐÃ CHẾT — chỉ nhận token hết hạn hoặc đã thu
+ * hồi; token còn hiệu lực phải thu hồi trước (ADR-219). Refresh token của token
+ * OAuth tự mất theo FK ON DELETE CASCADE (ADR-089).
+ */
+export async function deleteMcpToken(db: D1Database, userId: string, tokenId: string): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `DELETE FROM mcp_tokens
+       WHERE id = ? AND user_id = ?
+         AND (revoked_at IS NOT NULL OR (expires_at IS NOT NULL AND expires_at <= datetime('now')))`
+    )
+    .bind(tokenId, userId)
+    .run();
+  return (res.meta.changes ?? 0) > 0;
+}
+
+/**
+ * Dọn hàng loạt mọi token ĐÃ HẾT HẠN của user (ADR-219) — không đụng token đã
+ * thu hồi còn ghi lịch sử (xóa vĩnh viễn loại đó phải chọn tay từng hàng).
+ */
+export async function deleteExpiredMcpTokens(db: D1Database, userId: string): Promise<number> {
+  const res = await db
+    .prepare(
+      `DELETE FROM mcp_tokens
+       WHERE user_id = ? AND expires_at IS NOT NULL AND expires_at <= datetime('now')`
+    )
+    .bind(userId)
+    .run();
+  return res.meta.changes ?? 0;
+}
+
+/**
  * Xác thực token raw từ header Authorization — tra theo hash (duy nhất), trả null
  * nếu sai định dạng/sai giá trị/đã thu hồi. Ghi last_used_at best-effort để user
  * thấy token nào đang thực sự được agent dùng. ADR-153: token của user bị khóa

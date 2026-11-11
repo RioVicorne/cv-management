@@ -4,6 +4,8 @@ import {
   authenticateMcpToken,
   countActiveMcpTokens,
   createMcpToken,
+  deleteExpiredMcpTokens,
+  deleteMcpToken,
   listMcpTokens,
   MCP_TOKEN_PREFIX,
   newMcpToken,
@@ -91,5 +93,57 @@ describe('token MCP (ADR-064)', () => {
 
     expect(await countActiveMcpTokens(db, USER_A)).toBe(1);
     expect(await countActiveMcpTokens(db, USER_B)).toBe(1);
+  });
+});
+
+describe('xóa hẳn token đã chết (ADR-219)', () => {
+  it('token còn hiệu lực KHÔNG xóa được — phải thu hồi trước', async () => {
+    const db = await setup();
+    const { id } = await createMcpToken(db, USER_A, 'còn sống');
+    expect(await deleteMcpToken(db, USER_A, id)).toBe(false);
+    expect((await listMcpTokens(db, USER_A)).map((t) => t.name)).toEqual(['còn sống']);
+  });
+
+  it('token đã thu hồi → xóa được; id không tồn tại / của user khác → false', async () => {
+    const db = await setup();
+    const { id } = await createMcpToken(db, USER_A, 'đã thu hồi');
+    await revokeMcpToken(db, USER_A, id);
+    expect(await deleteMcpToken(db, USER_B, id)).toBe(false); // không phải token của mình
+    expect(await deleteMcpToken(db, USER_A, id)).toBe(true);
+    expect(await deleteMcpToken(db, USER_A, id)).toBe(false); // id không còn
+    expect(await listMcpTokens(db, USER_A)).toHaveLength(0);
+  });
+
+  it('token hết hạn (OAuth 60p) → xóa được kèm refresh token theo cascade', async () => {
+    const db = await setup();
+    const { id } = await createMcpToken(db, USER_A, 'oauth cũ', READ_SCOPES, {
+      expiresAt: '2020-01-01 00:00:00',
+      via: 'oauth',
+      clientName: 'Claude',
+    });
+    await db
+      .prepare("INSERT INTO oauth_clients (id, name, redirect_uris_json) VALUES ('c-1', 'Claude', '[\"https://claude.ai/api/mcp/auth_callback\"]')")
+      .run();
+    await db
+      .prepare('INSERT INTO oauth_refresh_tokens (id, token_hash, client_id, user_id, mcp_token_id, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind('rt-1', 'h1', 'c-1', USER_A, id, '2030-01-01 00:00:00')
+      .run();
+
+    expect(await deleteMcpToken(db, USER_A, id)).toBe(true);
+    const rt = await db.prepare('SELECT id FROM oauth_refresh_tokens').first<{ id: string }>();
+    expect(rt).toBeNull(); // FK cascade dọn sạch refresh
+  });
+
+  it('deleteExpiredMcpTokens dọn đúng: chỉ token hết hạn, chỉ của user đó', async () => {
+    const db = await setup();
+    await createMcpToken(db, USER_A, 'sống A');
+    await createMcpToken(db, USER_A, 'chết A', READ_SCOPES, { expiresAt: '2020-01-01 00:00:00' });
+    const { id: revokedId } = await createMcpToken(db, USER_A, 'thu hồi A');
+    await revokeMcpToken(db, USER_A, revokedId);
+    await createMcpToken(db, USER_B, 'chết B', READ_SCOPES, { expiresAt: '2020-01-01 00:00:00' });
+
+    expect(await deleteExpiredMcpTokens(db, USER_A)).toBe(1); // chỉ "chết A"
+    expect((await listMcpTokens(db, USER_A)).map((t) => t.name).sort()).toEqual(['sống A', 'thu hồi A']);
+    expect((await listMcpTokens(db, USER_B)).map((t) => t.name)).toEqual(['chết B']); // user B không bị đụng
   });
 });

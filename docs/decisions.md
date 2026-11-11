@@ -2731,3 +2731,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **F32 (không thực hiện, chờ session khác):** dependency `@animate-ui/react` nằm trong `package.json` **chưa commit** của session song song — không thể gỡ mà không phá việc đang làm dở của họ; giữ nguyên hiện trạng, có ADR này làm vết.
 
 **Kiểm chứng:** `wrangler deploy --dry-run` chạy build hook thành công; staging deploy sau đó thực tế từ worktree sạch commit cuối.
+
+## ADR-219 — 2026-11-11 — accepted — Xóa vĩnh viễn token MCP đã chết: từng hàng (menu "…") + dọn loạt mọi token hết hạn
+
+**Bối cảnh:** owner có 9 token OAuth 60 phút hết hạn nằm lấp danh sách Access tokens (token OAuth mỗi lần kết nối lại lại đẻ row mới) và yêu cầu xóa chúng. Trước đó chỉ có thu hồi soft (row giữ làm lịch sử, ADR-064), hàng hết hạn không có action nào (ADR-109: "expired: chỉ chi tiết") — không có lối dọn.
+
+**Quyết định:**
+- Lib `deleteMcpToken(db, user, id)`: hard delete, guard SQL chỉ nhận row `revoked_at IS NOT NULL OR expires_at <= now` — token còn sống phải thu hồi trước. Refresh token của token OAuth tự mất theo FK ON DELETE CASCADE (ADR-089).
+- Lib `deleteExpiredMcpTokens(db, user)`: dọn mọi token hết hạn của user — KHÔNG đụng row đã thu hồi còn trong hạn (muốn xóa vĩnh viễn loại đó phải chọn tay từng hàng, giữ vết lịch sử chủ động).
+- API: `DELETE /api/mcp/tokens/:id?purge=1` → hard delete (token còn sống → 409 `token_still_active`); không query = thu hồi soft như cũ (back-compat UI hiện tại). `POST /api/mcp/tokens/cleanup-expired` → dọn loạt, rate limit `mcp-token-cleanup` 10 lần/15 phút.
+- UI TokenManager: hàng đã chết (hết hạn/thu hồi) nay có menu "…" với "Xóa vĩnh viễn…" (AlertDialog xác nhận, đỏ) — thay cho trạng thái không-menu của ADR-109; nút outline "Xóa hết hạn (n)" ở toolbar khi có ≥1 token hết hạn, AlertDialog hiển thị đúng số lượng.
+
+**Hệ quả:** Lịch sử thu hồi bị xóa mất khi user chủ động purge — chấp nhận vì token đã chết không còn giá trị đối soát; quota (MAX_ACTIVE_TOKENS, ADR-089) không đổi vì chưa từng tính token hết hạn. Bulk chỉ xóa hết hạn, không xóa đã-thu-hồi-còn-trong-hạn.
+
+**Kiểm chứng:** vitest 9/9 tokens.test.ts (token sống chặn 409-guard; đã thu hồi xóa được; hết hạn xóa + refresh cascade; bulk đúng phạm vi user + trạng thái). `npm run build` pass.

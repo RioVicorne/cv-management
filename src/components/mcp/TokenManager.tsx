@@ -122,6 +122,12 @@ export default function TokenManager() {
   const [revokeTarget, setRevokeTarget] = useState<TokenRow | null>(null);
   const [revoking, setRevoking] = useState(false);
 
+  // Xóa hẳn token đã chết (ADR-219): từng hàng qua menu "…" + dọn loạt qua nút toolbar
+  const [deleteTarget, setDeleteTarget] = useState<TokenRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
   // Hàng mở rộng xem scope + metadata phụ (ADR-109)
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -233,6 +239,42 @@ export default function TokenManager() {
     }
   }
 
+  /** Xóa hẳn MỘT token đã chết — hàng loạt qua bulkCleanup (ADR-219). */
+  async function purgeOne() {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/mcp/tokens/${deleteTarget.id}?purge=1`, { method: 'DELETE' });
+      const body = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok) throw new Error(body.message ?? body.error ?? `HTTP ${res.status}`);
+      toast.success(`Đã xóa vĩnh viễn token "${deleteTarget.name}".`);
+      setDeleteTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(`Xóa token thất bại: ${(err as Error).message}`);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  /** Dọn một lượt mọi token đã hết hạn (ADR-219). */
+  async function bulkCleanup() {
+    if (bulkDeleting) return;
+    setBulkDeleting(true);
+    try {
+      const res = await fetch('/api/mcp/tokens/cleanup-expired', { method: 'POST' });
+      const body = (await res.json()) as { ok?: boolean; deleted?: number; message?: string; error?: string };
+      if (!res.ok) throw new Error(body.message ?? body.error ?? `HTTP ${res.status}`);
+      toast.success(body.deleted ? `Đã xóa ${body.deleted} token hết hạn.` : 'Không còn token hết hạn nào.');
+      setBulkOpen(false);
+      await load();
+    } catch (err) {
+      toast.error(`Dọn token thất bại: ${(err as Error).message}`);
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   async function copyToken() {
     if (!created) return;
     try {
@@ -296,6 +338,12 @@ export default function TokenManager() {
           ))}
         </div>
         <div className="flex items-center gap-2.5">
+          {counts.expired > 0 && (
+            <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+              <Trash2Icon className="size-3.5" aria-hidden="true" />
+              Xóa hết hạn ({counts.expired})
+            </Button>
+          )}
           {!hasHeaderButton && (
             <Button size="sm" onClick={() => setCreateOpen(true)}>
               <PlusIcon className="size-3.5" aria-hidden="true" />
@@ -391,29 +439,33 @@ export default function TokenManager() {
                   {t.expiresAt ? formatDate(t.expiresAt) : 'Không hết hạn'}
                 </span>
 
-                {/* Thao tác */}
+                {/* Thao tác — ADR-219: hàng đã chết (hết hạn/thu hồi) có "Xóa…" thay vì không menu */}
                 <div className="flex justify-end">
-                  {!revoked && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="size-8" aria-label={`Hành động của token ${t.name}`}>
-                          <MoreHorizontalIcon className="size-4" aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setExpandedId(expanded ? null : t.id)}>
-                          <EyeIcon aria-hidden="true" />
-                          Xem chi tiết
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={`Hành động của token ${t.name}`}>
+                        <MoreHorizontalIcon className="size-4" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setExpandedId(expanded ? null : t.id)}>
+                        <EyeIcon aria-hidden="true" />
+                        Xem chi tiết
+                      </DropdownMenuItem>
+                      {!expired && !revoked && (
+                        <DropdownMenuItem variant="destructive" onSelect={() => setRevokeTarget(t)}>
+                          <Trash2Icon aria-hidden="true" />
+                          Thu hồi…
                         </DropdownMenuItem>
-                        {!expired && (
-                          <DropdownMenuItem variant="destructive" onSelect={() => setRevokeTarget(t)}>
-                            <Trash2Icon aria-hidden="true" />
-                            Thu hồi…
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
+                      )}
+                      {(expired || revoked) && (
+                        <DropdownMenuItem variant="destructive" onSelect={() => setDeleteTarget(t)}>
+                          <Trash2Icon aria-hidden="true" />
+                          Xóa vĩnh viễn…
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
 
@@ -598,6 +650,58 @@ export default function TokenManager() {
               }}
             >
               {revoking ? 'Đang thu hồi…' : 'Thu hồi'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Xác nhận xóa vĩnh viễn 1 token đã chết (ADR-219) */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && !deleting && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa vĩnh viễn token này?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Token “{deleteTarget?.name}” đã ngừng hoạt động — xóa hẳn sẽ bỏ row khỏi danh sách, không giữ lại lịch sử.
+              Hành động không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Để sau</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              disabled={deleting}
+              onClick={(e) => {
+                e.preventDefault();
+                void purgeOne();
+              }}
+            >
+              {deleting ? 'Đang xóa…' : 'Xóa vĩnh viễn'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Xác nhận dọn loạt token hết hạn (ADR-219) */}
+      <AlertDialog open={bulkOpen} onOpenChange={(o) => !o && !bulkDeleting && setBulkOpen(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa {counts.expired} token đã hết hạn?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Toàn bộ token hết hạn ({counts.expired} token, gồm token OAuth 60 phút cũ) sẽ bị xóa vĩnh viễn khỏi danh
+              sách. Token đang hoạt động và đã thu hồi không bị ảnh hưởng.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkDeleting}>Để sau</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              disabled={bulkDeleting}
+              onClick={(e) => {
+                e.preventDefault();
+                void bulkCleanup();
+              }}
+            >
+              {bulkDeleting ? 'Đang xóa…' : `Xóa ${counts.expired} token`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
