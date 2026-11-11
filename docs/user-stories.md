@@ -636,6 +636,7 @@ Là người dùng, tôi muốn tự xoá vĩnh viễn tài khoản và toàn b�
 
 AC:
 - [ ] Cài đặt → Tài khoản có "Xoá tài khoản" (vùng destructive) → AlertDialog nêu rõ cái gì bị xoá vĩnh viễn và cái gì giữ lại (đơn mua chỉ còn chứng từ kế toán, không PII).
+- [ ] (ADR-219) DELETE /api/account yêu cầu xác nhận: step-up passkey khi có passkey / nhập lại mật khẩu với tài khoản mật khẩu / OAuth-only đi qua session+same-origin; rate limit 5/15p; client hỏi server method rồi thu thập (403 confirmation_required). Kèm vá run-3: manualConfirm chống double-credit bằng meta nonce; match/run_match hoàn credit trên mọi đường lỗi sau consume; usedCredit nguyên tử qua RETURNING.
 - [ ] DELETE /api/account: guard session + same-origin (ADR-037); dọn R2 2 prefix cvs/ + users/; D1 batch xoá tay followup_tickets/passkey_challenges rồi users (còn lại cascade FK); giữ orders/sepay/admin_audit_logs.
 - [ ] Sau khi xoá: cookie session bị clear, về trang chủ; mọi phiên chết ngay; gọi lại 401 (idempotent).
 - [ ] R2 lỗi giữa chừng → 503, account còn nguyên để thử lại (không xoá nửa vời).

@@ -351,7 +351,17 @@ export async function manualConfirm(db: D1Database, orderId: string, actor: stri
     return { order: toOrder(order), credited: false };
   }
 
-  const meta = JSON.stringify({ confirmedBy: actor, confirmedAt: new Date().toISOString(), prevStatus: order.status });
+  // Run-3 REG1: meta có nonce duy nhất MỖI lần confirm — statement cộng việc
+  // correlate theo đúng meta của lần confirm NÀY. Guard EXISTS theo status/paid_at
+  // cũ khiến request thua cuộc (stmt1 changes=0 vì winner đã set paid) vẫn cộng
+  // credit lần hai khi 2 request confirm chạy chồng nhau (đã chứng minh bằng
+  // sqlite: 3+25+25). Với nonce, stmt2 của loser không thấy meta của mình → no-op.
+  const meta = JSON.stringify({
+    confirmedBy: actor,
+    confirmedAt: new Date().toISOString(),
+    confirmNonce: crypto.randomUUID(),
+    prevStatus: order.status,
+  });
   const results = await db.batch([
     db
       .prepare(
@@ -361,13 +371,16 @@ export async function manualConfirm(db: D1Database, orderId: string, actor: stri
          WHERE id = ? AND status IN ('pending','mismatch','expired')`
       )
       .bind(meta, orderId),
-    // Cộng việc chỉ ăn khi statement 1 (cùng transaction, tuần tự) vừa set paid
+    // Cộng việc chỉ ăn khi statement 1 của CHÍNH batch này vừa ghi meta của lần
+    // confirm này (meta_json duy nhất theo nonce) — request thua cuộc không cộng
     db
       .prepare(
         `UPDATE users SET followup_credits = followup_credits + ?
-         WHERE id = ? AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'paid' AND paid_at IS NOT NULL)`
+         WHERE id = ? AND EXISTS (
+           SELECT 1 FROM orders WHERE id = ? AND status = 'paid' AND meta_json = ?
+         )`
       )
-      .bind(order.credits, order.user_id, orderId),
+      .bind(order.credits, order.user_id, orderId, meta),
   ]);
   const credited = (results[0].meta.changes ?? 0) > 0;
   const updated = await db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = ?`).bind(orderId).first<OrderDbRow>();

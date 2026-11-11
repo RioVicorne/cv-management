@@ -428,13 +428,18 @@ const runMatch: McpTool = {
     if (!budget.ok) throw new McpToolError(budget.code, budget.message);
     // ADR-189 + F19 (ADR-212): credit dùng chung với web, tiêu TRƯỚC khi chạy —
     // statement atomic gộp điều kiện lượt-đầu-miễn-phí, chặn TOCTOU web×MCP.
+    const owned = await getOwnedParsedProfile(env.DB, auth.userId, null);
+    if (!owned.ok) throw new McpToolError(owned.code, owned.message ?? 'Chưa có hồ sơ hợp lệ.');
+    const { profileId, profile } = owned;
+
+    // Run-3 REG2: consume ĐẶT SAU bước validate rẻ (ownership profile) —
+    // trước đây exit sớm ở trên làm mất credit đã trừ mà không hoàn.
     const entitlement = await consumeMatchCreditOrFirstRun(env.DB, auth.userId);
     if (!entitlement.ok) {
       throw new McpToolError('credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
     }
-    const owned = await getOwnedParsedProfile(env.DB, auth.userId, null);
-    if (!owned.ok) throw new McpToolError(owned.code, owned.message ?? 'Chưa có hồ sơ hợp lệ.');
-    const { profileId, profile } = owned;
+    let runFailed = entitlement.usedCredit;
+    try {
 
     // ADR-188: lọc pool theo loại hình việc user quan tâm (onboarding basic_info.jobInterest)
     const bundle = await getWalletBundle(env.DB, auth.userId);
@@ -466,6 +471,7 @@ const runMatch: McpTool = {
     if (entitlement.usedCredit && !(toMatch.length > 0 && matches.length > 0)) {
       await refundMatchCredit(env.DB, auth.userId);
     }
+    runFailed = false; // đã xử lý refund theo kết quả run xong
     const creditsLeft = await getMatchCredits(env.DB, auth.userId);
     return {
       processed: candidates.length,
@@ -475,6 +481,13 @@ const runMatch: McpTool = {
       provider: matches[0]?.provider ?? null,
       creditsLeft,
     };
+    } finally {
+      // Run-3 REG2: throw bất kỳ sau consume → hoàn credit (runFailed=false nghĩa
+      // là refund theo kết quả đã xử lý ở trên, không hoàn lại lần nữa)
+      if (runFailed) {
+        await refundMatchCredit(env.DB, auth.userId).catch(() => {});
+      }
+    }
   },
 };
 

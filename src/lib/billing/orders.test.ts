@@ -278,3 +278,37 @@ describe('sổ giao dịch sepay_transactions (ADR-199)', () => {
     expect(rows[0]?.matchedOrderCode).toBe(created.order.code);
   });
 });
+
+// Run-3 REG1: 2 request confirm chồng nhau (loser batch thấy status paid của
+// winner) KHÔNG được cộng credit lần hai — stmt2 correlate theo meta nonce.
+describe('manualConfirm — chống double-credit khi confirm chồng nhau (run-3 REG1)', () => {
+  it('stmt cộng credit của "loser" (meta khác) là no-op trên đơn đã paid', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_25);
+    if (!created.ok) throw new Error('seed fail');
+
+    // Winner confirm thành công
+    const first = await manualConfirm(db, created.order.id, 'admin');
+    expect(first?.credited).toBe(true);
+    await expect(followups(db, USER)).resolves.toBe(3 + 25);
+
+    // Giả lập loser: cùng đọc được pending (early-return đã qua), batch chạy SAU
+    // khi winner commit — stmt1 changes=0 nhưng stmt2 vẫn chạy. Reproduce bằng
+    // đúng 2 statement của manualConfirm với meta mới:
+    const loserMeta = JSON.stringify({ confirmedBy: 'admin', confirmedAt: new Date().toISOString(), confirmNonce: crypto.randomUUID(), prevStatus: 'pending' });
+    await db.batch([
+      db.prepare(
+        `UPDATE orders SET status = 'paid', paid_amount_vnd = COALESCE(paid_amount_vnd, amount_vnd),
+         paid_at = datetime('now'), meta_json = ?
+         WHERE id = ? AND status IN ('pending','mismatch','expired')`
+      ).bind(loserMeta, created.order.id),
+      db.prepare(
+        `UPDATE users SET followup_credits = followup_credits + ?
+         WHERE id = ? AND EXISTS (
+           SELECT 1 FROM orders WHERE id = ? AND status = 'paid' AND meta_json = ?
+         )`
+      ).bind(25, USER, created.order.id, loserMeta),
+    ]);
+    await expect(followups(db, USER)).resolves.toBe(3 + 25); // KHÔNG cộng đôi
+  });
+});

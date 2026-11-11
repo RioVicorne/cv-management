@@ -40,14 +40,6 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
 
-  // ADR-189 + F19 (ADR-212): tiêu credit TRƯỚC khi chạy — 1 statement atomic gộp
-  // điều kiện lượt-đầu-miễn-phí, chặn TOCTOU 2 request song song (web×MCP) cùng
-  // đọc "còn 1 credit" rồi cùng chạy free. Hết quyền → 429 như cũ.
-  const entitlement = await consumeMatchCreditOrFirstRun(env.DB, user.id);
-  if (!entitlement.ok) {
-    return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
-  }
-
   // body optional { profileId } — thiếu/không parse được thì dùng active profile
   const parsed = await parseJsonBody<{ profileId?: unknown }>(request);
   const profileIdRaw = parsed.ok ? parsed.body.profileId : undefined;
@@ -57,6 +49,20 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   if (!owned.ok) return apiError(owned.status, owned.code, owned.message);
   const { profileId, profile } = owned;
 
+  // ADR-189 + F19 (ADR-212): tiêu credit TRƯỚC khi chạy — 1 statement atomic gộp
+  // điều kiện lượt-đầu-miễn-phí, chặn TOCTOU 2 request song song (web×MCP) cùng
+  // đọc "còn 1 credit" rồi cùng chạy free. Run-3 REG2: consume ĐẶT SAU các bước
+  // validate rẻ (parse body, ownership profile) — trước đây đặt trước nên các
+  // early-exit 400 ở trên làm MẤT credit đã trừ mà không hoàn.
+  const entitlement = await consumeMatchCreditOrFirstRun(env.DB, user.id);
+  if (!entitlement.ok) {
+    return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
+  }
+
+  // Run-3 REG2: mọi exception sau khi đã trừ credit (D1 lỗi ở prefilter/upsert,
+  // LLM throw ngoài contract...) đều hoàn credit rồi mới trả lỗi — hết đường
+  // "mất credit không chạy gì".
+  try {
   // ADR-148 (Phase 1.5): có ngữ cảnh nghề → prefilter boost theo kỹ năng của
   // nghề + prompt nhận level tự khai (chiết giảm theo tier evidence).
   let careerContext: CareerPromptContext | undefined;
@@ -146,4 +152,11 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     creditsLeft,
     durationMs: Date.now() - startedAt,
   });
+  } catch (err) {
+    if (entitlement.usedCredit) {
+      await refundMatchCredit(env.DB, user.id).catch(() => {});
+    }
+    console.error('[match] run failed after credit consumed:', err);
+    return apiError(503, 'internal', 'Không chạy được lần đối chiếu này — lượt AI tìm việc đã được hoàn lại. Vui lòng thử lại.');
+  }
 };

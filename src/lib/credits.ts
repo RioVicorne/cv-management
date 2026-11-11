@@ -240,7 +240,11 @@ export async function consumeMatchCreditOrFirstRun(
   db: D1Database,
   userId: string
 ): Promise<{ ok: boolean; usedCredit: boolean }> {
-  const res = await db
+  // Run-3 REG3: used_credit tính NGUYÊN TỬ ngay trong statement qua RETURNING —
+  // đọc riêng sau UPDATE (cũ) mở cửa sổ race: request khác ghi llm_usage ok vào
+  // giữa 2 lệnh thì lượt-đầu (không trừ) lại nhận usedCredit=true → refund bừa +1.
+  // RETURNING không row = WHERE không khớp → hết quyền.
+  const row = await db
     .prepare(
       `UPDATE users
        SET match_credits = match_credits - (
@@ -251,16 +255,17 @@ export async function consumeMatchCreditOrFirstRun(
        WHERE id = ?
          AND (match_credits > 0 OR NOT EXISTS (
            SELECT 1 FROM llm_usage WHERE user_id = ? AND task = 'match' AND status = 'ok' AND cache_hit = 0
-         ))`
+         ))
+       RETURNING (match_credits > 0 OR EXISTS (
+         SELECT 1 FROM llm_usage WHERE user_id = ? AND task = 'match' AND status = 'ok' AND cache_hit = 0
+       )) AND EXISTS (
+         SELECT 1 FROM llm_usage WHERE user_id = ? AND task = 'match' AND status = 'ok' AND cache_hit = 0
+       ) AS used_credit`
     )
-    .bind(userId, userId, userId)
-    .run();
-  const ok = (res.meta.changes ?? 0) > 0;
-  if (!ok) return { ok: false, usedCredit: false };
-  // Đã từng chạy thành công → entitlement lần này chắc chắn là credit thật
-  // (usage của lần HIỆN TẠI chưa ghi — recordUsage chạy sau LLM).
-  const usedCredit = await hasSuccessfulMatchRun(db, userId);
-  return { ok: true, usedCredit };
+    .bind(userId, userId, userId, userId, userId)
+    .first<{ used_credit: number }>();
+  if (!row) return { ok: false, usedCredit: false };
+  return { ok: true, usedCredit: row.used_credit === 1 };
 }
 
 /** F19: hoàn 1 credit khi run đã tiêu nhưng không chấm được việc mới nào (toàn cache / LLM hỏng hết). */

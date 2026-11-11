@@ -2745,3 +2745,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Lịch sử thu hồi bị xóa mất khi user chủ động purge — chấp nhận vì token đã chết không còn giá trị đối soát; quota (MAX_ACTIVE_TOKENS, ADR-089) không đổi vì chưa từng tính token hết hạn. Bulk chỉ xóa hết hạn, không xóa đã-thu-hồi-còn-trong-hạn.
 
 **Kiểm chứng:** vitest 9/9 tokens.test.ts (token sống chặn 409-guard; đã thu hồi xóa được; hết hạn xóa + refresh cascade; bulk đúng phạm vi user + trạng thái). `npm run build` pass.
+
+## ADR-219 — 2026-11-11 — accepted — Vá 3 kết quả audit run-3: double-credit manualConfirm, credit-mất-trên-đường-lỗi, xoá tài khoản cần xác nhận (supersede phần "chỉ session" của ADR-206)
+
+**Bối cảnh:** Audit run-3 (verification re-run, `~/audits/cv-match/run-3`) adversarial-review chính batch fix: bắt được 2 regression do ADR-212 gây ra + 1 hardening gap ở route xoá tài khoản của ADR-206.
+
+**Quyết định:**
+- **REG1 (HIGH — double-credit):** `manualConfirm` stmt cộng việc correlate theo `meta_json` chứa `confirmNonce` (UUID) duy nhất MỖI lần confirm, thay vì `status='paid' AND paid_at IS NOT NULL` (điều kiện đúng với MỌI lần paid đã commit → request thua cuộc trong race 2 confirm vẫn cộng credit lần hai; đã chứng minh bằng sqlite 3+25+25).
+- **REG2 (MEDIUM — credit cháy):** cả `/api/match` lẫn MCP `run_match` chuyển consume-match-credit xuống SAU bước validate rẻ (ownership profile) và bọc toàn bộ pha chạy bằng try/catch-finally hoàn credit khi throw/exit sớm — hết đường "trừ credit xong 400/500 không hoàn".
+- **REG3 (LOW — race đọc usedCredit):** `consumeMatchCreditOrFirstRun` tính `used_credit` NGUYÊN TỰ trong chính statement UPDATE qua `RETURNING` (cũ đọc lại bằng SELECT riêng, request khác ghi llm_usage vào giữa 2 lệnh có thể khiến lượt-đầu không-trừ nhận refund +1 bừa).
+- **Xoá tài khoản (ADR-206 amendment):** `DELETE /api/account` bắt buộc yếu tố xác nhận (rate limit 5/15p): có passkey → step-up WebAuthn; tài khoản mật khẩu → nhập lại mật khẩu; OAuth-only → session + same-origin là tất cả factor user có. Client `DeleteAccountSection` thu thập theo chỉ định của server (403 `confirmation_required` + method). Lý do: xoá tài khoản là hành động hủy diệt credential vĩnh viễn — mạnh hơn xoá 1 passkey (vẫn cần step-up theo ADR-211).
+
+**Kiểm chứng:** test mới — account 3 case (mật khẩu sai/đúng, passkey rác assertion, OAuth-only), manualConfirm loser-batch no-op; toàn bộ 643/643 pass, tsc sạch.
