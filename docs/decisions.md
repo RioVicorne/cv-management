@@ -2844,3 +2844,30 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Data layer `getCreditsOverview`/`monthUsageByTask` (ADR-224) giữ nguyên — redesign thuần trình bày `credits.astro` + island mới. statCellCls/usageViews (bar list) xóa.
 
 **Kiểm chứng:** build + vitest (xem commit); smoke staging: /credits render quota bar + donut, toggle sang cột ngang, reload giữ lựa chọn.
+
+## ADR-228 — 2026-11-13 — accepted — /nap-viec redesign business layout: bỏ cột hẹp max-w-2xl, dùng rộng max-w-6xl 2 cột — cột marketing đẩy quyết định mua (5 công cụ trong mỗi vé + band cam kết) + panel checkout sticky phải; card gói giàu thông tin (+N việc to, giá/việc, badge Tiết kiệm %)
+
+**Bối cảnh:** owner chê trang /nap-viec (ship ADR-225) "nhìn vào 2 cái thì chả biết có tính năng gì mới để thúc đẩy user mua gói" + layout cột hẹp căn giữa (max-w-2xl — sai HC#12b đã nhắc 2 lần). Card gói cũ chỉ có tên gói + tagline + giá — không nói user mua được GÌ.
+
+**Quyết định:**
+- **Layout 2 cột dùng rộng `max-w-6xl`** (idiom /pricing owner đã duyệt): header band (H1 "Mỗi việc = trọn bộ công cụ lấy việc đó." + sub + chip số dư N việc · X/20 lượt AI + link Chi tiết lượt dùng → /credits) → grid `lg:grid-cols-[minmax(0,1fr)_400px]`: cột trái marketing ("Mỗi việc bạn mở gồm" 5 feature items icon+mô tả facts ADR-197 + band "Không ưng thì không mất" 4 cam kết: 30 ngày / tạo lại miễn phí 2 lần / tự xác nhận ~1 phút / hoàn tiền 7 ngày làm việc), cột phải panel checkout sticky (`lg:sticky lg:top-6`, mobile đứng TRƯỚC để mua nhanh, flush không viền — HC#12).
+- **Card gói giàu thông tin** (TopupFlow): "+N việc" cỡ 26px là sản phẩm chính, tên gói thành label nhỏ, giá + **giá/việc** (perJobVnd như /pricing), badge "Tiết kiệm X%" absolute -top cho gói per-job rẻ hơn (tính từ amountVnd/credits thô: pack_25 ≈ 20%); % + label precompute ở frontmatter page (HC#13), island chỉ render.
+- Backend 0 đổi: POST /api/orders, poll CheckoutStatus, ?code=/?pack=, đơn pending "Tiếp tục" giữ nguyên (ADR-225).
+
+**Hệ quả:** /nap-viec = landing chuyển đổi trong app; /pricing giữ vai marketing public; /credits giữ vai thống kê (ADR-224/227). Không đụng FDD 8.4 (flow 2 bước 1 trang không đổi — thuần presentation).
+
+**Kiểm chứng:** build PASS + vitest; smoke wrangler dev local screenshot 2 viewport (desktop 2 cột sticky + mobile stack mua-trước, badge tiết kiệm + giá/việc hiển thị đúng).
+
+## ADR-229 — 2026-11-13 — accepted — /nap-viec chuyển kiểu SUBSCRIPTION: 2 card lớn tự chứa (giá + checklist + CTA riêng, tham chiếu pricing ChatGPT/Claude), bấm mua tạo đơn rồi sang TRANG CHECKOUT RIÊNG /checkout/:code (hồi sinh route) — chia lại TopupFlow thành PackCards + CheckoutPanel (supersedes flow "2 bước 1 trang" của ADR-225 và layout marketing 2 cột của ADR-228)
+
+**Bối cảnh:** owner xem /nap-viec (ADR-228 vừa ship) → đổi ý hướng: "làm thành 2 cái này thôi giống kiểu subscription như ChatGPT/Claude, click vào mua thì trỏ sang trang checkout" (kèm ảnh pricing OpenAI). Trang chọn gói và trang thanh toán tách rời — mỗi card gói tự chứa đủ giá trị + CTA riêng, không còn radio chọn gói + nút chung + QR inline.
+
+**Quyết định:**
+- **`/nap-viec` = trang chọn gói subscription**: header gọn (H1 "Chọn số việc bạn đang săn" + sub + chip số dư N việc · X/20 lượt AI + link /credits) + grid `md:grid-cols-2` 2 card tự chứa: tên + tagline, giá to + "một lần", "+N việc · giá/việc", checklist 4 bullet (5 công cụ / 30 ngày / tạo lại 3 lần / QR tự xác nhận), CTA "Mua <tên gói>". Gói per-job rẻ hơn = featured: viền primary/50 + badge "Tiết kiệm X%" + CTA primary tím (idiom /pricing owner duyệt). Layout dùng rộng max-w-6xl (HC#12b).
+- **CTA tạo đơn → redirect `/checkout/:code`**: POST /api/orders giữ nguyên (đơn chỉ tạo khi bấm — TTL từ ý định thật, ADR-225 giữ); sau tạo đơn `location.href` sang checkout. Đơn pending hiện dưới cards (link "Tiếp tục" → /checkout/:code). `?pack=` highlight card (ring) — intent /pricing sống; `?code=` SSR redirect 302 sang /checkout/:code (link cũ không chết).
+- **`/checkout/:code` hồi sinh thành trang thanh toán riêng** (ADR-225 từng biến thành redirect): SSR `getOrderForUser` — đơn không tồn tại/user khác → 302 /nap-viec; render island `CheckoutPanel` (QR VietQR + đếm ngược TTL + poll CheckoutStatus + "← Chọn gói khác"). Private, không ép onboarding (ADR-198 giữ).
+- **Chia TopupFlow.tsx (xóa)**: bước 1 → `PackCards.tsx`, bước 2 → `CheckoutPanel.tsx` (export `TopupOrderView` dời sang đây). 0 đổi backend.
+
+**Hệ quả:** 3 trang tách vai rõ: /pricing marketing public → /nap-viec chọn gói trong app → /checkout/:code thanh toán. FDD 8.4 cập nhật theo flow mới. Mobile: card là data panel (được viền — HC#12), checkout trang riêng max-w-2xl (focus 1 việc — ngoại lệ hẹp của HC#12b vì là trang thao tác đơn, không phải trang marketing).
+
+**Kiểm chứng:** build PASS, vitest 646/646; smoke wrangler dev local: /nap-viec 2 card + badge + giá/việc, ?code= redirect 302 /checkout/:code, POST /api/orders thật → /checkout/:code render QR + countdown; screenshot 2 viewport.

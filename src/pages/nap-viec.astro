@@ -1,18 +1,22 @@
 ---
-// Trang "Nạp việc" (ADR-223) — mua gói việc NGAY trong app: chọn gói → tạo đơn
-// → QR + đếm ngược + poll trong cùng trang. /pricing chỉ còn marketing, CTA
-// đưa về đây (intent ?pack= sống qua login — sanitizeRedirect giữ query).
-// ?code= vào thẳng bước thanh toán (deep link / route /checkout cũ redirect
-// sang đây). Private, KHÔNG ép onboarding (như /checkout cũ ADR-198 — user có
-// thể nạp khi hồ sơ chưa lấp đầy). Frontmatter precompute (HC#13); mobile
-// flush không Card shell (HC#12).
+// Trang "Nạp việc" (ADR-225 → ADR-229) — chọn gói kiểu SUBSCRIPTION (2 card
+// lớn tự chứa giá + checklist + CTA riêng, tham chiếu pricing ChatGPT/Claude
+// owner duyệt). Bấm CTA tạo đơn (POST /api/orders — TTL chạy từ ý định thật)
+// rồi chuyển sang TRANG CHECKOUT RIÊNG /checkout/:code (hồi sinh route cũ).
+// ?pack= từ CTA /pricing highlight card (intent sống qua login);
+// ?code= deep-link redirect thẳng sang checkout. Private, KHÔNG ép
+// onboarding (như /checkout ADR-198). Layout dùng rộng max-w-6xl (HC#12b),
+// mobile flush không Card shell quanh phần nói chuyện (HC#12) — card gói là
+// data panel được phép viền. Frontmatter precompute (HC#13).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { formatBudget } from '@/lib/labels';
-import { billingEnabled, listPacks } from '@/lib/billing/packs';
-import { expireStaleOrders, getOrderForUser, listPendingOrdersForUser, type OrderRow } from '@/lib/billing/orders';
+import { billingEnabled, listPacks, perJobVnd } from '@/lib/billing/packs';
+import { expireStaleOrders, listPendingOrdersForUser, type OrderRow } from '@/lib/billing/orders';
 import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
-import TopupFlow, { type TopupOrderView } from '@/components/topup/TopupFlow';
+import PackCards, { type TopupPackCard } from '@/components/topup/PackCards';
+import type { TopupOrderView } from '@/components/topup/CheckoutPanel';
+import { LayersIcon, SparklesIcon } from 'lucide-react';
 
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
@@ -20,13 +24,42 @@ const env = getEnv(Astro.locals);
 await expireStaleOrders(env.DB);
 const enabled = billingEnabled(env);
 
-// ?code= — vào thẳng bước thanh toán; đơn của user khác → coi như không có
+// ?code= — deep link đơn đã tạo: redirect thẳng trang checkout riêng
 const codeParam = (Astro.url.searchParams.get('code') ?? '').trim().toUpperCase();
-const codeOrder = codeParam ? await getOrderForUser(env.DB, user.id, codeParam) : null;
+if (codeParam) {
+  return Astro.redirect(`/checkout/${encodeURIComponent(codeParam)}`, 302);
+}
 
 const packs = listPacks(env);
 const packTitleOf = (packId: string) => packs.find((p) => p.id === packId)?.title ?? 'Gói việc';
 const amountLabelOf = (vnd: number) => formatBudget(vnd, vnd, 'VND') ?? `${vnd}đ`;
+
+// Card subscription (ADR-229): +N việc là sản phẩm, giá + giá/việc + badge
+// tiết kiệm so với gói per-job đắt nhất; gói rẻ hơn per-job = featured (viền
+// tím + CTA primary — idiom /pricing owner duyệt). Checklist precompute.
+const vndFmt = new Intl.NumberFormat('vi-VN');
+const priciestPerJob = Math.max(...packs.map((p) => p.amountVnd / p.credits));
+const packFeatures = [
+  'Mỗi việc = 5 công cụ: CV riêng, lộ trình học, kế hoạch, coach phỏng vấn, chấm lại điểm',
+  'Hiệu lực 30 ngày cho mỗi việc',
+  'Tạo mới 3 lần mỗi hạng mục (1 gốc + 2 làm lại)',
+  'Chuyển khoản QR ngân hàng — tự xác nhận sau ~1 phút',
+];
+const packViews: TopupPackCard[] = packs.map((p) => {
+  const savingsPct = Math.round((1 - p.amountVnd / p.credits / priciestPerJob) * 100);
+  return {
+    id: p.id,
+    title: p.title,
+    tagline: p.tagline,
+    credits: p.credits,
+    amountLabel: amountLabelOf(p.amountVnd),
+    perJobLabel: `${vndFmt.format(perJobVnd(p))}đ/việc`,
+    badge: savingsPct >= 5 ? `Tiết kiệm ${savingsPct}%` : undefined,
+    featured: savingsPct >= 5,
+    features: packFeatures,
+  };
+});
+
 const toOrderView = (o: OrderRow): TopupOrderView => ({
   code: o.code,
   packTitle: packTitleOf(o.packId),
@@ -37,55 +70,57 @@ const toOrderView = (o: OrderRow): TopupOrderView => ({
   expiresAt: o.expiresAt,
 });
 
-const initialOrder = codeOrder ? toOrderView(codeOrder) : null;
-const pendingOrders = (await listPendingOrdersForUser(env.DB, user.id))
-  .filter((o) => o.code !== initialOrder?.code)
-  .map(toOrderView);
+const pendingOrders = (await listPendingOrdersForUser(env.DB, user.id)).map(toOrderView);
 
 const matchCredits = user.matchCredits;
 const followupCredits = user.followupCredits;
 
-// ?pack= chọn sẵn gói (từ CTA /pricing)
+// ?pack= chọn sẵn gói (từ CTA /pricing) — highlight card
 const packParam = Astro.url.searchParams.get('pack');
 const preselectPackId = packs.some((p) => p.id === packParam) ? packParam : null;
 
-const bankName = env.SEPAY_BANK_NAME ?? 'BIDV';
-const bankAccount = env.SEPAY_BANK_ACCOUNT ?? '';
-const accountName = env.SEPAY_ACCOUNT_NAME ?? '';
+const creditsLow = followupCredits <= 0;
+const chipBase = 'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5';
+const chipNumCls = 'text-[14px] font-bold leading-none tabular-nums';
+const chipLabelCls = 'text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground';
 ---
 
 <Base title="Nạp việc — Việc Nhanh AI">
-  <div class="mx-auto flex w-full max-w-2xl flex-col gap-5 py-2 md:py-6">
-    <!-- Header flush: số dư hiện tại — mua hàng nằm cạnh số dư -->
-    <div class="border-b border-border pb-4">
-      <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-        <span>Nạp việc</span>
-      </div>
-      <h1 class="mt-1 text-[22px] font-bold leading-7 tracking-[-0.02em]">Mua gói việc</h1>
-      <p class="mt-1 text-sm text-muted-foreground">
-        Bạn đang có <span class="font-semibold text-foreground">{followupCredits} việc</span>
-        · {matchCredits}/{MATCH_CREDITS_DEFAULT} lượt AI
+  <div class="mx-auto flex w-full max-w-6xl flex-col gap-7 pt-4 pb-12 sm:gap-8 sm:pt-6">
+    <header class="border-b border-border pb-6">
+      <p class="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Nạp việc</p>
+      <h1 class="mt-2 max-w-[26ch] text-[26px] leading-[1.12] font-bold tracking-[-0.02em] text-foreground sm:text-[30px]">
+        Chọn số việc bạn đang săn
+      </h1>
+      <p class="mt-2.5 max-w-[64ch] text-[14px] leading-relaxed text-muted-foreground">
+        Mỗi việc mở trọn bộ 5 công cụ — CV riêng theo vị trí, lộ trình học, kế hoạch phỏng vấn, coach và chấm lại
+        điểm — dùng trong 30 ngày.
       </p>
-    </div>
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <span class:list={[chipBase, creditsLow ? 'border-amber-300 bg-amber-50' : 'border-border bg-card']}>
+          <LayersIcon className={'size-3.5 shrink-0 ' + (creditsLow ? 'text-amber-600' : 'text-primary')} aria-hidden="true" />
+          <span class={chipNumCls}>{followupCredits}</span>
+          <span class={chipLabelCls}>việc</span>
+        </span>
+        <span class:list={[chipBase, 'border-border bg-card']}>
+          <SparklesIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span class={chipNumCls}>
+            {matchCredits}<span class="font-semibold text-muted-foreground">/{MATCH_CREDITS_DEFAULT}</span>
+          </span>
+          <span class={chipLabelCls}>lượt AI</span>
+        </span>
+        <a
+          href="/credits"
+          class="text-[12px] font-semibold text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary"
+        >
+          Chi tiết lượt dùng
+        </a>
+      </div>
+    </header>
 
     {
       enabled ? (
-        <TopupFlow
-          client:load
-          packs={packs.map((p) => ({
-            id: p.id,
-            title: p.title,
-            tagline: p.tagline,
-            credits: p.credits,
-            amountLabel: amountLabelOf(p.amountVnd),
-          }))}
-          preselectPackId={preselectPackId}
-          initialOrder={initialOrder}
-          pendingOrders={pendingOrders}
-          bankName={bankName}
-          bankAccount={bankAccount}
-          accountName={accountName}
-        />
+        <PackCards client:load packs={packViews} preselectPackId={preselectPackId} pendingOrders={pendingOrders} />
       ) : (
         <p class="text-sm leading-6 text-muted-foreground">
           Mua gói đang được hoàn tất — gói việc tặng miễn phí vẫn dùng được bình thường.

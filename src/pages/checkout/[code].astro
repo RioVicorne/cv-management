@@ -1,7 +1,54 @@
 ---
-// ADR-223: thanh toán gói việc chuyển vào app (/nap-viec — 2 bước chọn gói +
-// QR trên cùng trang). Route /checkout cũ chỉ còn redirect cho link đã phát
-// hành (lịch sử, bookmark) không chết. Private như trước (middleware).
+// Trang thanh toán RIÊNG (ADR-198 gốc → ADR-225 từng gộp vào /nap-viec →
+// ADR-229 hồi sinh): /nap-viec giờ là trang chọn gói subscription, CTA tạo
+// đơn rồi chuyển sang đây. SSR load đơn — đơn của user khác / không tồn tại
+// → redirect /nap-viec. Private, KHÔNG ép onboarding (ADR-198/225); countdown
+// + poll nằm trong island CheckoutPanel. Frontmatter precompute (HC#13).
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { formatBudget } from '@/lib/labels';
+import { listPacks } from '@/lib/billing/packs';
+import { getOrderForUser } from '@/lib/billing/orders';
+import CheckoutPanel from '@/components/topup/CheckoutPanel';
+
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+
 const code = (Astro.params.code ?? '').trim().toUpperCase();
-return Astro.redirect(code ? `/nap-viec?code=${encodeURIComponent(code)}` : '/nap-viec', 302);
+const order = code ? await getOrderForUser(env.DB, user.id, code) : null;
+if (!order) {
+  // Đơn không tồn tại / của user khác / đã đổi trạng thái xóa mất — về chọn gói
+  return Astro.redirect('/nap-viec', 302);
+}
+
+const packTitle = listPacks(env).find((p) => p.id === order.packId)?.title ?? 'Gói việc';
+const amountLabel = formatBudget(order.amountVnd, order.amountVnd, 'VND') ?? `${order.amountVnd}đ`;
+
+const bankName = env.SEPAY_BANK_NAME ?? 'BIDV';
+const bankAccount = env.SEPAY_BANK_ACCOUNT ?? '';
+const accountName = env.SEPAY_ACCOUNT_NAME ?? '';
 ---
+
+<Base title={`Thanh toán ${order.code} — Việc Nhanh AI`}>
+  <div class="mx-auto flex w-full max-w-2xl flex-col gap-5 py-2 md:py-6">
+    <div class="border-b border-border pb-4">
+      <p class="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Thanh toán</p>
+      <h1 class="mt-1 text-[22px] font-bold leading-7 tracking-[-0.02em]">Hoàn tất đơn {order.code}</h1>
+    </div>
+    <CheckoutPanel
+      client:load
+      order={{
+        code: order.code,
+        packTitle,
+        credits: order.credits,
+        amountVnd: order.amountVnd,
+        amountLabel,
+        status: order.status,
+        expiresAt: order.expiresAt,
+      }}
+      bankName={bankName}
+      bankAccount={bankAccount}
+      accountName={accountName}
+    />
+  </div>
+</Base>

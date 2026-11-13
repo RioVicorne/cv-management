@@ -141,9 +141,9 @@ CV-Match
 └── 8. Gói việc & Thanh toán
     ├── 8.1 Vé "việc" (follow-up credit): users.followup_credits (default 3) + followup_tickets UNIQUE(user_id, job_id) 30 ngày 5 hạng mục gen_≤3 — xé vé khi LẦN ĐẦU tạo CV tối ưu cho 1 việc (tailor), roadmap/plan/coach yêu cầu vé còn hạn, MỚI POST /api/jobs/:id/rescore không trừ match credit; cache reuse không tính, LLM fail không tính; thay quota tháng tailor 5 lượt (US-49, ADR-197, pricing.md P1 §2)
     ├── 8.2 Thanh toán SePay webhook + QR VietQR: orders (mã memo VNH+5, TTL 24h) + sepay_transactions sổ giao dịch ĐẦY ĐỦ in+out (ADR-199 thay sepay_events) dedup txn — POST /api/webhooks/sepay Apikey timing-safe, đối soát 3 điều kiện (pending + đúng tiền + txn mới), markPaid batch 1 transaction cộng followup_credits; sai tiền → mismatch admin duyệt, không khớp mã → để admin (US-50, ADR-198/199)
-    ├── 8.3 Trang /pricing public (outcome-first, MỘT đơn vị "việc", nút mua ẨN chờ duyệt giá BILLING_ENABLED) — CTA mua chỉ là LINK vào /nap-viec (ADR-225) + /checkout/[code] redirect 302 (US-50, ADR-198)
-    ├── 8.4 Trang /nap-viec mua TRONG app (private, không ép onboarding, ADR-225): 2 bước 1 trang — chọn gói (đơn pending "Tiếp tục", ?pack= chọn sẵn sống qua login) → POST /api/orders → QR VietQR + đếm ngược TTL + poll CheckoutStatus; ?code= vào thẳng bước thanh toán; chip "việc" /dashboard click mọi lúc + nút "Nạp việc" trong lỗi 429 hết vé (4 call site, helper @/lib/topup) (US-50/US-52, ADR-225)
-    └── 8.5 Trang /credits thống kê lượt dùng & credit (private, không ép onboarding, ADR-224, redesign ADR-227): quota panel — lượt AI bar % còn lại (amber ≤3) + vé việc dòng giá trị N việc (không bar — không mẫu số) + vé đang mở kèm progress 5 hạng mục + lịch sử mua 20 đơn (pending lên đầu, link tiếp tục → /nap-viec?code=) + "Tháng này đã dùng" = 1 chart TOGGLE Vòng tròn (donut SVG mặc định) / Cột ngang do user chọn, nhớ localStorage; composition layer credits-stats.ts getCreditsOverview gom users/followup_tickets/orders/llm_usage, GET /api/credits/overview cùng payload; KHÔNG ledger mới (US-55, ADR-224/227)
+    ├── 8.3 Trang /pricing public (outcome-first, MỘT đơn vị "việc", nút mua ẨN chờ duyệt giá BILLING_ENABLED) — CTA mua chỉ là LINK vào /nap-viec (ADR-225) (US-50, ADR-198)
+    ├── 8.4 Trang /nap-viec chọn gói KIỂU SUBSCRIPTION (private, không ép onboarding, ADR-225→229): 2 card lớn tự chứa (giá + "+N việc · giá/việc" + checklist 4 bullet + CTA "Mua gói" riêng, gói per-job rẻ hơn featured viền tím + badge Tiết kiệm %) — bấm CTA POST /api/orders → redirect TRANG CHECKOUT RIÊNG /checkout/:code (hồi sinh route, SSR getOrderForUser + island CheckoutPanel: QR VietQR + đếm ngược TTL + poll CheckoutStatus, đơn lạ → 302 /nap-viec); đơn pending "Tiếp tục" dưới cards; ?pack= highlight card (intent /pricing), ?code= redirect 302 checkout; chip "việc" /dashboard click mọi lúc + nút "Nạp việc" trong lỗi 429 hết vé (4 call site, helper @/lib/topup) (US-50/US-52, ADR-229)
+    └── 8.5 Trang /credits thống kê lượt dùng & credit (private, không ép onboarding, ADR-224, redesign ADR-227): quota panel — lượt AI bar % còn lại (amber ≤3) + vé việc dòng giá trị N việc (không bar — không mẫu số) + vé đang mở kèm progress 5 hạng mục + lịch sử mua 20 đơn (pending lên đầu, link tiếp tục → /checkout/:code) + "Tháng này đã dùng" = 1 chart TOGGLE Vòng tròn (donut SVG mặc định) / Cột ngang do user chọn, nhớ localStorage; composition layer credits-stats.ts getCreditsOverview gom users/followup_tickets/orders/llm_usage, GET /api/credits/overview cùng payload; KHÔNG ledger mới (US-55, ADR-224/227)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
@@ -181,7 +181,7 @@ CV-Match
 | 7.11 | US-51 | F7 — Admin console: thanh toán & đối soát SePay (ADR-198) |
 | 8.1 | US-49 | F8b — Gói việc & Thanh toán: vé việc (ADR-197) |
 | 8.2, 8.3 | US-50 | F8b — Gói việc & Thanh toán: SePay + VietQR + /pricing (ADR-198) |
-| 8.4 | US-50, US-52 | F8b — Gói việc & Thanh toán: /nap-viec mua trong app (ADR-225) |
+| 8.4 | US-50, US-52 | F8b — Gói việc & Thanh toán: /nap-viec chọn gói subscription + /checkout/:code trang riêng (ADR-229) |
 | 8.5 | US-55 | F8b — Gói việc & Thanh toán: /credits thống kê lượt dùng (ADR-224) |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
 | 6.5 | US-12 | Auth đa provider — ADR-016/030/034; OTP email — ADR-186 |
