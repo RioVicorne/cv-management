@@ -245,7 +245,7 @@ if (!activeProfileId) {
     sub:
       matchCount > 0
         ? `${String(matchCount)} lượt đối chiếu — cơ hội khớp nhất đang ở ${String(matchRows[0]?.score ?? 0)} điểm.`
-        : 'Chạy đối chiếu để tìm cơ hội phù hợp nhất với hồ sơ này.',
+        : 'Bấm "Tìm việc mới" để tìm cơ hội phù hợp nhất với hồ sơ này.',
   };
 } else {
   headline = {
@@ -356,7 +356,7 @@ const microStats = [
                 <p class="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Cơ hội hàng đầu</p>
                 <h2 class="max-w-[24ch] text-[24px] leading-snug font-bold tracking-[-0.01em]">Chưa có lượt đối chiếu nào</h2>
                 <p class="max-w-[44ch] text-[14px] leading-relaxed text-muted-foreground">
-                  Chạy đối chiếu để tìm việc khớp hồ sơ — cơ hội tốt nhất sẽ hiện ở đây với điểm phù hợp và kỹ năng còn thiếu.
+                  Bấm "Tìm việc mới" để tìm việc khớp hồ sơ — cơ hội tốt nhất sẽ hiện ở đây với điểm phù hợp và kỹ năng còn thiếu.
                 </p>
                 <Button href="/dashboard" variant="outline" class="mt-1 h-9 rounded-lg text-[13px]">
                   <GaugeIcon className="size-4" aria-hidden="true" />

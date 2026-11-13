@@ -2817,3 +2817,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** build + vitest pass; smoke wrangler dev local: /credits redirect login khi chưa có session; đủ 4 section + empty state từng panel; progress bar % + status đơn render đúng với data mẫu.
 
+
+## ADR-226 — 2026-11-13 — accepted — Đổi tên nút chạy matching thành "Tìm việc mới"; skeleton THAY THẾ danh sách chờ quyết định khi chạy (hết xếp chồng 2 khối)
+
+**Bối cảnh:** Trên /dashboard khi một lượt matching đang chạy (bấm tay hoặc auto-run ADR-044), UI hiển thị ĐỒNG THỜI skeleton "Đang tìm và chấm điểm việc phù hợp…" XẾP TRÊN danh sách kết quả cũ — owner thấy như nội dung bị nhân đôi. Owner đánh giá lại bản chất tính năng: đây là "làm mới / cập nhật việc" (tìm thêm việc mới + chấm điểm lại), nên (1) skeleton phải thay thế danh sách trong lúc chạy, (2) nhãn nút phải nói đúng mục đích: "Tìm việc mới".
+
+**Quyết định:**
+- **Gộp skeleton + danh sách:** wrapper danh sách chờ quyết định thêm `id="todo-section"`; handler `.run-match-btn` ẨN CẢ KHỐI này khi mở `#match-skeleton` (giữ scrollIntoView); 3 nhánh lỗi (API lỗi / updated=0 có failed / catch) hiện lại danh sách + ẩn skeleton; nhánh thành công giữ reload sau 600ms — SSR lại thì skeleton về hidden. Danh sách cũ chỉ tạm ẩn, không bao giờ mất.
+- **Đổi nhãn nút** "Chạy đối chiếu mới" / "Chạy đối chiếu ngay" (header + empty-state + all-decided) → "Tìm việc mới"; spinner trong nút "Đang đối chiếu…" → "Đang tìm việc…". Khái niệm "đối chiếu" giữ ở chỗ mô tả KẾT QUẢ: stat "Đối chiếu gần nhất", "Chưa có lượt đối chiếu nào", toast "Đã đối chiếu X việc làm".
+- **Đồng bộ copy chỉ dẫn** đang trỏ tên nút cũ: /overview (2 chuỗi empty-state), /wallet (mô tả tab CV tối ưu), description MCP tool `run_match` (chỉ text — MCP worker cần deploy lại để hiển thị, không đổi logic).
+
+**Hệ quả:** Trong lúc chạy user thấy MỘT khối loading đúng vị trí danh sách; auto-run ADR-044 và ?welcome=1 đi qua cùng handler nên tự hưởng hành vi mới. BatchApplyBar (thanh nổi theo selection) không đụng — checkbox ẩn theo danh sách, reload sau chạy thì reset selection như trước. Trùng số ADR lần nữa trên main: ADR-224 đã bị session song song (trang /credits, nhắc trong ADR-225) giữ chỗ khi file mới ghi tới 225 — ADR này mở số 226.
+
+**Kiểm chứng:** `npm run build` PASS; `npx vitest run` 646/646. Smoke runtime để owner tự refresh lại /dashboard trên dev server (cần session đăng nhập): bấm "Tìm việc mới" → danh sách biến mất, chỉ còn skeleton; lỗi provider → danh sách hiện lại.
