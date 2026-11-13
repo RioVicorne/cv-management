@@ -532,7 +532,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               type="checkbox"
               checked={consented}
               onChange={(event) => setConsented(event.target.checked)}
-              className="peer size-5 cursor-pointer appearance-none rounded-full border-2 border-input bg-card transition-colors checked:border-indigo-600 checked:bg-indigo-600 dark:checked:border-indigo-500 dark:checked:bg-indigo-500"
+              className="peer size-5 cursor-pointer appearance-none rounded-full border-2 border-input bg-card transition-colors checked:border-indigo-600 checked:bg-indigo-600"
               aria-label="Đồng ý với Điều khoản sử dụng và Chính sách bảo vệ dữ liệu cá nhân của Việc Nhanh AI"
             />
             <CheckIcon
@@ -546,7 +546,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               href="/terms"
               target="_blank"
               rel="noopener"
-              className="font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
+              className="font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-500"
             >
               Điều khoản sử dụng
             </a>{" "}
@@ -555,7 +555,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
               href="/privacy"
               target="_blank"
               rel="noopener"
-              className="font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
+              className="font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-500"
             >
               Chính sách bảo vệ dữ liệu cá nhân
             </a>{" "}
