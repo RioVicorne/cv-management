@@ -123,7 +123,27 @@ export default function CheckoutStatus({
     );
   }
 
-  if (status === 'mismatch' || status === 'cancelled') {
+  if (status === 'cancelled') {
+    // ADR-232: user tự hủy từ trang thanh toán — chưa hề chuyển tiền, khác
+    // hoàn toàn mismatch (tiền về nhưng chưa khớp đơn).
+    return (
+      <div className="mt-6 rounded-lg border border-border bg-muted/30 p-5">
+        <p className="text-[15px] font-semibold">Đơn đã hủy</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Bạn đã hủy đơn này và chưa bị trừ gì. Nếu thực tế đã chuyển khoản, đội ngũ đối soát và xử lý — tạo đơn mới
+          để tiếp tục.
+        </p>
+        <a
+          href="/nap-viec"
+          className="mt-3 inline-flex h-9 items-center rounded-md bg-foreground px-4 text-xs font-semibold text-background"
+        >
+          Chọn gói lại
+        </a>
+      </div>
+    );
+  }
+
+  if (status === 'mismatch') {
     return (
       <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-5">
         <p className="text-[15px] font-semibold text-amber-800">Giao dịch chờ kiểm tra</p>

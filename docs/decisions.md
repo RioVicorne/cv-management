@@ -2896,3 +2896,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - Flow/data giữ nguyên ADR-229/230: POST /api/orders → /checkout/:code, TTL 5 phút.
 
 **Kiểm chứng:** build PASS; smoke local screenshot desktop đối chiếu 12/12 điểm spec (thứ tự phần tử, màu CTA/đúng vị trí trước giá, badge phải, tint nền, radius 24px, không divider) — PASS.
+
+## ADR-232 — 2026-11-13 — accepted — Nút "Hủy thanh toán" trên /checkout/:code thay link "← Chọn gói khác": POST /api/orders/:code/cancel chuyển đơn pending → cancelled rồi về /nap-viec; tách nhánh hiển thị cancelled khỏi mismatch trong CheckoutStatus
+
+**Bối cảnh:** owner: "bỏ nút 'Chọn gói khác' đi thay bằng nút hủy thanh toán". Link cũ chỉ điều hướng; nút mới là hành động THẬT — kết thúc đơn chủ động thay vì đợi TTL 5 phút.
+
+**Quyết định:**
+- **`cancelPendingOrder(db, userId, code)`** (orders.ts): 1 statement atomic guard 3 điều kiện — đúng mã (UPPER) + đúng user + đang pending; paid/mismatch/expired/cancelled không đụng. Đơn vị: vitest 2 case mới (pending đúng user → cancelled + idempotent-false; sai user / đã paid → false giữ nguyên).
+- **`POST /api/orders/:code/cancel`**: session + assertSameOrigin (ADR-037); thành công → `{status:'cancelled'}` 200; đơn không còn pending → 409 kèm status thật; không tồn tại/user khác → 404 order_not_found.
+- **CheckoutPanel**: nút destructive outline đỏ "Hủy thanh toán" (chỉ hiện khi pending) → POST → navigate /nap-viec; lỗi hiện text.
+- **CheckoutStatus tách nhánh cancelled** (trước gộp với mismatch): cancelled = "Đơn đã hủy — chưa bị trừ gì, nếu đã chuyển khoản đội ngũ đối soát" + CTA "Chọn gói lại"; mismatch giữ nguyên text "Giao dịch chờ kiểm tra".
+
+**Hệ quả:** Hủy chủ động giải phóng chỗ trong MAX_PENDING_ORDERS=3 ngay (không đợi TTL); tiền nếu đã chuyển vẫn vào sổ SePay → admin duyệt như ADR-198/199.
+
+**Kiểm chứng:** build PASS; vitest 648/648 (+2); smoke local: cancel pending → 200 cancelled, cancel lần 2 → 409, sai Origin → 403, trang checkout đơn cancelled hiện "Đơn đã hủy" + "Chọn gói lại" và KHÔNG còn nút hủy.

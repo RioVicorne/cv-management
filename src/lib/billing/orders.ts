@@ -140,6 +140,20 @@ export async function getOrderByCode(db: D1Database, code: string): Promise<Orde
   return row ? toOrder(row) : null;
 }
 
+/**
+ * User chủ động hủy đơn pending từ trang checkout (ADR-232) — "Hủy thanh
+ * toán". 1 statement atomic guard đủ 3 điều kiện: đúng mã + đúng user +
+ * đang pending (đơn paid/mismatch/expired không đụng). Trả false khi không
+ * khớp (caller đọc lại trạng thái thật để trả lời).
+ */
+export async function cancelPendingOrder(db: D1Database, userId: string, code: string): Promise<boolean> {
+  const res = await db
+    .prepare("UPDATE orders SET status = 'cancelled' WHERE UPPER(code) = ? AND user_id = ? AND status = 'pending'")
+    .bind(code.toUpperCase(), userId)
+    .run();
+  return (res.meta.changes ?? 0) > 0;
+}
+
 export async function getOrderForUser(db: D1Database, userId: string, code: string): Promise<OrderRow | null> {
   const order = await getOrderByCode(db, code);
   return order && order.userId === userId ? order : null;

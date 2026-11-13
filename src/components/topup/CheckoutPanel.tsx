@@ -1,10 +1,10 @@
 // Island thanh toán TRANG RIÊNG /checkout/:code (ADR-229, thay bước 2 của
 // TopupFlow): QR VietQR + đếm ngược TTL + poll trạng thái (tái dùng
-// CheckoutStatus) + đường về /nap-viec chọn gói khác. Chỉ react +
-// lucide-react (optimizeDeps — HC#15).
+// CheckoutStatus) + nút "Hủy thanh toán" (ADR-232 — hủy đơn pending rồi về
+// /nap-viec). Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useEffect, useState } from 'react';
-import { ClockIcon } from 'lucide-react';
+import { ClockIcon, LoaderCircleIcon } from 'lucide-react';
 import CheckoutStatus, { type CheckoutOrderStatus } from '@/components/checkout/CheckoutStatus';
 
 export interface TopupOrderView {
@@ -41,6 +41,29 @@ function formatCountdown(msLeft: number): string {
 
 export default function CheckoutPanel({ order, bankName, bankAccount, accountName }: CheckoutPanelProps) {
   const [now, setNow] = useState(() => Date.now());
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  // ADR-232: hủy đơn pending (POST /api/orders/:code/cancel) rồi về trang
+  // chọn gói — đơn đã rời pending (paid/…) thì API trả 409 kèm trạng thái.
+  const cancelOrder = async () => {
+    if (cancelling) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const res = await fetch(`/api/orders/${order.code}/cancel`, { method: 'POST' });
+      if (res.ok) {
+        window.location.href = '/nap-viec';
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as { message?: string } | null;
+      setCancelError(data?.message ?? 'Không hủy được đơn — thử lại.');
+      setCancelling(false);
+    } catch {
+      setCancelError('Lỗi mạng — kiểm tra kết nối và thử lại.');
+      setCancelling(false);
+    }
+  };
 
   // Đếm ngược TTL — chỉ tick khi đơn còn pending
   useEffect(() => {
@@ -103,12 +126,18 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
       />
 
       {order.status === 'pending' && (
-        <a
-          href="/nap-viec"
-          className="self-start text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground"
-        >
-          ← Chọn gói khác
-        </a>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={cancelOrder}
+            disabled={cancelling}
+            className="inline-flex h-9 items-center justify-center gap-1.5 self-start rounded-md border border-red-200 px-3.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60"
+          >
+            {cancelling ? <LoaderCircleIcon size={14} className="animate-spin" /> : null}
+            Hủy thanh toán
+          </button>
+          {cancelError ? <p className="text-xs text-red-600">{cancelError}</p> : null}
+        </div>
       )}
     </div>
   );

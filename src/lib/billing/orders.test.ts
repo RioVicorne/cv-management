@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createAuthDb } from '@/testing/d1';
 import type { CreditPack } from '@/lib/billing/packs';
 import {
+  cancelPendingOrder,
   createOrder,
   decideReconciliation,
   expireStaleOrders,
@@ -109,6 +110,38 @@ describe('listPendingOrdersForUser — đơn chờ thanh toán trang Nạp việ
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.userId === USER && r.status === 'pending')).toBe(true);
     expect(rows.map((r) => r.packId)).toEqual(['pack_25', 'pack_10']);
+  });
+});
+
+describe('cancelPendingOrder — hủy đơn từ trang checkout (ADR-232)', () => {
+  it('đơn pending của đúng user → cancelled, trả true', async () => {
+    const db = await setup();
+    const res = await createOrder(db, USER, PACK_10);
+    if (!res.ok) throw new Error('setup');
+    const ok = await cancelPendingOrder(db, USER, res.order.code);
+    expect(ok).toBe(true);
+    const after = await getOrderByCode(db, res.order.code);
+    expect(after?.status).toBe('cancelled');
+    // hủy lần 2 (đã cancelled) → false, không đụng gì thêm
+    expect(await cancelPendingOrder(db, USER, res.order.code)).toBe(false);
+  });
+
+  it('đơn của user khác / đã paid → không hủy được', async () => {
+    const db = await setup();
+    await db
+      .prepare("INSERT INTO users (id, primary_auth_key, email, name, onboarded) VALUES ('u2', 'google:u2', 'u2@example.com', 'U2', 1)")
+      .run();
+    const other = await createOrder(db, 'u2', PACK_10);
+    if (!other.ok) throw new Error('setup');
+    // sai user
+    expect(await cancelPendingOrder(db, USER, other.order.code)).toBe(false);
+    // đã paid
+    const mine = await createOrder(db, USER, PACK_25);
+    if (!mine.ok) throw new Error('setup');
+    await markPaid(db, mine.order, 'txn-cancel-1', 199_000, '{}');
+    expect(await cancelPendingOrder(db, USER, mine.order.code)).toBe(false);
+    const after = await getOrderByCode(db, mine.order.code);
+    expect(after?.status).toBe('paid');
   });
 });
 
