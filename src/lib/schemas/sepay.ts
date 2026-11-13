@@ -7,18 +7,20 @@
 import { z } from 'zod';
 
 export const sepayWebhookSchema = z.object({
-  id: z.number(),
-  gateway: z.string().optional(),
-  transactionDate: z.string().optional(),
-  accountNumber: z.string(),
-  subAccount: z.string().nullable().optional(),
-  code: z.string().optional().default(''),
-  content: z.string().optional().default(''),
-  transferType: z.string(),
-  transferAmount: z.number(),
-  accumulated: z.number().optional(),
-  referenceCode: z.string().nullable().optional(),
-  description: z.string().nullable().optional(),
+  // F06 (ADR-212): cap độ dài mọi chuỗi — key holder không nhồi D1 qua payload_json;
+  // số tiền/id ép nguyên dương (đối soát exact-match tự loại giá trị dị dạng).
+  id: z.number().int().nonnegative(),
+  gateway: z.string().max(50).optional(),
+  transactionDate: z.string().max(64).optional(),
+  accountNumber: z.string().min(1).max(32),
+  subAccount: z.string().max(64).nullable().optional(),
+  code: z.string().max(64).optional().default(''),
+  content: z.string().max(1000).optional().default(''),
+  transferType: z.string().max(8),
+  transferAmount: z.number().int().nonnegative(),
+  accumulated: z.number().int().nonnegative().optional(),
+  referenceCode: z.string().max(200).nullable().optional(),
+  description: z.string().max(200).nullable().optional(),
 });
 
 export type SepayWebhook = z.infer<typeof sepayWebhookSchema>;

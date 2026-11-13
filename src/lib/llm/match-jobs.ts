@@ -55,7 +55,10 @@ QUY TẮC CHẤM TRÌNH ĐỘ (chỉ áp dụng khi có thẻ <nghe_nghiep>):
 
 const MAX_EXPERIENCES = 5; // rút gọn profile: tối đa 5 kinh nghiệm gần nhất
 const MAX_EXPERIENCE_CHARS = 600; // mỗi kinh nghiệm cắt bớt để giữ prompt gọn
-const MAX_JOB_DESCRIPTION_CHARS = 3_000; // JD cắt 3000 ký tự (đủ ngữ cảnh, tiết kiệm token)
+// JD cắt 6000 ký tự: JD RemoteOK ~5000 có tới 2/3 đầu là giới thiệu công ty —
+// mốc 3000 cũ cắt mất luôn mục "Skills You Need" (job Yuno 05c842c4: PostgreSQL
+// ở offset 4287, model không được đọc → guard coi gap hợp lệ là bịa, ADR-222)
+const MAX_JOB_DESCRIPTION_CHARS = 6_000;
 
 /** Profile rút gọn cho prompt: danh tính + skills + tối đa 5 experiences ngắn gọn. */
 function compactProfile(profile: CVProfile): string {

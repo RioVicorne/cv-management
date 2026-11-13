@@ -320,8 +320,8 @@ export default function TokenManager() {
       {/* Toolbar: tabs trạng thái + search + đếm — nút Tạo token nằm ở header
           panel phía trên (ADR-109), không còn form thường trực ở trang; trong
           popup Cài đặt (không có header đó) island tự render nút (ADR-218). */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Lọc token theo trạng thái">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc token theo trạng thái">
           {FILTERS.map((f) => (
             <button
               key={f.id}
@@ -337,7 +337,7 @@ export default function TokenManager() {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           {counts.expired > 0 && (
             <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
               <Trash2Icon className="size-3.5" aria-hidden="true" />
@@ -372,7 +372,7 @@ export default function TokenManager() {
           (status + meta nằm dòng phụ dưới tên). */}
       <div
         aria-hidden="true"
-        className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-x-2 border-b border-border/70 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:grid-cols-[minmax(0,2.4fr)_128px_minmax(0,1fr)_minmax(0,1fr)_44px] md:gap-x-3"
+        className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-x-2 border-b border-border/70 py-2.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:grid-cols-[minmax(0,2.4fr)_128px_minmax(0,1fr)_minmax(0,1fr)_44px] md:gap-x-4"
       >
         <span>Token</span>
         <span className="hidden md:block">Trạng thái</span>
@@ -396,9 +396,9 @@ export default function TokenManager() {
           const expanded = expandedId === t.id;
           return (
             <li key={t.id} className={cn('border-b border-border/70 last:border-b-0', (revoked || expired) && 'opacity-70', expanded && 'bg-muted/20')}>
-              <div className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-x-2 py-2 md:grid-cols-[minmax(0,2.4fr)_128px_minmax(0,1fr)_minmax(0,1fr)_44px] md:gap-x-3">
+              <div className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-x-2 py-3 md:grid-cols-[minmax(0,2.4fr)_128px_minmax(0,1fr)_minmax(0,1fr)_44px] md:gap-x-4">
                 {/* Token — tên nổi bật + tổng quyền (mở rộng xem chi tiết) */}
-                <div className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex min-w-0 flex-col gap-1">
                   <span className={cn('truncate text-[14px] font-semibold tracking-[-0.01em]', revoked && 'line-through decoration-muted-foreground/50')}>
                     {t.name}
                   </span>

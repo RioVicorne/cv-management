@@ -357,4 +357,23 @@ describe('skillLevelGaps (ADR-148) — skill trong gap phải thấy trong JD', 
     const violations = matchResultViolationsWithJob(result, gapProfile, job);
     expect(violations.some((v) => v.includes('skillLevelGaps') && v.includes('Kubernetes'))).toBe(true);
   });
+
+  it('JD ghi "postgres", model chuẩn hóa "PostgreSQL" → KHÔNG vi phạm (khớp từ 2 chiều, ADR-222)', () => {
+    const yunoJob = {
+      title: 'Technical Account Manager',
+      skills: ['postgres', 'python', 'node'],
+      description: 'Remote Brazil full time. Giới thiệu công ty và vai trò dài.',
+    };
+    const result: MatchResult = {
+      ...baseMatch,
+      skillLevelGaps: [{ skill: 'PostgreSQL', requiredLevel: 'advanced', currentLevel: 'intermediate' }],
+    };
+    expect(matchResultViolationsWithJob(result, profile, yunoJob)).toEqual([]);
+  });
+
+  it('missingSkills mượn cách gọi khác JD ("node" JD ≈ "Node.js" model) → KHÔNG vi phạm', () => {
+    const jdJob = { title: 'Backend', skills: ['node', 'sql'], description: 'Cần Node và SQL.' };
+    const result: MatchResult = { ...baseMatch, missingSkills: ['Node.js'] };
+    expect(matchResultViolationsWithJob(result, profile, jdJob)).toEqual([]);
+  });
 });

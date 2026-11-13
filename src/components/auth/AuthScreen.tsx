@@ -115,6 +115,9 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const [code, setCode] = useState('');
   const [resendIn, setResendIn] = useState(0);
   const [showPass, setShowPass] = useState(false);
+  // Consent đăng ký (ADR-201): opt-in chủ động — KHÔNG tick sẵn (Điều 5 NĐ 13),
+  // chưa tick thì khóa nút "Đăng ký tài khoản"
+  const [consented, setConsented] = useState(false);
   const [busy, setBusy] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   // ADR-202: feedback OTP — mã đúng chạy animation viền xanh xong MỚI chuyển
@@ -293,9 +296,9 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     reset: 'Đặt mật khẩu mới',
   }[mode];
   const formDesc = {
-    // Màn login không còn dòng mô tả (owner yêu cầu gỡ 09-11) — các màn khác giữ
+    // Login + Register không còn dòng mô tả (owner gỡ 09-11) — các màn khác giữ
     login: '',
-    register: 'Miễn phí — chỉ cần email, xác minh và mở Ví hồ sơ của bạn.',
+    register: '',
     otp: (
       <>
         Nhập mã 6 số vừa gửi đến <strong className="font-semibold text-foreground">{maskEmail(email)}</strong>.
@@ -324,9 +327,11 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   return (
     // Panel form (ADR-154): mobile flush trên canvas (#12) — chỉ lg trở lên mới là
     // cột phải của layout chia đôi (aside trái do login.astro dựng).
-    <section className="flex w-full flex-1 flex-col justify-center px-5 pb-10 pt-[max(env(safe-area-inset-top),2.5rem)] md:px-8 lg:max-w-[480px] lg:flex-none lg:py-12">
-      {/* Nhận diện: logo + tên — mobile nền sáng, aside lg có logo riêng nên ở đây gọn */}
-      <a href="/" className="mb-7 flex items-center gap-2.5 lg:hidden" aria-label="Việc Nhanh AI — Trang chủ">
+    <section className="relative flex w-full flex-1 flex-col px-5 pb-10 pt-[calc(max(env(safe-area-inset-top),1rem)+4rem)] md:px-8 lg:max-w-[480px] lg:flex-none lg:justify-center lg:pb-12 lg:pt-12">
+      {/* Logo mobile ghim đầu trang (owner 09-11) — absolute. Mobile form TOP-ALIGN
+          (bỏ justify-center): đổi tab / hiện lỗi / bàn phím iOS mở-đóng làm khối
+          căn giữa "nhích" lên-xuống; lg vẫn căn giữa + ẩn logo (aside có riêng) */}
+      <a href="/" className="absolute left-5 top-[max(env(safe-area-inset-top),1rem)] z-10 flex items-center gap-2.5 md:left-8 lg:hidden" aria-label="Việc Nhanh AI — Trang chủ">
         <LogoMarkIcon className="size-8 shrink-0" />
         <span className="flex flex-col leading-none">
           <span className="block text-[17px] font-semibold tracking-tight">Việc Nhanh<span className="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
@@ -509,7 +514,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
         <Button
           type="submit"
-          disabled={busy || (mode === 'otp' && code.length !== OTP_LENGTH)}
+          disabled={busy || (mode === 'otp' && code.length !== OTP_LENGTH) || (mode === 'register' && !consented)}
           className="h-12 w-full gap-2 rounded-full bg-foreground text-[14px] font-semibold text-card shadow-md transition-all hover:opacity-85 active:scale-[0.99] disabled:opacity-60"
         >
           {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
@@ -517,12 +522,47 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         </Button>
       </form>
 
-      <p className="mt-4 text-center text-[12px] leading-5 text-muted-foreground">
-        Cách chúng tôi xử lý dữ liệu của bạn:{" "}
-        <a href="/privacy" className="font-medium text-foreground underline underline-offset-2 hover:opacity-80">
-          Chính sách bảo vệ dữ liệu cá nhân
-        </a>
-      </p>
+      {/* Consent đăng ký (ADR-201): dòng đồng ý kiểu inline thay dialog/link rời
+          form — checkbox tròn + link /privacy mở tab mới để không mất state form.
+          Các mode còn lại KHÔNG hiển thị dòng chính sách (owner yêu cầu gỡ). */}
+      {mode === 'register' && (
+        <label className="mt-4 flex cursor-pointer items-start gap-2.5 py-0.5">
+          <span className="relative mt-px grid shrink-0 place-items-center">
+            <input
+              type="checkbox"
+              checked={consented}
+              onChange={(event) => setConsented(event.target.checked)}
+              className="peer size-5 cursor-pointer appearance-none rounded-full border-2 border-input bg-card transition-colors checked:border-indigo-600 checked:bg-indigo-600 dark:checked:border-indigo-500 dark:checked:bg-indigo-500"
+              aria-label="Đồng ý với Điều khoản sử dụng và Chính sách bảo vệ dữ liệu cá nhân của Việc Nhanh AI"
+            />
+            <CheckIcon
+              className="pointer-events-none absolute size-3.5 text-white opacity-0 transition-opacity peer-checked:opacity-100"
+              aria-hidden="true"
+            />
+          </span>
+          <span className="text-[12.5px] leading-5 text-muted-foreground">
+            Tôi đồng ý với{" "}
+            <a
+              href="/terms"
+              target="_blank"
+              rel="noopener"
+              className="font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
+            >
+              Điều khoản sử dụng
+            </a>{" "}
+            và{" "}
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noopener"
+              className="font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
+            >
+              Chính sách bảo vệ dữ liệu cá nhân
+            </a>{" "}
+            của Việc Nhanh AI.
+          </span>
+        </label>
+      )}
 
       {mode === 'login' && (
         <>

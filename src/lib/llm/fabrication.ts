@@ -50,11 +50,18 @@ function nameKnown(claimed: string, knownNames: string[]): boolean {
 }
 
 /** Skill "thấy trong văn bản" khi chuỗi chuẩn hóa của nó nằm trong văn bản đã
- *  chuẩn hóa — dùng cho nguồn sự thật dạng text (CV gốc, JD) thay vì danh sách. */
+ * chuẩn hóa — dùng cho nguồn sự thật dạng text (CV gốc, JD) thay vì danh sách.
+ * Bổ sung khớp theo TỪ hai chiều (≥3 ký tự, cùng chuẩn skillKnown): JD/CV ghi
+ * "postgres" mà model chuẩn hóa "PostgreSQL" không bị coi là bịa (bằng chứng
+ * job Yuno 05c842c4 — gap oan làm batch rotate sang provider chết, ADR-222). */
 function skillSeenInText(skill: string, text: string): boolean {
   const a = normalized(skill);
   if (a.length === 0) return true;
-  return normalized(text).includes(a);
+  const t = normalized(text);
+  if (t.includes(a)) return true;
+  return t
+    .split(/[^a-z0-9+#]+/)
+    .some((word) => word.length >= 3 && (word.includes(a) || a.includes(word)));
 }
 
 function skillsOutsideProfile(claimed: string[], profile: CVProfile): string[] {

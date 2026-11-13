@@ -2757,3 +2757,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 - **Xoá tài khoản (ADR-206 amendment):** `DELETE /api/account` bắt buộc yếu tố xác nhận (rate limit 5/15p): có passkey → step-up WebAuthn; tài khoản mật khẩu → nhập lại mật khẩu; OAuth-only → session + same-origin là tất cả factor user có. Client `DeleteAccountSection` thu thập theo chỉ định của server (403 `confirmation_required` + method). Lý do: xoá tài khoản là hành động hủy diệt credential vĩnh viễn — mạnh hơn xoá 1 passkey (vẫn cần step-up theo ADR-211).
 
 **Kiểm chứng:** test mới — account 3 case (mật khẩu sai/đúng, passkey rác assertion, OAuth-only), manualConfirm loser-batch no-op; toàn bộ 643/643 pass, tsc sạch.
+
+## ADR-222 — 2026-11-11 — accepted — Match hết bỏ-job oan vì JD cắt 3000 ký tự mất mục Skills + guard khớp chữ một chiều (postgres ≠ PostgreSQL)
+
+**Bối cảnh:** Job Yuno `05c842c4` (Technical Account Manager) bị `/api/match` bỏ qua với log "Tất cả LLM provider đều thất bại". Sự thật: provider đầu (gateway bulk) TRẢ LỜI ĐÚNG — JD yêu cầu PostgreSQL thật — nhưng bị guard ADR-005 chặn oan rồi rotate sang 2 provider key chết (gemini 400, groq 401 — đã hỏng từ 31-10) → hết provider → job rớt. Hai lớp lỗi chồng nhau, chứng minh bằng D1: description dài 4965 ký tự, "PostgreSQL" nằm ở offset 4287 — SAU mốc cắt prompt 3000 (`MAX_JOB_DESCRIPTION_CHARS`), trong khi tag skills RemoteOK chỉ có "postgres".
+
+**Quyết định:**
+- **Tăng `MAX_JOB_DESCRIPTION_CHARS` 3000 → 6000** (`src/lib/llm/match-jobs.ts`): JD RemoteOK ~5000 ký tự có tới 2/3 đầu là marketing công ty — mốc 3000 cắt mất luôn mục "Skills You Need" (yêu cầu kỹ năng thật). Prompt và validate dùng chung hằng số nên nâng một chỗ là hai tầng cùng thấy. Token input tăng ~1,5k/JD dài — chấp nhận ở tier bulk.
+- **`skillSeenInText` khớp theo TỪ hai chiều ≥3 ký tự** (`src/lib/llm/fabrication.ts`): giữ exact-substring như trước, bổ sung tách văn bản thành word (`[^a-z0-9+#]+`) và công nhận "postgres" (JD) ≈ "PostgreSQL" (model chuẩn hóa tên) một trong hai chiều chứa — cùng chuẩn `skillKnown` đã dùng cho matchedSkills vs profile từ trước ("React" ≈ "ReactJS"); áp chung cho extract (CV gốc), missingSkills, skillLevelGaps.
+
+**Hệ quả:** Guard nới một mức có chủ đích — "Java" claimed sẽ được công nhận khi JD chỉ viết "JavaScript" (một bên chứa bên kia); chấp nhận vì cùng mức lỏng `skillKnown` đã vận hành ổn, đổi lại hết rotate oan tốn 3 call/job và mất kết quả match thật. Không phải model bịa: nó nói đúng, guard không tìm thấy bằng chứng vì JD bị cắt.
+
+**Kiểm chứng:** vitest fabrication + match-jobs 39/39 (thêm 2 test: postgres↔PostgreSQL gap pass, node↔Node.js missing pass; Kubernetes-việc-JD-không-nhắc vẫn vi phạm).

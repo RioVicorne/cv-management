@@ -85,7 +85,7 @@ const orderViews = orders.map((o) => ({
   createdAt: o.createdAt,
   paidAt: o.paidAt,
   txnId: o.sepayTxnId ?? '',
-  confirmable: o.status === 'pending' || o.status === 'mismatch',
+  confirmable: o.status === 'pending' || o.status === 'mismatch' || o.status === 'expired', // F05 (ADR-212): duyệt được cả đơn hết hạn có tiền về muộn
 }));
 ---
 

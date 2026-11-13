@@ -556,7 +556,7 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
                         );
                       })}
                     </div>
-                    <div className="mt-3">
+                    <div className="mt-4">
                       <ChunkErrorBoundary onRetry={retryIntegrationsChunk}>
                         <Suspense fallback={<p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>}>
                           {integTab === 'connect' && (

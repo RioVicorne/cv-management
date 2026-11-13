@@ -22,6 +22,7 @@ import {
   ListTodoIcon,
   RotateCcwIcon,
   SearchIcon,
+  LayersIcon,
   SparklesIcon,
   TargetIcon,
   UserRoundIcon,
@@ -110,6 +111,13 @@ const matchCredits = user.matchCredits;
 const creditsExhausted = matchCredits <= 0;
 const followupCredits = user.followupCredits;
 const creditsLabel = `${matchCredits}/${MATCH_CREDITS_DEFAULT} lượt AI · ${followupCredits} việc`;
+// Chip credit (redesign 11-11): số tabular đậm + label nhỏ, nổi khỏi hàng meta
+const creditChipBase =
+  'inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5';
+const creditChipWarn = 'inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 dark:border-amber-400/40 dark:bg-amber-400/10';
+const creditNumCls = 'text-[15px] font-bold leading-none tabular-nums';
+const creditLabelCls = 'text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground';
+const sparkIconCls = 'size-3.5 shrink-0 ' + (creditsExhausted ? 'text-amber-600' : 'text-primary');
 const creditsTitle = `Mỗi lần chạy đối chiếu mới dùng 1 lượt AI (tổng ${MATCH_CREDITS_DEFAULT}, lượt đầu miễn phí). Lượt không tiêu khi chạy lại không có việc mới. Mỗi việc lần đầu bật "Tạo CV tối ưu" dùng 1 lượt việc (3 lượt miễn phí) — trọn bộ CV riêng + lộ trình + phỏng vấn trong 30 ngày.`;
 const backgroundDone = readiness.checks.find((c) => c.id === 'background')?.done ?? false;
 // Đã đủ điều kiện match nhưng hồ sơ còn sơ lược (chưa có kinh nghiệm/học vấn/dự án)
@@ -439,24 +447,25 @@ const dismissedViews = dismissedApps.map((a) => ({
                   Đối chiếu gần nhất: {fmtMatchDate(latestMatchAt)}
                 </span>
               )}
-              {creditsExhausted ? (
-                <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                  Hết lượt AI tìm việc
+              <div class="flex flex-wrap items-center gap-2" title={creditsTitle}>
+                <span class={creditsExhausted ? creditChipWarn : creditChipBase}>
+                  <SparklesIcon className={sparkIconCls} aria-hidden="true" />
+                  <span class={creditNumCls}>
+                    {matchCredits}<span class="font-semibold text-muted-foreground">/{MATCH_CREDITS_DEFAULT}</span>
+                  </span>
+                  <span class={creditLabelCls}>lượt AI</span>
                 </span>
-              ) : (
-                <span
-                  class="inline-flex items-center gap-1.5 text-[11px] tabular-nums text-muted-foreground"
-                  title={creditsTitle}
-                >
-                  <SparklesIcon className="size-3" aria-hidden="true" />
-                  Còn {creditsLabel}
+                <span class={creditChipBase}>
+                  <LayersIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span class={creditNumCls}>{followupCredits}</span>
+                  <span class={creditLabelCls}>việc</span>
                   {followupCredits <= 0 && (
-                    <a href="/pricing" class="font-medium text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground">
-                      Nạp thêm việc
+                    <a href="/pricing" class="ml-0.5 text-[11px] font-semibold text-primary underline decoration-primary/30 underline-offset-2 transition-colors hover:decoration-primary">
+                      Nạp thêm
                     </a>
                   )}
                 </span>
-              )}
+              </div>
               <Button
                 type="button"
                 size="default"
@@ -469,6 +478,24 @@ const dismissedViews = dismissedApps.map((a) => ({
             </div>
             <p id="match-status" class="hidden w-full break-words text-left text-xs leading-relaxed text-muted-foreground sm:max-w-xs sm:text-right" role="status" />
           </section>
+
+          <!-- Skeleton khi đang đối chiếu (redesign 11-11): shimmer thay text trơn -->
+          <div id="match-skeleton" class="hidden flex-col gap-3 rounded-none p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-4" aria-hidden="true">
+            <p class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <span class="size-1.5 animate-pulse rounded-full bg-primary"></span>
+              Đang tìm và chấm điểm việc phù hợp với hồ sơ của bạn…
+            </p>
+            {[0, 1, 2].map(() => (
+              <div class="flex items-center gap-3 py-1">
+                <div class="cvm-sk size-10 shrink-0 rounded-full" />
+                <div class="flex min-w-0 flex-1 flex-col gap-2">
+                  <div class="cvm-sk h-3 w-2/5 rounded" />
+                  <div class="cvm-sk h-3 w-1/4 rounded" />
+                </div>
+                <div class="cvm-sk h-6 w-14 shrink-0 rounded-full" />
+              </div>
+            ))}
+          </div>
 
           <!-- ============ DANH SÁCH CHỜ QUYẾT ĐỊNH (todo list) ============ -->
           <div class="flex flex-col gap-4" data-reveal>
@@ -690,6 +717,20 @@ const dismissedViews = dismissedApps.map((a) => ({
       });
     });
 
+    // Skeleton shimmer cho #match-skeleton (transform-only, reduced-motion an toàn)
+    // (style nội tuyến scope dashboard — không đụng global.css)
+  </script>
+  <style is:inline>
+    .cvm-sk { position: relative; overflow: hidden; background: oklab(0.9 0 0 / 0.55); border-radius: 6px; }
+    .cvm-sk::after {
+      content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, oklab(1 0 0 / 0.55), transparent);
+      animation: cvm-sk-sweep 1.5s ease-in-out infinite;
+    }
+    @keyframes cvm-sk-sweep { to { transform: translateX(100%); } }
+    @media (prefers-reduced-motion: reduce) { .cvm-sk::after { animation: none; } }
+  </style>
+  <script>
     // Chạy matching (US-06): POST /api/match → disable + spinner → reload.
     // Nút nằm ở header + empty-state nên gắn theo class, không theo id duy nhất.
     const buttons = document.querySelectorAll<HTMLButtonElement>('.run-match-btn');
@@ -705,6 +746,12 @@ const dismissedViews = dismissedApps.map((a) => ({
         if (status) {
           status.classList.remove('hidden');
           status.textContent = 'Đang phân tích và chấm điểm hồ sơ với các vị trí tuyển dụng…';
+        }
+        const skeleton = document.getElementById('match-skeleton');
+        if (skeleton) {
+          skeleton.classList.remove('hidden');
+          skeleton.classList.add('flex');
+          skeleton.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
         try {
@@ -727,6 +774,10 @@ const dismissedViews = dismissedApps.map((a) => ({
               b.innerHTML = originalHtml;
             });
             if (status) status.textContent = 'Đã có lỗi xảy ra.';
+            if (skeleton) {
+              skeleton.classList.add('hidden');
+              skeleton.classList.remove('flex');
+            }
             return;
           }
           if ((data.updated ?? 0) === 0 && (data.failed ?? 0) > 0) {
@@ -736,6 +787,10 @@ const dismissedViews = dismissedApps.map((a) => ({
               b.innerHTML = originalHtml;
             });
             if (status) status.textContent = 'AI provider gặp lỗi tạm thời.';
+            if (skeleton) {
+              skeleton.classList.add('hidden');
+              skeleton.classList.remove('flex');
+            }
             return;
           }
           const creditsNote = typeof data.creditsLeft === 'number' ? ` Còn ${data.creditsLeft} lượt AI.` : '';
@@ -748,6 +803,10 @@ const dismissedViews = dismissedApps.map((a) => ({
             b.innerHTML = originalHtml;
           });
           if (status) status.textContent = 'Lỗi kết nối.';
+          if (skeleton) {
+            skeleton.classList.add('hidden');
+            skeleton.classList.remove('flex');
+          }
         }
       });
     });
