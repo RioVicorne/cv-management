@@ -1,26 +1,52 @@
-// Island chọn gói kiểu subscription (ADR-229, thay bước 1 của TopupFlow):
-// 2 card lớn tự chứa (giá + checklist + CTA riêng như pricing ChatGPT/Claude)
-// — bấm CTA tạo đơn (POST /api/orders, TTL 5 phút chạy từ ý định thật) rồi
-// chuyển sang TRANG CHECKOUT RIÊNG /checkout/:code. Không hiện danh sách đơn
-// pending (ADR-230): TTL ngắn nên mua lại là tạo/reuse đơn mới ngay lập tức.
+// Island chọn gói kiểu subscription (ADR-229 → card redesign ADR-231 theo
+// reference ChatGPT Go/Plus của owner): mỗi card tự chứa theo đúng thứ tự
+// reference — tên gói (+badge pill phải cho gói nổi bật) → headline lớn →
+// subtitle → CTA PILL (trước giá!) → giá to + dòng đơn vị → danh sách tính
+// năng icon outline → footnote. Bấm CTA tạo đơn (POST /api/orders, TTL 5
+// phút chạy từ ý định thật) rồi chuyển TRANG CHECKOUT RIÊNG /checkout/:code.
+// KHÔNG pending-list (ADR-230): mua lại tự reuse đơn pending cùng gói.
 // Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useState } from 'react';
-import { ArrowRightIcon, CheckIcon, LoaderCircleIcon } from 'lucide-react';
+import {
+  CalendarClockIcon,
+  LayersIcon,
+  LoaderCircleIcon,
+  QrCodeIcon,
+  RefreshCwIcon,
+} from 'lucide-react';
+
+/** Key icon serialize được qua props Astro → island (HC#15 island boundary). */
+export type PackFeatureIcon = 'layers' | 'calendar' | 'refresh' | 'qr';
+
+const FEATURE_ICONS: Record<PackFeatureIcon, typeof LayersIcon> = {
+  layers: LayersIcon,
+  calendar: CalendarClockIcon,
+  refresh: RefreshCwIcon,
+  qr: QrCodeIcon,
+};
+
+export interface TopupPackFeature {
+  icon: PackFeatureIcon;
+  text: string;
+}
 
 export interface TopupPackCard {
   id: string;
   title: string;
-  tagline: string;
+  /** Headline lớn bold dưới tên gói (đúng vị trí "Expanded access" reference). */
+  headline: string;
+  /** Subtitle xám dưới headline. */
+  subtitle: string;
   credits: number;
   amountLabel: string;
+  /** Dòng đơn vị dưới giá: "+N việc · giá/việc · một lần". */
   perJobLabel: string;
-  /** Badge "Tiết kiệm X%" cho gói per-job rẻ hơn — undefined với gói cơ bản. */
+  /** Badge pill "Tiết kiệm X%" cho gói per-job rẻ hơn — undefined với gói cơ bản. */
   badge?: string;
-  /** Card nổi bật (gói lớn): viền tím + CTA primary (idiom /pricing owner duyệt). */
+  /** Card nổi bật (gói lớn): nền tint + icon/CTA tím (idiom /pricing duyệt). */
   featured?: boolean;
-  /** Checklist trong card — precompute từ page (HC#13). */
-  features: string[];
+  features: TopupPackFeature[];
 }
 
 interface PackCardsProps {
@@ -58,7 +84,7 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid items-stretch gap-5 md:grid-cols-2">
+      <div className="grid items-stretch gap-6 md:grid-cols-2 lg:gap-8">
         {packs.map((p) => {
           const featured = p.featured ?? false;
           const busy = busyPackId === p.id;
@@ -66,57 +92,71 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
             <div
               key={p.id}
               className={[
-                'relative flex flex-col rounded-xl border bg-card p-5 shadow-xs sm:p-6',
-                featured ? 'border-primary/50' : 'border-border',
+                'flex flex-col rounded-3xl border p-6 sm:p-8',
+                featured ? 'border-primary/25 bg-primary/[0.045]' : 'border-border bg-card',
                 preselectPackId === p.id ? 'ring-2 ring-primary/30' : '',
               ].join(' ')}
             >
-              {p.badge ? (
-                <span className="absolute -top-2.5 left-5 rounded-full bg-primary px-2.5 py-[3px] text-[10px] font-semibold uppercase tracking-wider text-primary-foreground shadow-sm">
-                  {p.badge}
-                </span>
-              ) : null}
+              {/* Hàng tên gói + badge pill phải (reference: Plus "LIMITED TIME") */}
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[15px] font-medium text-foreground">{p.title}</p>
+                {p.badge ? (
+                  <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-[3px] text-[10.5px] font-semibold uppercase tracking-wide text-primary">
+                    {p.badge}
+                  </span>
+                ) : null}
+              </div>
 
-              <p className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">{p.title}</p>
-              <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{p.tagline}</p>
+              {/* Headline + subtitle (reference: "Expanded access" / mô tả) */}
+              <h2 className="mt-3 text-[24px] leading-[1.15] font-bold tracking-[-0.02em] text-foreground sm:text-[26px]">
+                {p.headline}
+              </h2>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">{p.subtitle}</p>
 
-              <p className="mt-5 flex items-baseline gap-1.5">
-                <span className="text-[30px] font-bold leading-none tracking-[-0.02em] tabular-nums text-foreground">
-                  {p.amountLabel}
-                </span>
-                <span className="text-[12px] font-medium text-muted-foreground">một lần</span>
+              {/* CTA đặt TRƯỚC giá (đúng reference Go/Plus) */}
+              <button
+                type="button"
+                onClick={() => buy(p.id)}
+                disabled={busyPackId !== null}
+                className={[
+                  'mt-6 inline-flex h-[46px] w-full items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60',
+                  featured ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background',
+                ].join(' ')}
+              >
+                {busy ? <LoaderCircleIcon size={16} className="animate-spin" /> : null}
+                {busy ? 'Đang tạo đơn…' : `Mua ${p.title}`}
+              </button>
+
+              {/* Giá to + dòng đơn vị */}
+              <p className="mt-7 text-[30px] leading-none font-bold tracking-[-0.02em] tabular-nums text-foreground">
+                {p.amountLabel}
               </p>
-              <p className="mt-1.5 text-[12.5px] tabular-nums">
-                <span className="font-semibold text-foreground">+{p.credits} việc</span>
-                <span className="text-muted-foreground"> · {p.perJobLabel}</span>
+              <p className="mt-1.5 text-[13px] tabular-nums text-muted-foreground">
+                +{p.credits} việc · {p.perJobLabel} · một lần
               </p>
 
-              <ul className="mt-5 space-y-2.5 border-t border-border pt-5">
-                {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2.5 text-[13px] leading-5 text-foreground/80">
-                    <CheckIcon size={15} className="mt-[3px] shrink-0 text-primary" aria-hidden="true" />
-                    <span>{f}</span>
-                  </li>
-                ))}
+              {/* Tính năng — icon outline (xám / tím card nổi bật), không divider */}
+              <ul className="mt-7 flex flex-col gap-[18px]">
+                {p.features.map((f) => {
+                  const Icon = FEATURE_ICONS[f.icon] ?? LayersIcon;
+                  return (
+                    <li key={f.text} className="flex items-start gap-3 text-[13.5px] leading-5 text-foreground/85">
+                      <Icon
+                        size={17}
+                        strokeWidth={1.75}
+                        className={`mt-[2px] shrink-0 ${featured ? 'text-primary' : 'text-muted-foreground'}`}
+                        aria-hidden="true"
+                      />
+                      <span>{f.text}</span>
+                    </li>
+                  );
+                })}
               </ul>
 
-              <div className="mt-auto w-full pt-6">
-                <button
-                  type="button"
-                  onClick={() => buy(p.id)}
-                  disabled={busyPackId !== null}
-                  className={[
-                    'inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60',
-                    featured
-                      ? 'bg-primary text-primary-foreground'
-                      : 'border border-border bg-card text-foreground hover:bg-muted',
-                  ].join(' ')}
-                >
-                  {busy ? <LoaderCircleIcon size={16} className="animate-spin" /> : null}
-                  {busy ? 'Đang tạo đơn…' : `Mua ${p.title}`}
-                  {!busy ? <ArrowRightIcon size={15} /> : null}
-                </button>
-              </div>
+              {/* Footnote neo đáy (reference: "This plan may include ads") */}
+              <p className="mt-auto pt-8 text-[12px] leading-relaxed text-muted-foreground">
+                Không thuê bao, không tự gia hạn.
+              </p>
             </div>
           );
         })}

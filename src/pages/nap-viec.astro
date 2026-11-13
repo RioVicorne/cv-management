@@ -29,23 +29,37 @@ if (codeParam) {
 const packs = listPacks(env);
 const amountLabelOf = (vnd: number) => formatBudget(vnd, vnd, 'VND') ?? `${vnd}đ`;
 
-// Card subscription (ADR-229): +N việc là sản phẩm, giá + giá/việc + badge
-// tiết kiệm so với gói per-job đắt nhất; gói rẻ hơn per-job = featured (viền
-// tím + CTA primary — idiom /pricing owner duyệt). Checklist precompute.
+// Card subscription (ADR-229 → ADR-231 card redesign theo reference ChatGPT
+// Go/Plus): tên gói + badge phải → headline lớn (tagline) → subtitle → CTA
+// pill TRƯỚC giá → giá to + dòng đơn vị → tính năng icon outline → footnote.
+// Gói per-job rẻ hơn = featured: nền tint tím + icon/CTA tím; badge "Tiết
+// kiệm X%" so với gói per-job đắt nhất. Checklist precompute (HC#13).
 const vndFmt = new Intl.NumberFormat('vi-VN');
 const priciestPerJob = Math.max(...packs.map((p) => p.amountVnd / p.credits));
+const PACK_HEADLINES: Record<string, { headline: string; subtitle: string }> = {
+  pack_10: {
+    headline: 'Đúng cho đợt săn việc chủ lực',
+    subtitle: 'Trọn bộ công cụ cho từng việc bạn quyết định theo đuổi.',
+  },
+  pack_25: {
+    headline: 'Tiết kiệm hơn cho hành trình dài',
+    subtitle: 'Giá mỗi việc rẻ hơn khi săn nhiều việc cùng lúc.',
+  },
+};
 const packFeatures = [
-  'Mỗi việc = 5 công cụ: CV riêng, lộ trình học, kế hoạch, coach phỏng vấn, chấm lại điểm',
-  'Hiệu lực 30 ngày cho mỗi việc',
-  'Tạo mới 3 lần mỗi hạng mục (1 gốc + 2 làm lại)',
-  'Chuyển khoản QR ngân hàng — tự xác nhận sau ~1 phút',
+  { icon: 'layers' as const, text: 'Mỗi việc = 5 công cụ: CV riêng, lộ trình học, kế hoạch, coach phỏng vấn, chấm lại điểm' },
+  { icon: 'calendar' as const, text: 'Hiệu lực 30 ngày cho mỗi việc' },
+  { icon: 'refresh' as const, text: 'Tạo mới 3 lần mỗi hạng mục (1 gốc + 2 làm lại)' },
+  { icon: 'qr' as const, text: 'Chuyển khoản QR ngân hàng — tự xác nhận sau ~1 phút' },
 ];
 const packViews: TopupPackCard[] = packs.map((p) => {
   const savingsPct = Math.round((1 - p.amountVnd / p.credits / priciestPerJob) * 100);
+  const meta = PACK_HEADLINES[p.id] ?? { headline: p.tagline, subtitle: '' };
   return {
     id: p.id,
     title: p.title,
-    tagline: p.tagline,
+    headline: meta.headline,
+    subtitle: meta.subtitle,
     credits: p.credits,
     amountLabel: amountLabelOf(p.amountVnd),
     perJobLabel: `${vndFmt.format(perJobVnd(p))}đ/việc`,

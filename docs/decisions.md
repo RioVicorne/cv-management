@@ -2885,3 +2885,14 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Tiền chuyển khoản về MUỘN hơn 5 phút (webhook trễ/ngân hàng chậm) → đơn đã expired → không tự khớp, vào sổ SePay unmatched/mismatch — admin duyệt tay như cơ chế sẵn có (ADR-198/199). Đây là trade-off owner chấp nhận: ưu tiên đơn tươi, xác nhận tự động trong cửa 5p.
 
 **Kiểm chứng:** build PASS, vitest 646/646 (test createOrder đổi title TTL 5 phút — assert behavior không đổi); smoke local: /nap-viec không còn section pending, đơn mới expires_at = now+5 phút.
+
+## ADR-231 — 2026-11-13 — accepted — Card gói /nap-viec redesign theo reference ChatGPT Go/Plus của owner: CTA pill đặt TRƯỚC giá, badge pill phải thay absolute, tính năng icon outline từng mục, card nổi bật nền tint thay viền đậm (supersedes phần card composition của ADR-229)
+
+**Bối cảnh:** owner gửi ảnh reference (trang plan ChatGPT Go/Plus) yêu cầu "design lại cả 2 card giống như ảnh". Card ADR-229: badge absolute -top, giá ngay sau tagline, checklist checkmark đồng nhất + divider, CTA dưới cùng — khác thứ tự và nhịp reference.
+
+**Quyết định:**
+- **Thứ tự trong card theo reference**: hàng tên gói (badge pill phải — chỉ gói nổi bật) → headline lớn bold (từ tagline) → subtitle xám → **CTA pill full-width đặt TRƯỚC giá** (gói thường nền đen foreground, gói nổi bật nền tím primary) → giá 30px bold → dòng đơn vị "+N việc · giá/việc · một lần" → danh sách tính năng **icon outline từng mục** (layers/calendar/refresh/qr — xám ở gói thường, tím ở gói nổi bật; bỏ checkmark + divider) → footnote neo đáy "Không thuê bao, không tự gia hạn".
+- **Gói nổi bật**: nền tint `bg-primary/[0.045]` + border-primary/25 thay viền đậm; rounded-3xl (24px); bỏ shadow. Icon key serialize qua props (`PackFeatureIcon` union) vì component không qua được Astro→island boundary.
+- Flow/data giữ nguyên ADR-229/230: POST /api/orders → /checkout/:code, TTL 5 phút.
+
+**Kiểm chứng:** build PASS; smoke local screenshot desktop đối chiếu 12/12 điểm spec (thứ tự phần tử, màu CTA/đúng vị trí trước giá, badge phải, tint nền, radius 24px, không divider) — PASS.
