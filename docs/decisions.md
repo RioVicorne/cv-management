@@ -2787,3 +2787,33 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng (phase 2 — strip + vô hiệu variant):** tool tách token (đếm ngoặc, không sed) gỡ đúng 236/237 token class (token còn lại là 1 comment — sửa tay); chạy lần 2 = 0 token (idempotent); `lg:dark:*` (admin/jobs) và `dark:group-data-[variant=line]/tabs-list:…` (tabs.tsx) bị xóa trọn token, sibling non-dark + `;` của `@apply` nguyên vẹn; không sinh class rỗng/khoảng trắng kép. `check-no-dark.sh all` PASS (nguồn) và `all --dist` PASS (CSS build: 0 media query màu, 0 output `:where(.dark…)`, mọi selector `dark\:` chứa `:not(*)` never-match; JS chỉ còn chuỗi thư viện sonner/pdfjs đã allowlist). Visual gate 54/54 cặp P2-dark ≡ P2-light (AE=0); P2-light ≡ P1-light ở 51/54 cặp — 3 cặp còn lại (admin, admin mobile, admin payments) chênh đúng vùng bảng nhật ký admin do chính máy chụp đăng nhập thêm giữa 2 lượt (soát ảnh crop: chỉ thêm dòng log 17:18, style/layout giống hệt). Vitest 612/612; tsc không thêm lỗi.
 
+## ADR-225 — 2026-11-13 — accepted — Mua gói việc chuyển vào app: trang /nap-viec 2 bước (chọn gói → QR), /pricing chỉ còn marketing CTA; chip việc + lỗi hết vé có nút 1-click nạp (supersedes phần UI mua của ADR-198; ADR-197/đối soát giữ nguyên)
+
+**Bối cảnh:** owner duyệt chuyển hướng mua hàng — "click mua ở trang user sẽ chuyển hướng vào trang dashboard để user thực hiện trong dashboard". Trước đây nút mua trên /pricing POST /api/orders tạo đơn NGAY ở trang public rồi redirect sang /checkout/:code (trang riêng, ngoài app shell); trong app chỉ có link chữ "Nạp thêm" hiện KHI số việc về đúng 0, còn lỗi 429 hết vé khi tạo CV chỉ là câu chữ "xem trang Giá cả" — 2 lỗ funnel doanh thu ở thời điểm ý định mua mạnh nhất.
+
+**Quyết định:**
+- **Trang `/nap-viec`** (private, KHÔNG ép onboarding — kế thừa chính sách /checkout ADR-198): 2 bước trên 1 trang — (1) số dư hiện tại + đơn pending còn hạn "Tiếp tục" + chọn gói, (2) sau khi bấm "Thanh toán chuyển khoản" mới POST /api/orders rồi hiện QR VietQR + đếm ngược TTL 24h + poll trạng thái (tái dùng CheckoutStatus). Đơn chỉ tạo khi user đã ở trong app — TTL chạy từ ý định thật, không đẻ đơn rác từ khách tò mò bấm thử /pricing.
+- **`?pack=` sống qua login**: CTA /pricing đã đăng nhập → `/nap-viec?pack=…` chọn sẵn; chưa đăng nhập → `/login?redirect=` (encodeURIComponent — sanitizeRedirect ADR-089 giữ nguyên query). **`?code=`** vào thẳng bước thanh toán (deep link); route `/checkout/:code` cũ chỉ còn redirect 302 cho link đã phát hành.
+- **Backend 0 đổi logic**: POST /api/orders chỉ thêm `expiresAt` + đổi `checkoutUrl` → `/nap-viec?code=…`; webhook/đối soát 3 điều kiện/markPaid/admin giữ nguyên (ADR-198/212).
+- **Đóng 2 lỗ funnel**: chip "việc" trên /dashboard click-được MỌI LÚC → /nap-viec (trước chỉ hiện link khi về 0); lỗi 429 `followup_credits_exhausted` khi tạo CV ở cả 4 call site (jobs/[id], ApplicationBoard, ApplyBriefPage, BatchApplyBar) có nút action "Nạp việc" trong toast/dialog → /nap-viec (helper `src/lib/topup.ts` gắn error code máy ADR-037 vào Error).
+- **Xóa `PricingBuyButton`** (island POST ở trang public) — /pricing thuần marketing.
+
+**Hệ quả:** Giao dịch mua nằm gọn trong app shell cạnh số dư; đơn pending được tiếp tục thay vì bỏ (createOrder vốn reuse cùng gói). Session song song đang làm trang /credits (ADR-224 — vé việc còn hạn) COMPLEMENTARY: /credits = xem số dư/vé, /nap-viec = mua; hai route tách riêng, không đụng file.
+
+**Kiểm chứng:** vitest thêm `listPendingOrdersForUser` (chỉ pending còn hạn của đúng user, mới nhất trước, loại paid/expired/user khác); build + smoke staging xem commit batch.
+
+## ADR-224 — 2026-11-13 — accepted — Trang /credits thống kê lượt dùng & credit cho user: stat strip số dư + vé đang mở (tiến độ 5 hạng mục) + lịch sử mua + lượt dùng tháng; composition layer credits-stats.ts, KHÔNG ledger mới
+
+**Bối cảnh:** credit đã chạy ở 3 tầng (ADR-189 lượt AI 20, ADR-197 vé việc 3 + ticket 30 ngày, ADR-198 mua SePay) nhưng user chỉ thấy 2 chip nhỏ trên /dashboard — không có chỗ xem chi tiết: vé đang mở tiến độ bao nhiêu, đã mua gì, tháng này dùng bao nhiêu lượt. Owner chốt hướng sau khi xem 3 lựa chọn (popup Settings ADR-185 / tab /wallet / trang riêng): **trang riêng `/credits`** kiểu editorial, dữ liệu **đầy đủ** (số dư + vé + lịch sử mua + dùng tháng), và **không** thêm bảng ledger.
+
+**Quyết định:**
+- **`/credits` SSR private, không ép onboarding** (middleware PRIVATE_PREFIXES;FORCE_ONBOARDING không chứa). Layout editorial dùng rộng (HC#12b): header + stat strip 3 ô số lớn (idiom /dashboard: lượt AI còn amber-warn khi ≤3, vé còn indigo, lượt đã dùng tháng emerald) → Vé đang mở (3/5 cột, mỗi vé 5 progress bar x/3 precompute width — HC#13) + Tháng này đã dùng (2/5 cột, bar theo feature dùng nhiều nhất) → Lịch sử mua full-width (divide-y rows, pending lên đầu + link "Tiếp tục thanh toán" → /nap-viec?code=…).
+- **Composition layer `src/lib/credits-stats.ts`**: `getCreditsOverview(db, userId, balances?)` gom 4 nguồn (users / followup_tickets / orders / llm_usage) thành 1 payload — trang /credits và `GET /api/credits/overview` (mirror /api/mcp/overview) cùng gọi; MCP tool/widget sau này tái dùng. Balances truyền từ SessionUser khi caller đã có (tiết kiệm 1 query).
+- **Service module giữ query bảng mình**: `listActiveTickets` (JOIN jobs lấy title) vào credits.ts; `monthUsageByTask` (GROUP BY task, cùng điều kiện countMonthSuccess: ok + không cache) vào llm/usage.ts. Riêng orders SELECT đặt ngay credits-stats.ts vì billing/orders.ts là write-path session /nap-viec đang mở rộng (ADR-225) — read-only không đụng module đó.
+- **KHÔNG ledger credit_events**: số dư lấy thẳng users (chính xác tuyệt đối); "đã dùng tháng" là proxy đếm llm_usage (gần đúng — gồm cả lượt miễn phí đầu + lượt được hoàn; ghi chú methodology ngay trên UI). Muốn audit trail chính xác từng biến động thì mở ADR mới.
+- Nav "Lượt dùng" nhóm Ví & hồ sơ (desktop Base.astro + drawer MobileNav, icon TiTicket; KHÔNG vào bottom tab bar 4 mục chính); chip "X/20 lượt AI" trên /dashboard deep-link sang /credits (chip "N việc" đã trỏ /nap-viec từ ADR-225). CTA "Nạp việc" trên /credits chỉ hiện khi BILLING_ENABLED.
+
+**Hệ quả:** /credits = xem, /nap-viec = mua (ADR-225) — complementary, link chéo 2 chiều (pending order trên /credits trỏ /nap-viec?code=). Lịch sử mua cap 20 đơn gần nhất. Vé hết hạn bị dọn theo ensureTicket nên danh sách chỉ toàn vé còn hạn (đúng语义 "đang mở").
+
+**Kiểm chứng:** build + vitest pass; smoke wrangler dev local: /credits redirect login khi chưa có session; đủ 4 section + empty state từng panel; progress bar % + status đơn render đúng với data mẫu.
+

@@ -114,7 +114,7 @@ export default function CheckoutStatus({
           Đơn này đã quá thời hạn thanh toán. Nếu bạn đã chuyển khoản, đội ngũ sẽ đối soát và xử lý — tạo đơn mới để tiếp tục.
         </p>
         <a
-          href="/pricing"
+          href="/nap-viec"
           className="mt-4 inline-flex h-10 items-center justify-center rounded-md bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90"
         >
           Tạo đơn mới

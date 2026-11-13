@@ -41,8 +41,10 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       credits: result.order.credits,
       amountVnd: result.order.amountVnd,
       status: result.order.status,
+      expiresAt: result.order.expiresAt,
       reused: result.reused,
-      checkoutUrl: `/checkout/${result.order.code}`,
+      // ADR-223: thanh toán chuyển vào /nap-viec (trong app) — client đảo bước
+      checkoutUrl: `/nap-viec?code=${result.order.code}`,
     },
     { status: result.reused ? 200 : 201 }
   );

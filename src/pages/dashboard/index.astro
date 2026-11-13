@@ -114,6 +114,9 @@ const creditsLabel = `${matchCredits}/${MATCH_CREDITS_DEFAULT} lượt AI · ${f
 // Chip credit (redesign 11-11): số tabular đậm + label nhỏ, nổi khỏi hàng meta
 const creditChipBase =
   'inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5';
+// Chip "việc" click-được MỌI LÚC (ADR-223) → /nap-viec — mua thêm không phải
+// đợi cháy sạch credit (trước đây link "Nạp thêm" chỉ hiện khi về 0)
+const creditChipLinkCls = creditChipBase + ' transition-colors hover:bg-muted';
 const creditChipWarn = 'inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5';
 const creditNumCls = 'text-[15px] font-bold leading-none tabular-nums';
 const creditLabelCls = 'text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground';
@@ -448,23 +451,23 @@ const dismissedViews = dismissedApps.map((a) => ({
                 </span>
               )}
               <div class="flex flex-wrap items-center gap-2" title={creditsTitle}>
-                <span class={creditsExhausted ? creditChipWarn : creditChipBase}>
+                <a href="/credits" class={creditsExhausted ? creditChipWarn : creditChipLinkCls} title="Xem chi tiết lượt dùng &amp; credit">
                   <SparklesIcon className={sparkIconCls} aria-hidden="true" />
                   <span class={creditNumCls}>
                     {matchCredits}<span class="font-semibold text-muted-foreground">/{MATCH_CREDITS_DEFAULT}</span>
                   </span>
                   <span class={creditLabelCls}>lượt AI</span>
-                </span>
-                <span class={creditChipBase}>
+                </a>
+                <a href="/nap-viec" class={creditChipLinkCls} title="Xem số việc &amp; nạp thêm">
                   <LayersIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                   <span class={creditNumCls}>{followupCredits}</span>
                   <span class={creditLabelCls}>việc</span>
                   {followupCredits <= 0 && (
-                    <a href="/pricing" class="ml-0.5 text-[11px] font-semibold text-primary underline decoration-primary/30 underline-offset-2 transition-colors hover:decoration-primary">
+                    <span class="ml-0.5 text-[11px] font-semibold text-primary underline decoration-primary/30 underline-offset-2">
                       Nạp thêm
-                    </a>
+                    </span>
                   )}
-                </span>
+                </a>
               </div>
               <Button
                 type="button"
@@ -473,13 +476,15 @@ const dismissedViews = dismissedApps.map((a) => ({
                 className="run-match-btn h-10 w-full gap-2 px-4 font-semibold sm:w-auto"
               >
                 <SparklesIcon className="size-4" />
-                <span>Chạy đối chiếu mới</span>
+                <span>Tìm việc mới</span>
               </Button>
             </div>
             <p id="match-status" class="hidden w-full break-words text-left text-xs leading-relaxed text-muted-foreground sm:max-w-xs sm:text-right" role="status" />
           </section>
 
-          <!-- Skeleton khi đang đối chiếu (redesign 11-11): shimmer thay text trơn -->
+          <!-- Skeleton khi đang chạy (redesign 11-11): shimmer thay text trơn.
+               ADR-226: skeleton THAY THẾ danh sách chờ quyết định (ẩn #todo-section),
+               không xếp chồng 2 khối — nút đổi tên "Tìm việc mới". -->
           <div id="match-skeleton" class="hidden flex-col gap-3 rounded-none p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-4" aria-hidden="true">
             <p class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
               <span class="size-1.5 animate-pulse rounded-full bg-primary"></span>
@@ -498,7 +503,7 @@ const dismissedViews = dismissedApps.map((a) => ({
           </div>
 
           <!-- ============ DANH SÁCH CHỜ QUYẾT ĐỊNH (todo list) ============ -->
-          <div class="flex flex-col gap-4" data-reveal>
+          <div id="todo-section" class="flex flex-col gap-4" data-reveal>
             <div class="flex flex-col gap-2.5 rounded-none p-0 md:rounded-xl md:border md:border-border md:bg-card md:p-3 md:shadow-xs lg:flex-row lg:items-center lg:justify-between">
               <div class="relative min-w-0 flex-1 lg:max-w-80">
                 <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -525,12 +530,12 @@ const dismissedViews = dismissedApps.map((a) => ({
                 </span>
                 <h2 class="mt-3 text-base font-semibold text-foreground">Chưa có kết quả đối chiếu</h2>
                 <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                  Bấm "Chạy đối chiếu" để hệ thống so khớp hồ sơ hiện hành với các vị trí đang có và chấm điểm
+                  Bấm "Tìm việc mới" để hệ thống so khớp hồ sơ hiện hành với các vị trí đang có và chấm điểm
                   phù hợp.
                 </p>
                 <Button type="button" disabled={creditsExhausted} className="run-match-btn mt-4 gap-2">
                   <SparklesIcon className="size-4" />
-                  Chạy đối chiếu ngay
+                  Tìm việc mới
                 </Button>
               </section>
             ) : pendingViews.length === 0 ? (
@@ -545,7 +550,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                 </p>
                 <Button type="button" variant="outline" disabled={creditsExhausted} className="run-match-btn mt-4 gap-2">
                   <SparklesIcon className="size-4" />
-                  Chạy đối chiếu mới
+                  Tìm việc mới
                 </Button>
               </section>
             ) : (
@@ -731,28 +736,31 @@ const dismissedViews = dismissedApps.map((a) => ({
     @media (prefers-reduced-motion: reduce) { .cvm-sk::after { animation: none; } }
   </style>
   <script>
-    // Chạy matching (US-06): POST /api/match → disable + spinner → reload.
+    // Tìm việc mới / chạy matching (US-06): POST /api/match → disable + spinner →
+    // skeleton THAY THẾ #todo-section trong lúc chạy (ADR-226) → reload khi xong.
     // Nút nằm ở header + empty-state nên gắn theo class, không theo id duy nhất.
     const buttons = document.querySelectorAll<HTMLButtonElement>('.run-match-btn');
     const status = document.getElementById('match-status');
+    const skeleton = document.getElementById('match-skeleton');
+    const todoSection = document.getElementById('todo-section');
 
     buttons.forEach((button) => {
       button.addEventListener('click', async () => {
         const originalHtml = button.innerHTML;
         buttons.forEach((b) => {
           b.disabled = true;
-          b.innerHTML = `<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent inline-block mr-1"></span> Đang đối chiếu…`;
+          b.innerHTML = `<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent inline-block mr-1"></span> Đang tìm việc…`;
         });
         if (status) {
           status.classList.remove('hidden');
           status.textContent = 'Đang phân tích và chấm điểm hồ sơ với các vị trí tuyển dụng…';
         }
-        const skeleton = document.getElementById('match-skeleton');
         if (skeleton) {
           skeleton.classList.remove('hidden');
           skeleton.classList.add('flex');
           skeleton.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
+        if (todoSection) todoSection.classList.add('hidden');
 
         try {
           const res = await fetch('/api/match', {
@@ -778,6 +786,7 @@ const dismissedViews = dismissedApps.map((a) => ({
               skeleton.classList.add('hidden');
               skeleton.classList.remove('flex');
             }
+            if (todoSection) todoSection.classList.remove('hidden');
             return;
           }
           if ((data.updated ?? 0) === 0 && (data.failed ?? 0) > 0) {
@@ -791,6 +800,7 @@ const dismissedViews = dismissedApps.map((a) => ({
               skeleton.classList.add('hidden');
               skeleton.classList.remove('flex');
             }
+            if (todoSection) todoSection.classList.remove('hidden');
             return;
           }
           const creditsNote = typeof data.creditsLeft === 'number' ? ` Còn ${data.creditsLeft} lượt AI.` : '';
@@ -807,6 +817,7 @@ const dismissedViews = dismissedApps.map((a) => ({
             skeleton.classList.add('hidden');
             skeleton.classList.remove('flex');
           }
+          if (todoSection) todoSection.classList.remove('hidden');
         }
       });
     });

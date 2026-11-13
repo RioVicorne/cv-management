@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { TOPUP_EXHAUSTED_CODE, apiErrorWithCode, topupToastAction } from '@/lib/topup';
 import {
   ArrowLeftIcon,
   CalendarPlusIcon,
@@ -484,11 +485,15 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         body: JSON.stringify({ jobId: brief.application.jobId }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string; error?: string };
-      if (!res.ok || !data.id) throw new Error(data.message ?? data.error ?? `Lỗi ${res.status}`);
+      if (!res.ok || !data.id) throw apiErrorWithCode(data.message ?? data.error ?? `Lỗi ${res.status}`, data.error);
       // CV đã tách sang trang riêng (ADR-166) — tạo xong mở thẳng bản xem trước/in.
       window.location.assign(`/cv/${data.id}`);
     } catch (err) {
-      toast.error(`Tạo CV thất bại: ${(err as Error).message}`);
+      // Hết vé việc → nút "Nạp việc" thẳng trang mua trong app (ADR-223)
+      const e = err as Error & { code?: string };
+      toast.error(`Tạo CV thất bại: ${e.message}`, {
+        ...(e.code === TOPUP_EXHAUSTED_CODE ? { action: topupToastAction() } : {}),
+      });
       setTailoring(false);
     }
   }

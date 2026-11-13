@@ -1,0 +1,96 @@
+---
+// Trang "Nạp việc" (ADR-223) — mua gói việc NGAY trong app: chọn gói → tạo đơn
+// → QR + đếm ngược + poll trong cùng trang. /pricing chỉ còn marketing, CTA
+// đưa về đây (intent ?pack= sống qua login — sanitizeRedirect giữ query).
+// ?code= vào thẳng bước thanh toán (deep link / route /checkout cũ redirect
+// sang đây). Private, KHÔNG ép onboarding (như /checkout cũ ADR-198 — user có
+// thể nạp khi hồ sơ chưa lấp đầy). Frontmatter precompute (HC#13); mobile
+// flush không Card shell (HC#12).
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { formatBudget } from '@/lib/labels';
+import { billingEnabled, listPacks } from '@/lib/billing/packs';
+import { expireStaleOrders, getOrderForUser, listPendingOrdersForUser, type OrderRow } from '@/lib/billing/orders';
+import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
+import TopupFlow, { type TopupOrderView } from '@/components/topup/TopupFlow';
+
+const user = Astro.locals.user!;
+const env = getEnv(Astro.locals);
+
+await expireStaleOrders(env.DB);
+const enabled = billingEnabled(env);
+
+// ?code= — vào thẳng bước thanh toán; đơn của user khác → coi như không có
+const codeParam = (Astro.url.searchParams.get('code') ?? '').trim().toUpperCase();
+const codeOrder = codeParam ? await getOrderForUser(env.DB, user.id, codeParam) : null;
+
+const packs = listPacks(env);
+const packTitleOf = (packId: string) => packs.find((p) => p.id === packId)?.title ?? 'Gói việc';
+const amountLabelOf = (vnd: number) => formatBudget(vnd, vnd, 'VND') ?? `${vnd}đ`;
+const toOrderView = (o: OrderRow): TopupOrderView => ({
+  code: o.code,
+  packTitle: packTitleOf(o.packId),
+  credits: o.credits,
+  amountVnd: o.amountVnd,
+  amountLabel: amountLabelOf(o.amountVnd),
+  status: o.status,
+  expiresAt: o.expiresAt,
+});
+
+const initialOrder = codeOrder ? toOrderView(codeOrder) : null;
+const pendingOrders = (await listPendingOrdersForUser(env.DB, user.id))
+  .filter((o) => o.code !== initialOrder?.code)
+  .map(toOrderView);
+
+const matchCredits = user.matchCredits;
+const followupCredits = user.followupCredits;
+
+// ?pack= chọn sẵn gói (từ CTA /pricing)
+const packParam = Astro.url.searchParams.get('pack');
+const preselectPackId = packs.some((p) => p.id === packParam) ? packParam : null;
+
+const bankName = env.SEPAY_BANK_NAME ?? 'BIDV';
+const bankAccount = env.SEPAY_BANK_ACCOUNT ?? '';
+const accountName = env.SEPAY_ACCOUNT_NAME ?? '';
+---
+
+<Base title="Nạp việc — Việc Nhanh AI">
+  <div class="mx-auto flex w-full max-w-2xl flex-col gap-5 py-2 md:py-6">
+    <!-- Header flush: số dư hiện tại — mua hàng nằm cạnh số dư -->
+    <div class="border-b border-border pb-4">
+      <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <span>Nạp việc</span>
+      </div>
+      <h1 class="mt-1 text-[22px] font-bold leading-7 tracking-[-0.02em]">Mua gói việc</h1>
+      <p class="mt-1 text-sm text-muted-foreground">
+        Bạn đang có <span class="font-semibold text-foreground">{followupCredits} việc</span>
+        · {matchCredits}/{MATCH_CREDITS_DEFAULT} lượt AI
+      </p>
+    </div>
+
+    {
+      enabled ? (
+        <TopupFlow
+          client:load
+          packs={packs.map((p) => ({
+            id: p.id,
+            title: p.title,
+            tagline: p.tagline,
+            credits: p.credits,
+            amountLabel: amountLabelOf(p.amountVnd),
+          }))}
+          preselectPackId={preselectPackId}
+          initialOrder={initialOrder}
+          pendingOrders={pendingOrders}
+          bankName={bankName}
+          bankAccount={bankAccount}
+          accountName={accountName}
+        />
+      ) : (
+        <p class="text-sm leading-6 text-muted-foreground">
+          Mua gói đang được hoàn tất — gói việc tặng miễn phí vẫn dùng được bình thường.
+        </p>
+      )
+    }
+  </div>
+</Base>

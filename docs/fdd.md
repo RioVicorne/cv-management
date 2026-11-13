@@ -95,7 +95,7 @@ CV-Match
 │   ├── 2.5 Chuẩn hóa + dedupe → D1 (làm giàu skills bằng từ điển — ADR-051; url chỉ nhận http(s) — ADR-054; phân loại employment_type + category — ADR-181: remotive map thẳng job_type/category, remoteok đoán từ title/tags, freelancer/vlance = freelance, manual mặc định full_time; upsert COALESCE không ghi đè backfill bằng NULL; sửa text hỏng feed RemoteOK tại adapter qua text-repair.ts — literal \n + mojibake UTF-8→Latin-1 + HTML entity, endpoint dọn data cũ POST /api/admin/jobs/repair — ADR-191)
 │   └── 2.6 Cron sync (ingest worker) + purge session/token auth hết hạn
 ├── 3. Matching
-│   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N (lọc pool theo loại hình việc user quan tâm basic_info.jobInterest → employment_type, ADR-188)
+│   ├── 3.1 Prefilter: SQL lấy pool job mới + chấm overlap (JS) chọn top-N (lọc pool theo loại hình việc user quan tâm basic_info.jobInterest → employment_type, ADR-188; nút chạy đổi nhãn "Tìm việc mới" + skeleton thay thế danh sách khi chạy — ADR-226)
 │   ├── 3.2 LLM scoring 0–100 + skills khớp/thiếu + lý do (tái sử dụng match khi còn TTL 7 ngày VÀ profile chưa đổi — ADR-054; ADR-188: prompt chấm hồ sơ sơ lược theo vai trò + tỷ lệ khớp ~55–70; ADR-189: credit 20 lượt/tài khoản, lượt đầu miễn phí, web + MCP chung pool, trừ sau chạy thành công)
 │   ├── 3.3 UI kết quả match (readiness gate + tabs band 70 — ADR-044; layout rail + featured + ledger + motion — ADR-074; ADR-180 audit UX: budget ≤0 hiển thị như không có, skill chip chuẩn hoá formatSkillLabel, gộp hiển thị tin trùng company+title giữ bản điểm cao + chú thích; trang /jobs KHO VIỆC LÀM trở lại — SSR 100 tin mới nhất + lối vào link cạnh đếm queue, supersedes redirect ADR-044; /jobs/[id] có CTA Sẽ ứng tuyển → board, đã ứng tuyển → link lộ trình, ADR-180; ADR-181: /jobs 2 tab Freelance | Full-time theo employment_type (mặc định fulltime, nhận cả NULL) + chips ngành category đếm 1 GROUP BY, chip employment trên queue/overview/job detail, matching vẫn quét cả 2 loại)
 │   ├── 3.4 Batch tailor: chọn nhiều vị trí → bộ CV + link nộp, cap 8 (ADR-054; /api/tailor rate limit llm-tailor 10/15p/user)
@@ -141,7 +141,9 @@ CV-Match
 └── 8. Gói việc & Thanh toán
     ├── 8.1 Vé "việc" (follow-up credit): users.followup_credits (default 3) + followup_tickets UNIQUE(user_id, job_id) 30 ngày 5 hạng mục gen_≤3 — xé vé khi LẦN ĐẦU tạo CV tối ưu cho 1 việc (tailor), roadmap/plan/coach yêu cầu vé còn hạn, MỚI POST /api/jobs/:id/rescore không trừ match credit; cache reuse không tính, LLM fail không tính; thay quota tháng tailor 5 lượt (US-49, ADR-197, pricing.md P1 §2)
     ├── 8.2 Thanh toán SePay webhook + QR VietQR: orders (mã memo VNH+5, TTL 24h) + sepay_transactions sổ giao dịch ĐẦY ĐỦ in+out (ADR-199 thay sepay_events) dedup txn — POST /api/webhooks/sepay Apikey timing-safe, đối soát 3 điều kiện (pending + đúng tiền + txn mới), markPaid batch 1 transaction cộng followup_credits; sai tiền → mismatch admin duyệt, không khớp mã → để admin (US-50, ADR-198/199)
-    └── 8.3 Trang /pricing public (outcome-first, MỘT đơn vị "việc", nút mua ẨN chờ duyệt giá BILLING_ENABLED) + /checkout/[code] QR vietqr.app + island poll 4s tự xác nhận (US-50, ADR-198)
+    ├── 8.3 Trang /pricing public (outcome-first, MỘT đơn vị "việc", nút mua ẨN chờ duyệt giá BILLING_ENABLED) — CTA mua chỉ là LINK vào /nap-viec (ADR-225) + /checkout/[code] redirect 302 (US-50, ADR-198)
+    ├── 8.4 Trang /nap-viec mua TRONG app (private, không ép onboarding, ADR-225): 2 bước 1 trang — chọn gói (đơn pending "Tiếp tục", ?pack= chọn sẵn sống qua login) → POST /api/orders → QR VietQR + đếm ngược TTL + poll CheckoutStatus; ?code= vào thẳng bước thanh toán; chip "việc" /dashboard click mọi lúc + nút "Nạp việc" trong lỗi 429 hết vé (4 call site, helper @/lib/topup) (US-50/US-52, ADR-225)
+    └── 8.5 Trang /credits thống kê lượt dùng & credit (private, không ép onboarding, ADR-224): stat strip 3 ô (lượt AI còn / vé còn / đã dùng tháng) + vé đang mở kèm progress 5 hạng mục + lịch sử mua 20 đơn (pending lên đầu, link tiếp tục → /nap-viec?code=) + lượt dùng tháng theo tính năng; composition layer credits-stats.ts getCreditsOverview gom users/followup_tickets/orders/llm_usage, GET /api/credits/overview cùng payload; KHÔNG ledger mới (US-55, ADR-224)
 ```
 
 ## 3. Bảng nút lá ↔ user story ↔ commit feature
@@ -179,6 +181,8 @@ CV-Match
 | 7.11 | US-51 | F7 — Admin console: thanh toán & đối soát SePay (ADR-198) |
 | 8.1 | US-49 | F8b — Gói việc & Thanh toán: vé việc (ADR-197) |
 | 8.2, 8.3 | US-50 | F8b — Gói việc & Thanh toán: SePay + VietQR + /pricing (ADR-198) |
+| 8.4 | US-50, US-52 | F8b — Gói việc & Thanh toán: /nap-viec mua trong app (ADR-225) |
+| 8.5 | US-55 | F8b — Gói việc & Thanh toán: /credits thống kê lượt dùng (ADR-224) |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
 | 6.5 | US-12 | Auth đa provider — ADR-016/030/034; OTP email — ADR-186 |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |

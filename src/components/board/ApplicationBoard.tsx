@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'motion/react';
+import { TOPUP_EXHAUSTED_CODE, apiErrorWithCode, topupToastAction } from '@/lib/topup';
 import {
   CalendarPlusIcon,
   FileTextIcon,
@@ -122,7 +123,8 @@ async function api(path: string, method: string, body?: unknown): Promise<Record
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-  if (!res.ok) throw new Error(data.message ?? data.error ?? `Lỗi ${res.status}`);
+  // Error mang kèm mã máy (ADR-037) — caller phân nhánh upsell nạp việc (ADR-223)
+  if (!res.ok) throw apiErrorWithCode(data.message ?? data.error ?? `Lỗi ${res.status}`, data.error);
   return data as Record<string, unknown>;
 }
 
@@ -510,7 +512,11 @@ export default function ApplicationBoard({ columns, applications, className }: A
       toast.success('CV riêng đã được lưu trong Ví hồ sơ. Đang mở bản xem trước…');
       window.location.href = `/cv/${cvId}`;
     } catch (err) {
-      toast.error(`Tạo CV thất bại: ${(err as Error).message}`);
+      // Hết vé việc → nút "Nạp việc" thẳng trang mua trong app (ADR-223)
+      const e = err as Error & { code?: string };
+      toast.error(`Tạo CV thất bại: ${e.message}`, {
+        ...(e.code === TOPUP_EXHAUSTED_CODE ? { action: topupToastAction() } : {}),
+      });
       setTailoringId(null);
     }
   }

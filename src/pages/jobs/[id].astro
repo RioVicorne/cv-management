@@ -454,6 +454,7 @@ const existingApp = await env.DB
 
 <script>
   import { toast } from 'sonner';
+  import { TOPUP_EXHAUSTED_CODE, apiErrorWithCode, topupToastAction } from '@/lib/topup';
 
   // ADR-180: "Sẽ ứng tuyển" ngay trên trang chi tiết — cùng contract với nút
   // quyết định ở /dashboard (POST /api/applications action=shortlist), xong
@@ -496,12 +497,16 @@ const existingApp = await env.DB
       });
       const body = (await res.json()) as { id?: string; message?: string; error?: string };
       if (!res.ok || !body.id) {
-        throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
+        throw apiErrorWithCode(body.message ?? body.error ?? `Lỗi ${res.status}`, body.error);
       }
       toast.success('CV tối ưu đã được lưu trong Ví hồ sơ. Đang mở bản xem trước…');
       window.location.href = `/cv/${body.id}`;
     } catch (err) {
-      toast.error(`Tạo CV thất bại: ${(err as Error).message}`);
+      const e = err as Error & { code?: string };
+      // Hết vé việc → nút "Nạp việc" thẳng vào trang mua trong app (ADR-223)
+      toast.error(`Tạo CV thất bại: ${e.message}`, {
+        ...(e.code === TOPUP_EXHAUSTED_CODE ? { action: topupToastAction() } : {}),
+      });
       tailorBtn.disabled = false;
       tailorBtn.innerHTML = originalHtml;
     }

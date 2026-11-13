@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { MAX_BATCH_TAILOR } from '@/lib/wallet-readiness';
 import { isSafeHttpUrl } from '@/lib/url';
+import { TOPUP_EXHAUSTED_CODE, apiErrorWithCode } from '@/lib/topup';
 
 // ADR-044 (batch tailor, không "apply hộ"): checkbox trên từng match card phát
 // SelectionEvent; thanh nổi này gom lựa chọn, chạy tuần tự POST /api/tailor
@@ -28,8 +29,8 @@ interface BatchItem {
 }
 
 type BatchResult =
-  | { jobId: string; title: string; applyUrl: string | null; cvId: string; error?: undefined }
-  | { jobId: string; title: string; applyUrl: string | null; cvId?: undefined; error: string };
+  | { jobId: string; title: string; applyUrl: string | null; cvId: string; error?: undefined; creditsOut?: undefined }
+  | { jobId: string; title: string; applyUrl: string | null; cvId?: undefined; error: string; creditsOut?: boolean };
 
 export default function BatchApplyBar() {
   const [selected, setSelected] = useState<BatchItem[]>([]);
@@ -85,7 +86,7 @@ export default function BatchApplyBar() {
           body: JSON.stringify({ jobId: item.jobId }),
         });
         const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string; error?: string };
-        if (!res.ok || !body.id) throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
+        if (!res.ok || !body.id) throw apiErrorWithCode(body.message ?? body.error ?? `Lỗi ${res.status}`, body.error);
         collected.push({ jobId: item.jobId, title: item.title, applyUrl: item.applyUrl, cvId: body.id });
       } catch (caught) {
         collected.push({
@@ -93,6 +94,8 @@ export default function BatchApplyBar() {
           title: item.title,
           applyUrl: item.applyUrl,
           error: caught instanceof Error ? caught.message : 'Lỗi không xác định',
+          // Hết vé việc — dialog hiện nút "Nạp việc" (ADR-223)
+          creditsOut: (caught as Error & { code?: string }).code === TOPUP_EXHAUSTED_CODE,
         });
       }
       setProgress({ done: i + 1, total: batch.length });
@@ -156,6 +159,12 @@ export default function BatchApplyBar() {
               {' '}Mở tin gốc để tự nộp đơn (hệ thống không gửi hồ sơ hộ bạn).
             </DialogDescription>
           </DialogHeader>
+          {results?.some((r) => r.creditsOut) && (
+            <Button type="button" size="sm" href="/nap-viec" className="h-9 gap-1.5 self-start font-semibold">
+              <ZapIcon className="size-3.5" />
+              Nạp việc để tạo tiếp các vị trí còn lại
+            </Button>
+          )}
           <ul className="divide-y divide-border rounded-lg border border-border">
             {(results ?? []).map((r) => (
               <li key={r.jobId} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 p-3">

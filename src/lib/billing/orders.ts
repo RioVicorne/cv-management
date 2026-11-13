@@ -143,6 +143,19 @@ export async function getOrderForUser(db: D1Database, userId: string, code: stri
   return order && order.userId === userId ? order : null;
 }
 
+/** Đơn pending còn hạn của user — trang Nạp việc hiện "đơn chờ thanh toán" (ADR-223). */
+export async function listPendingOrdersForUser(db: D1Database, userId: string, limit = 3): Promise<OrderRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT ${ORDER_COLUMNS} FROM orders
+       WHERE user_id = ? AND status = 'pending' AND expires_at > datetime('now')
+       ORDER BY created_at DESC LIMIT ?`
+    )
+    .bind(userId, limit)
+    .all<OrderDbRow>();
+  return results.map(toOrder);
+}
+
 // ===== Đối soát SePay (ADR-198) =====
 
 export interface SepayTxnInfo {

@@ -13,7 +13,6 @@ import '../styles/global.css';
 import BrandChip from '@/components/BrandChip.astro';
 import LogoMark from '@/components/LogoMark.astro';
 import MarketingPixels from '@/components/MarketingPixels.astro';
-import PricingBuyButton from '@/components/pricing/PricingBuyButton';
 import FaqAccordion from '@/components/pricing/FaqAccordion';
 import {
   CheckIcon,
@@ -52,6 +51,9 @@ interface PlanCard {
   features: string[];
   popular: boolean;
   buyPackId: string | null;
+  /** CTA mua (ADR-223): đã login → /nap-viec chọn sẵn gói; chưa → login giữ intent. */
+  buyNowHref: string | null;
+  buyLoginHref: string | null;
 }
 const planCards: PlanCard[] = [
   {
@@ -66,6 +68,8 @@ const planCards: PlanCard[] = [
     features: ['3 việc miễn phí', 'Hiệu lực mỗi việc 30 ngày', 'Tạo lại tối đa 2 lần mỗi hạng mục'],
     popular: false,
     buyPackId: null,
+    buyNowHref: null,
+    buyLoginHref: null,
   },
   {
     id: pack10.id,
@@ -79,6 +83,8 @@ const planCards: PlanCard[] = [
     features: ['+10 việc', 'Hiệu lực mỗi việc 30 ngày', 'Tạo lại tối đa 2 lần mỗi hạng mục', 'Thanh toán chuyển khoản QR'],
     popular: true,
     buyPackId: pack10.id,
+    buyNowHref: `/nap-viec?pack=${pack10.id}`,
+    buyLoginHref: `/login?redirect=${encodeURIComponent(`/nap-viec?pack=${pack10.id}`)}`,
   },
   {
     id: pack25.id,
@@ -92,6 +98,8 @@ const planCards: PlanCard[] = [
     features: ['+25 việc', 'Hiệu lực mỗi việc 30 ngày', 'Tạo lại tối đa 2 lần mỗi hạng mục', 'Thanh toán chuyển khoản QR'],
     popular: false,
     buyPackId: pack25.id,
+    buyNowHref: `/nap-viec?pack=${pack25.id}`,
+    buyLoginHref: `/login?redirect=${encodeURIComponent(`/nap-viec?pack=${pack25.id}`)}`,
   },
 ];
 
@@ -245,9 +253,11 @@ const ctaHref = '/login?redirect=/pricing';
 
                 <div class="mt-auto w-full pt-7">
                   {card.buyPackId && enabled && authed ? (
-                    <PricingBuyButton client:visible packId={card.buyPackId} label={`Mua ${card.name}`} className={card.popular ? btnPrimaryCls : btnOutlineCls} />
+                    <a href={card.buyNowHref} class={card.popular ? btnPrimaryCls : btnOutlineCls}>
+                      Mua {card.name}
+                    </a>
                   ) : card.buyPackId && enabled ? (
-                    <a href={ctaHref} class={card.popular ? btnPrimaryCls : btnOutlineCls}>
+                    <a href={card.buyLoginHref} class={card.popular ? btnPrimaryCls : btnOutlineCls}>
                       Đăng nhập để mua
                     </a>
                   ) : card.buyPackId ? (

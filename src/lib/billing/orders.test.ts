@@ -7,6 +7,7 @@ import {
   expireStaleOrders,
   generateOrderCode,
   getOrderByCode,
+  listPendingOrdersForUser,
   listTransactionsForAdmin,
   manualConfirm,
   markPaid,
@@ -81,6 +82,33 @@ describe('createOrder — tạo + tái dùng đơn pending', () => {
     }
     const res = await createOrder(db, USER, PACK_25);
     expect(res).toEqual({ ok: false, reason: 'too_many_pending' });
+  });
+});
+
+describe('listPendingOrdersForUser — đơn chờ thanh toán trang Nạp việc (ADR-223)', () => {
+  it('chỉ lấy đơn pending còn hạn của đúng user, mới nhất trước', async () => {
+    const db = await setup();
+    await createOrder(db, USER, PACK_10);
+    await createOrder(db, USER, PACK_25);
+    // đơn đã paid + đơn hết hạn + đơn của user khác → đều không hiện
+    const paid = await createOrder(db, USER, { ...PACK_25, id: 'pack_paid', amountVnd: 111_000 });
+    if (paid.ok) await markPaid(db, paid.order, 'txn-1', 111_000, '{}');
+    await db
+      .prepare(
+        `INSERT INTO orders (id, code, user_id, pack_id, credits, amount_vnd, status, expires_at)
+         VALUES ('o-exp', 'VNHEXP01', ?, 'pack_10', 10, 99_000, 'pending', datetime('now', '-1 hour'))`
+      )
+      .bind(USER)
+      .run();
+    await db
+      .prepare("INSERT INTO users (id, primary_auth_key, email, name, onboarded) VALUES ('u2', 'google:u2', 'u2@example.com', 'U2', 1)")
+      .run();
+    await createOrder(db, 'u2', PACK_10);
+
+    const rows = await listPendingOrdersForUser(db, USER);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.userId === USER && r.status === 'pending')).toBe(true);
+    expect(rows.map((r) => r.packId)).toEqual(['pack_25', 'pack_10']);
   });
 });
 
