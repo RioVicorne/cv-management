@@ -13,7 +13,7 @@ import { getEnv } from '@/lib/env';
 import { formatBudget } from '@/lib/labels';
 import { billingEnabled, listPacks, perJobVnd } from '@/lib/billing/packs';
 import { expireStaleOrders } from '@/lib/billing/orders';
-import PackCards, { type TopupPackCard } from '@/components/topup/PackCards';
+import PackCards, { type TopupPackCard, type PackFeatureIcon } from '@/components/topup/PackCards';
 
 const env = getEnv(Astro.locals);
 
@@ -46,12 +46,44 @@ const PACK_HEADLINES: Record<string, { headline: string; subtitle: string }> = {
     subtitle: 'Giá mỗi việc rẻ hơn khi săn nhiều việc cùng lúc.',
   },
 };
-const packFeatures = [
-  { icon: 'layers' as const, text: 'Mỗi việc = 5 công cụ: CV riêng, lộ trình học, kế hoạch, coach phỏng vấn, chấm lại điểm' },
-  { icon: 'calendar' as const, text: 'Hiệu lực 30 ngày cho mỗi việc' },
-  { icon: 'refresh' as const, text: 'Tạo mới 3 lần mỗi hạng mục (1 gốc + 2 làm lại)' },
-  { icon: 'qr' as const, text: 'Chuyển khoản QR ngân hàng — tự xác nhận sau ~1 phút' },
-];
+// Danh sách tính năng KHÁC NHAU mỗi gói (owner: 2 list giống hệt thì user
+// không có lý do mua gói lớn) — gói lớn mở bằng "Mọi tính năng của gói nhỏ"
+// (pattern Go/Plus) rồi nêu đúng delta giá trị: nhiều việc hơn + rẻ hơn mỗi
+// việc. Số liệu tính động từ packs, không hard-code (đổi giá tự cập nhật).
+const perJobOf = (packId: string) => perJobVnd(packs.find((p) => p.id === packId) ?? packs[0]);
+const byPerJobAsc = [...packs].sort((a, b) => a.amountVnd / a.credits - b.amountVnd / b.credits);
+// Gói NỀN = per-job đắt nhất (pack_10 — kiểu "mua lẻ"); gói KHÁC (per-job rẻ
+// hơn) là gói nâng cấp nhận pattern "Mọi tính năng của…, cộng thêm".
+const basePack = byPerJobAsc[byPerJobAsc.length - 1];
+
+function packFeaturesOf(packId: string): Array<{ icon: PackFeatureIcon; text: string }> {
+  const p = packs.find((x) => x.id === packId);
+  if (!p) return [];
+  const baseFeatures = [
+    { icon: 'calendar', text: 'Hiệu lực 30 ngày · tạo mới 3 lần mỗi hạng mục' },
+    { icon: 'qr', text: 'Chuyển khoản QR ngân hàng — tự xác nhận sau ~1 phút' },
+  ];
+  if (packId === basePack.id && packs.length > 1) {
+    return [
+      { icon: 'briefcase', text: `${p.credits} việc — đủ cho một đợt săn việc chủ lực` },
+      {
+        icon: 'layers',
+        text: 'Mỗi việc = 5 công cụ: CV riêng, lộ trình học, kế hoạch, coach phỏng vấn, chấm lại điểm',
+      },
+      ...baseFeatures,
+    ];
+  }
+  const savedPerJob = perJobOf(basePack.id) - perJobOf(packId);
+  return [
+    { icon: 'check', text: `Mọi tính năng của ${basePack.title}` },
+    { icon: 'briefcase', text: `${p.credits} việc — dài hơi cho hành trình săn, không phải nạp giữa chừng` },
+    {
+      icon: 'trending',
+      text: `Giá chỉ ${vndFmt.format(perJobOf(packId))}đ/việc — rẻ hơn ${vndFmt.format(Math.max(0, savedPerJob))}đ mỗi việc so với ${basePack.title}`,
+    },
+    ...baseFeatures,
+  ];
+}
 const packViews: TopupPackCard[] = packs.map((p) => {
   const savingsPct = Math.round((1 - p.amountVnd / p.credits / priciestPerJob) * 100);
   const meta = PACK_HEADLINES[p.id] ?? { headline: p.tagline, subtitle: '' };
@@ -65,7 +97,7 @@ const packViews: TopupPackCard[] = packs.map((p) => {
     perJobLabel: `${vndFmt.format(perJobVnd(p))}đ/việc`,
     badge: savingsPct >= 5 ? `Tiết kiệm ${savingsPct}%` : undefined,
     featured: savingsPct >= 5,
-    features: packFeatures,
+    features: packFeaturesOf(p.id),
   };
 });
 

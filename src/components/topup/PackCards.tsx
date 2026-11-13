@@ -9,21 +9,27 @@
 
 import { useState } from 'react';
 import {
+  BriefcaseIcon,
   CalendarClockIcon,
+  CheckIcon,
   LayersIcon,
   LoaderCircleIcon,
   QrCodeIcon,
   RefreshCwIcon,
+  TrendingDownIcon,
 } from 'lucide-react';
 
 /** Key icon serialize được qua props Astro → island (HC#15 island boundary). */
-export type PackFeatureIcon = 'layers' | 'calendar' | 'refresh' | 'qr';
+export type PackFeatureIcon = 'layers' | 'calendar' | 'refresh' | 'qr' | 'check' | 'briefcase' | 'trending';
 
 const FEATURE_ICONS: Record<PackFeatureIcon, typeof LayersIcon> = {
   layers: LayersIcon,
   calendar: CalendarClockIcon,
   refresh: RefreshCwIcon,
   qr: QrCodeIcon,
+  check: CheckIcon,
+  briefcase: BriefcaseIcon,
+  trending: TrendingDownIcon,
 };
 
 export interface TopupPackFeature {
