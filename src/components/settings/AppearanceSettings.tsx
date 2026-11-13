@@ -11,7 +11,7 @@ import { CheckIcon } from 'lucide-react';
 type SidebarMode = 'expanded' | 'collapsed';
 
 // Droplist Giao diện trong /settings: trạng thái mặc định của sidebar (khóa
-// localStorage 'sidebar', áp dụng luôn cho phiên hiện tại). ADR-203: app chỉ
+// localStorage 'sidebar', áp dụng luôn cho phiên hiện tại). ADR-223: app chỉ
 // có light — lựa chọn màu giao diện đã gỡ.
 function applySidebar(mode: SidebarMode) {
   const root = document.documentElement;

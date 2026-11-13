@@ -3,7 +3,7 @@
 //   dependency react-icons, không phụ thuộc CDN runtime).
 // - OpenAI/ChatGPT: "OpenAI logo 2025 (symbol).svg" từ Wikimedia Commons
 //   (file có trang nguồn riêng, tải về src/assets/providers/openai.svg);
-//   biến thể trắng (invert) của ADR-110/111 đã gỡ cùng dark mode (ADR-203).
+//   biến thể trắng (invert) của ADR-110/111 đã gỡ cùng dark mode (ADR-223).
 // Fallback chung cho id lạ: monogram 3 chữ cái, không mang tính thương hiệu.
 
 import type { ReactNode } from 'react';

@@ -17,7 +17,7 @@
 @import "@fontsource/be-vietnam-pro/700-italic.css";
 @import "@fontsource/be-vietnam-pro/800-italic.css";
 
-/* ADR-203: vô hiệu vĩnh viễn biến thể dark — KHÔNG xóa dòng này. Xóa trắng thì
+/* ADR-223: vô hiệu vĩnh viễn biến thể dark — KHÔNG xóa dòng này. Xóa trắng thì
    Tailwind rơi về biến thể mặc định theo MÀU HỆ ĐIỀU HÀNH (media query); docs/,
    .agents/skills/ và component shadcn upstream vẫn chứa class dark: nên sẽ sinh
    media query màu OS làm user OS tối dính style tối lẻ tẻ trên token sáng.
@@ -101,7 +101,7 @@
    slate #e2e8f0, primary indigo #4f46e5, secondary text #64748b — tiết chế,
    nền PHẲNG (bỏ lưới ADR-073/114). */
 :root {
-  /* ADR-203: app chỉ có light — control/scrollbar của trình duyệt cũng light */
+  /* ADR-223: app chỉ có light — control/scrollbar của trình duyệt cũng light */
   color-scheme: light;
   --background: #f5f7fb;
   --foreground: #0f172a;

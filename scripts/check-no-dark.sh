@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cổng "không còn dark mode" (ADR-203):
+# Cổng "không còn dark mode" (ADR-223):
 #   bash scripts/check-no-dark.sh             # = all
 #   bash scripts/check-no-dark.sh switches    # Phase 1: chỉ công tắc runtime
 #   bash scripts/check-no-dark.sh all --dist  # + output build (sau npm run build)

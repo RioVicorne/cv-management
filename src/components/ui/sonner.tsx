@@ -1,7 +1,7 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-// ADR-203: app chỉ có light — theme toast cố định "light".
+// ADR-223: app chỉ có light — theme toast cố định "light".
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
