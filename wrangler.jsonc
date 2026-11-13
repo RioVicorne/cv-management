@@ -109,8 +109,10 @@
         "GTM_CONTAINER_ID": "",
         "MARKETING_PIXELS_ENABLED": "true",
         // ADR-198 — thanh toán SePay staging: webhook test cấu hình trong Test
-        // Mode workspace SePay (tách biệt live). BILLING_ENABLED=false chờ giá.
-        "BILLING_ENABLED": "false",
+        // Mode workspace SePay (tách biệt live). 13-11 owner bật bán STAGING để
+        // test luồng mua (giá vẫn placeholder 99k/199k — chưa duyệt giá chính thức;
+        // production giữ false chờ duyệt giá + pricing.md bản mới).
+        "BILLING_ENABLED": "true",
         "SEPAY_BANK_NAME": "BIDV",
         "SEPAY_BANK_ACCOUNT": "8886612856",
         "SEPAY_ACCOUNT_NAME": "TRAN DINH KHOA",
