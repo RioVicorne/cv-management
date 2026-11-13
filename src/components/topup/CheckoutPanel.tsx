@@ -86,6 +86,10 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
 
   const expiresMs = parseUtc(order.expiresAt);
   const msLeft = expiresMs - now;
+  // Chỉ được hủy khi THẬT SỰ còn hạn: countdown về 0 nhưng status DB vẫn
+  // 'pending' (poll 4s chưa kịp chuyển 'expired') thì đơn đã chết — ẩn nút
+  // luôn, khỏi đợi poll (owner 13-11: hết hạn thì không hiện nút hủy).
+  const canCancel = order.status === 'pending' && msLeft > 0;
   const qrSrc =
     `https://vietqr.app/img?bank=${encodeURIComponent(bankName)}` +
     `&acc=${encodeURIComponent(bankAccount)}&amount=${order.amountVnd}` +
@@ -137,7 +141,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
         accountName={accountName}
       />
 
-      {order.status === 'pending' && (
+      {canCancel && (
         <div className="flex flex-col gap-2">
           <button
             type="button"
