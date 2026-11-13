@@ -2871,3 +2871,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** 3 trang tách vai rõ: /pricing marketing public → /nap-viec chọn gói trong app → /checkout/:code thanh toán. FDD 8.4 cập nhật theo flow mới. Mobile: card là data panel (được viền — HC#12), checkout trang riêng max-w-2xl (focus 1 việc — ngoại lệ hẹp của HC#12b vì là trang thao tác đơn, không phải trang marketing).
 
 **Kiểm chứng:** build PASS, vitest 646/646; smoke wrangler dev local: /nap-viec 2 card + badge + giá/việc, ?code= redirect 302 /checkout/:code, POST /api/orders thật → /checkout/:code render QR + countdown; screenshot 2 viewport.
+
+## ADR-230 — 2026-11-13 — accepted — TTL đơn thanh toán 24h → 5 PHÚT + bỏ danh sách "Đơn chờ thanh toán" khỏi /nap-viec; header /nap-viec tối giản "Nâng cấp gói" (supersedes phần TTL + pending-list của ADR-198/225/229)
+
+**Bối cảnh:** owner duyệt flow subscription (ADR-229) xong then chỉnh 2 điểm: xóa section "Đơn chờ thanh toán" dưới cards, và "set giới hạn thanh toán trong 5p thôi" — TTL 24h cũ cho phép gom đơn chờ lâu, không còn hợp flow mua-tức thời (quét QR ngay tại trang checkout).
+
+**Quyết định:**
+- **`ORDER_TTL_MINUTES = 5`** (thay ORDER_TTL_HOURS = 24): `createOrder` INSERT `datetime('now', '+5 minutes')`; expireStaleOrders/webhook vẫn hết hạn lazy như trước (F05 ADR-212). MAX_PENDING_ORDERS = 3 giữ.
+- **Bỏ pending-list trên /nap-viec** (PackCards mất prop pendingOrders): TTL 5p khiến list gần như luôn rỗng; user bỏ dở → bấm mua lại, createOrder reuse đơn pending cùng gói (không đẻ rác). `listPendingOrdersForUser` giữ trong orders.ts (có test — /credits hoặc tương lai dùng lại).
+- **Đồng bộ text TTL mọi nơi**: CheckoutPanel "quá 5 phút" + countdown định dạng mm:ss; CheckoutStatus expired "(5 phút)"; message 429 too_many_pending; comment webhook F05; **/terms bump 1.1 · 13/11/2026** "đơn chưa nhận tiền tự hết hạn sau 5 phút".
+- Header /nap-viec tối giản chỉ còn H1 "Nâng cấp gói" (bỏ eyebrow + mô tả + chips số dư — commit riêng 2da1ce1).
+
+**Hệ quả:** Tiền chuyển khoản về MUỘN hơn 5 phút (webhook trễ/ngân hàng chậm) → đơn đã expired → không tự khớp, vào sổ SePay unmatched/mismatch — admin duyệt tay như cơ chế sẵn có (ADR-198/199). Đây là trade-off owner chấp nhận: ưu tiên đơn tươi, xác nhận tự động trong cửa 5p.
+
+**Kiểm chứng:** build PASS, vitest 646/646 (test createOrder đổi title TTL 5 phút — assert behavior không đổi); smoke local: /nap-viec không còn section pending, đơn mới expires_at = now+5 phút.

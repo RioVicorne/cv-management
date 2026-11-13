@@ -1,7 +1,7 @@
 // POST /api/orders — tạo đơn mua gói việc (ADR-198). Session + SameOrigin như
 // mọi route mutating (ADR-037). BILLING_ENABLED=false → 503 billing_disabled
 // (giá chưa được owner duyệt — pricing.md giữ draft). Tận dụng đơn pending
-// cùng gói (không đẻ đơn rác); đơn mới có mã memo 'VNH'+5 và TTL 24h.
+// cùng gói (không đẻ đơn rác); đơn mới có mã memo 'VNH'+5 và TTL 5 phút (ADR-230).
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
@@ -31,7 +31,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   const result = await createOrder(env.DB, user.id, pack);
   if (!result.ok) {
-    return apiError(429, 'too_many_pending', 'Bạn có quá nhiều đơn chưa thanh toán — hoàn tất hoặc đợi chúng hết hạn trong 24h.');
+    return apiError(429, 'too_many_pending', 'Bạn có quá nhiều đơn chưa thanh toán — hoàn tất hoặc đợi chúng tự hết hạn sau vài phút.');
   }
 
   return Response.json(

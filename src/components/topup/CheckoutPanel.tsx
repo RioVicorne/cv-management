@@ -32,12 +32,11 @@ function parseUtc(expiresAt: string): number {
 }
 
 function formatCountdown(msLeft: number): string {
-  if (msLeft <= 0) return '0:00:00';
+  if (msLeft <= 0) return '0:00';
   const s = Math.floor(msLeft / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
+  const m = Math.floor(s / 60);
   const sec = s % 60;
-  return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }
 
 export default function CheckoutPanel({ order, bankName, bankAccount, accountName }: CheckoutPanelProps) {
@@ -73,7 +72,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
             <ClockIcon size={13} aria-hidden="true" />
             {msLeft > 0
               ? `Đơn giữ hiệu lực còn ${formatCountdown(msLeft)}`
-              : 'Đơn đã quá 24 giờ — tạo đơn mới nếu chưa chuyển khoản'}
+              : 'Đơn đã quá 5 phút — tạo đơn mới nếu chưa chuyển khoản'}
           </p>
         )}
       </div>

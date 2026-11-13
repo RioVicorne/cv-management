@@ -12,11 +12,9 @@ import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { formatBudget } from '@/lib/labels';
 import { billingEnabled, listPacks, perJobVnd } from '@/lib/billing/packs';
-import { expireStaleOrders, listPendingOrdersForUser, type OrderRow } from '@/lib/billing/orders';
+import { expireStaleOrders } from '@/lib/billing/orders';
 import PackCards, { type TopupPackCard } from '@/components/topup/PackCards';
-import type { TopupOrderView } from '@/components/topup/CheckoutPanel';
 
-const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 
 await expireStaleOrders(env.DB);
@@ -29,7 +27,6 @@ if (codeParam) {
 }
 
 const packs = listPacks(env);
-const packTitleOf = (packId: string) => packs.find((p) => p.id === packId)?.title ?? 'Gói việc';
 const amountLabelOf = (vnd: number) => formatBudget(vnd, vnd, 'VND') ?? `${vnd}đ`;
 
 // Card subscription (ADR-229): +N việc là sản phẩm, giá + giá/việc + badge
@@ -58,18 +55,6 @@ const packViews: TopupPackCard[] = packs.map((p) => {
   };
 });
 
-const toOrderView = (o: OrderRow): TopupOrderView => ({
-  code: o.code,
-  packTitle: packTitleOf(o.packId),
-  credits: o.credits,
-  amountVnd: o.amountVnd,
-  amountLabel: amountLabelOf(o.amountVnd),
-  status: o.status,
-  expiresAt: o.expiresAt,
-});
-
-const pendingOrders = (await listPendingOrdersForUser(env.DB, user.id)).map(toOrderView);
-
 // ?pack= chọn sẵn gói (từ CTA /pricing) — highlight card
 const packParam = Astro.url.searchParams.get('pack');
 const preselectPackId = packs.some((p) => p.id === packParam) ? packParam : null;
@@ -86,7 +71,7 @@ const preselectPackId = packs.some((p) => p.id === packParam) ? packParam : null
 
     {
       enabled ? (
-        <PackCards client:load packs={packViews} preselectPackId={preselectPackId} pendingOrders={pendingOrders} />
+        <PackCards client:load packs={packViews} preselectPackId={preselectPackId} />
       ) : (
         <p class="text-sm leading-6 text-muted-foreground">
           Mua gói đang được hoàn tất — gói việc tặng miễn phí vẫn dùng được bình thường.

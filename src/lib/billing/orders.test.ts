@@ -55,7 +55,7 @@ describe('generateOrderCode — mã memo 8 ký tự', () => {
 });
 
 describe('createOrder — tạo + tái dùng đơn pending', () => {
-  it('tạo đơn pending mới với mã + TTL 24h', async () => {
+  it('tạo đơn pending mới với mã + TTL 5 phút', async () => {
     const db = await setup();
     const res = await createOrder(db, USER, PACK_10);
     expect(res.ok && !res.reused).toBe(true);

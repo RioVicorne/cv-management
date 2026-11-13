@@ -9,7 +9,9 @@
 import type { CreditPack } from '@/lib/billing/packs';
 
 export const ORDER_CODE_PREFIX = 'VNH';
-export const ORDER_TTL_HOURS = 24;
+/** ADR-230: đơn chỉ giữ hiệu lực 5 phút — thanh toán là ý định tức thời (quét
+ *  QR ngay); tiền về muộn hơn vẫn vào sổ SePay và admin duyệt tay như trước. */
+export const ORDER_TTL_MINUTES = 5;
 export const MAX_PENDING_ORDERS = 3;
 
 /** Bỏ 0/O/1/I (và L) — đọc nhầm khi user gõ tay mã vào app ngân hàng. */
@@ -79,7 +81,7 @@ export function generateOrderCode(): string {
   return ORDER_CODE_PREFIX + suffix;
 }
 
-/** Chuyển đơn pending quá 24h sang 'expired' (lazy — tiền về muộn vẫn do admin duyệt). */
+/** Chuyển đơn pending quá TTL (5p — ADR-230) sang 'expired' (lazy — tiền về muộn vẫn do admin duyệt). */
 export async function expireStaleOrders(db: D1Database): Promise<void> {
   await db
     .prepare("UPDATE orders SET status = 'expired' WHERE status = 'pending' AND expires_at <= datetime('now')")
@@ -118,7 +120,7 @@ export async function createOrder(db: D1Database, userId: string, pack: CreditPa
       await db
         .prepare(
           `INSERT INTO orders (id, code, user_id, pack_id, credits, amount_vnd, status, expires_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'pending', datetime('now', '+24 hours'))`
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', datetime('now', '+5 minutes'))`
         )
         .bind(id, code, userId, pack.id, pack.credits, pack.amountVnd)
         .run();

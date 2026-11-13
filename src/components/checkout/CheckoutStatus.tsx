@@ -109,7 +109,7 @@ export default function CheckoutStatus({
   if (status === 'expired') {
     return (
       <div className="mt-6 rounded-lg border border-border bg-muted/30 p-5">
-        <p className="text-[15px] font-semibold">Đơn đã hết hạn (24 giờ)</p>
+        <p className="text-[15px] font-semibold">Đơn đã hết hạn (5 phút)</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Đơn này đã quá thời hạn thanh toán. Nếu bạn đã chuyển khoản, đội ngũ sẽ đối soát và xử lý — tạo đơn mới để tiếp tục.
         </p>

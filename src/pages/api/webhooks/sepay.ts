@@ -91,7 +91,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   // đối xứng với check Apikey ở trên (trước đây thiếu var = chấp nhận mọi tài khoản)
   if (!expectAccount || txn.accountNumber !== expectAccount) return ok();
 
-  // F05 (ADR-212): đơn quá 24h phải hết hạn TRƯỚC khi khớp memo — hết hạn lazy
+  // F05 (ADR-212): đơn quá TTL (5p — ADR-230) phải hết hạn TRƯỚC khi khớp memo — hết hạn lazy
   // trước đây khiến việc muộn tự động pay tùy việc user có mở trang checkout hay không
   await expireStaleOrders(env.DB);
 

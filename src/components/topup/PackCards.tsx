@@ -1,12 +1,12 @@
 // Island chọn gói kiểu subscription (ADR-229, thay bước 1 của TopupFlow):
 // 2 card lớn tự chứa (giá + checklist + CTA riêng như pricing ChatGPT/Claude)
-// — bấm CTA tạo đơn (POST /api/orders, TTL chạy từ ý định thật) rồi chuyển
-// sang TRANG CHECKOUT RIÊNG /checkout/:code. Đơn pending hiện dưới cards với
-// link tiếp tục sang checkout. Chỉ react + lucide-react (optimizeDeps — HC#15).
+// — bấm CTA tạo đơn (POST /api/orders, TTL 5 phút chạy từ ý định thật) rồi
+// chuyển sang TRANG CHECKOUT RIÊNG /checkout/:code. Không hiện danh sách đơn
+// pending (ADR-230): TTL ngắn nên mua lại là tạo/reuse đơn mới ngay lập tức.
+// Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useState } from 'react';
 import { ArrowRightIcon, CheckIcon, LoaderCircleIcon } from 'lucide-react';
-import type { TopupOrderView } from '@/components/topup/CheckoutPanel';
 
 export interface TopupPackCard {
   id: string;
@@ -27,10 +27,9 @@ interface PackCardsProps {
   packs: TopupPackCard[];
   /** ?pack= từ CTA /pricing — highlight card tương ứng. */
   preselectPackId: string | null;
-  pendingOrders: TopupOrderView[];
 }
 
-export default function PackCards({ packs, preselectPackId, pendingOrders }: PackCardsProps) {
+export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
   const [busyPackId, setBusyPackId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,37 +123,6 @@ export default function PackCards({ packs, preselectPackId, pendingOrders }: Pac
       </div>
 
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
-
-      {pendingOrders.length > 0 && (
-        <section>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Đơn chờ thanh toán
-          </p>
-          <ul className="mt-2">
-            {pendingOrders.map((o) => (
-              <li
-                key={o.code}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2.5 last:border-b-0"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">
-                    {o.packTitle} · +{o.credits} việc
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    Mã {o.code} · {o.amountLabel}
-                  </span>
-                </span>
-                <a
-                  href={`/checkout/${o.code}`}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-border px-3 text-xs font-semibold transition-colors hover:bg-muted"
-                >
-                  Tiếp tục <ArrowRightIcon size={13} />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <p className="text-xs leading-5 text-muted-foreground">
         Chuyển khoản qua QR ngân hàng — đơn tự xác nhận trong ~1 phút sau khi nhận tiền, không cần thẻ. Lỗi kỹ thuật
