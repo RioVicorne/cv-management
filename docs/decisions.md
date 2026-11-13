@@ -2831,3 +2831,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Trong lúc chạy user thấy MỘT khối loading đúng vị trí danh sách; auto-run ADR-044 và ?welcome=1 đi qua cùng handler nên tự hưởng hành vi mới. BatchApplyBar (thanh nổi theo selection) không đụng — checkbox ẩn theo danh sách, reload sau chạy thì reset selection như trước. Trùng số ADR lần nữa trên main: ADR-224 đã bị session song song (trang /credits, nhắc trong ADR-225) giữ chỗ khi file mới ghi tới 225 — ADR này mở số 226.
 
 **Kiểm chứng:** `npm run build` PASS (chạy lại sau khi xóa #match-status); `npx vitest run` 646/646. Smoke runtime để owner tự refresh lại /dashboard trên dev server (cần session đăng nhập): bấm "Tìm việc mới" → danh sách biến mất, chỉ còn skeleton; lỗi provider → danh sách hiện lại.
+
+## ADR-227 — 2026-11-13 — accepted — /credits redesign theo owner: số dư hiển thị kiểu QUOTA (bar % còn lại, tham chiếu panel Codex), thống kê theo tính năng gom thành 1 chart TOGGLE Vòng tròn/Cột ngang do user cuối chọn (supersede phần hiển thị của ADR-224 — data layer credits-stats.ts giữ nguyên)
+
+**Bối cảnh:** owner xem panel quota Codex (bar "% left" + đếm ngược reset) → muốn /credits hiển thị kiểu đó; phần "Tháng này đã dùng" dạng list bar từng dòng thì gom thành MỘT chart. Owner chốt thêm: kiểu hiển thị chart do USER CUỐI tự chọn (toggle). Thực hiện SAU khi session ADR-224 commit xong (11af909) — không đụng code dở.
+
+**Quyết định:**
+- **Quota panel thay stat strip 3 ô số** (ADR-224 cũ): "Lượt AI tìm việc" = bar % CÒN LẠI (mẫu số MATCH_CREDITS_DEFAULT) + `X% còn` bên phải (emerald → amber khi ≤3 lượt, cảnh báo sớm giữ nguyên); "Vé việc" = dòng giá trị `{N} việc` + mô tả vé đang mở — KHÔNG vẽ bar (vé mua không giới hạn trên, không có mẫu số; giống dòng "Paid credits" của panel tham chiếu). KHÔNG gắn đếm ngược reset giả: lượt AI không tự hồi (grant một lần khi onboarding) — timer thật duy nhất là countdown 30 ngày mỗi vé (panel "Vé đang mở" giữ nguyên) và "Lượt dùng tháng" reset theo lịch tháng.
+- **Chart toggle** `UsageChart.tsx` (island mới, `client:load`): mặc định **Vòng tròn** (donut SVG tự vẽ — stroke-dasharray trên circle r=56, tổng lượt ở tâm + legend màu kèm số + %), đổi sang **Cột ngang** (bar fill màu theo feature); lựa chọn nhớ bằng localStorage `credits-usage-chart-view` (đọc sau mount — SSR luôn render donut, tránh hydration mismatch). Màu cố định hex theo tính năng (indigo/violet/sky/amber/rose/emerald) vì SVG stroke không dùng được class tailwind động. KHÔNG thêm chart lib — SVG thuần, bundle nhẹ (Workers).
+- Chú thích "chỉ tính lượt chạy thật, không tính cache" chuyển vào chân chart; header panel có chip tổng `{monthTotal} lượt`.
+
+**Hệ quả:** Data layer `getCreditsOverview`/`monthUsageByTask` (ADR-224) giữ nguyên — redesign thuần trình bày `credits.astro` + island mới. statCellCls/usageViews (bar list) xóa.
+
+**Kiểm chứng:** build + vitest (xem commit); smoke staging: /credits render quota bar + donut, toggle sang cột ngang, reload giữ lựa chọn.

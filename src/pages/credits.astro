@@ -18,6 +18,7 @@ import {
 import type { LlmTask } from '@/lib/llm/usage';
 import { formatBudget } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
+import UsageChart from '@/components/credits/UsageChart';
 import {
   ActivityIcon,
   LayersIcon,
@@ -37,14 +38,19 @@ const overview = await getCreditsOverview(env.DB, user.id, {
   followupCredits: user.followupCredits,
 });
 
-// ---- Stat strip: 3 ô số lớn (idiom stat strip dashboard, ADR-176/221) ----
+// ---- Quota panel (ADR-227): bar % CÒN LẠI kiểu dashboard quota — thay thế
+// stat strip 3 ô số. Lượt AI có mẫu số (20) nên có bar %; vé việc mua không
+// giới hạn trên → dòng giá trị (như "Paid credits" panel tham chiếu). ----
 const matchCredits = overview.balances.matchCredits;
 const matchLow = matchCredits <= 3; // cảnh báo sớm — còn ≤3 lượt
 const followupCredits = overview.balances.followupCredits;
 const monthTotal = overview.monthUsage.reduce((sum, u) => sum + u.runs, 0);
 
-const matchCellNumCls = matchLow ? 'text-amber-600' : 'text-foreground';
-const statCellCls = 'flex flex-col gap-2.5 bg-gradient-to-b p-3 sm:p-4 to-transparent';
+const matchLeftPct = Math.min(100, Math.round((matchCredits / MATCH_CREDITS_DEFAULT) * 100));
+const matchLeftWidthStyle = `width: ${matchLeftPct}%;`;
+const matchBarFillCls = matchLow ? 'bg-amber-500' : 'bg-primary';
+const matchPctCls = matchLow ? 'text-amber-600' : 'text-emerald-600';
+const openTickets = overview.tickets.length;
 
 // ---- Vé đang mở: view thuần cho template ----
 const MS_PER_DAY = 86_400_000;
@@ -137,7 +143,8 @@ const orderViews: OrderView[] = overview.orders.map((o) => {
   };
 });
 
-// ---- Tháng này đã dùng: bar theo tỉ lệ của feature dùng nhiều nhất ----
+// ---- Tháng này đã dùng: 1 chart toggle Donut/Cột (ADR-227) — màu cố định
+// theo tính năng (SVG stroke cần hex, không dùng class tailwind) ----
 const TASK_LABELS: Record<LlmTask, string> = {
   match: 'Tìm việc',
   extract: 'Đọc hồ sơ CV',
@@ -146,13 +153,19 @@ const TASK_LABELS: Record<LlmTask, string> = {
   tailor: 'CV tối ưu',
   coach: 'Coach phỏng vấn',
 };
-
-const maxTaskRuns = Math.max(1, ...overview.monthUsage.map((u) => u.runs));
-const usageViews = overview.monthUsage.map((u) => ({
+const TASK_COLORS: Record<string, string> = {
+  match: '#4f46e5', // indigo-600
+  extract: '#7c3aed', // violet-600
+  roadmap: '#0284c7', // sky-600
+  plan: '#d97706', // amber-600
+  tailor: '#e11d48', // rose-600
+  coach: '#059669', // emerald-600
+};
+const usageRows = overview.monthUsage.map((u) => ({
   key: u.task,
   label: TASK_LABELS[u.task] ?? u.task,
-  runsText: `${u.runs} lượt`,
-  widthStyle: `width: ${Math.round((u.runs / maxTaskRuns) * 100)}%;`,
+  runs: u.runs,
+  color: TASK_COLORS[u.task] ?? '#64748b',
 }));
 
 const panelCls = 'rounded-xl border border-border bg-card shadow-xs';
@@ -188,49 +201,45 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/70';
       )}
     </header>
 
-    {/* ============ Stat strip — 3 ô số lớn (idiom dashboard) ============ */}
-    <div class="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border shadow-xs">
-      <div
-        title={`Mỗi lần chạy đối chiếu mới dùng 1 lượt AI (tổng ${MATCH_CREDITS_DEFAULT}, lượt đầu miễn phí). Lượt không tiêu khi chạy lại không có việc mới.`}
-        class:list={[statCellCls, matchLow ? 'from-amber-50/90' : 'from-primary/5']}
-      >
-        <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
-          <SparklesIcon className="size-4" aria-hidden="true" />
-        </span>
-        <span class:list={['text-[26px] font-bold leading-none tabular-nums', matchCellNumCls]}>
-          {matchCredits}<span class="text-[15px] font-semibold text-muted-foreground">/{MATCH_CREDITS_DEFAULT}</span>
-        </span>
-        <span class="flex flex-col gap-0.5">
-          <span class="text-xs font-semibold leading-4 text-foreground">Lượt AI còn lại</span>
-          <span class="text-[11px] leading-4 text-muted-foreground">để chạy đối chiếu việc</span>
-        </span>
-      </div>
-      <div
-        title="Mỗi vé việc mở trọn bộ 5 hạng mục cho một việc trong 30 ngày — xé vé khi lần đầu bật Tạo CV tối ưu."
-        class:list={[statCellCls, 'from-indigo-50/90']}
-      >
-        <span class="grid size-8 place-items-center rounded-lg bg-indigo-100 text-indigo-700">
-          <LayersIcon className="size-4" aria-hidden="true" />
-        </span>
-        <span class="text-[26px] font-bold leading-none tabular-nums text-indigo-600">{followupCredits}</span>
-        <span class="flex flex-col gap-0.5">
-          <span class="text-xs font-semibold leading-4 text-foreground">Vé việc còn lại</span>
-          <span class="text-[11px] leading-4 text-muted-foreground">chưa xé cho việc nào</span>
-        </span>
-      </div>
-      <div
-        title="Số lần chạy AI thật (thành công, không tính kết quả dùng lại từ cache) của bạn trong tháng này."
-        class:list={[statCellCls, 'from-emerald-50/90']}
-      >
-        <span class="grid size-8 place-items-center rounded-lg bg-emerald-100 text-emerald-700">
-          <ActivityIcon className="size-4" aria-hidden="true" />
-        </span>
-        <span class="text-[26px] font-bold leading-none tabular-nums text-emerald-600">{monthTotal}</span>
-        <span class="flex flex-col gap-0.5">
-          <span class="text-xs font-semibold leading-4 text-foreground">Lượt đã dùng tháng này</span>
-          <span class="text-[11px] leading-4 text-muted-foreground">mọi tính năng AI</span>
-        </span>
-      </div>
+    {/* ============ Quota panel (ADR-227) — bar % còn lại + dòng giá trị ============ */}
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+      <section class:list={[panelCls, 'flex flex-col']}>
+        <div class={panelHeadCls}>
+          <SparklesIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <h2 class={panelTitleCls}>Lượt AI tìm việc</h2>
+          <span class:list={['ml-auto text-[13px] font-bold tabular-nums', matchPctCls]}>{matchLeftPct}% còn</span>
+        </div>
+        <div class="flex flex-col gap-2 px-4 pb-4 sm:px-5">
+          <div class="h-2 overflow-hidden rounded-full bg-muted">
+            <div class:list={['h-full rounded-full', matchBarFillCls]} style={matchLeftWidthStyle}></div>
+          </div>
+          <p class="text-[12px] leading-5 text-muted-foreground">
+            <span class="font-semibold tabular-nums text-foreground">{matchCredits}/{MATCH_CREDITS_DEFAULT}</span>
+            lượt · dùng khi chạy đối chiếu mới (lượt đầu miễn phí) — không tự hồi sau khi dùng.
+          </p>
+        </div>
+      </section>
+      <section class:list={[panelCls, 'flex flex-col']}>
+        <div class={panelHeadCls}>
+          <LayersIcon className="size-4 shrink-0 text-indigo-600" aria-hidden="true" />
+          <h2 class={panelTitleCls}>Vé việc</h2>
+          <span class:list={['ml-auto text-[13px] font-bold tabular-nums', followupCredits > 0 ? 'text-emerald-600' : 'text-amber-600']}>
+            {followupCredits} việc
+          </span>
+        </div>
+        <div class="flex flex-col gap-2 px-4 pb-4 sm:px-5">
+          <p class="text-[12px] leading-5 text-muted-foreground">
+            {openTickets > 0
+              ? `${openTickets} vé đang mở — mỗi vé trọn bộ 5 hạng mục cho một việc, hiệu lực 30 ngày kể từ khi xé.`
+              : 'Chưa xé vé nào — vé được mở khi lần đầu bật Tạo CV tối ưu cho một việc, hiệu lực 30 ngày.'}
+          </p>
+          {followupCredits <= 0 && canBuy && (
+            <a href="/nap-viec" class="text-[12px] font-semibold text-primary underline decoration-primary/30 underline-offset-2">
+              Nạp việc để tiếp tục →
+            </a>
+          )}
+        </div>
+      </section>
     </div>
 
     {/* ============ Hàng giữa: Vé đang mở (3/5) + Tháng này đã dùng (2/5) ============ */}
@@ -280,27 +289,12 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/70';
         <div class={panelHeadCls}>
           <ActivityIcon className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
           <h2 class={panelTitleCls}>Tháng này đã dùng</h2>
+          <span class:list={[countChipCls, 'ml-auto']}>{monthTotal} lượt</span>
         </div>
-        {usageViews.length === 0 ? (
+        {usageRows.length === 0 ? (
           <p class={emptyCls}>Chưa chạy tính năng AI nào trong tháng này.</p>
         ) : (
-          <ul class="flex flex-col gap-4 border-t border-border px-4 py-4 sm:px-5">
-            {usageViews.map((u) => (
-              <li class="flex flex-col gap-1.5">
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-[12.5px] font-medium text-foreground">{u.label}</span>
-                  <span class="font-mono text-[11.5px] font-semibold tabular-nums text-muted-foreground">{u.runsText}</span>
-                </div>
-                <div class={barTrackCls}>
-                  <div class={barFillCls} style={u.widthStyle}></div>
-                </div>
-              </li>
-            ))}
-            <li class="text-[11px] leading-relaxed text-muted-foreground">
-              Chỉ tính lượt chạy thật (thành công, không tính kết quả dùng lại từ cache) — gồm cả lượt miễn phí đầu
-              tiên.
-            </li>
-          </ul>
+          <UsageChart client:load rows={usageRows} totalRuns={monthTotal} />
         )}
       </section>
     </div>

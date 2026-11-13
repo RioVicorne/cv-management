@@ -669,10 +669,10 @@ AC:
 Là người dùng, tôi muốn một trang riêng xem toàn bộ credit/lượt dùng của tài khoản mình — số dư, vé đang mở kèm tiến độ, lịch sử mua, lượt đã dùng tháng này — để biết mình còn bao nhiêu quyền lợi và đã dùng vào đâu, không phải đoán từ chip nhỏ trên dashboard.
 
 AC:
-- [ ] `/credits` (đăng nhập mới xem, không ép onboarding) có stat strip 3 ô: X/20 lượt AI còn (cảnh báo amber khi ≤3), N vé việc còn, tổng lượt AI đã dùng tháng này.
+- [ ] (ADR-227 redesign) `/credits` (đăng nhập mới xem, không ép onboarding) hiển thị số dư kiểu QUOTA: "Lượt AI tìm việc" bar % CÒN LẠI + "X% còn" (emerald → amber khi ≤3, không vẽ đếm ngược reset giả — lượt không tự hồi); "Vé việc" dòng giá trị "N việc" + mô tả vé đang mở (không bar — không mẫu số), hết vé có link "Nạp việc".
 - [ ] Danh sách "Vé đang mở": mỗi vé hiện tiêu đề việc + công ty, ngày còn lại (warn khi ≤7 ngày), tiến độ 5 hạng mục (CV riêng/Lộ trình/Kế hoạch/Coach/Chấm lại) dạng x/3 + progress bar.
 - [ ] "Lịch sử mua hàng" 20 đơn gần nhất: mã VNH, gói, +N vé, số tiền, trạng thái (Đang chờ/Đã thanh toán/Sai số tiền/Đã huỷ/Hết hạn), ngày; đơn pending có link "Tiếp tục thanh toán" → /nap-viec?code=…
-- [ ] "Tháng này đã dùng": lượt chạy thật (thành công, không tính cache) nhóm theo tính năng, kèm ghi chú proxy từ telemetry.
+- [ ] (ADR-227) "Tháng này đã dùng" = MỘT chart với TOGGLE do user chọn: Vòng tròn (donut SVG, tổng ở tâm, legend màu + số + %) mặc định / Cột ngang (bar màu theo feature); lựa chọn nhớ qua localStorage, reload giữ nguyên; chỉ tính lượt chạy thật (thành công, không tính cache).
 - [ ] CTA "Nạp việc" → /nap-viec khi bán hàng bật (BILLING_ENABLED); chip "X/20 lượt AI" trên /dashboard link sang /credits; nav "Lượt dùng" nhóm Ví & hồ sơ (desktop + drawer mobile).
 - [ ] GET /api/credits/overview trả cùng payload (composition layer credits-stats.ts) cho tái dùng sau này (MCP/widget).
 - [ ] Mobile flush (HC#12), desktop dùng rộng (HC#12b), mọi giá trị hiển thị precompute ở frontmatter (HC#13).
