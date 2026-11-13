@@ -4,8 +4,18 @@
 // /nap-viec). Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useEffect, useState } from 'react';
-import { ClockIcon, LoaderCircleIcon } from 'lucide-react';
+import { ClockIcon, LoaderCircleIcon, XCircleIcon } from 'lucide-react';
 import CheckoutStatus, { type CheckoutOrderStatus } from '@/components/checkout/CheckoutStatus';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 export interface TopupOrderView {
   code: string;
@@ -41,6 +51,7 @@ function formatCountdown(msLeft: number): string {
 
 export default function CheckoutPanel({ order, bankName, bankAccount, accountName }: CheckoutPanelProps) {
   const [now, setNow] = useState(() => Date.now());
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
@@ -58,6 +69,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
       }
       const data = (await res.json().catch(() => null)) as { message?: string } | null;
       setCancelError(data?.message ?? 'Không hủy được đơn — thử lại.');
+      setConfirmOpen(false); // lỗi → đóng dialog, text lỗi hiện dưới nút hủy
       setCancelling(false);
     } catch {
       setCancelError('Lỗi mạng — kiểm tra kết nối và thử lại.');
@@ -129,7 +141,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
         <div className="flex flex-col gap-2">
           <button
             type="button"
-            onClick={cancelOrder}
+            onClick={() => setConfirmOpen(true)}
             disabled={cancelling}
             className="inline-flex h-9 items-center justify-center gap-1.5 self-start rounded-md border border-red-200 px-3.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60"
           >
@@ -137,6 +149,35 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
             Hủy thanh toán
           </button>
           {cancelError ? <p className="text-xs text-red-600">{cancelError}</p> : null}
+
+          {/* Xác nhận trước khi hủy (owner: chống click nhầm) — idiom AlertDialog */}
+          <AlertDialog open={confirmOpen} onOpenChange={(open) => !cancelling && setConfirmOpen(open)}>
+            <AlertDialogContent className="max-w-md gap-6 rounded-2xl p-6 shadow-xl">
+              <AlertDialogHeader className="items-center gap-3 text-center">
+                <AlertDialogTitle className="text-lg tracking-tight">Hủy đơn {order.code}?</AlertDialogTitle>
+                <AlertDialogDescription className="max-w-[40ch] text-sm leading-relaxed">
+                  Đơn sẽ kết thúc ngay và bạn không bị trừ gì. Nếu đã chuyển khoản, đội ngũ đối soát và xử lý — bạn
+                  cũng có thể tạo đơn mới bất cứ lúc nào.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:justify-stretch">
+                <AlertDialogCancel className="w-full" disabled={cancelling}>
+                  Giữ đơn
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={(event) => {
+                    event.preventDefault(); // giữ dialog khi đang gọi API
+                    cancelOrder();
+                  }}
+                  disabled={cancelling}
+                  className="w-full gap-2 border border-destructive/25 bg-destructive/10 text-destructive shadow-none hover:bg-destructive/20"
+                >
+                  {cancelling ? <LoaderCircleIcon size={16} className="animate-spin" /> : <XCircleIcon className="size-4" />}
+                  {cancelling ? 'Đang hủy…' : 'Vẫn hủy'}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       )}
     </div>
