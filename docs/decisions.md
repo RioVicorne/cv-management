@@ -2910,3 +2910,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** Hủy chủ động giải phóng chỗ trong MAX_PENDING_ORDERS=3 ngay (không đợi TTL); tiền nếu đã chuyển vẫn vào sổ SePay → admin duyệt như ADR-198/199.
 
 **Kiểm chứng:** build PASS; vitest 648/648 (+2); smoke local: cancel pending → 200 cancelled, cancel lần 2 → 409, sai Origin → 403, trang checkout đơn cancelled hiện "Đơn đã hủy" + "Chọn gói lại" và KHÔNG còn nút hủy.
+
+## ADR-233 — 2026-11-13 — accepted — Owner duyệt BẬT bán gói việc trên production: BILLING_ENABLED=true (viecnhanhai.com) — giá chốt Gói 10 = 99.000đ, Gói 25 = 199.000đ
+
+**Bối cảnh:** sau khi deploy production toàn bộ flow /nap-viec + /checkout (ADR-229–232), owner hỏi vì sao production không có nút "Nạp việc" — do BILLING_ENABLED=false từ ADR-198 (chờ duyệt giá). Owner duyệt bật ngay trong hội thoại ("Bật bán production ngay").
+
+**Quyết định:** `"BILLING_ENABLED": "true"` trong `wrangler.jsonc` env.production.vars (kèm giá pack 99k/199k, STK SePay đã có sẵn từ ADR-198). Code 0 đổi — chỉ config + redeploy main worker.
+
+**Hệ quả:** user thật mua được ngay: /credits hiện nút "Nạp việc", /nap-viec 2 card subscription, /checkout/:code QR + webhook SePay đối soát tiền THẬT. Tiền về tài khoản BIDV 8886612856 — owner cần theo dõi /admin/payments cho đơn mismatch/unmatched (TTL 5p ADR-230 → chuyển khoản chậm hơn 5p rơi vào admin duyệt tay). /pricing public giờ CTA đến /nap-viec hoạt động trọn.
+
+**Kiểm chứng:** deploy production xong smoke login user test trên production + browser-use verify nút Nạp việc trên /credits + /nap-viec render 2 card (xem commit).

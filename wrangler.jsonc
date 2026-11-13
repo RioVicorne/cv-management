@@ -184,9 +184,9 @@
         "OPENAI_ADS_PIXEL_ID": "EcGvwV5pV3JKBPaMGUWUfk",
         "GTM_CONTAINER_ID": "GTM-WFD4LSPK",  // AD-010/AD-011: chỉ production đo lường
         "MARKETING_PIXELS_ENABLED": "true",
-        // ADR-198 — thanh toán SePay production: BILLING_ENABLED=false chờ owner
-        // duyệt giá + cấu hình webhook live ở SePay (xem checklist ADR-198).
-        "BILLING_ENABLED": "false",
+        // ADR-198 — thanh toán SePay production: owner duyệt bật bán 13-11
+        // (ADR-233: giá Gói 10 = 99k, Gói 25 = 199k; webhook SePay đã live).
+        "BILLING_ENABLED": "true",
         "SEPAY_BANK_NAME": "BIDV",
         "SEPAY_BANK_ACCOUNT": "8886612856",
         "SEPAY_ACCOUNT_NAME": "TRAN DINH KHOA",
