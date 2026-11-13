@@ -13,10 +13,8 @@ import { getEnv } from '@/lib/env';
 import { formatBudget } from '@/lib/labels';
 import { billingEnabled, listPacks, perJobVnd } from '@/lib/billing/packs';
 import { expireStaleOrders, listPendingOrdersForUser, type OrderRow } from '@/lib/billing/orders';
-import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
 import PackCards, { type TopupPackCard } from '@/components/topup/PackCards';
 import type { TopupOrderView } from '@/components/topup/CheckoutPanel';
-import { LayersIcon, SparklesIcon } from 'lucide-react';
 
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
@@ -72,50 +70,18 @@ const toOrderView = (o: OrderRow): TopupOrderView => ({
 
 const pendingOrders = (await listPendingOrdersForUser(env.DB, user.id)).map(toOrderView);
 
-const matchCredits = user.matchCredits;
-const followupCredits = user.followupCredits;
-
 // ?pack= chọn sẵn gói (từ CTA /pricing) — highlight card
 const packParam = Astro.url.searchParams.get('pack');
 const preselectPackId = packs.some((p) => p.id === packParam) ? packParam : null;
-
-const creditsLow = followupCredits <= 0;
-const chipBase = 'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5';
-const chipNumCls = 'text-[14px] font-bold leading-none tabular-nums';
-const chipLabelCls = 'text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground';
 ---
 
 <Base title="Nạp việc — Việc Nhanh AI">
   <div class="mx-auto flex w-full max-w-6xl flex-col gap-7 pt-4 pb-12 sm:gap-8 sm:pt-6">
-    <header class="border-b border-border pb-6">
-      <p class="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Nạp việc</p>
-      <h1 class="mt-2 max-w-[26ch] text-[26px] leading-[1.12] font-bold tracking-[-0.02em] text-foreground sm:text-[30px]">
-        Chọn số việc bạn đang săn
+    <!-- Header tối giản kiểu "Upgrade plan" (owner 13-11): chỉ còn tên trang -->
+    <header>
+      <h1 class="text-[26px] leading-[1.12] font-bold tracking-[-0.02em] text-foreground sm:text-[30px]">
+        Nâng cấp gói
       </h1>
-      <p class="mt-2.5 max-w-[64ch] text-[14px] leading-relaxed text-muted-foreground">
-        Mỗi việc mở trọn bộ 5 công cụ — CV riêng theo vị trí, lộ trình học, kế hoạch phỏng vấn, coach và chấm lại
-        điểm — dùng trong 30 ngày.
-      </p>
-      <div class="mt-4 flex flex-wrap items-center gap-2">
-        <span class:list={[chipBase, creditsLow ? 'border-amber-300 bg-amber-50' : 'border-border bg-card']}>
-          <LayersIcon className={'size-3.5 shrink-0 ' + (creditsLow ? 'text-amber-600' : 'text-primary')} aria-hidden="true" />
-          <span class={chipNumCls}>{followupCredits}</span>
-          <span class={chipLabelCls}>việc</span>
-        </span>
-        <span class:list={[chipBase, 'border-border bg-card']}>
-          <SparklesIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span class={chipNumCls}>
-            {matchCredits}<span class="font-semibold text-muted-foreground">/{MATCH_CREDITS_DEFAULT}</span>
-          </span>
-          <span class={chipLabelCls}>lượt AI</span>
-        </span>
-        <a
-          href="/credits"
-          class="text-[12px] font-semibold text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary"
-        >
-          Chi tiết lượt dùng
-        </a>
-      </div>
     </header>
 
     {
