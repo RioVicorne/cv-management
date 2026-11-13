@@ -87,6 +87,10 @@ interface CloudflareEnv {
   BILLING_ENABLED?: string;
   SEPAY_BANK_NAME?: string;
   SEPAY_BANK_ACCOUNT?: string;
+  // ADR-234 — SePay Test Mode: tài khoản NHẬN đối soát webhook tách khỏi STK
+  // hiển thị trên QR (SEPAY_BANK_ACCOUNT). Test mode SePay có tài khoản riêng
+  // nên đặt var này = STK test; live bỏ trống → fallback STK thật.
+  SEPAY_WEBHOOK_ACCOUNT?: string;
   SEPAY_ACCOUNT_NAME?: string;
   SEPAY_PACK_10_VND?: string;
   SEPAY_PACK_25_VND?: string;

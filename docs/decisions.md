@@ -2920,3 +2920,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** user thật mua được ngay: /credits hiện nút "Nạp việc", /nap-viec 2 card subscription, /checkout/:code QR + webhook SePay đối soát tiền THẬT. Tiền về tài khoản BIDV 8886612856 — owner cần theo dõi /admin/payments cho đơn mismatch/unmatched (TTL 5p ADR-230 → chuyển khoản chậm hơn 5p rơi vào admin duyệt tay). /pricing public giờ CTA đến /nap-viec hoạt động trọn.
 
 **Kiểm chứng:** deploy production xong smoke login user test trên production + browser-use verify nút Nạp việc trên /credits + /nap-viec render 2 card (xem commit).
+
+## ADR-234 — 2026-11-13 — accepted — SePay Test Mode trên production: tách biến SEPAY_WEBHOOK_ACCOUNT (tài khoản đối soát webhook) khỏi SEPAY_BANK_ACCOUNT (STK hiển thị QR) — giao dịch giả lập SePay Test Mode đi qua pipeline thật mà không đổi STK khách thấy
+
+**Bối cảnh:** owner muốn cấu hình thanh toán SePay lên production theo TEST MODE (kiểm tra luồng end-to-end trên viecnhanhai.com chưa cần tiền thật). SePay Test Mode (docs.sepay.vn/gia-lap-giao-dich): webhook + API token + tài khoản bank RIÊNG tách khỏi Live; mô phỏng giao dịch bắn payload như thật. Kẹt: webhook check F21 (ADR-212) so `txn.accountNumber` với `SEPAY_BANK_ACCOUNT` (STK thật 8886612856) — giao dịch giả từ tài khoản test sẽ bị bỏ qua.
+
+**Quyết định:**
+- `SEPAY_WEBHOOK_ACCOUNT` (var, optional): tài khoản NHẬN đối soát webhook; bỏ trống → fallback `SEPAY_BANK_ACCOUNT` (0 đổi hành vi khi vắng). Test mode: set = STK của tài khoản test SePay; khi về Live bỏ var (fallback STK thật).
+- Webhook vẫn giữ nguyên toàn bộ: Apikey timing-safe (secret `SEPAY_WEBHOOK_APIKEY` — production đặt = API token TEST mode; live đổi lại token Live), ghi sổ đủ in/out ADR-199, đối soát 3 điều kiện, TTL 5p.
+- Production trước đó CHƯA có SEPAY_WEBHOOK_APIKEY → webhook fail-closed 401 mọi request (an toàn mặc định).
+
+**Hệ quả:** giao dịch giả lập khớp (đúng STK test + đúng số tiền + nội dung chứa mã VNH) sẽ markPaid + **cộng vé THẬT** cho user của đơn — chủ đích khi test; chỉ owner (Admin/Developer trên SePay company) trigger được mô phỏng. Khi chuyển Live: đổi secret sang token Live + bỏ SEPAY_WEBHOOK_ACCOUNT.
+
+**Kiểm chứng:** build PASS, vitest 648/648; các bước owner trên SePay dashboard + set secret/var xem checklist commit này.

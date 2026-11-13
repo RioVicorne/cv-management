@@ -85,7 +85,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!isNew) return ok();
 
   // ---- Xử lý: chỉ tiền VÀO đúng tài khoản nhận (tiền ra chỉ ghi sổ) ----
-  const expectAccount = env.SEPAY_BANK_ACCOUNT?.trim();
+  // ADR-234: SePay Test Mode có tài khoản nhận RIÊNG (tách khỏi Live) —
+  // var SEPAY_WEBHOOK_ACCOUNT cho phép đối soát theo STK test mà không đổi
+  // STK hiển thị trên QR (SEPAY_BANK_ACCOUNT). Bỏ trống → fallback STK thật.
+  const expectAccount = env.SEPAY_WEBHOOK_ACCOUNT?.trim() || env.SEPAY_BANK_ACCOUNT?.trim();
   if (txn.transferType !== 'in') return ok();
   // F21 (ADR-212): fail-closed — thiếu cấu hình tài khoản nhận thì KHÔNG đối soát gì,
   // đối xứng với check Apikey ở trên (trước đây thiếu var = chấp nhận mọi tài khoản)
