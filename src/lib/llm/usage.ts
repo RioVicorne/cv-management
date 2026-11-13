@@ -140,6 +140,31 @@ export async function countMonthSuccess(db: D1Database, userId: string, task: Ll
   return row?.n ?? 0;
 }
 
+export interface MonthTaskUsage {
+  task: LlmTask;
+  /** Số lần chạy THẬT (ok, không tính cache) trong tháng hiện tại. */
+  runs: number;
+}
+
+/**
+ * Lượt chạy thật của 1 user nhóm theo tính năng trong tháng hiện tại (trang
+ * /credits — ADR-224). Cùng điều kiện đếm countMonthSuccess nhưng GROUP BY
+ * task: proxy từ llm_usage — gồm cả lượt chạy miễn phí đầu tiên, không phân
+ * biệt trừ credit hay hoàn lại.
+ */
+export async function monthUsageByTask(db: D1Database, userId: string): Promise<MonthTaskUsage[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT task, COUNT(*) AS runs FROM llm_usage
+       WHERE user_id = ? AND cache_hit = 0 AND status = 'ok'
+         AND created_at >= strftime('%Y-%m-01', 'now')
+       GROUP BY task`
+    )
+    .bind(userId)
+    .all<{ task: LlmTask; runs: number }>();
+  return (results ?? []).map((r) => ({ task: r.task, runs: r.runs }));
+}
+
 /** Chuyển attempts của client.ts (AttemptInfo) sang UsageAttempt ghi DB. */
 export function toUsageAttempts(
   task: LlmTask,

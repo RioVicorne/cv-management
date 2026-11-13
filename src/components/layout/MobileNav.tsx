@@ -8,6 +8,7 @@ import {
   TiFlowSwitch,
   TiFolderOpen,
   TiThLarge,
+  TiTicket,
 } from 'react-icons/ti';
 import { Button } from '@/components/ui/button';
 import { LogoMarkIcon } from '@/components/LogoMarkIcon';
@@ -55,6 +56,7 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
     items: [
       { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
       { href: '/wallet/cv', label: 'CV đã tạo', icon: TiDocumentText, color: '#8b5cf6' },
+      { href: '/credits', label: 'Credits', icon: TiTicket, color: '#ec4899' },
     ],
   },
   {

@@ -1,0 +1,342 @@
+---
+// Lượt dùng & Credit (ADR-224) — trang thống kê cho user tự xem: số dư (lượt
+// AI + vé việc), vé đang mở kèm tiến độ 5 hạng mục, lịch sử mua hàng, lượt
+// dùng thật theo tính năng trong tháng. 100% SSR đọc qua composition layer
+// credits-stats.ts (tái dùng cho API/MCP sau này) — KHÔNG ledger mới: số dư
+// từ users (chính xác), lượt dùng tháng là proxy từ llm_usage (ADR-224).
+// Mọi chuỗi hiển thị/class/width precompute ở frontmatter — template thuần
+// (Hard constraint #13).
+import Base from '@/layouts/Base.astro';
+import { getEnv } from '@/lib/env';
+import { billingEnabled } from '@/lib/billing/packs';
+import { getCreditsOverview } from '@/lib/credits-stats';
+import {
+  MATCH_CREDITS_DEFAULT,
+  TICKET_FEATURE_GEN_LIMIT,
+  type TicketFeature,
+} from '@/lib/credits';
+import type { LlmTask } from '@/lib/llm/usage';
+import { formatBudget } from '@/lib/labels';
+import { Button } from '@/components/ui/button';
+import {
+  ActivityIcon,
+  LayersIcon,
+  PlusIcon,
+  ReceiptTextIcon,
+  SparklesIcon,
+  TicketIcon,
+} from 'lucide-react';
+
+const env = getEnv(Astro.locals);
+const user = Astro.locals.user!;
+const dateLabel = new Intl.DateTimeFormat('vi-VN', { month: 'long', year: 'numeric' }).format(new Date());
+const canBuy = billingEnabled(env);
+
+const overview = await getCreditsOverview(env.DB, user.id, {
+  matchCredits: user.matchCredits,
+  followupCredits: user.followupCredits,
+});
+
+// ---- Stat strip: 3 ô số lớn (idiom stat strip dashboard, ADR-176/221) ----
+const matchCredits = overview.balances.matchCredits;
+const matchLow = matchCredits <= 3; // cảnh báo sớm — còn ≤3 lượt
+const followupCredits = overview.balances.followupCredits;
+const monthTotal = overview.monthUsage.reduce((sum, u) => sum + u.runs, 0);
+
+const matchCellNumCls = matchLow ? 'text-amber-600' : 'text-foreground';
+const statCellCls = 'flex flex-col gap-2.5 bg-gradient-to-b p-3 sm:p-4 to-transparent';
+
+// ---- Vé đang mở: view thuần cho template ----
+const MS_PER_DAY = 86_400_000;
+const FEATURE_LABELS: Array<{ key: TicketFeature; label: string }> = [
+  { key: 'tailor', label: 'CV riêng' },
+  { key: 'roadmap', label: 'Lộ trình học' },
+  { key: 'plan', label: 'Kế hoạch' },
+  { key: 'coach', label: 'Coach phỏng vấn' },
+  { key: 'rescore', label: 'Chấm lại điểm' },
+];
+
+interface TicketFeatureView {
+  label: string;
+  countText: string;
+  widthStyle: string;
+  usedCls: string;
+}
+
+interface TicketView {
+  id: string;
+  title: string;
+  company: string | null;
+  expiryText: string;
+  expiryCls: string;
+  features: TicketFeatureView[];
+}
+
+const ticketViews: TicketView[] = overview.tickets.map((t) => {
+  const daysLeft = Math.max(
+    0,
+    Math.ceil((Date.parse(t.expiresAt.replace(' ', 'T') + 'Z') - Date.now()) / MS_PER_DAY)
+  );
+  const expiryText = daysLeft <= 0 ? 'hết hạn hôm nay' : daysLeft === 1 ? 'còn 1 ngày' : `còn ${daysLeft} ngày`;
+  return {
+    id: t.id,
+    title: t.jobTitle ?? 'Việc đã bị gỡ nguồn',
+    company: t.company,
+    expiryText,
+    expiryCls: daysLeft <= 7 ? 'text-amber-700' : 'text-muted-foreground',
+    features: FEATURE_LABELS.map((f) => {
+      const used = t.gens[f.key];
+      return {
+        label: f.label,
+        countText: `${used}/${TICKET_FEATURE_GEN_LIMIT}`,
+        widthStyle: `width: ${Math.round((used / TICKET_FEATURE_GEN_LIMIT) * 100)}%;`,
+        usedCls: used >= TICKET_FEATURE_GEN_LIMIT ? 'text-muted-foreground' : 'text-foreground',
+      };
+    }),
+  };
+});
+
+// ---- Lịch sử mua hàng: view thuần ----
+const ORDER_STATUS_VIEWS: Record<string, { label: string; cls: string }> = {
+  pending: { label: 'Đang chờ thanh toán', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  paid: { label: 'Đã thanh toán', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  mismatch: { label: 'Sai số tiền', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+  cancelled: { label: 'Đã huỷ', cls: 'bg-muted text-muted-foreground border-border' },
+  expired: { label: 'Đã hết hạn', cls: 'bg-muted text-muted-foreground border-border' },
+};
+
+function fmtDate(s: string): string {
+  return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+}
+
+const PACK_TITLES: Record<string, string> = { pack_10: 'Gói 10 việc', pack_25: 'Gói 25 việc' };
+
+interface OrderView {
+  code: string;
+  packTitle: string;
+  creditsText: string;
+  amountText: string;
+  statusLabel: string;
+  statusCls: string;
+  dateText: string;
+  href: string | null;
+}
+
+const orderViews: OrderView[] = overview.orders.map((o) => {
+  const status = ORDER_STATUS_VIEWS[o.status] ?? { label: o.status, cls: 'bg-muted text-muted-foreground border-border' };
+  const dateSource = o.paidAt ?? o.createdAt;
+  return {
+    code: o.code,
+    packTitle: PACK_TITLES[o.packId] ?? 'Gói việc',
+    creditsText: `+${o.credits} vé`,
+    amountText: formatBudget(o.amountVnd, o.amountVnd, 'VND') ?? `${o.amountVnd}đ`,
+    statusLabel: status.label,
+    statusCls: status.cls,
+    dateText: fmtDate(dateSource),
+    href: o.status === 'pending' ? `/nap-viec?code=${o.code}` : null,
+  };
+});
+
+// ---- Tháng này đã dùng: bar theo tỉ lệ của feature dùng nhiều nhất ----
+const TASK_LABELS: Record<LlmTask, string> = {
+  match: 'Tìm việc',
+  extract: 'Đọc hồ sơ CV',
+  roadmap: 'Lộ trình học',
+  plan: 'Kế hoạch phỏng vấn',
+  tailor: 'CV tối ưu',
+  coach: 'Coach phỏng vấn',
+};
+
+const maxTaskRuns = Math.max(1, ...overview.monthUsage.map((u) => u.runs));
+const usageViews = overview.monthUsage.map((u) => ({
+  key: u.task,
+  label: TASK_LABELS[u.task] ?? u.task,
+  runsText: `${u.runs} lượt`,
+  widthStyle: `width: ${Math.round((u.runs / maxTaskRuns) * 100)}%;`,
+}));
+
+const panelCls = 'rounded-xl border border-border bg-card shadow-xs';
+const panelHeadCls = 'flex items-center gap-2 px-4 pt-4 pb-2 sm:px-5 sm:pt-5';
+const panelTitleCls = 'text-[13px] font-semibold tracking-[0.01em] text-foreground';
+const countChipCls = 'rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground';
+const emptyCls = 'px-4 py-8 text-center text-[13px] leading-relaxed text-muted-foreground sm:px-5';
+const barTrackCls = 'h-1.5 rounded-full bg-muted';
+const barFillCls = 'h-1.5 rounded-full bg-primary/70';
+---
+
+<Base title="Lượt dùng — Việc Nhanh AI">
+  <div class="mx-auto flex w-full max-w-[1280px] flex-col gap-6 pt-4 pb-12 sm:pt-6 sm:gap-8">
+    {/* ============ Header — eyebrow editorial + CTA nạp ============ */}
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex min-w-0 flex-col gap-2">
+        <p class="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+          Lượt dùng <span class="text-muted-foreground/40">·</span> {dateLabel}
+        </p>
+        <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em] text-foreground sm:text-[30px]">
+          Credit &amp; lượt dùng của bạn
+        </h1>
+        <p class="max-w-[56ch] text-[13.5px] leading-relaxed text-muted-foreground">
+          Lượt AI dùng mỗi lần chạy đối chiếu mới (lượt đầu miễn phí); mỗi vé việc mở trọn bộ CV riêng + lộ trình +
+          phỏng vấn cho một việc trong 30 ngày.
+        </p>
+      </div>
+      {canBuy && (
+        <Button href="/nap-viec" class="h-10 shrink-0 rounded-lg px-4 text-[13px] font-semibold">
+          <PlusIcon className="size-4" aria-hidden="true" />
+          Nạp việc
+        </Button>
+      )}
+    </header>
+
+    {/* ============ Stat strip — 3 ô số lớn (idiom dashboard) ============ */}
+    <div class="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border shadow-xs">
+      <div
+        title={`Mỗi lần chạy đối chiếu mới dùng 1 lượt AI (tổng ${MATCH_CREDITS_DEFAULT}, lượt đầu miễn phí). Lượt không tiêu khi chạy lại không có việc mới.`}
+        class:list={[statCellCls, matchLow ? 'from-amber-50/90' : 'from-primary/5']}
+      >
+        <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+          <SparklesIcon className="size-4" aria-hidden="true" />
+        </span>
+        <span class:list={['text-[26px] font-bold leading-none tabular-nums', matchCellNumCls]}>
+          {matchCredits}<span class="text-[15px] font-semibold text-muted-foreground">/{MATCH_CREDITS_DEFAULT}</span>
+        </span>
+        <span class="flex flex-col gap-0.5">
+          <span class="text-xs font-semibold leading-4 text-foreground">Lượt AI còn lại</span>
+          <span class="text-[11px] leading-4 text-muted-foreground">để chạy đối chiếu việc</span>
+        </span>
+      </div>
+      <div
+        title="Mỗi vé việc mở trọn bộ 5 hạng mục cho một việc trong 30 ngày — xé vé khi lần đầu bật Tạo CV tối ưu."
+        class:list={[statCellCls, 'from-indigo-50/90']}
+      >
+        <span class="grid size-8 place-items-center rounded-lg bg-indigo-100 text-indigo-700">
+          <LayersIcon className="size-4" aria-hidden="true" />
+        </span>
+        <span class="text-[26px] font-bold leading-none tabular-nums text-indigo-600">{followupCredits}</span>
+        <span class="flex flex-col gap-0.5">
+          <span class="text-xs font-semibold leading-4 text-foreground">Vé việc còn lại</span>
+          <span class="text-[11px] leading-4 text-muted-foreground">chưa xé cho việc nào</span>
+        </span>
+      </div>
+      <div
+        title="Số lần chạy AI thật (thành công, không tính kết quả dùng lại từ cache) của bạn trong tháng này."
+        class:list={[statCellCls, 'from-emerald-50/90']}
+      >
+        <span class="grid size-8 place-items-center rounded-lg bg-emerald-100 text-emerald-700">
+          <ActivityIcon className="size-4" aria-hidden="true" />
+        </span>
+        <span class="text-[26px] font-bold leading-none tabular-nums text-emerald-600">{monthTotal}</span>
+        <span class="flex flex-col gap-0.5">
+          <span class="text-xs font-semibold leading-4 text-foreground">Lượt đã dùng tháng này</span>
+          <span class="text-[11px] leading-4 text-muted-foreground">mọi tính năng AI</span>
+        </span>
+      </div>
+    </div>
+
+    {/* ============ Hàng giữa: Vé đang mở (3/5) + Tháng này đã dùng (2/5) ============ */}
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-5 lg:gap-8">
+      <section class:list={[panelCls, 'lg:col-span-3']}>
+        <div class={panelHeadCls}>
+          <TicketIcon className="size-4 shrink-0 text-indigo-600" aria-hidden="true" />
+          <h2 class={panelTitleCls}>Vé đang mở</h2>
+          <span class={countChipCls}>{ticketViews.length}</span>
+        </div>
+        {ticketViews.length === 0 ? (
+          <p class={emptyCls}>
+            Chưa có vé nào. Vé được xé khi bạn lần đầu bật <strong class="font-semibold text-foreground">Tạo CV tối
+            ưu</strong> cho một việc — mở trọn bộ CV riêng, lộ trình học và phỏng vấn trong 30 ngày.
+          </p>
+        ) : (
+          <ul class="divide-y divide-border border-t border-border">
+            {ticketViews.map((t) => (
+              <li class="flex flex-col gap-3 px-4 py-4 sm:px-5">
+                <div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <p class="min-w-0 truncate text-[13.5px] font-semibold text-foreground">{t.title}</p>
+                  <span class:list={['shrink-0 text-[11.5px] font-medium tabular-nums', t.expiryCls]}>{t.expiryText}</span>
+                </div>
+                {t.company && <p class="-mt-2 text-[12px] text-muted-foreground">{t.company}</p>}
+                <div class="grid grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                  {t.features.map((f) => (
+                    <div class="flex min-w-0 flex-col gap-1.5">
+                      <div class="flex items-baseline justify-between gap-2">
+                        <span class="truncate text-[11px] font-medium text-muted-foreground">{f.label}</span>
+                        <span class:list={['shrink-0 font-mono text-[11px] font-semibold tabular-nums', f.usedCls]}>
+                          {f.countText}
+                        </span>
+                      </div>
+                      <div class={barTrackCls}>
+                        <div class={barFillCls} style={f.widthStyle}></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section class:list={[panelCls, 'lg:col-span-2']}>
+        <div class={panelHeadCls}>
+          <ActivityIcon className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <h2 class={panelTitleCls}>Tháng này đã dùng</h2>
+        </div>
+        {usageViews.length === 0 ? (
+          <p class={emptyCls}>Chưa chạy tính năng AI nào trong tháng này.</p>
+        ) : (
+          <ul class="flex flex-col gap-4 border-t border-border px-4 py-4 sm:px-5">
+            {usageViews.map((u) => (
+              <li class="flex flex-col gap-1.5">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="text-[12.5px] font-medium text-foreground">{u.label}</span>
+                  <span class="font-mono text-[11.5px] font-semibold tabular-nums text-muted-foreground">{u.runsText}</span>
+                </div>
+                <div class={barTrackCls}>
+                  <div class={barFillCls} style={u.widthStyle}></div>
+                </div>
+              </li>
+            ))}
+            <li class="text-[11px] leading-relaxed text-muted-foreground">
+              Chỉ tính lượt chạy thật (thành công, không tính kết quả dùng lại từ cache) — gồm cả lượt miễn phí đầu
+              tiên.
+            </li>
+          </ul>
+        )}
+      </section>
+    </div>
+
+    {/* ============ Lịch sử mua hàng — bảng ngang full-width (HC#12b) ============ */}
+    <section class={panelCls}>
+      <div class={panelHeadCls}>
+        <ReceiptTextIcon className="size-4 shrink-0 text-foreground" aria-hidden="true" />
+        <h2 class={panelTitleCls}>Lịch sử mua hàng</h2>
+        <span class={countChipCls}>{orderViews.length}</span>
+      </div>
+      {orderViews.length === 0 ? (
+        <p class={emptyCls}>
+          {canBuy ? 'Chưa có giao dịch nào — mở trang Nạp việc để mua gói vé.' : 'Chưa có giao dịch nào.'}
+        </p>
+      ) : (
+        <ul class="divide-y divide-border border-t border-border">
+          {orderViews.map((o) => (
+            <li class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 sm:px-5">
+              <span class="font-mono text-[12.5px] font-semibold tracking-wide text-foreground">{o.code}</span>
+              <span class="text-[12.5px] text-muted-foreground">{o.packTitle}</span>
+              <span class="text-[12.5px] font-semibold tabular-nums text-foreground">{o.creditsText}</span>
+              <span class="text-[12.5px] tabular-nums text-muted-foreground">{o.amountText}</span>
+              <span class:list={['ml-auto rounded-full border px-2 py-0.5 text-[11px] font-semibold', o.statusCls]}>
+                {o.statusLabel}
+              </span>
+              <span class="w-full text-[11px] tabular-nums text-muted-foreground sm:w-auto">{o.dateText}</span>
+              {o.href && (
+                <a href={o.href} class="text-[11.5px] font-semibold text-primary underline decoration-primary/30 underline-offset-2">
+                  Tiếp tục thanh toán
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </div>
+</Base>

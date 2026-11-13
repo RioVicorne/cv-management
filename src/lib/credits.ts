@@ -126,6 +126,35 @@ export async function getFollowupCredits(db: D1Database, userId: string): Promis
   return row?.followup_credits ?? FOLLOWUP_CREDITS_DEFAULT;
 }
 
+/** Vé còn hạn kèm tiêu đề việc (trang /credits — ADR-224). */
+export interface ActiveTicketView extends FollowupTicket {
+  jobTitle: string | null;
+  company: string | null;
+}
+
+/**
+ * TOÀN BỘ vé còn hạn của user, JOIN jobs lấy tiêu đề + công ty để hiển thị
+ * (trang /credits — ADR-224). Sắp theo hết hạn tăng dần — vé sắp cháy lên đầu.
+ */
+export async function listActiveTickets(db: D1Database, userId: string): Promise<ActiveTicketView[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT t.id, t.user_id, t.job_id, t.expires_at, t.gen_tailor, t.gen_roadmap, t.gen_plan, t.gen_coach, t.gen_rescore,
+              j.title AS job_title, j.company AS job_company
+       FROM followup_tickets t
+       LEFT JOIN jobs j ON j.id = t.job_id
+       WHERE t.user_id = ? AND t.expires_at > datetime('now')
+       ORDER BY t.expires_at ASC`
+    )
+    .bind(userId)
+    .all<TicketRow & { job_title: string | null; job_company: string | null }>();
+  return (results ?? []).map((row) => ({
+    ...toTicket(row),
+    jobTitle: row.job_title ?? null,
+    company: row.job_company ?? null,
+  }));
+}
+
 /** Vé còn hạn của (user, việc) — null khi chưa xé vé hoặc đã quá 30 ngày. */
 export async function getActiveTicket(db: D1Database, userId: string, jobId: string): Promise<FollowupTicket | null> {
   const row = await db
