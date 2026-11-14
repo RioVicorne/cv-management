@@ -50,6 +50,10 @@ function formatCountdown(msLeft: number): string {
 }
 
 export default function CheckoutPanel({ order, bankName, bankAccount, accountName }: CheckoutPanelProps) {
+  // Trạng thái LIVE: order.status là snapshot SSR đứng yên — poll trong
+  // CheckoutStatus báo về đây (onStatusChange) để panel ẩn kịp QR/countdown/
+  // nút hủy ngay khi đơn rời pending (paid/mismatch/expired), không chờ reload.
+  const [liveStatus, setLiveStatus] = useState<CheckoutOrderStatus>(order.status);
   const [now, setNow] = useState(() => Date.now());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -79,17 +83,17 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
 
   // Đếm ngược TTL — chỉ tick khi đơn còn pending
   useEffect(() => {
-    if (order.status !== 'pending') return;
+    if (liveStatus !== 'pending') return;
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
-  }, [order.status]);
+  }, [liveStatus]);
 
   const expiresMs = parseUtc(order.expiresAt);
   const msLeft = expiresMs - now;
   // Chỉ được hủy khi THẬT SỰ còn hạn: countdown về 0 nhưng status DB vẫn
   // 'pending' (poll 4s chưa kịp chuyển 'expired') thì đơn đã chết — ẩn nút
   // luôn, khỏi đợi poll (owner 13-11: hết hạn thì không hiện nút hủy).
-  const canCancel = order.status === 'pending' && msLeft > 0;
+  const canCancel = liveStatus === 'pending' && msLeft > 0;
   const qrSrc =
     `https://vietqr.app/img?bank=${encodeURIComponent(bankName)}` +
     `&acc=${encodeURIComponent(bankAccount)}&amount=${order.amountVnd}` +
@@ -102,7 +106,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
           {order.packTitle} <span className="text-muted-foreground">·</span> +{order.credits} việc
         </h2>
         <p className="mt-0.5 text-2xl font-bold tracking-[-0.02em]">{order.amountLabel}</p>
-        {order.status === 'pending' && (
+        {liveStatus === 'pending' && (
           <p
             className={`mt-2 inline-flex items-center gap-1.5 text-xs font-medium tabular-nums ${
               msLeft > 0 ? 'text-muted-foreground' : 'text-amber-600'
@@ -116,19 +120,23 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
         )}
       </div>
 
-      <div className="flex flex-col items-center gap-2">
-        <img
-          src={qrSrc}
-          alt={`QR chuyển khoản ${bankName} ${order.amountLabel} — nội dung ${order.code}`}
-          width={280}
-          height={280}
-          className="w-full max-w-[280px] rounded-lg border border-border bg-white"
-          loading="eager"
-        />
-        <p className="text-xs text-muted-foreground">
-          Quét QR bằng app ngân hàng — số tiền &amp; nội dung tự điền sẵn
-        </p>
-      </div>
+      {/* QR chỉ còn ý nghĩa khi đơn chờ tiền — đã paid/mismatch/expired thì ẩn
+          hẳn (tránh quét lại gây giao dịch trùng). */}
+      {liveStatus === 'pending' && (
+        <div className="flex flex-col items-center gap-2">
+          <img
+            src={qrSrc}
+            alt={`QR chuyển khoản ${bankName} ${order.amountLabel} — nội dung ${order.code}`}
+            width={280}
+            height={280}
+            className="w-full max-w-[280px] rounded-lg border border-border bg-white"
+            loading="eager"
+          />
+          <p className="text-xs text-muted-foreground">
+            Quét QR bằng app ngân hàng — số tiền &amp; nội dung tự điền sẵn
+          </p>
+        </div>
+      )}
 
       <CheckoutStatus
         code={order.code}
@@ -139,6 +147,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
         bankName={bankName}
         bankAccount={bankAccount}
         accountName={accountName}
+        onStatusChange={setLiveStatus}
       />
 
       {canCancel && (

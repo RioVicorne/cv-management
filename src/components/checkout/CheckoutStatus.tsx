@@ -3,7 +3,7 @@
 // Chỉ dùng react + lucide-react (đã có trong optimizeDeps.include — ADR-192).
 
 import { useEffect, useRef, useState } from 'react';
-import { CheckIcon, CopyIcon, LoaderCircleIcon } from 'lucide-react';
+import { CheckIcon, CircleCheckIcon, CopyIcon, LoaderCircleIcon } from 'lucide-react';
 
 export type CheckoutOrderStatus = 'pending' | 'paid' | 'mismatch' | 'cancelled' | 'expired';
 
@@ -46,6 +46,9 @@ interface CheckoutStatusProps {
   bankName: string;
   bankAccount: string;
   accountName: string;
+  /** Báo trạng thái mới về cha (CheckoutPanel ẩn QR/countdown/nút hủy khi
+   *  rời pending — prop order.status của cha là snapshot SSR đứng yên). */
+  onStatusChange?: (status: CheckoutOrderStatus) => void;
 }
 
 export default function CheckoutStatus({
@@ -57,6 +60,7 @@ export default function CheckoutStatus({
   bankName,
   bankAccount,
   accountName,
+  onStatusChange,
 }: CheckoutStatusProps) {
   const [status, setStatus] = useState<CheckoutOrderStatus>(initialStatus);
   const [copied, setCopied] = useState<string | null>(null);
@@ -70,7 +74,10 @@ export default function CheckoutStatus({
         const res = await fetch(`/api/orders/${code}`, { headers: { Accept: 'application/json' } });
         if (!res.ok) return;
         const data = (await res.json()) as { status?: CheckoutOrderStatus };
-        if (data.status && data.status !== 'pending') setStatus(data.status);
+        if (data.status && data.status !== 'pending') {
+          setStatus(data.status);
+          onStatusChange?.(data.status);
+        }
       } catch {
         /* mạng chập chờn — vòng sau thử lại */
       }
@@ -79,7 +86,7 @@ export default function CheckoutStatus({
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
     };
-  }, [code, status]);
+  }, [code, status, onStatusChange]);
 
   const onCopy = async (_key: string, value: string) => {
     try {
@@ -94,7 +101,10 @@ export default function CheckoutStatus({
   if (status === 'paid') {
     return (
       <div className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-5">
-        <p className="text-[15px] font-semibold text-emerald-800">Đã thanh toán thành công</p>
+        <p className="flex items-center gap-2 text-[15px] font-semibold text-emerald-800">
+          <CircleCheckIcon size={18} aria-hidden="true" />
+          Đã thanh toán thành công
+        </p>
         <p className="mt-1 text-sm text-emerald-700">+{credits} việc đã được cộng vào tài khoản của bạn.</p>
         <a
           href="/dashboard"
