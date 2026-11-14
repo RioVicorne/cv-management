@@ -338,6 +338,39 @@ describe('sổ giao dịch sepay_transactions (ADR-199)', () => {
 
     const rows = await listTransactionsForAdmin(db, {});
     expect(rows[0]?.matchedOrderCode).toBe(created.order.code);
+    expect(rows[0]?.matchedOrderUserName).toBe('U');
+    expect(rows[0]?.matchedOrderUserEmail).toBe(`${USER}@example.com`);
+    expect(rows[0]?.matchedOrderPackId).toBe(PACK_10.id);
+    expect(rows[0]?.matchedOrderAmountVnd).toBe(PACK_10.amountVnd);
+  });
+
+  it('tìm đơn theo mã chuyển khoản nhưng giữ riêng trạng thái gợi ý, chưa gắn đơn', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_25);
+    if (!created.ok) throw new Error('seed fail');
+    await recordSepayTransaction(db, rec({ txnId: 'memo-only', code: created.order.code }), '{}');
+
+    const [row] = await listTransactionsForAdmin(db, {});
+    expect(row?.matchedOrderId).toBeNull();
+    expect(row?.memoOrderId).toBe(created.order.id);
+    expect(row?.memoOrderUserEmail).toBe(`${USER}@example.com`);
+    expect(row?.memoOrderPackId).toBe(PACK_25.id);
+    expect(row?.memoOrderAmountVnd).toBe(PACK_25.amountVnd);
+    expect((await listTransactionsForAdmin(db, { q: `${USER}@example.com` })).map((txn) => txn.txnId)).toEqual(['memo-only']);
+  });
+
+  it('nhận diện đơn qua txn id và không xếp giao dịch đó vào chưa khớp', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    await db.prepare('UPDATE orders SET sepay_txn_id = ? WHERE id = ?').bind('exact-txn', created.order.id).run();
+    await recordSepayTransaction(db, rec({ txnId: 'exact-txn' }), '{}');
+
+    const [row] = await listTransactionsForAdmin(db, {});
+    expect(row?.matchedOrderId).toBe(created.order.id);
+    expect(row?.matchedOrderStatus).toBe('pending');
+    expect(await listTransactionsForAdmin(db, { unmatchedOnly: true })).toHaveLength(0);
+    expect((await getLedgerStats(db)).unmatchedCount).toBe(0);
   });
 
   // ADR-242: admin rà soát cần MỌI trường + nguyên văn payload_json

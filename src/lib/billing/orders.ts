@@ -275,6 +275,24 @@ export interface SepayTxnView {
   matchedOrderCode: string | null;
   /** Trạng thái đơn đã khớp (ADR-246) — 'cancelled' → sổ hiện "Đã hủy" thay "Chưa khớp". */
   matchedOrderStatus: string | null;
+  matchedOrderUserId: string | null;
+  matchedOrderUserName: string | null;
+  matchedOrderUserEmail: string | null;
+  matchedOrderPackId: string | null;
+  matchedOrderCredits: number | null;
+  matchedOrderAmountVnd: number | null;
+  matchedOrderPaidAmountVnd: number | null;
+  /** Order found by memo only; this does not mean the transaction was credited to it. */
+  memoOrderId: string | null;
+  memoOrderCode: string | null;
+  memoOrderStatus: string | null;
+  memoOrderUserId: string | null;
+  memoOrderUserName: string | null;
+  memoOrderUserEmail: string | null;
+  memoOrderPackId: string | null;
+  memoOrderCredits: number | null;
+  memoOrderAmountVnd: number | null;
+  memoOrderPaidAmountVnd: number | null;
   /** Nguyên văn payload webhook SePay (ADR-242) — JSON gốc chưa qua zod. */
   payloadJson: string;
 }
@@ -287,7 +305,7 @@ export async function listTransactionsForAdmin(
 ): Promise<SepayTxnView[]> {
   const conds: string[] = [];
   const binds: unknown[] = [];
-  if (opts.unmatchedOnly) conds.push('t.matched_order_id IS NULL');
+  if (opts.unmatchedOnly) conds.push("t.matched_order_id IS NULL AND NOT EXISTS (SELECT 1 FROM orders exact WHERE exact.sepay_txn_id = t.txn_id)");
   if (opts.transferType) {
     conds.push('t.transfer_type = ?');
     binds.push(opts.transferType);
@@ -296,18 +314,36 @@ export async function listTransactionsForAdmin(
   if (q) {
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     conds.push(
-      "(t.code LIKE ? ESCAPE '\\' OR t.content LIKE ? ESCAPE '\\' OR t.description LIKE ? ESCAPE '\\' OR t.txn_id LIKE ? ESCAPE '\\')"
+      "(t.code LIKE ? ESCAPE '\\' OR t.content LIKE ? ESCAPE '\\' OR t.description LIKE ? ESCAPE '\\' OR t.txn_id LIKE ? ESCAPE '\\' OR linked_user.email LIKE ? ESCAPE '\\' OR linked_user.name LIKE ? ESCAPE '\\' OR memo_user.email LIKE ? ESCAPE '\\' OR memo_user.name LIKE ? ESCAPE '\\')"
     );
-    binds.push(like, like, like, like);
+    binds.push(like, like, like, like, like, like, like, like);
   }
   const where = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
   const { results } = await db
     .prepare(
       `SELECT t.txn_id, t.gateway, t.account_number, t.sub_account, t.transfer_type, t.amount_vnd,
               t.code, t.content, t.description, t.reference_code, t.transaction_date, t.accumulated_vnd,
-              t.received_at, t.matched_order_id, o.code AS matched_order_code, o.status AS matched_order_status, t.payload_json
+              t.received_at, t.matched_order_id,
+              COALESCE(linked.id, by_txn.id) AS linked_order_id,
+              COALESCE(linked.code, by_txn.code) AS matched_order_code,
+              COALESCE(linked.status, by_txn.status) AS matched_order_status,
+              COALESCE(linked.pack_id, by_txn.pack_id) AS matched_pack_id,
+              COALESCE(linked.credits, by_txn.credits) AS matched_credits,
+              COALESCE(linked.amount_vnd, by_txn.amount_vnd) AS matched_amount_vnd,
+              COALESCE(linked.paid_amount_vnd, by_txn.paid_amount_vnd) AS matched_paid_amount_vnd,
+              linked_user.id AS matched_user_id, linked_user.name AS matched_user_name,
+              linked_user.email AS matched_user_email,
+              memo.id AS memo_order_id, memo.code AS memo_order_code, memo.status AS memo_order_status,
+              memo.pack_id AS memo_pack_id, memo.credits AS memo_credits,
+              memo.amount_vnd AS memo_amount_vnd, memo.paid_amount_vnd AS memo_paid_amount_vnd,
+              memo_user.id AS memo_user_id, memo_user.name AS memo_user_name, memo_user.email AS memo_user_email,
+              t.payload_json
        FROM sepay_transactions t
-       LEFT JOIN orders o ON o.id = t.matched_order_id
+       LEFT JOIN orders linked ON linked.id = t.matched_order_id
+       LEFT JOIN orders by_txn ON by_txn.sepay_txn_id = t.txn_id AND linked.id IS NULL
+       LEFT JOIN users linked_user ON linked_user.id = COALESCE(linked.user_id, by_txn.user_id)
+       LEFT JOIN orders memo ON memo.code = t.code AND linked.id IS NULL AND by_txn.id IS NULL
+       LEFT JOIN users memo_user ON memo_user.id = memo.user_id
        ${where}
        ORDER BY t.received_at DESC LIMIT ?`
     )
@@ -327,8 +363,26 @@ export async function listTransactionsForAdmin(
       accumulated_vnd: number | null;
       received_at: string;
       matched_order_id: string | null;
+      linked_order_id: string | null;
       matched_order_code: string | null;
       matched_order_status: string | null;
+      matched_pack_id: string | null;
+      matched_credits: number | null;
+      matched_amount_vnd: number | null;
+      matched_paid_amount_vnd: number | null;
+      matched_user_id: string | null;
+      matched_user_name: string | null;
+      matched_user_email: string | null;
+      memo_order_id: string | null;
+      memo_order_code: string | null;
+      memo_order_status: string | null;
+      memo_pack_id: string | null;
+      memo_credits: number | null;
+      memo_amount_vnd: number | null;
+      memo_paid_amount_vnd: number | null;
+      memo_user_id: string | null;
+      memo_user_name: string | null;
+      memo_user_email: string | null;
       payload_json: string;
     }>();
   return results.map((r) => ({
@@ -345,9 +399,26 @@ export async function listTransactionsForAdmin(
     transactionDate: r.transaction_date,
     accumulatedVnd: r.accumulated_vnd,
     receivedAt: r.received_at,
-    matchedOrderId: r.matched_order_id,
+    matchedOrderId: r.linked_order_id,
     matchedOrderCode: r.matched_order_code,
     matchedOrderStatus: r.matched_order_status,
+    matchedOrderUserId: r.matched_user_id,
+    matchedOrderUserName: r.matched_user_name,
+    matchedOrderUserEmail: r.matched_user_email,
+    matchedOrderPackId: r.matched_pack_id,
+    matchedOrderCredits: r.matched_credits,
+    matchedOrderAmountVnd: r.matched_amount_vnd,
+    matchedOrderPaidAmountVnd: r.matched_paid_amount_vnd,
+    memoOrderId: r.memo_order_id,
+    memoOrderCode: r.memo_order_code,
+    memoOrderStatus: r.memo_order_status,
+    memoOrderUserId: r.memo_user_id,
+    memoOrderUserName: r.memo_user_name,
+    memoOrderUserEmail: r.memo_user_email,
+    memoOrderPackId: r.memo_pack_id,
+    memoOrderCredits: r.memo_credits,
+    memoOrderAmountVnd: r.memo_amount_vnd,
+    memoOrderPaidAmountVnd: r.memo_paid_amount_vnd,
     payloadJson: r.payload_json,
   }));
 }
@@ -368,7 +439,9 @@ export async function getLedgerStats(db: D1Database): Promise<LedgerStats> {
       `SELECT
          COALESCE(SUM(CASE WHEN date(received_at, '+7 hours') = date('now', '+7 hours') THEN amount_vnd END), 0) AS in_today,
          COALESCE(SUM(CASE WHEN date(received_at, '+7 hours') = date('now', '+7 hours') THEN 1 END), 0) AS in_today_n,
-         COALESCE(SUM(CASE WHEN matched_order_id IS NULL THEN 1 END), 0) AS unmatched_n,
+         COALESCE(SUM(CASE WHEN matched_order_id IS NULL AND NOT EXISTS (
+           SELECT 1 FROM orders exact WHERE exact.sepay_txn_id = sepay_transactions.txn_id
+         ) THEN 1 END), 0) AS unmatched_n,
          COALESCE(SUM(amount_vnd), 0) AS total_in
        FROM sepay_transactions WHERE transfer_type = 'in'`
     )
@@ -485,14 +558,15 @@ export async function manualConfirm(db: D1Database, orderId: string, actor: stri
 
 export interface AdminOrderView extends OrderRow {
   userEmail: string | null;
+  userName: string | null;
 }
 
 export async function listOrdersForAdmin(db: D1Database, status: OrderStatus | null, limit = 50): Promise<AdminOrderView[]> {
   const base = `SELECT o.id, o.code, o.user_id, o.pack_id, o.credits, o.amount_vnd, o.status, o.sepay_txn_id,
-                       o.paid_amount_vnd, o.paid_at, o.created_at, o.expires_at, u.email AS user_email
+                       o.paid_amount_vnd, o.paid_at, o.created_at, o.expires_at, u.email AS user_email, u.name AS user_name
                 FROM orders o LEFT JOIN users u ON u.id = o.user_id`;
   const { results } = status
-    ? await db.prepare(`${base} WHERE o.status = ? ORDER BY o.created_at DESC LIMIT ?`).bind(status, limit).all<OrderDbRow & { user_email: string | null }>()
-    : await db.prepare(`${base} ORDER BY o.created_at DESC LIMIT ?`).bind(limit).all<OrderDbRow & { user_email: string | null }>();
-  return results.map((r) => ({ ...toOrder(r), userEmail: r.user_email }));
+    ? await db.prepare(`${base} WHERE o.status = ? ORDER BY o.created_at DESC LIMIT ?`).bind(status, limit).all<OrderDbRow & { user_email: string | null; user_name: string | null }>()
+    : await db.prepare(`${base} ORDER BY o.created_at DESC LIMIT ?`).bind(limit).all<OrderDbRow & { user_email: string | null; user_name: string | null }>();
+  return results.map((r) => ({ ...toOrder(r), userEmail: r.user_email, userName: r.user_name }));
 }

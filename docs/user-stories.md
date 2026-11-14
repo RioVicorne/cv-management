@@ -635,7 +635,7 @@ AC:
 - [ ] Duyệt tay đơn pending/mismatch: AlertDialog xác nhận → API guard admin + same-origin + audit order_confirm; bấm lần 2 KHÔNG cộng đôi.
 - [ ] Section "Webhook chưa khớp đơn nào": nội dung chuyển khoản, mã trích, số tiền, txn/bank — để đối soát thủ công.
 - [ ] (ADR-242) Mỗi dòng sổ giao dịch mở ra panel ĐỦ mọi trường sepay_transactions (tài khoản, VA, mã tham chiếu, giờ ngân hàng, số dư lũy kế…) + JSON gốc SePay gửi về NGUYÊN VĂN (field ngoài schema vẫn giữ) — webhook lưu payload trước khi zod strip.
-- [ ] (ADR-245) Trang là LEDGER-FIRST: sổ giao dịch lên hero (stat strip 4 ô: tiền vào hôm nay theo giờ VN / tổng / chưa khớp / đơn chờ thanh toán) + ô tìm kiếm theo mã VNH / nội dung / mã tham chiếu / txn id; thời gian hiển thị giờ Việt Nam; đơn gói việc + duyệt tay nằm section dưới.
+- [ ] (ADR-248) Chỉ một bảng đối soát kết hợp giao dịch SePay và đơn mua; mỗi dòng cho thấy mô tả người chuyển từ ngân hàng, tài khoản nhận, người mua Việc Nhanh, số tiền, mã đơn/trạng thái và giờ VN; đơn chưa có giao dịch vẫn được hiển thị trong cùng bảng. Dữ liệu người mua theo mã chuyển khoản phải ghi rõ là gợi ý chưa xác nhận; chi tiết giữ payload gốc và thao tác duyệt tay.
 - [ ] (ADR-246) Giao dịch tiền về trúng mã đơn ĐÃ HỦY hiển thị "mã đơn + Đã hủy" (gắn đơn), KHÔNG nằm trong "Chưa khớp" — chưa khớp chỉ dành cho tiền không xác định được đơn.
 - [ ] Mọi thao tác ghi admin_audit_logs (actor, action order_confirm, result).
 

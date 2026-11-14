@@ -1,9 +1,6 @@
 ---
-// Sổ giao dịch SePay + đơn gói việc (ADR-198/199/242/243). ADR-245: trang
-// redesign LEDGER-FIRST — sổ giao dịch là hero (stat strip tổng quan + tìm kiếm
-// rà soát + dòng mở <details> đủ 13 cột + JSON gốc ADR-242); đơn gói việc và
-// duyệt tay nằm section dưới. Frontmatter precompute toàn bộ (HC#13);
-// idiom header/search/filter như admin/users.astro.
+// Sổ đối soát thống nhất SePay + đơn gói việc (ADR-248). Frontmatter
+// precompute toàn bộ (HC#13); thông tin người mua chỉ xác nhận khi đơn khớp.
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
 import { hasAdminAccess } from '@/lib/admin/index';
@@ -21,15 +18,15 @@ if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))
   return new Response(null, { status: 404 });
 }
 
-// ---- Params: ?txn= ledger filter · ?q= tìm kiếm rà soát · ?status= đơn ----
-const txnParam = Astro.url.searchParams.get('txn') ?? 'unmatched';
-const txnFilter = ['all', 'unmatched', 'in', 'out'].includes(txnParam) ? txnParam : 'unmatched';
+// ---- Params: ?txn= giao dịch · ?q= tìm kiếm · ?status= trạng thái đơn ----
+const txnParam = Astro.url.searchParams.get('txn') ?? 'all';
+const txnFilter = ['all', 'unmatched', 'in', 'out'].includes(txnParam) ? txnParam : 'all';
 const q = (Astro.url.searchParams.get('q') ?? '').trim();
 const statusParam = Astro.url.searchParams.get('status') ?? '';
 const VALID: OrderStatus[] = ['pending', 'paid', 'mismatch', 'cancelled', 'expired'];
 const statusFilter = (VALID as string[]).includes(statusParam) ? (statusParam as OrderStatus) : null;
 
-// ---- Sổ giao dịch (PRIMARY) + tổng quan stat strip ----
+// ---- Sổ giao dịch + tổng quan ----
 const stats = await getLedgerStats(env.DB);
 const txns = await listTransactionsForAdmin(env.DB, {
   unmatchedOnly: txnFilter === 'unmatched',
@@ -38,8 +35,8 @@ const txns = await listTransactionsForAdmin(env.DB, {
   limit: 50,
 });
 
-// ---- Đơn gói việc (SECONDARY — duyệt tay ở đây) ----
-const orders = await listOrdersForAdmin(env.DB, statusFilter, 50);
+// ---- Đơn không có giao dịch ledger riêng được ghép ở cùng bảng ----
+const orders = await listOrdersForAdmin(env.DB, null, 50);
 
 // ---- Helpers (pure — precompute mọi phép tính, template thuần HC#13) ----
 function fmtVnd(n: number | null): string {
@@ -76,7 +73,7 @@ function filterUrl(params: { txn?: string; status?: string; q?: string }): strin
   const sp = new URLSearchParams();
   const txn = params.txn ?? txnFilter;
   const status = params.status ?? statusFilter ?? '';
-  if (txn !== 'unmatched') sp.set('txn', txn);
+  if (txn !== 'all') sp.set('txn', txn);
   if (status) sp.set('status', status);
   if (params.q !== undefined ? params.q : q) sp.set('q', (params.q !== undefined ? params.q : q) as string);
   const qs = sp.toString();
@@ -96,6 +93,7 @@ const STATUS_TABS: Array<{ value: string; label: string }> = [
   { value: 'mismatch', label: 'Lệch tiền' },
   { value: 'paid', label: 'Đã thanh toán' },
   { value: 'expired', label: 'Hết hạn' },
+  { value: 'cancelled', label: 'Đã hủy' },
 ];
 
 const STATUS_BADGE: Record<string, string> = {
@@ -113,344 +111,232 @@ const STATUS_LABEL: Record<string, string> = {
   expired: 'Hết hạn',
 };
 
-const txnViews = txns.map((t) => ({
-  txnId: t.txnId,
-  gateway: t.gateway,
-  accountNumber: t.accountNumber,
-  subAccount: t.subAccount,
-  isOut: t.transferType === 'out',
-  amountVnd: t.amountVnd,
-  amountText: `${t.transferType === 'out' ? '−' : '+'}${fmtVnd(t.amountVnd)}đ`,
-  amountClass: t.transferType === 'out' ? 'text-red-600' : 'text-emerald-700',
-  typeLabel: t.transferType === 'out' ? 'out — tiền ra' : 'in — tiền vào',
-  code: t.code,
-  content: t.content,
-  description: t.description,
-  referenceCode: t.referenceCode,
-  transactionDate: t.transactionDate,
-  accumulatedVnd: t.accumulatedVnd,
-  accumulatedText: t.accumulatedVnd != null ? `${fmtVnd(t.accumulatedVnd)}đ` : null,
-  receivedAtVn: vnTime(t.receivedAt),
-  matchedOrderId: t.matchedOrderId,
-  matchedOrderCode: t.matchedOrderCode,
-  // ADR-246: đơn user tự hủy mà tiền vẫn về → hiện "mã đơn · Đã hủy", không vào "Chưa khớp"
-  matchedCancelled: t.matchedOrderStatus === 'cancelled',
-  payloadPretty: prettyJson(t.payloadJson),
-}));
+const expectedReceivingAccount = env.SEPAY_WEBHOOK_ACCOUNT?.trim() || env.SEPAY_BANK_ACCOUNT?.trim() || '';
 
-const orderViews = orders.map((o) => ({
-  id: o.id,
+interface PaymentRowView {
+  recordLabel: string;
+  txnId: string | null;
+  gateway: string | null;
+  accountNumber: string | null;
+  subAccount: string | null;
+  receiverName: string | null;
+  code: string | null;
+  content: string | null;
+  description: string | null;
+  referenceCode: string | null;
+  transactionDate: string | null;
+  accumulatedText: string | null;
+  receivedDay: string;
+  receivedTime: string;
+  amountText: string;
+  amountClass: string;
+  orderId: string | null;
+  orderCode: string | null;
+  orderStatus: OrderStatus | null;
+  userId: string | null;
+  userName: string | null;
+  userEmail: string | null;
+  userSourceLabel: string;
+  associationLabel: string;
+  packTitle: string | null;
+  credits: number | null;
+  expectedAmount: string | null;
+  receivedAmount: string | null;
+  paidWrong: boolean;
+  confirmable: boolean;
+  payloadPretty: string | null;
+  sortAt: string;
+}
+
+const transactionRows: PaymentRowView[] = txns.map((t) => {
+  const exactOrder = Boolean(t.matchedOrderId);
+  const orderId = t.matchedOrderId ?? t.memoOrderId;
+  const orderCode = t.matchedOrderCode ?? t.memoOrderCode;
+  const orderStatus = (t.matchedOrderStatus ?? t.memoOrderStatus) as OrderStatus | null;
+  const userId = t.matchedOrderUserId ?? t.memoOrderUserId;
+  const userName = t.matchedOrderUserName ?? t.memoOrderUserName;
+  const userEmail = t.matchedOrderUserEmail ?? t.memoOrderUserEmail;
+  const packId = t.matchedOrderPackId ?? t.memoOrderPackId;
+  const credits = t.matchedOrderCredits ?? t.memoOrderCredits;
+  const orderAmount = t.matchedOrderAmountVnd ?? t.memoOrderAmountVnd;
+  const paidAmount = t.matchedOrderPaidAmountVnd ?? t.memoOrderPaidAmountVnd;
+  const timestamp = vnTime(t.receivedAt);
+  return {
+    recordLabel: t.transferType === 'out' ? 'Tiền ra' : 'Giao dịch ngân hàng',
+    txnId: t.txnId,
+    gateway: t.gateway,
+    accountNumber: t.accountNumber,
+    subAccount: t.subAccount,
+    receiverName: t.accountNumber === expectedReceivingAccount ? env.SEPAY_ACCOUNT_NAME ?? null : null,
+    code: t.code,
+    content: t.content,
+    description: t.description,
+    referenceCode: t.referenceCode,
+    transactionDate: t.transactionDate,
+    accumulatedText: t.accumulatedVnd != null ? `${fmtVnd(t.accumulatedVnd)}đ` : null,
+    receivedDay: timestamp.day,
+    receivedTime: timestamp.time,
+    amountText: `${t.transferType === 'out' ? '−' : '+'}${fmtVnd(t.amountVnd)}đ`,
+    amountClass: t.transferType === 'out' ? 'text-red-600' : 'text-emerald-700',
+    orderId,
+    orderCode,
+    orderStatus,
+    userId,
+    userName,
+    userEmail,
+    userSourceLabel: exactOrder ? 'Tài khoản đã khớp với đơn' : orderId ? 'Đơn tìm thấy theo mã, chưa xác nhận' : 'Chưa xác định tài khoản mua',
+    associationLabel: exactOrder ? 'Đã gắn đơn' : orderId ? 'Chỉ trùng mã chuyển khoản' : 'Chưa tìm thấy đơn',
+    packTitle: packId ? getPack(env, packId)?.title ?? packId : null,
+    credits,
+    expectedAmount: orderAmount != null ? `${fmtVnd(orderAmount)}đ` : null,
+    receivedAmount: paidAmount != null ? `${fmtVnd(paidAmount)}đ` : null,
+    paidWrong: paidAmount != null && orderAmount != null && paidAmount !== orderAmount,
+    confirmable: Boolean(orderId && (orderStatus === 'pending' || orderStatus === 'mismatch' || orderStatus === 'expired')),
+    payloadPretty: prettyJson(t.payloadJson),
+    sortAt: t.receivedAt,
+  };
+});
+
+const orderRows: PaymentRowView[] = orders.map((o) => ({
+  recordLabel: 'Đơn chưa có giao dịch',
+  txnId: o.sepayTxnId,
+  gateway: null,
+  accountNumber: null,
+  subAccount: null,
+  receiverName: null,
   code: o.code,
-  email: o.userEmail ?? o.userId,
+  content: null,
+  description: null,
+  referenceCode: null,
+  transactionDate: null,
+  accumulatedText: null,
+  receivedDay: fmtDay(o.createdAt),
+  receivedTime: o.createdAt.slice(11, 16),
+  amountText: `${fmtVnd(o.amountVnd)}đ`,
+  amountClass: 'text-foreground',
+  orderId: o.id,
+  orderCode: o.code,
+  orderStatus: o.status,
+  userId: o.userId,
+  userName: o.userName,
+  userEmail: o.userEmail,
+  userSourceLabel: 'Người mua trên Việc Nhanh',
+  associationLabel: 'Chưa có giao dịch nhận được',
   packTitle: getPack(env, o.packId)?.title ?? o.packId,
   credits: o.credits,
-  amountVnd: o.amountVnd,
-  paidAmountVnd: o.paidAmountVnd,
+  expectedAmount: `${fmtVnd(o.amountVnd)}đ`,
+  receivedAmount: o.paidAmountVnd != null ? `${fmtVnd(o.paidAmountVnd)}đ` : null,
   paidWrong: o.paidAmountVnd != null && o.paidAmountVnd !== o.amountVnd,
-  status: o.status,
-  createdAt: o.createdAt,
-  paidAt: o.paidAt,
-  dayText: fmtDay(o.paidAt ?? o.createdAt),
-  txnId: o.sepayTxnId ?? '',
-  confirmable: o.status === 'pending' || o.status === 'mismatch' || o.status === 'expired', // F05 (ADR-212): duyệt được cả đơn hết hạn có tiền về muộn
+  confirmable: o.status === 'pending' || o.status === 'mismatch' || o.status === 'expired',
+  payloadPretty: null,
+  sortAt: o.createdAt,
 }));
+
+const representedOrderIds = new Set(transactionRows.flatMap((row) => [row.orderId].filter((id): id is string => Boolean(id))));
+const qLower = q.toLocaleLowerCase('vi');
+const orderOnlyRows = orderRows.filter((row) => {
+  if (representedOrderIds.has(row.id)) return false;
+  if (txnFilter === 'in' || txnFilter === 'out') return false;
+  if (statusFilter && row.orderStatus !== statusFilter) return false;
+  if (txnFilter === 'unmatched' && row.orderStatus === 'paid' && !statusFilter) return false;
+  if (!qLower) return true;
+  return [row.orderCode, row.userName, row.userEmail, row.userId, row.packTitle].some((value) => value?.toLocaleLowerCase('vi').includes(qLower));
+});
+
+const visibleTransactionRows = transactionRows.filter((row) => !statusFilter || row.orderStatus === statusFilter);
+const paymentRows = [...visibleTransactionRows, ...orderOnlyRows].sort((a, b) => b.sortAt.localeCompare(a.sortAt));
 ---
 
-<AdminLayout title="Sổ giao dịch SePay — Quản trị Việc Nhanh AI">
+<AdminLayout title="Đối soát thanh toán — Quản trị Việc Nhanh AI">
   <div class="space-y-6">
-    {/* ---- Header ---- */}
     <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="text-xs text-muted-foreground">
-          <a href="/admin" class="transition-colors hover:text-foreground">Quản trị</a>
-          <span class="mx-1.5 text-border" aria-hidden="true">/</span>
-          <span class="font-medium text-foreground">Thanh toán</span>
-        </p>
-        <h1 class="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
-          <ReceiptTextIcon className="size-6 text-muted-foreground" />
-          Sổ giao dịch SePay
-        </h1>
-        <p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Mọi giao dịch SePay gửi về từ người mua — tiền vào lẫn tiền ra, nguyên văn payload — để tra và đối soát. Đơn gói việc và duyệt tay nằm bên dưới.
-        </p>
+        <p class="text-xs text-muted-foreground"><a href="/admin" class="hover:text-foreground">Quản trị</a><span class="mx-1.5 text-border" aria-hidden="true">/</span><span class="font-medium text-foreground">Thanh toán</span></p>
+        <h1 class="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground"><ReceiptTextIcon className="size-6 text-muted-foreground" />Đối soát thanh toán</h1>
+        <p class="mt-1 max-w-3xl text-sm text-muted-foreground">Một danh sách kết nối giao dịch ngân hàng với đơn mua gói việc: tiền vào tài khoản nào, nội dung chuyển khoản và người mua trên Việc Nhanh.</p>
       </div>
-      <span class="shrink-0 self-start rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground sm:self-auto">/api/webhooks/sepay</span>
+      <span class="shrink-0 self-start rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-muted-foreground sm:self-auto">/api/webhooks/sepay</span>
     </section>
 
-    {/* ---- Stat strip (hairline editorial) ---- */}
     <section class="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4" aria-label="Tổng quan thanh toán">
-      {
-        [
-          {
-            label: 'Tiền vào hôm nay',
-            value: `${fmtVnd(stats.inTodayVnd)}đ`,
-            sub: `${stats.inTodayCount} giao dịch`,
-            valueClass: 'text-foreground',
-          },
-          {
-            label: 'Tổng tiền vào',
-            value: `${fmtVnd(stats.totalInVnd)}đ`,
-            sub: 'toàn bộ thời gian',
-            valueClass: 'text-foreground',
-          },
-          {
-            label: 'Chưa khớp',
-            value: String(stats.unmatchedCount),
-            sub: 'cần rà soát · duyệt tay',
-            valueClass: stats.unmatchedCount > 0 ? 'text-amber-600' : 'text-foreground',
-          },
-          {
-            label: 'Đơn chờ thanh toán',
-            value: String(stats.pendingOrders),
-            sub: 'TTL 5 phút',
-            valueClass: stats.pendingOrders > 0 ? 'text-indigo-600' : 'text-foreground',
-          },
-        ].map((s) => (
-          <div class="border-t border-border pt-3">
-            <p class="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</p>
-            <p class={`mt-1 text-2xl font-semibold tabular-nums tracking-tight ${s.valueClass}`}>{s.value}</p>
-            <p class="mt-0.5 text-xs text-muted-foreground">{s.sub}</p>
-          </div>
-        ))
-      }
+      {[{ label: 'Tiền vào hôm nay', value: `${fmtVnd(stats.inTodayVnd)}đ`, sub: `${stats.inTodayCount} giao dịch`, valueClass: 'text-foreground' }, { label: 'Tổng tiền vào', value: `${fmtVnd(stats.totalInVnd)}đ`, sub: 'toàn bộ thời gian', valueClass: 'text-foreground' }, { label: 'Chưa khớp', value: String(stats.unmatchedCount), sub: 'cần rà soát · duyệt tay', valueClass: stats.unmatchedCount > 0 ? 'text-amber-600' : 'text-foreground' }, { label: 'Đơn chờ thanh toán', value: String(stats.pendingOrders), sub: 'TTL 5 phút', valueClass: stats.pendingOrders > 0 ? 'text-indigo-600' : 'text-foreground' }].map((s) => (
+        <div class="border-t border-border pt-3"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</p><p class={`mt-1 text-2xl font-semibold tabular-nums tracking-tight ${s.valueClass}`}>{s.value}</p><p class="mt-0.5 text-xs text-muted-foreground">{s.sub}</p></div>
+      ))}
     </section>
 
-    {/* ---- Sổ giao dịch (PRIMARY) ---- */}
-    <section class="space-y-3">
+    <section class="space-y-3" aria-labelledby="ledger-heading">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold">Giao dịch ngân hàng</h2>
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc giao dịch">
-          {
-            TXN_FILTERS.map((f) => {
-              const active = txnFilter === f.value;
-              return (
-                <a
-                  href={filterUrl({ txn: f.value, q: '' })}
-                  aria-current={active ? 'true' : undefined}
-                  class:list={[
-                    'rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors',
-                    active
-                      ? 'border-transparent bg-foreground text-background'
-                      : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                  ]}
-                >
-                  {f.label}
-                </a>
-              );
-            })
-          }
+        <div><h2 id="ledger-heading" class="text-sm font-semibold">Giao dịch &amp; đơn mua</h2><p class="mt-0.5 text-xs text-muted-foreground">Mô tả người chuyển do ngân hàng cung cấp; tài khoản Việc Nhanh chỉ được xác nhận khi giao dịch gắn chính xác với đơn.</p></div>
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Lọc giao dịch">
+          {TXN_FILTERS.map((f) => {
+            const active = txnFilter === f.value;
+            return <a href={filterUrl({ txn: f.value, q: '' })} aria-current={active ? 'true' : undefined} class:list={['rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition-colors', active ? 'border-transparent bg-foreground text-background' : 'border-border bg-card text-muted-foreground hover:text-foreground']}>{f.label}</a>;
+          })}
         </div>
       </div>
 
-      <form method="get" class="flex gap-2">
-        <input type="hidden" name="txn" value={txnFilter} />
-        {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-        <div class="relative flex-1 sm:max-w-96">
-          <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            name="q"
-            value={q}
-            placeholder="Tìm mã VNH, nội dung, mã tham chiếu, txn id…"
-            aria-label="Tìm giao dịch"
-            class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
-          />
-        </div>
-        <Button type="submit" variant="outline" size="default" className="h-9 px-4 text-[13px]">Tìm</Button>
-        {q && <Button variant="ghost" size="default" href={filterUrl({ q: '' })} className="h-9 px-3 text-[13px] text-muted-foreground hover:text-foreground">Xóa</Button>}
-      </form>
-
-      <p class="text-xs text-muted-foreground">
-        Mỗi dòng lưu nguyên văn mọi thứ SePay gửi (ADR-242) — bấm dòng để mở chi tiết. "Chưa khớp" = không tìm được đơn theo mã, thường do người mua sửa nội dung chuyển khoản hoặc đơn hết hạn trước khi tiền về.
-      </p>
-
-      <div class="overflow-x-auto rounded-lg border border-border bg-card">
-        <div class="min-w-[860px]">
-          <div class="grid grid-cols-[1.25rem_minmax(0,2.4fr)_7.5rem_7.5rem_6.5rem_7rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span aria-hidden="true"></span>
-            <span>Nội dung</span>
-            <span>Mã trích</span>
-            <span class="text-right">Số tiền</span>
-            <span>Khớp đơn</span>
-            <span class="text-right">Nhận lúc</span>
-          </div>
-          <ul class="divide-y divide-border">
-            {
-              txnViews.map((t) => (
-                <li>
-                  <details class="group/txn">
-                    <summary class="grid cursor-pointer list-none grid-cols-[1.25rem_minmax(0,2.4fr)_7.5rem_7.5rem_6.5rem_7rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25 [&::-webkit-details-marker]:hidden">
-                      <svg class="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-open/txn:rotate-90" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                        <path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" />
-                      </svg>
-                      <span class="min-w-0">
-                        <span class="block truncate font-medium text-foreground">{t.content || '(trống nội dung)'}</span>
-                        <span class="block truncate text-[10px] text-muted-foreground">
-                          {t.description || '—'} · {t.txnId}
-                          {t.gateway ? ` · ${t.gateway}` : ''}
-                        </span>
-                      </span>
-                      <span class="truncate font-mono font-semibold">{t.code || '—'}</span>
-                      <span class={`text-right font-mono text-[13px] font-semibold tabular-nums ${t.amountClass}`}>{t.amountText}</span>
-                      <span class="truncate font-mono text-[11px]">
-                        {t.matchedOrderCode ? (
-                          <Fragment>
-                            {t.matchedOrderCode}
-                            {t.matchedCancelled && <span class="ml-1 rounded bg-red-100 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-red-700">Đã hủy</span>}
-                          </Fragment>
-                        ) : (
-                          <span class="text-muted-foreground">—</span>
-                        )}
-                      </span>
-                      <span class="text-right font-mono text-[11px] leading-tight tabular-nums text-muted-foreground">
-                        <span class="block">{t.receivedAtVn.day}</span>
-                        <span class="block">{t.receivedAtVn.time}</span>
-                      </span>
-                    </summary>
-                    <div class="border-t border-border/60 bg-muted/20 px-4 py-3">
-                      <p class="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Chi tiết giao dịch (ADR-242 — lưu nguyên văn mọi thứ SePay gửi)</p>
-                      <div class="mt-2 grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                        <div>
-                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Loại</p>
-                          <p class="font-mono text-[11px]">{t.typeLabel}</p>
-                        </div>
-                        <div>
-                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Ngân hàng</p>
-                          <p class="font-mono text-[11px]">{t.gateway || '—'}</p>
-                        </div>
-                        <div>
-                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Tài khoản</p>
-                          <p class="font-mono text-[11px]">{t.accountNumber || '—'}</p>
-                        </div>
-                        <div>
-                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Tài khoản phụ (VA)</p>
-                          <p class="font-mono text-[11px]">{t.subAccount || '—'}</p>
-                        </div>
-                        <div>
-                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã tham chiếu</p>
-                          <p class="font-mono text-[11px]">{t.referenceCode || '—'}</p>
-                        </div>
-                        <div>
-                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Số dư lũy kế</p>
-                          <p class="font-mono text-[11px] tabular-nums">{t.accumulatedText || '—'}</p>
-                        </div>
-                        <div>
-                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Giờ ngân hàng</p>
-                          <p class="font-mono text-[11px] tabular-nums">{t.transactionDate || '—'}</p>
-                        </div>
-                        <div>
-                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Webhook nhận lúc</p>
-                          <p class="font-mono text-[11px] tabular-nums">{t.receivedAtVn.day} {t.receivedAtVn.time}</p>
-                        </div>
-                        <div>
-                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã đơn khớp</p>
-                          <p class="font-mono text-[11px]">
-                            {t.matchedOrderCode || (t.matchedOrderId ? t.matchedOrderId : '—')}
-                            {t.matchedCancelled && <span class="ml-1.5 font-sans text-[10px] font-semibold text-red-600">· đơn đã hủy — tiền về sau lúc hủy</span>}
-                          </p>
-                        </div>
-                      </div>
-                      <div class="mt-3">
-                        <p class="text-[10px] uppercase tracking-wide text-muted-foreground">JSON gốc SePay gửi về</p>
-                        <pre class="mt-1 max-h-72 overflow-auto rounded-md border border-border bg-background px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground">{t.payloadPretty}</pre>
-                      </div>
-                    </div>
-                  </details>
-                </li>
-              ))
-            }
-            {
-              txnViews.length === 0 && (
-                <li class="px-4 py-10 text-left text-sm text-muted-foreground">
-                  <p>{q ? `Không có giao dịch nào khớp "${q}".` : 'Không có giao dịch nào khớp bộ lọc.'}</p>
-                  {q && (
-                    <a href={filterUrl({ q: '' })} class="mt-1 inline-block font-medium text-foreground underline underline-offset-4 transition-colors hover:text-muted-foreground">
-                      Xóa tìm kiếm
-                    </a>
-                  )}
-                </li>
-              )
-            }
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    {/* ---- Đơn gói việc (SECONDARY — duyệt tay) ---- */}
-    <section class="space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-semibold">Đơn gói việc</h2>
-          <p class="mt-0.5 text-xs text-muted-foreground">Đơn người mua tạo trong app — duyệt tay khi tiền về lệch đối soát tự động.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo trạng thái">
-          {
-            STATUS_TABS.map((t) => {
-              const active = (statusFilter ?? '') === t.value;
-              return (
-                <a
-                  href={filterUrl({ status: t.value })}
-                  aria-current={active ? 'true' : undefined}
-                  class:list={[
-                    'rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors',
-                    active
-                      ? 'border-transparent bg-foreground text-background'
-                      : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                  ]}
-                >
-                  {t.label}
-                </a>
-              );
-            })
-          }
+        <form method="get" class="flex min-w-0 flex-1 gap-2">
+          <input type="hidden" name="txn" value={txnFilter} />
+          {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
+          <div class="relative min-w-0 flex-1 sm:max-w-96"><SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><input type="search" name="q" value={q} placeholder="Tìm mã đơn, người mua, nội dung, mã giao dịch…" aria-label="Tìm giao dịch hoặc đơn mua" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" /></div>
+          <Button type="submit" variant="outline" size="default" className="h-9 px-4 text-[13px]">Tìm</Button>
+          {q && <Button variant="ghost" size="default" href={filterUrl({ q: '' })} className="h-9 px-3 text-[13px] text-muted-foreground">Xóa</Button>}
+        </form>
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Lọc trạng thái đơn mua">
+          {STATUS_TABS.map((t) => {
+            const active = (statusFilter ?? '') === t.value;
+            return <a href={filterUrl({ status: t.value })} aria-current={active ? 'true' : undefined} class:list={['rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition-colors', active ? 'border-transparent bg-foreground text-background' : 'border-border bg-card text-muted-foreground hover:text-foreground']}>{t.label}</a>;
+          })}
         </div>
       </div>
+      <p class="text-xs text-muted-foreground">Bấm vào giao dịch để xem payload gốc SePay. “Trùng mã” chỉ là gợi ý đối soát, chưa có nghĩa đơn đã được cộng việc.</p>
 
-      <div class="overflow-x-auto rounded-lg border border-border bg-card">
-        <div class="min-w-[760px]">
-          <div class="grid grid-cols-[8rem_minmax(0,2fr)_6rem_6.5rem_6.5rem_5.5rem_7rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span>Mã đơn</span>
-            <span>Người mua</span>
-            <span class="text-right">Gói</span>
-            <span class="text-right">Giá</span>
-            <span class="text-right">Nhận</span>
-            <span>Trạng thái</span>
-            <span class="text-right">Ngày</span>
-          </div>
-          <ul class="divide-y divide-border">
-            {
-              orderViews.map((o) => (
-                <li class="grid grid-cols-[8rem_minmax(0,2fr)_6rem_6.5rem_6.5rem_5.5rem_7rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
-                  <span class="font-mono font-semibold text-foreground">{o.code}</span>
-                  <div class="min-w-0">
-                    <p class="truncate text-sm">{o.email}</p>
-                    {o.txnId ? <p class="truncate font-mono text-[10px] text-muted-foreground">txn {o.txnId}</p> : null}
+      <div class="overflow-hidden rounded-lg border border-border bg-card">
+        <div class="hidden grid-cols-[minmax(12rem,1.5fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_7rem_minmax(9rem,1fr)_7rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground xl:grid">
+          <span>Mô tả người chuyển / nội dung</span><span>Nhận vào tài khoản</span><span>Người mua trên Việc Nhanh</span><span class="text-right">Số tiền</span><span>Đơn / đối soát</span><span class="text-right">Thời gian</span>
+        </div>
+        <ul class="divide-y divide-border">
+          {paymentRows.map((row) => (
+            <li>
+              <details class="group/payment">
+                <summary class="cursor-pointer list-none px-4 py-3 transition-colors hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  <div class="grid gap-3 xl:grid-cols-[minmax(12rem,1.5fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_7rem_minmax(9rem,1fr)_7rem] xl:items-center">
+                    <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Người chuyển / nội dung</p><p class="truncate text-sm font-semibold text-foreground">{row.description || row.content || row.recordLabel}</p><p class="truncate font-mono text-[11px] text-muted-foreground">{row.content || 'Không có nội dung chuyển khoản'}{row.txnId ? ` · txn ${row.txnId}` : ''}</p></div>
+                    <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Nhận vào tài khoản</p><p class="truncate text-xs font-medium">{row.accountNumber || 'Chưa nhận tiền'}</p><p class="truncate text-[11px] text-muted-foreground">{row.gateway || row.packTitle || '—'}{row.subAccount ? ` · VA ${row.subAccount}` : ''}</p></div>
+                    <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Người mua trên Việc Nhanh</p><p class="truncate text-xs font-medium">{row.userName || row.userEmail || 'Chưa xác định người mua'}</p><p class="truncate text-[11px] text-muted-foreground">{row.userName && row.userEmail ? row.userEmail : row.userSourceLabel}</p></div>
+                    <div class="lg:text-right"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Số tiền</p><p class={`font-mono text-sm font-semibold tabular-nums ${row.amountClass}`}>{row.amountText}</p>{row.expectedAmount && <p class="text-[10px] text-muted-foreground">Đơn giá: {row.expectedAmount}</p>}</div>
+                    <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Đơn / đối soát</p><p class="truncate font-mono text-xs font-semibold">{row.orderCode || 'Chưa khớp đơn'}</p><p class="truncate text-[11px] text-muted-foreground">{row.associationLabel}{row.orderStatus ? ` · ${STATUS_LABEL[row.orderStatus] ?? row.orderStatus}` : ''}</p></div>
+                    <div class="lg:text-right"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Thời gian</p><p class="font-mono text-xs tabular-nums">{row.receivedDay}</p><p class="font-mono text-[11px] text-muted-foreground">{row.receivedTime}</p></div>
                   </div>
-                  <span class="text-right">
-                    {o.packTitle}
-                    <span class="block text-[10px] text-muted-foreground">+{o.credits} việc</span>
-                  </span>
-                  <span class="text-right font-mono tabular-nums">{fmtVnd(o.amountVnd)}đ</span>
-                  <span class={`text-right font-mono tabular-nums ${o.paidWrong ? 'font-semibold text-red-600' : ''}`}>
-                    {o.paidAmountVnd != null ? `${fmtVnd(o.paidAmountVnd)}đ` : '—'}
-                  </span>
-                  <span class="flex flex-wrap items-center gap-1.5">
-                    <span class:list={['w-fit rounded-md px-2 py-1 font-mono text-[10px] font-semibold', STATUS_BADGE[o.status] ?? '']}>{STATUS_LABEL[o.status] ?? o.status}</span>
-                    {o.confirmable ? <ConfirmOrderButton client:visible orderId={o.id} code={o.code} credits={o.credits} /> : null}
-                  </span>
-                  <span class="text-right font-mono tabular-nums text-muted-foreground">{o.dayText}</span>
-                </li>
-              ))
-            }
-            {
-              orderViews.length === 0 && (
-                <li class="px-4 py-10 text-left text-sm text-muted-foreground">
-                  {statusFilter ? 'Không có đơn nào ở trạng thái này.' : 'Chưa có đơn nào.'}
-                </li>
-              )
-            }
-          </ul>
-        </div>
+                </summary>
+                <div class="space-y-3 border-t border-border/60 bg-muted/20 px-4 py-3">
+                  <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã đơn / giao dịch</p><p class="break-all font-mono text-xs">{row.orderCode || row.orderId || '—'}{row.txnId ? ` / ${row.txnId}` : ''}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mô tả ngân hàng gửi</p><p class="break-words text-xs">{row.description || 'Không có mô tả'}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Nội dung / mã trích</p><p class="break-words font-mono text-xs">{row.content || '—'}{row.code ? ` / ${row.code}` : ''}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã tham chiếu</p><p class="break-all font-mono text-xs">{row.referenceCode || '—'}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Ngân hàng / tài khoản nhận</p><p class="break-all font-mono text-xs">{row.gateway || '—'} / {row.accountNumber || '—'}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Chủ tài khoản nhận</p><p class="text-xs">{row.receiverName || '—'}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Tài khoản mua trên app</p><p class="break-all text-xs">{row.userName || '—'}{row.userEmail ? ` · ${row.userEmail}` : ''}</p><p class="break-all font-mono text-[10px] text-muted-foreground">{row.userId || row.userSourceLabel}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Gói / số việc</p><p class="text-xs">{row.packTitle || '—'}{row.credits != null ? ` · ${row.credits} việc` : ''}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Tiền đơn / tiền nhận</p><p class="font-mono text-xs tabular-nums">{row.expectedAmount || '—'} / {row.receivedAmount || row.amountText}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Giờ ngân hàng</p><p class="font-mono text-xs tabular-nums">{row.transactionDate || '—'}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Webhook nhận lúc</p><p class="font-mono text-xs tabular-nums">{row.receivedDay} {row.receivedTime}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Số dư sau giao dịch</p><p class="font-mono text-xs tabular-nums">{row.accumulatedText || '—'}</p></div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    {row.orderStatus && <span class:list={['w-fit rounded-md px-2 py-1 font-mono text-[10px] font-semibold', STATUS_BADGE[row.orderStatus] ?? '']}>{STATUS_LABEL[row.orderStatus] ?? row.orderStatus}</span>}
+                    {row.paidWrong && <span class="text-xs font-medium text-red-600">Số tiền nhận lệch giá đơn</span>}
+                    {row.confirmable && row.orderId && row.orderCode && row.credits != null && <ConfirmOrderButton client:visible orderId={row.orderId} code={row.orderCode} credits={row.credits} />}
+                  </div>
+                  {row.payloadPretty && <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Payload gốc SePay</p><pre class="mt-1 max-h-72 overflow-auto rounded-md border border-border bg-background px-3 py-2 font-mono text-[11px] leading-relaxed">{row.payloadPretty}</pre></div>}
+                </div>
+              </details>
+            </li>
+          ))}
+          {paymentRows.length === 0 && <li class="px-4 py-10 text-sm text-muted-foreground">{q ? `Không có giao dịch hoặc đơn mua nào khớp “${q}”.` : 'Không có dữ liệu khớp bộ lọc.'}</li>}
+        </ul>
       </div>
     </section>
   </div>

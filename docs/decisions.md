@@ -3105,3 +3105,15 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** không thêm route, dữ liệu balance hay database field; số dư vé hiện tại chưa được hiển thị vì trang/API checkout chưa cung cấp balance contract. FDD 8.4 và US-50 ghi nhận success state.
 
 **Kiểm chứng:** `npm run build` thành công; chưa chạy test.
+
+## ADR-248 — 2026-11-14 — accepted — /admin/payments: bảng đối soát gộp giao dịch và đơn mua
+
+**Bối cảnh:** Sổ giao dịch ngân hàng và danh sách đơn gói việc nằm ở hai vùng riêng nên phải tự dò mã, người mua, tiền nhận và trạng thái giữa hai bảng. Quản trị viên cần đọc một dòng để biết tiền từ giao dịch nào, vào tài khoản nào và có thuộc về tài khoản mua nào trong app.
+
+**Quyết định:** Chỉ đổi UI và dữ liệu SSR phục vụ `/admin/payments`. Gộp giao dịch SePay và đơn chưa có giao dịch thành một bảng có các cột cùng hàng: mô tả/nội dung người chuyển, tài khoản nhận, người mua trên Việc Nhanh, số tiền, đơn/trạng thái và thời gian. Dòng mở rộng vẫn giữ payload gốc; giữ lọc, tìm kiếm và duyệt tay. Giao dịch chỉ gắn chính xác qua `matched_order_id` hoặc `orders.sepay_txn_id`; trùng mã chuyển khoản chỉ là gợi ý, không được trình bày như đã cộng quyền lợi.
+
+Webhook SePay không có trường tên người chuyển riêng; `description` là mô tả ngân hàng gửi về nên UI ghi rõ nguồn này, không khẳng định đó là danh tính đã xác minh. Người mua trong app lấy từ user gắn với đơn. Tên chủ tài khoản nhận chỉ hiện theo cấu hình tài khoản nhận của ứng dụng.
+
+**Hệ quả:** Không đổi schema, webhook, API nghiệp vụ hoặc trang thanh toán khác; không thêm dependency/island. Dòng giao dịch tiếp tục dùng `ConfirmOrderButton` khi đơn cho phép duyệt. FDD 7.11 và US-51 cập nhật theo bảng gộp.
+
+**Kiểm chứng:** `npm run build` thành công; chưa chạy test.
