@@ -14,7 +14,6 @@ import { cn, displayName } from '@/lib/utils';
 import {
   ChevronsUpDownIcon,
   LogOutIcon,
-  PlugIcon,
   SettingsIcon,
 } from 'lucide-react';
 
@@ -219,37 +218,6 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
               </DropdownMenuItem>
             )}
 
-            {/* ADR-184: mobile điều hướng trang /mcp; desktop mở popup ở mục
-                "Kết nối AI" — trang page không tồn tại trên desktop nữa. */}
-            {mobile ? (
-              <DropdownMenuItem asChild>
-                <a
-                  href="/mcp"
-                  className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                >
-                  <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                    <PlugIcon className="size-3.5" />
-                  </div>
-                  <span className="flex-1">Kết nối MCP</span>
-                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-mono font-semibold text-primary">
-                    AI
-                  </span>
-                </a>
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                onSelect={() => openSettings('integrations')}
-                className="group cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-foreground transition-colors"
-              >
-                <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                  <PlugIcon className="size-3.5" />
-                </div>
-                <span className="flex-1">Kết nối MCP</span>
-                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-mono font-semibold text-primary">
-                  AI
-                </span>
-              </DropdownMenuItem>
-            )}
           </DropdownMenuGroup>
 
           <DropdownMenuSeparator className="-mx-1 my-1 bg-border/60" />

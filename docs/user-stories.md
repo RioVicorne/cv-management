@@ -325,7 +325,7 @@ AC:
 - [ ] Tokens toàn cục theo DESIGN.md: nền `#f8f9ff`, card trắng viền hairline 12px + shadow micro, primary indigo `#4f46e5`, chip tích cực emerald; chỉ có light (ADR-223 gỡ dark mode, supersedes theme 3 chế độ).
 - [ ] Font Be Vietnam Pro toàn app (self-host, tiếng Việt hiển thị đúng); mono chỉ còn cho mã/số (JetBrains Mono, tabular).
 - [ ] Shell: navbar ngang cố định trên đầu (brand + chip v1.0, nav chính desktop, nút tìm kiếm mở palette ⌘K hoặc `/`, menu avatar người dùng); mobile: hamburger mở drawer, không còn tab bar đáy.
-- [ ] Menu avatar (đăng nhập): Cài đặt, Bảo mật, Kết nối AI, Đăng xuất (có xác nhận); khách: nút Đăng nhập/Tạo tài khoản.
+- [ ] Menu avatar (đăng nhập): Credits usage inline, Cài đặt, Đăng xuất (có xác nhận); Bảo mật và Kết nối AI nằm trong Cài đặt; khách: nút Đăng nhập/Tạo tài khoản (ADR-240).
 - [ ] Các trang chính dựng lại markup đúng hệt 3 màn asset; shell = sidebar toàn chiều cao kiểu ADR-065 khôi phục theo ảnh mẫu (ADR-069): nhóm gập có label, tìm nhanh `/`, rail 64px + Ctrl+B, thẻ user đáy, V1.0.0, không navbar trên; khối chưa có backend vẫn dựng đầy đủ như UI shell client-side đúng behavior mockup, không ghi DB; dữ liệu thật (ví, matches, tài liệu, trạng thái) chiếm các slot tương ứng.
 - [ ] `/settings` droplist "Thanh bên mặc định" được bỏ (sidebar không còn); build + vitest + tsc pass.
 - [x] ~~`/pipeline` canvas tương tác~~ — ĐÃ BỎ TRANG (ADR-080): trang /pipeline và mục nav "Phân tích" bị xóa vì chưa mang lại giá trị cho người dùng cuối.

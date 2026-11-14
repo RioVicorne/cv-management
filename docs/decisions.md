@@ -2992,3 +2992,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** không đổi business logic hay điều hướng.
 
 **Kiểm chứng:** chưa chạy build/test cho thay đổi copy này.
+
+## ADR-240 — 2026-11-14 — accepted — Gỡ shortcut Kết nối MCP khỏi menu tài khoản vì chức năng đã có trong Cài đặt
+
+**Bối cảnh:** owner chỉ ra mục "Kết nối MCP" trong menu tài khoản bị trùng với chức năng trong Cài đặt.
+
+**Quyết định:** xóa hàng Kết nối MCP khỏi menu desktop và mobile. Giữ nguyên tab tích hợp trong Cài đặt; không thay đổi chức năng MCP hay quyền truy cập.
+
+**Hệ quả:** menu tài khoản gọn hơn, chỉ giữ Credits usage inline, Cài đặt và Đăng xuất.
+
+**Kiểm chứng:** chưa chạy build/test cho thay đổi menu này.
