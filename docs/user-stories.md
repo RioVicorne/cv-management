@@ -679,3 +679,4 @@ AC:
 - [ ] (ADR-238/239) Menu tài khoản (sidebar desktop và drawer mobile) hiển thị nhãn `Credits usage`, số lượt AI còn lại dạng `x/20` kèm progress bar và số vé việc; không điều hướng khi xem số dư.
 - [ ] GET /api/credits/overview trả cùng payload (composition layer credits-stats.ts) cho tái dùng sau này (MCP/widget).
 - [ ] Mobile flush (HC#12), desktop dùng rộng (HC#12b), mọi giá trị hiển thị precompute ở frontmatter (HC#13).
+- [ ] (ADR-244) Mobile chỉ hiển thị một quota visualization cho AI, balance vé không lặp status chip/counter rỗng, Activity list full-width dễ scan; desktop vẫn cân bằng hai cột và giữ radial.

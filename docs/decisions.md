@@ -3052,3 +3052,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** UX minh bạch về giới hạn dữ liệu nhưng chưa đáp ứng lịch sử từng lần trừ; cần một quyết định backend riêng trước khi xây debit log đầy đủ. ADR-236 tiếp tục đúng về balance cards nhưng phần summary tháng/chỉ mục sử dụng được thay bằng activity summary trung thực này; payload/API `getCreditsOverview` giữ nguyên. Cập nhật FDD và US-55 cùng thay đổi.
 
 **Kiểm chứng:** không chạy build hoặc test trong lượt này.
+
+## ADR-244 — 2026-11-14 — accepted — /credits mobile ưu tiên một quota indicator và balance vé ít nhiễu
+
+**Bối cảnh:** owner phản hồi ảnh mobile sau ADR-243 là chật, lặp thông tin và có cảm giác UI sinh tự động: phần trăm hiện đồng thời bằng vòng tròn và bar; vé việc có trạng thái chip bên cạnh số dư; nhiều eyebrow đánh số chiếm chú ý.
+
+**Quyết định:**
+- Mobile dùng một cột cho credit cards. AI hiện số `{còn}/{20}`, số đã dùng và một progress bar ngang; ẩn radial quota (chỉ dùng từ `lg` trở lên) để không lặp phần trăm.
+- Vé việc giữ số dư + một câu mô tả cách dùng/hiệu lực; bỏ chip "Có thể dùng" và count 0 vé đang mở, chỉ hiện số vé đang mở khi lớn hơn 0. CTA mua chỉ còn nút chính trong header.
+- Bỏ eyebrow đánh số và chấm màu trang trí ở usage list. Tổng lượt Activity đặt cạnh heading khi đủ rộng; list dọc toàn chiều rộng trên mobile, giao dịch vẫn thu gọn.
+- Không đổi business logic, payload, database hoặc API.
+
+**Hệ quả:** số dư và hoạt động scan nhanh hơn trên điện thoại, không lặp quota visualization. Desktop vẫn giữ bố cục cân đối hai cột và radial indicator.
+
+**Kiểm chứng:** đã xem local ở viewport mobile hẹp và desktop; `npm run build` thành công.

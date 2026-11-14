@@ -150,61 +150,43 @@ const TASK_LABELS: Record<LlmTask, string> = {
   tailor: 'CV tối ưu',
   coach: 'Coach phỏng vấn',
 };
-const TASK_COLORS: Record<string, string> = {
-  match: '#4f46e5', // indigo-600
-  extract: '#7c3aed', // violet-600
-  roadmap: '#0284c7', // sky-600
-  plan: '#d97706', // amber-600
-  tailor: '#e11d48', // rose-600
-  coach: '#059669', // emerald-600
-};
 const usageRows = [...overview.monthUsage].sort((a, b) => b.runs - a.runs).map((u, i) => ({
   key: u.task,
   label: TASK_LABELS[u.task] ?? u.task,
   runs: u.runs,
-  colorStyle: `background-color: ${TASK_COLORS[u.task] ?? '#64748b'};`,
-  index: String(i + 1).padStart(2, '0'),
 }));
 
 const panelCls = 'rounded-xl border border-border/75 bg-white';
-const sectionEyebrowCls = 'text-[11px] font-semibold uppercase tracking-[0.13em] text-muted-foreground';
-const sectionTitleCls = 'text-xl font-semibold tracking-[-0.025em] text-foreground sm:text-[22px]';
+const sectionTitleCls = 'text-lg font-semibold tracking-[-0.02em] text-foreground sm:text-[22px]';
 const countChipCls = 'rounded-full border border-border/80 bg-background px-2.5 py-1 text-xs font-medium tabular-nums text-muted-foreground';
 const barTrackCls = 'h-1.5 rounded-full bg-muted';
 const barFillCls = 'h-1.5 rounded-full bg-primary/75';
 ---
 
 <Base title="Credits — Việc Nhanh AI">
-  <div class="mx-auto flex w-full max-w-[1600px] flex-col gap-10 pt-6 pb-12 sm:pt-9 sm:gap-12">
-    <header class="flex flex-col gap-6 border-b border-border/70 pb-7 sm:flex-row sm:items-end sm:justify-between sm:pb-8">
-      <div class="flex min-w-0 flex-col gap-3">
-        <p class={sectionEyebrowCls}>Tài khoản · Credits</p>
-        <h1 class="text-[34px] leading-[1.04] font-semibold tracking-[-0.045em] text-foreground sm:text-[42px]">
+  <div class="mx-auto flex w-full max-w-[1600px] flex-col gap-8 pt-5 pb-12 sm:pt-9 sm:gap-12">
+    <header class="flex flex-col gap-5 border-b border-border/70 pb-6 sm:flex-row sm:items-end sm:justify-between sm:pb-8">
+      <div class="flex min-w-0 flex-col gap-2.5">
+        <h1 class="text-[28px] leading-[1.08] font-semibold tracking-[-0.04em] text-foreground sm:text-[42px]">
           Số dư &amp; lượt dùng
         </h1>
-        <p class="max-w-[58ch] text-[15px] leading-relaxed text-muted-foreground">
+        <p class="max-w-[58ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
           Nắm rõ số dư hiện tại và cách bạn sử dụng các công cụ AI.
         </p>
       </div>
       {canBuy && (
-        <Button href="/upgrade" class="h-12 shrink-0 rounded-lg px-6 text-sm font-semibold shadow-sm shadow-primary/15">
+        <Button href="/upgrade" class="h-11 w-fit shrink-0 rounded-lg px-5 text-sm font-semibold shadow-sm shadow-primary/15 sm:h-12 sm:px-6">
           <PlusIcon className="size-4" aria-hidden="true" />
           Nạp việc
         </Button>
       )}
     </header>
 
-    <section aria-labelledby="balance-title" class="flex flex-col gap-5">
-      <div class="flex items-end justify-between gap-4">
-        <div>
-          <p class={sectionEyebrowCls}>01 · Số dư hiện tại</p>
-          <h2 id="balance-title" class="sr-only">Số dư hiện tại</h2>
-        </div>
-        <span class="hidden text-xs text-muted-foreground sm:block">Cập nhật theo tài khoản của bạn</span>
-      </div>
+    <section aria-labelledby="balance-title" class="flex flex-col gap-4 sm:gap-5">
+      <h2 id="balance-title" class={sectionTitleCls}>Số dư hiện tại</h2>
 
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
-        <article class="grid min-h-[250px] grid-cols-[minmax(0,1fr)_112px] items-center gap-5 overflow-hidden rounded-xl border border-primary/20 bg-[linear-gradient(115deg,rgba(79,70,229,0.075),rgba(255,255,255,0.98)_70%)] p-6 sm:min-h-[280px] sm:grid-cols-[minmax(0,1fr)_132px] sm:gap-8 sm:p-8">
+      <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-2 lg:gap-5">
+        <article class="grid min-h-0 grid-cols-1 items-center gap-4 overflow-hidden rounded-xl border border-primary/20 bg-primary/[0.035] p-5 sm:min-h-[260px] sm:p-7 lg:min-h-[280px] lg:grid-cols-[minmax(0,1fr)_132px] lg:gap-8 lg:p-8">
           <div class="flex h-full min-w-0 flex-col">
             <div class="flex items-center gap-3">
               <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-primary/10 bg-white text-primary">
@@ -215,24 +197,24 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/75';
                 <p class="mt-0.5 text-sm text-muted-foreground">Lượt AI tìm việc</p>
               </div>
             </div>
-            <div class="mt-auto pt-9">
-              <p class="text-[58px] leading-[0.95] font-semibold tracking-[-0.065em] tabular-nums text-foreground sm:text-[72px]">
+            <div class="mt-5 pt-0 sm:mt-auto sm:pt-8">
+              <p class="text-[52px] leading-[0.95] font-semibold tracking-[-0.065em] tabular-nums text-foreground sm:text-[68px] lg:text-[72px]">
                 {matchCredits}<span class="ml-2 text-[25px] font-medium tracking-[-0.03em] text-muted-foreground sm:text-[30px]">/ {MATCH_CREDITS_DEFAULT}</span>
               </p>
-              <p class="mt-2 text-sm font-medium text-muted-foreground">lượt còn lại</p>
+              <p class="mt-1.5 text-sm font-medium text-muted-foreground">lượt còn lại</p>
             </div>
-            <div class="mt-6">
-              <div class="flex items-center justify-between text-xs">
-                <span class="text-muted-foreground">Đã sử dụng <span class="font-semibold tabular-nums text-foreground">{matchUsed}</span> lượt</span>
+            <div class="mt-5 sm:mt-6">
+              <div class="flex items-center justify-between gap-3 text-xs">
+                <span class="text-muted-foreground"><span class="font-semibold tabular-nums text-foreground">{matchUsed}</span> lượt đã dùng</span>
                 <span class:list={['font-semibold tabular-nums', matchPctCls]}>{matchLeftPct}% còn</span>
               </div>
               <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/10" role="progressbar" aria-label="Tỷ lệ credits usage còn lại" aria-valuemin="0" aria-valuemax="100" aria-valuenow={matchLeftPct}>
                 <div class:list={['h-full rounded-full transition-[width]', matchBarFillCls]} style={matchLeftWidthStyle}></div>
               </div>
-              <p class="mt-3 text-xs leading-relaxed text-muted-foreground">Trừ một lượt khi đối chiếu có việc mới; cache, thất bại hoặc không có kết quả mới không tính. Lượt đã dùng không hồi lại.</p>
+              <p class="mt-2.5 text-sm leading-5 text-muted-foreground">Chỉ trừ lượt khi đối chiếu có kết quả mới. Cache và lượt lỗi không tính.</p>
             </div>
           </div>
-          <div class="flex flex-col items-center gap-3 justify-self-end">
+          <div class="hidden flex-col items-center gap-3 justify-self-end lg:flex">
             <div class="grid size-[104px] place-items-center rounded-full p-[7px] sm:size-[124px]" style={matchRingStyle} aria-hidden="true">
               <div class="grid size-full place-items-center rounded-full bg-white text-center">
                 <div>
@@ -245,46 +227,36 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/75';
           </div>
         </article>
 
-        <article class="flex min-h-[250px] flex-col rounded-xl border border-border/80 bg-white p-6 sm:min-h-[280px] sm:p-8">
+        <article class="flex min-h-0 flex-col rounded-xl border border-border/80 bg-white p-5 sm:min-h-[260px] sm:p-7 lg:min-h-[280px] lg:p-8">
           <div class="flex items-center gap-3">
-            <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-primary/10 bg-primary/[0.055] text-primary">
+            <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-primary/10 bg-primary/[0.055] text-primary sm:size-10">
               <TicketIcon className="size-[18px]" aria-hidden="true" />
             </span>
             <div class="min-w-0">
               <h3 class="text-base font-semibold tracking-[-0.01em] text-foreground">Vé việc</h3>
-              <p class="mt-0.5 text-sm text-muted-foreground">Mở bộ công cụ cho từng công việc</p>
-            </div>
-            {canBuy && followupCredits > 0 && (
-              <a href="/upgrade" class="ml-auto shrink-0 text-sm font-semibold text-primary underline decoration-primary/25 underline-offset-4 hover:decoration-primary">Mua thêm</a>
-            )}
-          </div>
-          <div class="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-end gap-5 pt-9">
-            <div>
-              <p class="text-[58px] leading-[0.95] font-semibold tracking-[-0.065em] tabular-nums text-foreground sm:text-[72px]">{followupCredits}</p>
-              <p class="mt-2 text-sm font-medium text-muted-foreground">vé sẵn sàng sử dụng</p>
-            </div>
-            <div class="mb-1 flex items-center gap-2 rounded-lg border border-border/80 bg-background px-3 py-2.5 text-xs font-medium text-foreground">
-              <span class="size-1.5 rounded-full bg-primary" aria-hidden="true"></span>
-              Có thể dùng
+              <p class="mt-0.5 text-sm text-muted-foreground">Dành cho từng công việc bạn theo đuổi</p>
             </div>
           </div>
-          <div class="mt-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-t border-border/70 pt-4">
-            <p class="max-w-[52ch] text-sm leading-relaxed text-muted-foreground">Dùng một vé khi lần đầu bật “Tạo CV tối ưu” cho công việc; vé mở bộ công cụ trong 30 ngày.</p>
-            <span class="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{openTickets} vé đang mở</span>
+          <div class="mt-5 flex items-baseline gap-3 sm:mt-auto sm:pt-8">
+            <p class="text-[52px] leading-[0.95] font-semibold tracking-[-0.065em] tabular-nums text-foreground sm:text-[68px] lg:text-[72px]">{followupCredits}</p>
+            <p class="text-sm font-medium text-muted-foreground">vé sẵn sàng sử dụng</p>
+          </div>
+          <div class="mt-4 border-t border-border/70 pt-3.5">
+            <p class="text-sm leading-5 text-muted-foreground">Dùng một vé khi tạo CV tối ưu lần đầu. Bộ công cụ có hiệu lực 30 ngày.</p>
+            {openTickets > 0 && <p class="mt-2 text-xs font-medium tabular-nums text-muted-foreground">{openTickets} vé đang mở</p>}
           </div>
         </article>
       </div>
     </section>
 
-    <section aria-labelledby="usage-title" class="flex flex-col gap-5">
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p class={sectionEyebrowCls}>02 · Theo dõi sử dụng</p>
-          <h2 id="usage-title" class:list={[sectionTitleCls, 'mt-1.5']}>Usage activity</h2>
-          <p class="mt-1.5 text-sm text-muted-foreground">Tổng hợp lượt chạy AI thành công trong tháng này.</p>
+    <section aria-labelledby="usage-title" class="flex flex-col gap-4 sm:gap-5">
+      <div class="flex items-end justify-between gap-3">
+        <div class="min-w-0">
+          <h2 id="usage-title" class={sectionTitleCls}>Hoạt động sử dụng</h2>
+          <p class="mt-1 text-sm text-muted-foreground">Lượt AI thành công trong tháng này.</p>
         </div>
-        <div class="flex items-baseline gap-2 sm:pb-1">
-          <span class="text-[34px] leading-none font-semibold tracking-[-0.055em] tabular-nums text-foreground">{monthTotal}</span>
+        <div class="flex shrink-0 items-baseline gap-1.5 pb-0.5 text-right sm:gap-2">
+          <span class="text-[26px] leading-none font-semibold tracking-[-0.055em] tabular-nums text-foreground sm:text-[34px]">{monthTotal}</span>
           <span class="text-sm font-medium text-muted-foreground">lượt chạy</span>
         </div>
       </div>
@@ -297,30 +269,25 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/75';
             </span>
             <div>
               <h3 class="text-sm font-semibold text-foreground">Hoạt động AI theo tính năng</h3>
-              <p class="mt-0.5 text-xs text-muted-foreground">Tháng hiện tại · lượt thành công, không gồm cache</p>
+              <p class="mt-0.5 text-xs text-muted-foreground">Tháng này, không tính cache</p>
             </div>
           </div>
-          <span class="w-fit rounded-md border border-border/80 px-2.5 py-1 text-xs font-medium text-muted-foreground">Tổng hợp tháng</span>
         </div>
         {usageRows.length === 0 ? (
           <p class="px-5 py-7 text-sm text-muted-foreground sm:px-6">Chưa có lượt chạy AI thành công trong tháng này.</p>
         ) : (
-          <ul class="grid grid-cols-1 divide-y divide-border/70 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
+          <ul class="divide-y divide-border/70 lg:grid lg:grid-cols-3 lg:divide-y-0">
             {usageRows.map((r) => (
-              <li class="flex min-h-[76px] items-center gap-3 px-5 py-4 sm:border-b sm:border-border/70 sm:px-6">
-                <span class="font-mono text-[10px] tabular-nums text-muted-foreground/70">{r.index}</span>
-                <span class="size-2 shrink-0 rounded-full" style={r.colorStyle} aria-hidden="true"></span>
-                <span class="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{r.label}</span>
-                <span class="font-mono text-lg font-semibold tabular-nums tracking-[-0.04em] text-foreground">{r.runs}</span>
-                <span class="text-xs text-muted-foreground">lượt</span>
+              <li class="flex min-h-[60px] items-center justify-between gap-4 px-5 py-3.5 sm:px-6 lg:border-b lg:border-border/70">
+                <span class="min-w-0 truncate text-sm font-medium text-foreground">{r.label}</span>
+                <span class="shrink-0 font-semibold tabular-nums text-foreground">{r.runs}<span class="ml-1.5 text-xs font-normal text-muted-foreground">lượt</span></span>
               </li>
             ))}
           </ul>
         )}
-        <div class="flex gap-3 bg-muted/35 px-5 py-4 sm:px-6">
-          <span class="mt-0.5 size-1.5 shrink-0 rounded-full bg-primary/70" aria-hidden="true"></span>
-          <p class="max-w-[105ch] text-xs leading-relaxed text-muted-foreground">
-            Đây là số lượt chạy theo tính năng, không phải nhật ký trừ credit. Lượt đầu miễn phí và lượt được hoàn vẫn có thể nằm trong số liệu; dữ liệu hiện tại chưa lưu từng lần trừ/hoàn hoặc lịch sử sử dụng vé theo thời gian.
+        <div class="border-t border-border/70 bg-muted/25 px-5 py-3.5 sm:px-6">
+          <p class="max-w-[90ch] text-[13px] leading-5 text-muted-foreground">
+            Tổng lượt chạy, không phải số credit trừ. Có thể gồm lượt miễn phí hoặc được hoàn; lịch sử từng lần chưa được lưu.
           </p>
         </div>
       </div>
