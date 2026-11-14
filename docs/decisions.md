@@ -3116,6 +3116,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** Chưa chạy build hoặc test.
 
+## ADR-250 — 2026-11-14 — accepted — Coach loading dùng dòng trạng thái và một thanh tiến trình ngang
+
+**Bối cảnh:** Trạng thái chờ sinh coach trên trang Lộ trình dựng đồng thời stepper giả và nhiều khối skeleton nội dung, khiến khu vực trông như có nhiều trạng thái loading chồng lên nhau. Chủ project yêu cầu một loading animation dạng line đặt dưới text.
+
+**Quyết định:** Supersede riêng phần mô tả loading của ADR-169/170 và skeleton-loading trong ADR-172: lúc coach đang sinh, chỉ render dòng trạng thái tiến trình (đổi tối đa mỗi 9 giây, `role=status` + `aria-live=polite`) và một thanh indeterminate ngang ngay bên dưới. Bỏ stepper giả, spinner riêng và placeholder nội dung. Tôn trọng `prefers-reduced-motion`; khi dữ liệu coach đã về, render stepper và nội dung thật như hiện tại.
+
+**Hệ quả:** Không mô phỏng tiến độ phần trăm vì LLM không stream; line chỉ báo đang chạy. Không đổi API, cache, timer trạng thái hoặc bố cục khi đã có dữ liệu.
+
+**Kiểm chứng:** `npm run build` thành công; chưa chạy test.
+
 ## ADR-248 — 2026-11-14 — accepted — /admin/payments: bảng đối soát gộp giao dịch và đơn mua
 
 **Bối cảnh:** Sổ giao dịch ngân hàng và danh sách đơn gói việc nằm ở hai vùng riêng nên phải tự dò mã, người mua, tiền nhận và trạng thái giữa hai bảng. Quản trị viên cần đọc một dòng để biết tiền từ giao dịch nào, vào tài khoản nào và có thuộc về tài khoản mua nào trong app.

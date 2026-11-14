@@ -4,13 +4,12 @@
 // vòng chia HAI CỘT — "Việc cần làm" (PrepSteps: prep ĐÁNH SỐ từng bước) và
 // "Dự đoán của AI" (StagePredictions: tiêu chí thắng + câu hỏi STAR, ghi rõ
 // nguồn dự đoán). Module cũng giữ tham chiếu blueprint & câu hỏi ngược
-// (CoachReferences) và skeleton trạng thái đang sinh (spinner nằm cạnh dòng
-// tiến trình tự chạy — giữ tinh thần ADR-169/170: skeleton tự
-// thân là loading indicator). Thang chữ 11/13/15/22 (ADR-167); khối nhấn nền
+// (CoachReferences) và loading state dạng status + line indeterminate (ADR-250).
+// Thang chữ 11/13/15/22 (ADR-167); khối nhấn nền
 // tint toàn phần, không sọc viền trái (impeccable BAN 1).
 
 import { useEffect, useState } from 'react';
-import { ChevronDownIcon, Loader2Icon, ShieldAlertIcon } from 'lucide-react';
+import { ChevronDownIcon, ShieldAlertIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { COACH_KIND_LABELS, type CoachQuestion, type InterviewCoachPrep } from '@/lib/schemas/application';
 
@@ -120,31 +119,17 @@ const COACH_PHASES = [
   'Đang viết chiến lược từng vòng…',
 ];
 
-/** Dashed ring (r=7, pathLength 44, dash 3 1) — đúng hình tile "chưa tới" của
- *  bar thật; spin = vòng đang được AI xử lý (arc quay quanh, nguồn c-stepper-19). */
-export function StageRing({ spin = false }: { spin?: boolean }) {
+/** Dashed ring (r=7, pathLength 44, dash 3 1) cho tile "chưa tới" của stepper. */
+export function StageRing() {
   return (
     <svg viewBox="0 0 16 16" fill="none" strokeWidth={1.6} className="size-4.5" aria-hidden="true">
       <circle cx="8" cy="8" r="7" pathLength={44} strokeDasharray="3 1" className="stroke-border" />
-      {spin && (
-        <circle
-          cx="8"
-          cy="8"
-          r="7"
-          pathLength={44}
-          strokeDasharray="17 27"
-          strokeDashoffset="14.4"
-          className="origin-center stroke-foreground motion-safe:animate-spin"
-        />
-      )}
     </svg>
   );
 }
 
 /**
- * Skeleton trạng thái sinh playbook (ADR-169/170, dời sang bố cục bar ngang
- * ADR-172): bar tiles shimmer đúng hình kết quả; panel dưới có dòng trạng thái
- * tiến trình tự chạy (9s/bước) + khối skeleton đúng hình nội dung vòng thật.
+ * Loading trạng thái sinh playbook (ADR-250): status và một line duy nhất.
  */
 export function CoachSkeleton() {
   const [phase, setPhase] = useState(0);
@@ -153,39 +138,14 @@ export function CoachSkeleton() {
     return () => clearInterval(t);
   }, []);
   return (
-    <>
-      <div className="border-b border-border bg-muted/60 p-1.5">
-        <div className="flex items-center gap-0.5" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className={cn('flex min-w-0 items-center gap-0.5', i < 3 && 'flex-auto')}>
-              <span
-                className={cn(
-                  'grid size-8.5 shrink-0 place-items-center rounded-lg',
-                  i === 0 ? 'bg-transparent' : 'animate-pulse bg-background/70'
-                )}
-              >
-                <StageRing />
-              </span>
-              {i < 3 && <span className="hidden h-3 w-16 animate-pulse rounded bg-background/60 @min-xl:block" />}
-              {i < 3 && <span className="size-3.5 shrink-0 animate-pulse rounded bg-background/40" />}
-            </div>
-          ))}
-        </div>
+    <div className="p-4 sm:p-6">
+      <p role="status" aria-live="polite" className="text-[13px] font-medium text-foreground">
+        {COACH_PHASES[phase]}
+      </p>
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <div className="h-full w-1/3 rounded-full bg-primary motion-safe:animate-[coach-loading-line_1.4s_ease-in-out_infinite]" />
       </div>
-      <div className="p-4 sm:p-6">
-        <p role="status" aria-live="polite" className="flex items-center gap-2 text-[13px] font-medium text-foreground">
-          <Loader2Icon className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
-          {COACH_PHASES[phase]}
-        </p>
-        <div className="mt-4 flex flex-col gap-2.5" aria-hidden="true">
-          <div className="h-3 w-3/5 animate-pulse rounded bg-muted" />
-          <div className="h-12 animate-pulse rounded-md bg-emerald-50/90" />
-          <div className="h-3 w-5/6 animate-pulse rounded bg-muted/70" />
-          <div className="h-3 w-2/3 animate-pulse rounded bg-muted/70" />
-          <div className="h-24 animate-pulse rounded-md bg-muted/60" />
-        </div>
-      </div>
-    </>
+    </div>
   );
 }
 

@@ -514,7 +514,7 @@ AC:
 - [ ] Bar luôn hiện tiến bộ: chip n/N ở header + số vòng mono; vòng đã xử lý đổi màu tile ngay (optimistic, sai thì hoàn tác + toast).
 - [ ] Panel dưới bar chỉ chứa CHÍNH vòng đang chọn: "Vòng này kiểm tra" trải ngang làm ngữ cảnh, bên dưới là HAI CỘT cạnh nhau (ADR-173) — trái "Việc cần làm": prep ĐÁNH SỐ từng bước (1/2/3 mono) + nút hành động của vòng (Hoàn thành/Hoàn tác, Đặt lịch, Đậu/Rớt ở vòng cuối, đổi tên/xóa qua menu); phải "Dự đoán của AI": khối "Tiêu chí thắng" + câu hỏi theo badge loại + mẫu STAR + dòng ghi rõ đây là dự đoán theo JD (vòng thật có thể khác); Prev/Next ở đáy panel.
 - [ ] Pane hẹp (< ~36rem, mobile): tên vòng ở bar tự ẩn còn tile + số (panel vẫn đủ tên + chi tiết); bar không tràn ngang khi nhiều vòng.
-- [ ] Đang sinh chiến lược lần đầu: bar skeleton đúng hình kết quả, vòng 1 có vòng quay + dòng tiến trình tự đổi 9s/bước; lỗi → khối Thử lại, không mất bar các vòng đã có.
+- [ ] Đang sinh chiến lược lần đầu: chỉ hiện dòng trạng thái tiến trình tự đổi 9s/bước và một thanh loading ngang indeterminate bên dưới; không render skeleton stepper/nội dung giả; lỗi → khối Thử lại.
 - [ ] Khu phụ (phía dưới, hairline): tóm tắt đối chiếu + link phân tích đầy đủ, 3 USP + 3 câu hỏi ngược (gập/mở), thêm vòng tùy chỉnh, lịch đã đặt của vị trí.
 - [ ] Thang chữ 11/13/15/22 giữ nguyên; focus-visible rõ trên mọi nút. (ADR-223: chỉ light, tiêu chí dark mode bỏ.)
 
