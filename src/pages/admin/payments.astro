@@ -49,6 +49,20 @@ function fmtDay(s: string): string {
   return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 }
 
+/** "YYYY-MM-DD HH:MM:SS" → "DD/MM/YYYY HH:MM:SS" (chuỗi ngắn → chỉ ngày). */
+function fmtDateTime(s: string): string {
+  return s.length >= 19 ? `${fmtDay(s)} ${s.slice(11, 19)}` : fmtDay(s);
+}
+
+/** JSON gốc SePay → pretty 2-space; payload cắt ở cap 4.000 ký tự thì hiện nguyên văn. */
+function prettyJson(s: string): string {
+  try {
+    return JSON.stringify(JSON.parse(s), null, 2);
+  } catch {
+    return s;
+  }
+}
+
 const STATUS_TABS: Array<{ value: string; label: string }> = [
   { value: '', label: 'Tất cả' },
   { value: 'pending', label: 'Chờ thanh toán' },
@@ -86,6 +100,28 @@ const orderViews = orders.map((o) => ({
   paidAt: o.paidAt,
   txnId: o.sepayTxnId ?? '',
   confirmable: o.status === 'pending' || o.status === 'mismatch' || o.status === 'expired', // F05 (ADR-212): duyệt được cả đơn hết hạn có tiền về muộn
+}));
+
+// ADR-242: view sổ giao dịch đầy đủ mọi cột + JSON gốc pretty sẵn (template thuần — HC#13)
+const txnViews = txns.map((t) => ({
+  txnId: t.txnId,
+  gateway: t.gateway,
+  accountNumber: t.accountNumber,
+  subAccount: t.subAccount,
+  transferType: t.transferType,
+  isOut: t.transferType === 'out',
+  amountVnd: t.amountVnd,
+  code: t.code,
+  content: t.content,
+  description: t.description,
+  referenceCode: t.referenceCode,
+  transactionDate: t.transactionDate,
+  accumulatedVnd: t.accumulatedVnd,
+  receivedAt: t.receivedAt,
+  receivedAtFull: fmtDateTime(t.receivedAt),
+  matchedOrderId: t.matchedOrderId,
+  matchedOrderCode: t.matchedOrderCode,
+  payloadPretty: prettyJson(t.payloadJson),
 }));
 ---
 
@@ -199,8 +235,9 @@ const orderViews = orders.map((o) => ({
           người mua sửa nội dung chuyển khoản; đối soát tay rồi duyệt đơn tương ứng.
         </p>
         <div class="overflow-x-auto rounded-lg border border-border bg-card">
-          <div class="min-w-[760px]">
-            <div class="grid grid-cols-[minmax(0,2.2fr)_7.5rem_8rem_minmax(0,2.2fr)_6.5rem_5.5rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div class="min-w-[820px]">
+            <div class="grid grid-cols-[1.25rem_minmax(0,2.2fr)_7.5rem_8rem_minmax(0,2.2fr)_6.5rem_5.5rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span aria-hidden="true"></span>
               <span>Nội dung</span>
               <span>Mã trích</span>
               <span class="text-right">Số tiền</span>
@@ -209,26 +246,85 @@ const orderViews = orders.map((o) => ({
               <span class="text-right">Nhận lúc</span>
             </div>
             <ul class="divide-y divide-border">
-              {txns.map((t) => (
-                <li class="grid grid-cols-[minmax(0,2.2fr)_7.5rem_8rem_minmax(0,2.2fr)_6.5rem_5.5rem] items-center gap-3 px-4 py-3 text-xs">
-                  <span class="truncate text-foreground">{t.content || '(trống)'}</span>
-                  <span class="truncate font-mono font-semibold">{t.code || '—'}</span>
-                  <span class={`text-right font-mono tabular-nums ${t.transferType === 'out' ? 'text-red-600' : 'text-emerald-700'}`}>
-                    {t.transferType === 'out' ? '−' : '+'}
-                    {fmtVnd(t.amountVnd)}đ
-                  </span>
-                  <span class="truncate text-muted-foreground">
-                    {t.description || ''}
-                    <span class="block truncate font-mono text-[10px]">
-                      {t.txnId}
-                      {t.gateway ? ` · ${t.gateway}` : ''}
-                    </span>
-                  </span>
-                  <span class="font-mono text-[11px]">{t.matchedOrderCode ? t.matchedOrderCode : <span class="text-muted-foreground">—</span>}</span>
-                  <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(t.receivedAt)}</span>
+              {txnViews.map((t) => (
+                <li>
+                  <details class="group/txn">
+                    <summary class="grid cursor-pointer list-none grid-cols-[1.25rem_minmax(0,2.2fr)_7.5rem_8rem_minmax(0,2.2fr)_6.5rem_5.5rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25 [&::-webkit-details-marker]:hidden">
+                      <svg
+                        class="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-open/txn:rotate-90"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                      <span class="truncate text-foreground">{t.content || '(trống)'}</span>
+                      <span class="truncate font-mono font-semibold">{t.code || '—'}</span>
+                      <span class={`text-right font-mono tabular-nums ${t.isOut ? 'text-red-600' : 'text-emerald-700'}`}>
+                        {t.isOut ? '−' : '+'}
+                        {fmtVnd(t.amountVnd)}đ
+                      </span>
+                      <span class="truncate text-muted-foreground">
+                        {t.description || ''}
+                        <span class="block truncate font-mono text-[10px]">
+                          {t.txnId}
+                          {t.gateway ? ` · ${t.gateway}` : ''}
+                        </span>
+                      </span>
+                      <span class="font-mono text-[11px]">{t.matchedOrderCode ? t.matchedOrderCode : <span class="text-muted-foreground">—</span>}</span>
+                      <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(t.receivedAt)}</span>
+                    </summary>
+                    <div class="border-t border-border/60 bg-muted/20 px-4 py-3">
+                      <p class="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Chi tiết giao dịch (ADR-242 — lưu nguyên văn mọi thứ SePay gửi)</p>
+                      <div class="mt-2 grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Loại</p>
+                          <p class="font-mono text-[11px]">{t.isOut ? 'out — tiền ra' : 'in — tiền vào'}</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Ngân hàng</p>
+                          <p class="font-mono text-[11px]">{t.gateway || '—'}</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Tài khoản</p>
+                          <p class="font-mono text-[11px]">{t.accountNumber || '—'}</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Tài khoản phụ (VA)</p>
+                          <p class="font-mono text-[11px]">{t.subAccount || '—'}</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã tham chiếu</p>
+                          <p class="font-mono text-[11px]">{t.referenceCode || '—'}</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Số dư lũy kế</p>
+                          <p class="font-mono text-[11px] tabular-nums">{t.accumulatedVnd != null ? `${fmtVnd(t.accumulatedVnd)}đ` : '—'}</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Giờ ngân hàng</p>
+                          <p class="font-mono text-[11px] tabular-nums">{t.transactionDate || '—'}</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Webhook nhận lúc</p>
+                          <p class="font-mono text-[11px] tabular-nums">{t.receivedAtFull}</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã đơn khớp</p>
+                          <p class="font-mono text-[11px]">{t.matchedOrderCode || (t.matchedOrderId ? t.matchedOrderId : '—')}</p>
+                        </div>
+                      </div>
+                      <div class="mt-3">
+                        <p class="text-[10px] uppercase tracking-wide text-muted-foreground">JSON gốc SePay gửi về</p>
+                        <pre class="mt-1 max-h-72 overflow-auto rounded-md border border-border bg-background px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground">{t.payloadPretty}</pre>
+                      </div>
+                    </div>
+                  </details>
                 </li>
               ))}
-              {txns.length === 0 && (
+              {txnViews.length === 0 && (
                 <li class="px-4 py-8 text-center text-sm text-muted-foreground">Không có giao dịch nào khớp bộ lọc.</li>
               )}
             </ul>

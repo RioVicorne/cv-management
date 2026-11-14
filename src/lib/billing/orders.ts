@@ -260,14 +260,21 @@ export async function markTxnMatched(db: D1Database, txnId: string, orderId: str
 export interface SepayTxnView {
   txnId: string;
   gateway: string | null;
+  accountNumber: string | null;
+  subAccount: string | null;
   transferType: string;
   amountVnd: number;
   code: string | null;
   content: string | null;
   description: string | null;
+  referenceCode: string | null;
+  transactionDate: string | null;
+  accumulatedVnd: number | null;
   receivedAt: string;
   matchedOrderId: string | null;
   matchedOrderCode: string | null;
+  /** Nguyên văn payload webhook SePay (ADR-242) — JSON gốc chưa qua zod. */
+  payloadJson: string;
 }
 
 /** Sổ giao dịch cho /admin/payments — lọc chưa khớp / loại tiền, kèm mã đơn khớp. */
@@ -285,8 +292,9 @@ export async function listTransactionsForAdmin(
   const where = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
   const { results } = await db
     .prepare(
-      `SELECT t.txn_id, t.gateway, t.transfer_type, t.amount_vnd, t.code, t.content, t.description,
-              t.received_at, t.matched_order_id, o.code AS matched_order_code
+      `SELECT t.txn_id, t.gateway, t.account_number, t.sub_account, t.transfer_type, t.amount_vnd,
+              t.code, t.content, t.description, t.reference_code, t.transaction_date, t.accumulated_vnd,
+              t.received_at, t.matched_order_id, o.code AS matched_order_code, t.payload_json
        FROM sepay_transactions t
        LEFT JOIN orders o ON o.id = t.matched_order_id
        ${where}
@@ -296,26 +304,38 @@ export async function listTransactionsForAdmin(
     .all<{
       txn_id: string;
       gateway: string | null;
+      account_number: string | null;
+      sub_account: string | null;
       transfer_type: string;
       amount_vnd: number;
       code: string | null;
       content: string | null;
       description: string | null;
+      reference_code: string | null;
+      transaction_date: string | null;
+      accumulated_vnd: number | null;
       received_at: string;
       matched_order_id: string | null;
       matched_order_code: string | null;
+      payload_json: string;
     }>();
   return results.map((r) => ({
     txnId: r.txn_id,
     gateway: r.gateway,
+    accountNumber: r.account_number,
+    subAccount: r.sub_account,
     transferType: r.transfer_type,
     amountVnd: r.amount_vnd,
     code: r.code,
     content: r.content,
     description: r.description,
+    referenceCode: r.reference_code,
+    transactionDate: r.transaction_date,
+    accumulatedVnd: r.accumulated_vnd,
     receivedAt: r.received_at,
     matchedOrderId: r.matched_order_id,
     matchedOrderCode: r.matched_order_code,
+    payloadJson: r.payload_json,
   }));
 }
 

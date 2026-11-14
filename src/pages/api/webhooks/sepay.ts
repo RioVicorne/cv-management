@@ -60,8 +60,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
   }
   const txn = payload.data;
   const txnId = String(txn.id);
-  // F06: cắt bớt bản lưu sổ — schema đã cap từng trường, phòng chuỗi ghép dài
-  const raw = JSON.stringify(txn).slice(0, MAX_RAW_LEDGER_CHARS);
+  // ADR-242: lưu NGUYÊN VĂN body SePay gửi (parsed.body trước zod) — zod strip
+  // field lạ nên stringify(txn) mất mọi field ngoài schema; rà soát admin cần
+  // đúng cái SePay trả. F06 giữ nguyên: cap 4.000 ký tự (payload thật ~500B).
+  const raw = JSON.stringify(parsed.body).slice(0, MAX_RAW_LEDGER_CHARS);
 
   // ---- Ghi sổ + dedup tuyệt đối theo txn id TRƯỚC mọi xử lý (ADR-199) ----
   const isNew = await recordSepayTransaction(

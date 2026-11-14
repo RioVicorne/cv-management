@@ -338,6 +338,22 @@ describe('sổ giao dịch sepay_transactions (ADR-199)', () => {
     const rows = await listTransactionsForAdmin(db, {});
     expect(rows[0]?.matchedOrderCode).toBe(created.order.code);
   });
+
+  // ADR-242: admin rà soát cần MỌI trường + nguyên văn payload_json
+  it('trả đủ cột cấu trúc + payload_json nguyên văn cho admin', async () => {
+    const db = await setup();
+    const raw = JSON.stringify({ id: 777, gateway: 'VCB', extraFieldSePayMoi: 'giữ nguyên' });
+    await recordSepayTransaction(db, rec({ txnId: '777' }), raw);
+
+    const [row] = await listTransactionsForAdmin(db, {});
+    if (!row) throw new Error('missing row');
+    expect(row.accountNumber).toBe('8886612856');
+    expect(row.subAccount).toBeNull();
+    expect(row.referenceCode).toBe('FT1');
+    expect(row.transactionDate).toBe('2026-11-08 14:00:00');
+    expect(row.accumulatedVnd).toBe(1_000_000);
+    expect(row.payloadJson).toBe(raw); // nguyên văn, kể cả field ngoài schema
+  });
 });
 
 // Run-3 REG1: 2 request confirm chồng nhau (loser batch thấy status paid của
