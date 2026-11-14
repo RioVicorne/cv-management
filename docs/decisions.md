@@ -2982,3 +2982,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** số dư xem được tức thì trên menu desktop/mobile; trang `/credits` vẫn truy cập qua nav hiện có. ADR-237 bị superseded vì shortcut link không đúng ý owner.
 
 **Kiểm chứng:** chưa chạy build/test theo yêu cầu lượt này.
+
+## ADR-239 — 2026-11-14 — accepted — Đổi nhãn quota trong menu tài khoản thành “Credits usage”
+
+**Bối cảnh:** owner yêu cầu đổi nhãn “Lượt AI tìm việc” trên khối usage inline thành “Credits usage”.
+
+**Quyết định:** chỉ đổi nhãn hiển thị và accessible label của progress bar; số dư, thang progress và số vé việc giữ nguyên theo ADR-238.
+
+**Hệ quả:** không đổi business logic hay điều hướng.
+
+**Kiểm chứng:** chưa chạy build/test cho thay đổi copy này.

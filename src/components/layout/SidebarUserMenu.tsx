@@ -170,7 +170,7 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
           <DropdownMenuGroup className="flex flex-col gap-0.5">
             <div className="my-1 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-2.5" role="group" aria-label="Credit còn lại">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">Lượt AI tìm việc</span>
+                <span className="text-xs font-medium text-muted-foreground">Credits usage</span>
                 <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
                   {user.matchCredits}/{user.matchCreditsMax}
                 </span>
@@ -178,7 +178,7 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
               <div
                 className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
                 role="progressbar"
-                aria-label="Lượt AI tìm việc còn lại"
+                aria-label="Credits usage remaining"
                 aria-valuemin={0}
                 aria-valuemax={user.matchCreditsMax}
                 aria-valuenow={Math.min(user.matchCredits, user.matchCreditsMax)}
