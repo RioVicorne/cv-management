@@ -4,8 +4,8 @@
 // vòng chia HAI CỘT — "Việc cần làm" (PrepSteps: prep ĐÁNH SỐ từng bước) và
 // "Dự đoán của AI" (StagePredictions: tiêu chí thắng + câu hỏi STAR, ghi rõ
 // nguồn dự đoán). Module cũng giữ tham chiếu blueprint & câu hỏi ngược
-// (CoachReferences) và skeleton trạng thái đang sinh (spinner nằm trong node 1
-// của bar + dòng tiến trình tự chạy — giữ tinh thần ADR-169/170: skeleton tự
+// (CoachReferences) và skeleton trạng thái đang sinh (spinner nằm cạnh dòng
+// tiến trình tự chạy — giữ tinh thần ADR-169/170: skeleton tự
 // thân là loading indicator). Thang chữ 11/13/15/22 (ADR-167); khối nhấn nền
 // tint toàn phần, không sọc viền trái (impeccable BAN 1).
 
@@ -143,9 +143,8 @@ export function StageRing({ spin = false }: { spin?: boolean }) {
 
 /**
  * Skeleton trạng thái sinh playbook (ADR-169/170, dời sang bố cục bar ngang
- * ADR-172): bar tiles shimmer đúng hình kết quả — node vòng 1 mang ring quay,
- * các node còn lại + label giả shimmer; panel dưới có dòng trạng thái tiến
- * trình tự chạy (9s/bước) + khối skeleton đúng hình nội dung vòng thật.
+ * ADR-172): bar tiles shimmer đúng hình kết quả; panel dưới có dòng trạng thái
+ * tiến trình tự chạy (9s/bước) + khối skeleton đúng hình nội dung vòng thật.
  */
 export function CoachSkeleton() {
   const [phase, setPhase] = useState(0);
@@ -165,7 +164,7 @@ export function CoachSkeleton() {
                   i === 0 ? 'bg-transparent' : 'animate-pulse bg-background/70'
                 )}
               >
-                <StageRing spin={i === 0} />
+                <StageRing />
               </span>
               {i < 3 && <span className="hidden h-3 w-16 animate-pulse rounded bg-background/60 @min-xl:block" />}
               {i < 3 && <span className="size-3.5 shrink-0 animate-pulse rounded bg-background/40" />}
