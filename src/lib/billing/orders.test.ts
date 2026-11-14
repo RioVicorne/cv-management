@@ -7,6 +7,7 @@ import {
   decideReconciliation,
   expireStaleOrders,
   generateOrderCode,
+  getLedgerStats,
   getOrderByCode,
   listPendingOrdersForUser,
   listTransactionsForAdmin,
@@ -353,6 +354,40 @@ describe('sổ giao dịch sepay_transactions (ADR-199)', () => {
     expect(row.transactionDate).toBe('2026-11-08 14:00:00');
     expect(row.accumulatedVnd).toBe(1_000_000);
     expect(row.payloadJson).toBe(raw); // nguyên văn, kể cả field ngoài schema
+  });
+
+  // ADR-245: tìm kiếm rà soát trên sổ — khớp code / content / txn_id
+  it('tìm kiếm q khớp code, nội dung, txn id', async () => {
+    const db = await setup();
+    await recordSepayTransaction(db, rec({ txnId: 'q1', code: 'VNHAAAAA', content: 'chuyen tien A' }), '{}');
+    await recordSepayTransaction(db, rec({ txnId: 'q2', content: 'chuyen tien B' }), '{}');
+
+    const byCode = await listTransactionsForAdmin(db, { q: 'VNHAAAAA' });
+    expect(byCode.map((t) => t.txnId)).toEqual(['q1']);
+    const byContent = await listTransactionsForAdmin(db, { q: 'tien B' });
+    expect(byContent.map((t) => t.txnId)).toEqual(['q2']);
+    const byTxn = await listTransactionsForAdmin(db, { q: 'q2' });
+    expect(byTxn.map((t) => t.txnId)).toEqual(['q2']);
+    const none = await listTransactionsForAdmin(db, { q: 'khong ton tai' });
+    expect(none).toHaveLength(0);
+  });
+
+  // ADR-245: stat strip — tiền vào hôm nay/tổng chỉ tính transfer_type 'in'
+  it('getLedgerStats: tiền vào hôm nay + tổng, chưa khớp, đơn pending', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    await recordSepayTransaction(db, rec({ txnId: 's1', transferType: 'in', amountVnd: 50_000 }), '{}');
+    await recordSepayTransaction(db, rec({ txnId: 's2', transferType: 'in', amountVnd: 30_000 }), '{}');
+    await recordSepayTransaction(db, rec({ txnId: 's3', transferType: 'out', amountVnd: 20_000 }), '{}');
+    await markTxnMatched(db, 's2', created.order.id);
+
+    const stats = await getLedgerStats(db);
+    expect(stats.inTodayVnd).toBe(80_000); // chỉ tiền vào; tiền ra không tính
+    expect(stats.inTodayCount).toBe(2);
+    expect(stats.unmatchedCount).toBe(1); // s2 đã khớp; 'out' không vào unmatched
+    expect(stats.totalInVnd).toBe(80_000);
+    expect(stats.pendingOrders).toBe(1); // đơn vừa tạo còn hạn TTL 5p
   });
 });
 

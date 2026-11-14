@@ -3066,3 +3066,19 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** số dư và hoạt động scan nhanh hơn trên điện thoại, không lặp quota visualization. Desktop vẫn giữ bố cục cân đối hai cột và radial indicator.
 
 **Kiểm chứng:** đã xem local ở viewport mobile hẹp và desktop; `npm run build` thành công.
+
+## ADR-245 — 2026-11-14 — accepted — /admin/payments redesign ledger-first: sổ SePay là hero + stat strip + tìm kiếm rà soát
+
+**Bối cảnh:** sau ADR-242 (lưu nguyên văn payload + panel chi tiết), owner yêu cầu redesign trang thanh toán admin quanh tính năng chính: "tab này có tính năng là lưu toàn bộ transaction mà SePay trả về từ users". Trước đó sổ giao dịch nằm dưới bảng đơn, không có tổng quan số liệu và không tìm được giao dịch.
+
+**Quyết định:**
+
+- Sổ giao dịch SePay lên làm hero: H1 đổi "Sổ giao dịch SePay" (icon ReceiptText), mô tả nêu rõ lưu mọi giao dịch tiền vào lẫn tiền ra nguyên văn payload; đơn gói việc + duyệt tay chuyển xuống section phụ bên dưới.
+- Stat strip hairline 4 ô (idiom /overview): Tiền vào hôm nay (giờ VN — so `date(received_at,'+7 hours')`), Tổng tiền vào, Chưa khớp (amber khi >0), Đơn chờ thanh toán — từ service mới `getLedgerStats` (1 query SUM CASE trên sepay_transactions + 1 COUNT orders pending còn hạn).
+- Tìm kiếm rà soát `?q=` (idiom admin/users): khớp code / content / description / txn_id qua LIKE ESCAPE — tra nhanh giao dịch theo mã VNH/mã tham chiếu.
+- Bảng sổ redesign cột: Nội dung (chính + subline description·txn·gateway), Mã trích, Số tiền (đậm, in xanh/out đỏ), Khớp đơn, Nhận lúc 2 dòng NGÀY + GIỜ theo giờ Việt Nam (+7, trước đó hiển thị thô chuỗi UTC). Dòng `<details>` + panel 13 cột + JSON gốc ADR-242 giữ nguyên.
+- Empty state flush trái (HC#12b) kèm link "Xóa tìm kiếm"; filter chips giữ ?txn + ?status khi chuyển.
+
+**Hệ quả:** nhận lúc trên sổ giờ đúng múi VN (cột + panel); không đổi luồng đối soát/duyệt tay; không thêm island (SSR thuần + ConfirmOrderButton giữ nguyên).
+
+**Kiểm chứng:** vitest 651/651 (thêm test q search + getLedgerStats); build pass; smoke 7 nhánh URL 200 trên dev local; screenshot desktop/mobile + expanded kiểm layout (bảng mobile cuộn ngang trong container như idiom admin).

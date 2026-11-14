@@ -277,10 +277,11 @@ export interface SepayTxnView {
   payloadJson: string;
 }
 
-/** Sổ giao dịch cho /admin/payments — lọc chưa khớp / loại tiền, kèm mã đơn khớp. */
+/** Sổ giao dịch cho /admin/payments — lọc chưa khớp / loại tiền + tìm kiếm rà soát
+ * (ADR-245: q khớp code/content/description/txn_id, LIKE escape chuẩn như admin/users). */
 export async function listTransactionsForAdmin(
   db: D1Database,
-  opts: { unmatchedOnly?: boolean; transferType?: 'in' | 'out'; limit?: number } = {}
+  opts: { unmatchedOnly?: boolean; transferType?: 'in' | 'out'; q?: string; limit?: number } = {}
 ): Promise<SepayTxnView[]> {
   const conds: string[] = [];
   const binds: unknown[] = [];
@@ -288,6 +289,14 @@ export async function listTransactionsForAdmin(
   if (opts.transferType) {
     conds.push('t.transfer_type = ?');
     binds.push(opts.transferType);
+  }
+  const q = opts.q?.trim();
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    conds.push(
+      "(t.code LIKE ? ESCAPE '\\' OR t.content LIKE ? ESCAPE '\\' OR t.description LIKE ? ESCAPE '\\' OR t.txn_id LIKE ? ESCAPE '\\')"
+    );
+    binds.push(like, like, like, like);
   }
   const where = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
   const { results } = await db
@@ -337,6 +346,39 @@ export async function listTransactionsForAdmin(
     matchedOrderCode: r.matched_order_code,
     payloadJson: r.payload_json,
   }));
+}
+
+export interface LedgerStats {
+  inTodayVnd: number;
+  inTodayCount: number;
+  unmatchedCount: number;
+  totalInVnd: number;
+  pendingOrders: number;
+}
+
+/** Tổng quan sổ SePay cho stat strip /admin/payments (ADR-245). "Hôm nay" theo
+ * giờ VN — received_at lưu UTC nên so date(...,'+7 hours') với date('now','+7 hours'). */
+export async function getLedgerStats(db: D1Database): Promise<LedgerStats> {
+  const txn = await db
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN date(received_at, '+7 hours') = date('now', '+7 hours') THEN amount_vnd END), 0) AS in_today,
+         COALESCE(SUM(CASE WHEN date(received_at, '+7 hours') = date('now', '+7 hours') THEN 1 END), 0) AS in_today_n,
+         COALESCE(SUM(CASE WHEN matched_order_id IS NULL THEN 1 END), 0) AS unmatched_n,
+         COALESCE(SUM(amount_vnd), 0) AS total_in
+       FROM sepay_transactions WHERE transfer_type = 'in'`
+    )
+    .first<{ in_today: number; in_today_n: number; unmatched_n: number; total_in: number }>();
+  const pending = await db
+    .prepare("SELECT COUNT(*) AS n FROM orders WHERE status = 'pending' AND expires_at > datetime('now')")
+    .first<{ n: number }>();
+  return {
+    inTodayVnd: txn?.in_today ?? 0,
+    inTodayCount: txn?.in_today_n ?? 0,
+    unmatchedCount: txn?.unmatched_n ?? 0,
+    totalInVnd: txn?.total_in ?? 0,
+    pendingOrders: pending?.n ?? 0,
+  };
 }
 
 /**
