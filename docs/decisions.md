@@ -3033,3 +3033,22 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** dữ liệu cũ (trước fix) vẫn là bản zod-normalized — không migrate lại; từ deploy này mọi webhook mới lưu đủ. Không đổi luồng đối soát/dedup; không thêm script client.
 
 **Kiểm chứng:** vitest thêm case `listTransactionsForAdmin` trả đủ cột + payload nguyên văn (kể cả field ngoài schema); `npm run build` + full vitest chạy sau thay đổi.
+
+## ADR-243 — 2026-11-14 — accepted — /credits ưu tiên balance + Usage Activity trung thực; chưa có credit event ledger
+
+**Bối cảnh:** owner yêu cầu trang quản lý credit có ba tầng: số dư, activity chi tiết theo thời gian, và giao dịch mua ở mức phụ. Audit schema/API trước khi dựng log cho thấy dữ liệu hiện có không đủ để xác định mỗi khoản trừ credit.
+
+**Audit dữ liệu hiện tại:**
+- `llm_usage` ghi từng lần thử provider theo user, task, provider/model, token, status, cache flag, duration và timestamp; nhiều lần thử provider có thể thuộc cùng một thao tác. Dòng `ok` không cho biết đã trừ credit hay không.
+- Bộ tổng hợp tháng đếm task thành công, không cache. Nó gồm lượt match đầu miễn phí và có thể gồm lượt đã được hoàn credit; do đó không phải lịch sử debit.
+- Vé chỉ có một hàng `followup_tickets` theo user + job với thời điểm mở/expiry và counter tích lũy cho từng tính năng. Không có timestamp cho từng lần tạo, credit event hoặc trạng thái hoàn/consumption. `users.*_credits` là balance hiện tại; `orders` là lịch sử mua, không phải log sử dụng.
+- Theo thời gian/user có thể truy vấn attempt AI, vé hiện còn hạn và đơn mua; không thể khôi phục lịch sử debit/refund chính xác, gắn mọi thao tác vào job, hoặc tách match miễn phí/đã hoàn từ `llm_usage`.
+
+**Quyết định:**
+- Redesign thuần trình bày `/credits`: balance AI có quota visualization + balance vé riêng theo ticket; Usage Activity là vùng tra cứu chính với số tổng hợp theo tính năng trong tháng, kèm giải thích rõ đây không phải debit log; chi tiết vé đang mở giữ nguyên; lịch sử giao dịch nằm trong disclosure thu gọn. Mobile xếp một cột.
+- Không render `llm_usage` attempt thành activity giả, không thêm filter/per-page giả khi không có endpoint/event contract. Không đổi database, API, payment, cache hoặc consumption flow.
+- Data contract tối thiểu để sau này triển khai activity log (chưa thực hiện): append-only credit event có `id`, `user_id`, credit kind (`match`/`ticket`), delta, reason/feature, `job_id` nullable, thời điểm, và `operation_id`/idempotency key; liên kết refund với debit gốc. Ghi event nguyên tử cùng balance mutation; chỉ ghi debit khi thực sự áp dụng, cache-hit/free run/failed work không tạo debit. Nếu cần trạng thái hoạt động, lưu operation outcome riêng hoặc liên kết `llm_usage` attempts bằng operation id; không suy diễn từ task count.
+
+**Hệ quả:** UX minh bạch về giới hạn dữ liệu nhưng chưa đáp ứng lịch sử từng lần trừ; cần một quyết định backend riêng trước khi xây debit log đầy đủ. ADR-236 tiếp tục đúng về balance cards nhưng phần summary tháng/chỉ mục sử dụng được thay bằng activity summary trung thực này; payload/API `getCreditsOverview` giữ nguyên. Cập nhật FDD và US-55 cùng thay đổi.
+
+**Kiểm chứng:** không chạy build hoặc test trong lượt này.

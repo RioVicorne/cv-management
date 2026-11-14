@@ -667,13 +667,14 @@ AC:
 
 ## US-55 — Người dùng xem thống kê lượt dùng & credit của mình (ADR-224)
 
-Là người dùng, tôi muốn một trang riêng xem toàn bộ credit/lượt dùng của tài khoản mình — số dư, vé đang mở kèm tiến độ, lịch sử mua, lượt đã dùng tháng này — để biết mình còn bao nhiêu quyền lợi và đã dùng vào đâu, không phải đoán từ chip nhỏ trên dashboard.
+Là người dùng, tôi muốn một trang riêng xem số dư, vé đang mở, lịch sử mua và tổng hợp sử dụng AI tháng này — đồng thời biết rõ dữ liệu nào chưa có nhật ký chi tiết — để hiểu quyền lợi hiện tại mà không phải đoán từ chip nhỏ trên dashboard.
 
 AC:
-- [ ] (ADR-236) `/credits` có header rõ cấp bậc; hai balance card cân đối, số lớn: lượt AI `{còn}/{20}` có progress bar và màu cảnh báo khi ≤3, vé việc hiển thị số vé lớn không có progress; CTA Nâng cấp cân đối với header.
+- [ ] (ADR-243) `/credits` có header rõ cấp bậc; AI hiển thị `{còn}/{20}`, đã dùng, tỷ lệ còn và quota visualization; vé việc có số dư riêng, không progress giả, nêu ngắn gọn thời điểm tiêu thụ và hạn 30 ngày; CTA Nạp việc cân đối với header.
 - [ ] Vé đang mở hiển thị tiêu đề việc + công ty, ngày còn lại (warn khi ≤7 ngày), tiến độ 5 hạng mục dạng x/3 + progress bar; ẩn cả section khi không có vé đang mở.
-- [ ] "Lịch sử giao dịch" 20 đơn gần nhất phân cấp tên gói + số vé, mã VNH, số tiền, trạng thái, ngày; đơn pending có link "Tiếp tục" → /upgrade?code=…; mobile vẫn dễ scan.
-- [ ] (ADR-236, supersedes cách trình bày ADR-227) "Tháng này đã dùng" là summary ngang gọn, tổng lượt và số theo tính năng; không chart hoặc toggle; chỉ tính lượt chạy thật (thành công, không tính cache).
+- [ ] "Lịch sử giao dịch" 20 đơn gần nhất nằm trong disclosure phụ, phân cấp tên gói + số vé, mã VNH, số tiền, trạng thái, ngày; đơn pending có link "Tiếp tục" → /upgrade?code=…; mobile vẫn dễ scan.
+- [ ] (ADR-243) Usage Activity là khu vực tra cứu chính, hiển thị tổng lượt chạy AI thành công theo tính năng trong tháng, không tính cache; ghi rõ đó là tổng hợp, có thể gồm lượt miễn phí/đã hoàn, không phải lịch sử từng khoản trừ.
+- [ ] Không dựng event log từ `llm_usage` hoặc counter vé: schema hiện tại không ghi nhận chính xác debit/refund/từng lần dùng vé. Data contract event ledger append-only được đề xuất trong ADR-243; cần yêu cầu backend riêng trước khi bổ sung lịch sử chi tiết, filter hoặc phân trang.
 - [ ] CTA "Nâng cấp" → /upgrade khi bán hàng bật (BILLING_ENABLED; nhãn ADR-235); chip "X/20 lượt AI" trên /dashboard link sang /credits; nav "Lượt dùng" nhóm Ví & hồ sơ (desktop + drawer mobile).
 - [ ] (ADR-238/239) Menu tài khoản (sidebar desktop và drawer mobile) hiển thị nhãn `Credits usage`, số lượt AI còn lại dạng `x/20` kèm progress bar và số vé việc; không điều hướng khi xem số dư.
 - [ ] GET /api/credits/overview trả cùng payload (composition layer credits-stats.ts) cho tái dùng sau này (MCP/widget).
