@@ -6,6 +6,7 @@
 // Console quản trị từ ADR-057 dùng AdminLayout riêng.
 import '../styles/global.css';
 import { getEnv } from '@/lib/env';
+import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
 import BrandChip from '@/components/BrandChip.astro';
 import { Toaster } from '@/components/ui/sonner';
 import MobileNav from '@/components/layout/MobileNav';
@@ -251,7 +252,7 @@ const pageLabel =
         <div class="border-t border-sidebar-border bg-muted/40 p-2">
           {user ? (
             <div class="sidebar-user-card w-full">
-              <SidebarUserMenu client:load user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
+              <SidebarUserMenu client:load user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, followupCredits: user.followupCredits, matchCreditsMax: MATCH_CREDITS_DEFAULT }} />
             </div>
           ) : (
             <a href="/login" title="Tạo tài khoản" class="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
@@ -338,7 +339,7 @@ const pageLabel =
       <div class="flex min-h-svh flex-col">
         <header class="app-mobile-header sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-md pt-[env(safe-area-inset-top)] lg:hidden">
           <div class="flex items-center gap-2.5">
-            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl } : null} badges={appBadges ?? undefined} />
+            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, followupCredits: user.followupCredits, matchCreditsMax: MATCH_CREDITS_DEFAULT } : null} badges={appBadges ?? undefined} />
             <BrandChip href="/" />
           </div>
           <div class="flex items-center gap-2">

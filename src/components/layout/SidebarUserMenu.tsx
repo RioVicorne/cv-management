@@ -16,7 +16,6 @@ import {
   LogOutIcon,
   PlugIcon,
   SettingsIcon,
-  TicketIcon,
 } from 'lucide-react';
 
 interface SidebarUserMenuProps {
@@ -25,6 +24,9 @@ interface SidebarUserMenuProps {
     name?: string | null;
     email: string;
     avatarUrl?: string | null;
+    matchCredits: number;
+    followupCredits: number;
+    matchCreditsMax: number;
   };
   /** Trong drawer mobile: menu rộng gần bằng drawer */
   mobile?: boolean;
@@ -96,6 +98,8 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
     .join('');
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent);
+  const matchPct = Math.max(0, Math.min(100, Math.round((user.matchCredits / user.matchCreditsMax) * 100)));
+  const matchProgressCls = user.matchCredits <= 3 ? 'bg-amber-500' : 'bg-primary';
 
   return (
     <>
@@ -164,17 +168,28 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
           </div>
 
           <DropdownMenuGroup className="flex flex-col gap-0.5">
-            <DropdownMenuItem asChild>
-              <a
-                href="/credits"
-                className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            <div className="my-1 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-2.5" role="group" aria-label="Credit còn lại">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Lượt AI tìm việc</span>
+                <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                  {user.matchCredits}/{user.matchCreditsMax}
+                </span>
+              </div>
+              <div
+                className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-label="Lượt AI tìm việc còn lại"
+                aria-valuemin={0}
+                aria-valuemax={user.matchCreditsMax}
+                aria-valuenow={Math.min(user.matchCredits, user.matchCreditsMax)}
               >
-                <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                  <TicketIcon className="size-3.5" />
-                </div>
-                <span>Credit &amp; lượt dùng</span>
-              </a>
-            </DropdownMenuItem>
+                <div className={cn('h-full rounded-full', matchProgressCls)} style={{ width: `${matchPct}%` }} />
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2">
+                <span className="text-xs text-muted-foreground">Vé việc</span>
+                <span className="font-mono text-xs font-semibold tabular-nums text-foreground">{user.followupCredits}</span>
+              </div>
+            </div>
 
             {/* ADR-127: mobile KHÔNG mở modal — điều hướng sang route /settings; desktop mở modal 2 cột. */}
             {mobile ? (

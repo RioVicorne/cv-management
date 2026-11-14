@@ -28,6 +28,9 @@ export interface NavUser {
   name?: string | null;
   email: string;
   avatarUrl?: string | null;
+  matchCredits: number;
+  followupCredits: number;
+  matchCreditsMax: number;
 }
 
 // Menu mobile user-space (ADR-057: console admin có AdminLayout riêng). Drawer
@@ -158,7 +161,7 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
           <div className="border-t border-border/70 p-2">
             {user ? (
               <div className="sidebar-user-card w-full">
-                <SidebarUserMenu mobile user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl }} />
+                <SidebarUserMenu mobile user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, followupCredits: user.followupCredits, matchCreditsMax: user.matchCreditsMax }} />
               </div>
             ) : (
               <div className="flex flex-col gap-2 p-1">

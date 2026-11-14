@@ -2972,3 +2972,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** trang lượt dùng truy cập được từ menu tài khoản ở cả hai layout. FDD và US-55 cập nhật cùng commit.
 
 **Kiểm chứng:** chưa chạy build/test theo hướng dẫn lượt này.
+
+## ADR-238 — 2026-11-14 — accepted — Menu tài khoản hiển thị inline quota credit thay shortcut điều hướng (supersedes ADR-237)
+
+**Bối cảnh:** owner làm rõ yêu cầu: mục "Credit & lượt dùng" trong menu không được điều hướng; menu cần cho xem ngay credit còn lại.
+
+**Quyết định:** thay menu item `/credits` bằng một khối trạng thái không tương tác trong dropdown: lượt AI `{còn}/{20}` + progress bar accessible (amber khi còn ≤3) và số vé việc. Lấy `matchCredits`/`followupCredits` từ `SessionUser` đã có; truyền qua `Base`/`MobileNav` vào component menu chung, không thêm API hay truy vấn.
+
+**Hệ quả:** số dư xem được tức thì trên menu desktop/mobile; trang `/credits` vẫn truy cập qua nav hiện có. ADR-237 bị superseded vì shortcut link không đúng ý owner.
+
+**Kiểm chứng:** chưa chạy build/test theo yêu cầu lượt này.
