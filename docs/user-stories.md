@@ -669,10 +669,10 @@ AC:
 Là người dùng, tôi muốn một trang riêng xem toàn bộ credit/lượt dùng của tài khoản mình — số dư, vé đang mở kèm tiến độ, lịch sử mua, lượt đã dùng tháng này — để biết mình còn bao nhiêu quyền lợi và đã dùng vào đâu, không phải đoán từ chip nhỏ trên dashboard.
 
 AC:
-- [ ] (ADR-227 redesign) `/credits` (đăng nhập mới xem, không ép onboarding) hiển thị số dư kiểu QUOTA: "Lượt AI tìm việc" bar % CÒN LẠI + "X% còn" (emerald → amber khi ≤3, không vẽ đếm ngược reset giả — lượt không tự hồi); "Vé việc" dòng giá trị "N việc" + mô tả vé đang mở (không bar — không mẫu số), hết vé có link "Nâng cấp".
-- [ ] Danh sách "Vé đang mở": mỗi vé hiện tiêu đề việc + công ty, ngày còn lại (warn khi ≤7 ngày), tiến độ 5 hạng mục (CV riêng/Lộ trình/Kế hoạch/Coach/Chấm lại) dạng x/3 + progress bar.
-- [ ] "Lịch sử mua hàng" 20 đơn gần nhất: mã VNH, gói, +N vé, số tiền, trạng thái (Đang chờ/Đã thanh toán/Sai số tiền/Đã huỷ/Hết hạn), ngày; đơn pending có link "Tiếp tục thanh toán" → /upgrade?code=…
-- [ ] (ADR-227) "Tháng này đã dùng" = MỘT chart với TOGGLE do user chọn: Vòng tròn (donut SVG, tổng ở tâm, legend màu + số + %) mặc định / Cột ngang (bar màu theo feature); lựa chọn nhớ qua localStorage, reload giữ nguyên; chỉ tính lượt chạy thật (thành công, không tính cache).
+- [ ] (ADR-236) `/credits` có header rõ cấp bậc; hai balance card cân đối, số lớn: lượt AI `{còn}/{20}` có progress bar và màu cảnh báo khi ≤3, vé việc hiển thị số vé lớn không có progress; CTA Nâng cấp cân đối với header.
+- [ ] Vé đang mở hiển thị tiêu đề việc + công ty, ngày còn lại (warn khi ≤7 ngày), tiến độ 5 hạng mục dạng x/3 + progress bar; ẩn cả section khi không có vé đang mở.
+- [ ] "Lịch sử giao dịch" 20 đơn gần nhất phân cấp tên gói + số vé, mã VNH, số tiền, trạng thái, ngày; đơn pending có link "Tiếp tục" → /upgrade?code=…; mobile vẫn dễ scan.
+- [ ] (ADR-236, supersedes cách trình bày ADR-227) "Tháng này đã dùng" là summary ngang gọn, tổng lượt và số theo tính năng; không chart hoặc toggle; chỉ tính lượt chạy thật (thành công, không tính cache).
 - [ ] CTA "Nâng cấp" → /upgrade khi bán hàng bật (BILLING_ENABLED; nhãn ADR-235); chip "X/20 lượt AI" trên /dashboard link sang /credits; nav "Lượt dùng" nhóm Ví & hồ sơ (desktop + drawer mobile).
 - [ ] GET /api/credits/overview trả cùng payload (composition layer credits-stats.ts) cho tái dùng sau này (MCP/widget).
 - [ ] Mobile flush (HC#12), desktop dùng rộng (HC#12b), mọi giá trị hiển thị precompute ở frontmatter (HC#13).

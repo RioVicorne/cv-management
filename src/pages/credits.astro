@@ -18,7 +18,6 @@ import {
 import type { LlmTask } from '@/lib/llm/usage';
 import { formatBudget } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
-import UsageChart from '@/components/credits/UsageChart';
 import {
   ActivityIcon,
   LayersIcon,
@@ -30,7 +29,6 @@ import {
 
 const env = getEnv(Astro.locals);
 const user = Astro.locals.user!;
-const dateLabel = new Intl.DateTimeFormat('vi-VN', { month: 'long', year: 'numeric' }).format(new Date());
 const canBuy = billingEnabled(env);
 
 const overview = await getCreditsOverview(env.DB, user.id, {
@@ -161,149 +159,176 @@ const TASK_COLORS: Record<string, string> = {
   tailor: '#e11d48', // rose-600
   coach: '#059669', // emerald-600
 };
-const usageRows = overview.monthUsage.map((u) => ({
+const usageRows = overview.monthUsage.map((u, i) => ({
   key: u.task,
   label: TASK_LABELS[u.task] ?? u.task,
   runs: u.runs,
-  color: TASK_COLORS[u.task] ?? '#64748b',
+  colorStyle: `background-color: ${TASK_COLORS[u.task] ?? '#64748b'};`,
+  separatorCls: i > 0 ? 'lg:border-l' : '',
 }));
 
-const panelCls = 'rounded-xl border border-border bg-card shadow-xs';
-const panelHeadCls = 'flex items-center gap-2 px-4 pt-4 pb-2 sm:px-5 sm:pt-5';
-const panelTitleCls = 'text-[13px] font-semibold tracking-[0.01em] text-foreground';
-const countChipCls = 'rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground';
-const emptyCls = 'px-4 py-8 text-center text-[13px] leading-relaxed text-muted-foreground sm:px-5';
+const panelCls = 'rounded-xl border border-border/80 bg-card';
+const panelHeadCls = 'flex items-center gap-2 px-5 pt-5 pb-3 sm:px-6 sm:pt-6';
+const panelTitleCls = 'text-sm font-semibold tracking-[0.01em] text-foreground';
+const countChipCls = 'rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-muted-foreground';
+const emptyCls = 'px-5 py-5 text-sm leading-relaxed text-muted-foreground sm:px-6';
 const barTrackCls = 'h-1.5 rounded-full bg-muted';
 const barFillCls = 'h-1.5 rounded-full bg-primary/70';
 ---
 
 <Base title="Credits — Việc Nhanh AI">
-  <div class="mx-auto flex w-full max-w-[1280px] flex-col gap-6 pt-4 pb-12 sm:pt-6 sm:gap-8">
-    {/* ============ Header — eyebrow editorial + CTA nạp ============ */}
-    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div class="flex min-w-0 flex-col gap-2">
-        <p class="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-          Credits <span class="text-muted-foreground/40">·</span> {dateLabel}
-        </p>
-        <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em] text-foreground sm:text-[30px]">
-          Credit &amp; lượt dùng của bạn
+  <div class="mx-auto flex w-full max-w-[1440px] flex-col gap-8 pt-5 pb-12 sm:pt-8 sm:gap-10">
+    <header class="flex flex-col gap-5 border-b border-border/70 pb-7 sm:flex-row sm:items-end sm:justify-between sm:pb-8">
+      <div class="flex min-w-0 flex-col gap-2.5">
+        <h1 class="text-[32px] leading-[1.08] font-semibold tracking-[-0.035em] text-foreground sm:text-[40px]">
+          Số dư &amp; lượt dùng
         </h1>
-        <p class="max-w-[56ch] text-[13.5px] leading-relaxed text-muted-foreground">
-          Lượt AI dùng mỗi lần chạy đối chiếu mới (lượt đầu miễn phí); mỗi vé việc mở trọn bộ CV riêng + lộ trình +
-          phỏng vấn cho một việc trong 30 ngày.
+        <p class="text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+          Theo dõi quyền lợi AI và các vé việc của bạn.
         </p>
       </div>
       {canBuy && (
-        <Button href="/upgrade" class="h-10 shrink-0 rounded-lg px-4 text-[13px] font-semibold">
+        <Button href="/upgrade" class="h-11 shrink-0 rounded-lg px-5 text-sm font-semibold shadow-sm shadow-primary/15">
           <PlusIcon className="size-4" aria-hidden="true" />
           Nâng cấp
         </Button>
       )}
     </header>
 
-    {/* ============ Quota panel (ADR-227) — bar % còn lại + dòng giá trị ============ */}
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-      <section class:list={[panelCls, 'flex flex-col']}>
-        <div class={panelHeadCls}>
-          <SparklesIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-          <h2 class={panelTitleCls}>Lượt AI tìm việc</h2>
-          <span class:list={['ml-auto text-[13px] font-bold tabular-nums', matchPctCls]}>{matchLeftPct}% còn</span>
-        </div>
-        <div class="flex flex-col gap-2 px-4 pb-4 sm:px-5">
-          <div class="h-2 overflow-hidden rounded-full bg-muted">
-            <div class:list={['h-full rounded-full', matchBarFillCls]} style={matchLeftWidthStyle}></div>
+    <section aria-label="Số dư hiện tại" class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+      <article class="relative flex min-h-[236px] flex-col overflow-hidden rounded-xl border border-primary/15 bg-primary/[0.035] p-6 sm:min-h-[258px] sm:p-8">
+        <div class="absolute inset-x-0 top-0 h-1 bg-primary"></div>
+        <div class="flex items-center gap-3">
+          <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <SparklesIcon className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 class="text-[15px] font-semibold text-foreground sm:text-base">Lượt AI tìm việc</h2>
+            <p class="mt-0.5 text-sm text-muted-foreground">Mỗi lần tìm việc mới</p>
           </div>
-          <p class="text-[12px] leading-5 text-muted-foreground">
-            <span class="font-semibold tabular-nums text-foreground">{matchCredits}/{MATCH_CREDITS_DEFAULT}</span>
-            lượt · dùng khi chạy đối chiếu mới (lượt đầu miễn phí) — không tự hồi sau khi dùng.
-          </p>
-        </div>
-      </section>
-      <section class:list={[panelCls, 'flex flex-col']}>
-        <div class={panelHeadCls}>
-          <LayersIcon className="size-4 shrink-0 text-indigo-600" aria-hidden="true" />
-          <h2 class={panelTitleCls}>Vé việc</h2>
-          <span class:list={['ml-auto text-[13px] font-bold tabular-nums', followupCredits > 0 ? 'text-emerald-600' : 'text-amber-600']}>
-            {followupCredits} việc
+          <span class:list={['ml-auto rounded-full border border-primary/10 bg-white/75 px-3 py-1 text-xs font-semibold tabular-nums', matchPctCls]}>
+            {matchLeftPct}% còn
           </span>
         </div>
-        <div class="flex flex-col gap-2 px-4 pb-4 sm:px-5">
-          <p class="text-[12px] leading-5 text-muted-foreground">
-            {openTickets > 0
-              ? `${openTickets} vé đang mở — mỗi vé trọn bộ 5 hạng mục cho một việc, hiệu lực 30 ngày kể từ khi xé.`
-              : 'Chưa xé vé nào — vé được mở khi lần đầu bật Tạo CV tối ưu cho một việc, hiệu lực 30 ngày.'}
+        <div class="mt-auto pt-8">
+          <div class="flex items-baseline gap-2">
+            <span class="text-[56px] leading-none font-semibold tracking-[-0.06em] tabular-nums text-foreground sm:text-[68px]">
+              {matchCredits}
+            </span>
+            <span class="text-xl font-medium tabular-nums text-muted-foreground sm:text-2xl">/ {MATCH_CREDITS_DEFAULT}</span>
+            <span class="ml-1 text-sm text-muted-foreground">lượt còn lại</span>
+          </div>
+          <div class="mt-5 h-2 overflow-hidden rounded-full bg-primary/10">
+            <div class:list={['h-full rounded-full transition-[width]', matchBarFillCls]} style={matchLeftWidthStyle}></div>
+          </div>
+          <p class="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+            Lượt đầu miễn phí · không tự hồi sau khi dùng.
           </p>
+        </div>
+      </article>
+
+      <article class="relative flex min-h-[236px] flex-col overflow-hidden rounded-xl border border-border/80 bg-card p-6 sm:min-h-[258px] sm:p-8">
+        <div class="absolute right-0 top-0 h-32 w-32 translate-x-1/3 -translate-y-1/3 rounded-full border-[22px] border-primary/[0.045]" aria-hidden="true"></div>
+        <div class="relative flex items-center gap-3">
+          <span class="grid size-10 place-items-center rounded-lg bg-violet-50 text-violet-700">
+            <LayersIcon className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 class="text-[15px] font-semibold text-foreground sm:text-base">Vé việc</h2>
+            <p class="mt-0.5 text-sm text-muted-foreground">Dùng cho từng cơ hội bạn theo đuổi</p>
+          </div>
+        </div>
+        <div class="relative mt-auto flex flex-wrap items-end justify-between gap-4 pt-8">
+          <div class="flex items-baseline gap-3">
+            <span class="text-[56px] leading-none font-semibold tracking-[-0.06em] tabular-nums text-foreground sm:text-[68px]">
+              {followupCredits}
+            </span>
+            <span class="pb-1 text-lg font-medium text-muted-foreground">vé còn lại</span>
+          </div>
           {followupCredits <= 0 && canBuy && (
-            <a href="/upgrade" class="text-[12px] font-semibold text-primary underline decoration-primary/30 underline-offset-2">
+            <a href="/upgrade" class="pb-1 text-sm font-semibold text-primary underline decoration-primary/30 underline-offset-4">
               Nâng cấp để tiếp tục →
             </a>
           )}
+          <p class="w-full max-w-[52ch] text-sm leading-relaxed text-muted-foreground">
+            {openTickets > 0
+              ? `${openTickets} vé đang mở · mỗi vé gồm 5 hạng mục, hiệu lực 30 ngày.`
+              : 'Mỗi vé mở trọn bộ công cụ cho một việc trong 30 ngày.'}
+          </p>
         </div>
-      </section>
-    </div>
+      </article>
+    </section>
 
-    {/* ============ Hàng giữa: Vé đang mở (3/5) + Tháng này đã dùng (2/5) ============ */}
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-5 lg:gap-8">
-      <section class:list={[panelCls, 'lg:col-span-3']}>
+    <section class={panelCls} aria-labelledby="usage-title">
+      <div class="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <ActivityIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <h2 id="usage-title" class="text-sm font-semibold text-foreground">Tháng này đã dùng</h2>
+          </div>
+          <p class="mt-1 pl-[26px] text-xs text-muted-foreground">Lượt chạy thành công, không tính kết quả từ cache.</p>
+        </div>
+        <p class="pl-[26px] text-sm font-semibold tabular-nums text-foreground sm:pl-0 sm:text-right">
+          <span class="text-2xl tracking-[-0.04em]">{monthTotal}</span> lượt
+        </p>
+      </div>
+      {usageRows.length === 0 ? (
+        <p class="border-t border-border/70 px-5 py-4 text-sm text-muted-foreground sm:px-6">Chưa chạy tính năng AI nào trong tháng này.</p>
+      ) : (
+        <ul class="grid grid-cols-2 border-t border-border/70 sm:grid-cols-3 lg:grid-cols-6">
+          {usageRows.map((r) => (
+            <li class:list={['flex items-center justify-between gap-3 border-border/70 px-5 py-4 sm:px-6', r.separatorCls]}>
+              <span class="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+                <span class="size-2 shrink-0 rounded-full" style={r.colorStyle} aria-hidden="true"></span>
+                <span class="truncate">{r.label}</span>
+              </span>
+              <span class="font-mono text-sm font-semibold tabular-nums text-foreground">{r.runs}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    {ticketViews.length > 0 && (
+      <section class={panelCls} aria-labelledby="tickets-title">
         <div class={panelHeadCls}>
-          <TicketIcon className="size-4 shrink-0 text-indigo-600" aria-hidden="true" />
-          <h2 class={panelTitleCls}>Vé đang mở</h2>
+          <TicketIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <h2 id="tickets-title" class={panelTitleCls}>Vé đang mở</h2>
           <span class={countChipCls}>{ticketViews.length}</span>
         </div>
-        {ticketViews.length === 0 ? (
-          <p class={emptyCls}>
-            Chưa có vé nào. Vé được xé khi bạn lần đầu bật <strong class="font-semibold text-foreground">Tạo CV tối
-            ưu</strong> cho một việc — mở trọn bộ CV riêng, lộ trình học và phỏng vấn trong 30 ngày.
-          </p>
-        ) : (
-          <ul class="divide-y divide-border border-t border-border">
-            {ticketViews.map((t) => (
-              <li class="flex flex-col gap-3 px-4 py-4 sm:px-5">
-                <div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <p class="min-w-0 truncate text-[13.5px] font-semibold text-foreground">{t.title}</p>
-                  <span class:list={['shrink-0 text-[11.5px] font-medium tabular-nums', t.expiryCls]}>{t.expiryText}</span>
+        <ul class="divide-y divide-border border-t border-border/70">
+          {ticketViews.map((t) => (
+            <li class="flex flex-col gap-3 px-5 py-4 sm:px-6">
+              <div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <p class="min-w-0 truncate text-sm font-semibold text-foreground">{t.title}</p>
+                  {t.company && <span class="text-xs text-muted-foreground">{t.company}</span>}
                 </div>
-                {t.company && <p class="-mt-2 text-[12px] text-muted-foreground">{t.company}</p>}
-                <div class="grid grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-3 lg:grid-cols-5">
-                  {t.features.map((f) => (
-                    <div class="flex min-w-0 flex-col gap-1.5">
-                      <div class="flex items-baseline justify-between gap-2">
-                        <span class="truncate text-[11px] font-medium text-muted-foreground">{f.label}</span>
-                        <span class:list={['shrink-0 font-mono text-[11px] font-semibold tabular-nums', f.usedCls]}>
-                          {f.countText}
-                        </span>
-                      </div>
-                      <div class={barTrackCls}>
-                        <div class={barFillCls} style={f.widthStyle}></div>
-                      </div>
+                <span class:list={['shrink-0 text-xs font-medium tabular-nums', t.expiryCls]}>{t.expiryText}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                {t.features.map((f) => (
+                  <div class="flex min-w-0 flex-col gap-1.5">
+                    <div class="flex items-baseline justify-between gap-2">
+                      <span class="truncate text-xs font-medium text-muted-foreground">{f.label}</span>
+                      <span class:list={['shrink-0 font-mono text-xs font-semibold tabular-nums', f.usedCls]}>{f.countText}</span>
                     </div>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+                    <div class={barTrackCls}>
+                      <div class={barFillCls} style={f.widthStyle}></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
+    )}
 
-      <section class:list={[panelCls, 'lg:col-span-2']}>
-        <div class={panelHeadCls}>
-          <ActivityIcon className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
-          <h2 class={panelTitleCls}>Tháng này đã dùng</h2>
-          <span class:list={[countChipCls, 'ml-auto']}>{monthTotal} lượt</span>
-        </div>
-        {usageRows.length === 0 ? (
-          <p class={emptyCls}>Chưa chạy tính năng AI nào trong tháng này.</p>
-        ) : (
-          <UsageChart client:load rows={usageRows} totalRuns={monthTotal} />
-        )}
-      </section>
-    </div>
-
-    {/* ============ Lịch sử mua hàng — bảng ngang full-width (HC#12b) ============ */}
-    <section class={panelCls}>
+    <section class={panelCls} aria-labelledby="orders-title">
       <div class={panelHeadCls}>
-        <ReceiptTextIcon className="size-4 shrink-0 text-foreground" aria-hidden="true" />
-        <h2 class={panelTitleCls}>Lịch sử mua hàng</h2>
+        <ReceiptTextIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <h2 id="orders-title" class={panelTitleCls}>Lịch sử giao dịch</h2>
         <span class={countChipCls}>{orderViews.length}</span>
       </div>
       {orderViews.length === 0 ? (
@@ -311,22 +336,23 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/70';
           {canBuy ? 'Chưa có giao dịch nào — mở trang Nâng cấp để mua gói vé.' : 'Chưa có giao dịch nào.'}
         </p>
       ) : (
-        <ul class="divide-y divide-border border-t border-border">
+        <ul class="divide-y divide-border border-t border-border/70">
           {orderViews.map((o) => (
-            <li class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 sm:px-5">
-              <span class="font-mono text-[12.5px] font-semibold tracking-wide text-foreground">{o.code}</span>
-              <span class="text-[12.5px] text-muted-foreground">{o.packTitle}</span>
-              <span class="text-[12.5px] font-semibold tabular-nums text-foreground">{o.creditsText}</span>
-              <span class="text-[12.5px] tabular-nums text-muted-foreground">{o.amountText}</span>
-              <span class:list={['ml-auto rounded-full border px-2 py-0.5 text-[11px] font-semibold', o.statusCls]}>
-                {o.statusLabel}
-              </span>
-              <span class="w-full text-[11px] tabular-nums text-muted-foreground sm:w-auto">{o.dateText}</span>
-              {o.href && (
-                <a href={o.href} class="text-[11.5px] font-semibold text-primary underline decoration-primary/30 underline-offset-2">
-                  Tiếp tục thanh toán
-                </a>
-              )}
+            <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(100px,0.7fr)_minmax(130px,0.8fr)_auto] sm:px-6">
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-foreground">{o.packTitle} <span class="font-medium text-muted-foreground">· {o.creditsText}</span></p>
+                <p class="mt-1 font-mono text-[11px] tracking-wide text-muted-foreground">{o.code}</p>
+              </div>
+              <p class="text-sm font-semibold tabular-nums text-foreground sm:col-start-auto sm:text-right">{o.amountText}</p>
+              <span class:list={['w-fit rounded-full border px-2.5 py-1 text-[11px] font-semibold', o.statusCls]}>{o.statusLabel}</span>
+              <div class="flex items-center justify-end gap-3 sm:justify-self-end">
+                <span class="text-xs tabular-nums text-muted-foreground">{o.dateText}</span>
+                {o.href && (
+                  <a href={o.href} class="text-xs font-semibold text-primary underline decoration-primary/30 underline-offset-2">
+                    Tiếp tục
+                  </a>
+                )}
+              </div>
             </li>
           ))}
         </ul>

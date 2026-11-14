@@ -2947,3 +2947,18 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** link cũ không chết (301); ads/analytics từ giờ canonical = /upgrade; fdd 8.3/8.4 + US-52/US-54 cập nhật tên route + nhãn theo commit này.
 
 **Kiểm chứng:** build PASS, vitest 648/648; smoke staging: /nap-viec?pack=… 301 → /upgrade?pack=…, /upgrade 302 login khi chưa đăng nhập.
+
+## ADR-236 — 2026-11-14 — accepted — /credits visual hierarchy: hai balance card lớn dẫn trang, summary tháng dạng ngang, ẩn section vé đang mở khi rỗng; bỏ chart toggle ADR-227
+
+**Bối cảnh:** owner chưa hài lòng với redesign hiện tại: nội dung co cụm phía trên, hai số dư thiếu nổi bật, typography nhỏ, usage/history đơn điệu. Yêu cầu tập trung visual quality và hierarchy theo SaaS premium; giữ nguyên business logic và dữ liệu.
+
+**Quyết định:**
+- Header H1 lớn, mô tả một câu và CTA Nâng cấp 44px; content rộng tới 1440px.
+- Hai balance cards cân đối là điểm nhấn: lượt AI dùng số lớn `{còn}/{20}` + progress duy nhất + tint tím; vé việc dùng số lớn, không progress, màu tím phụ trung tính. Không dùng xanh lá làm màu số dư.
+- Tháng này đã dùng giảm cấp thành summary ngang (tổng + số theo tính năng), không chart/toggle/localStorage; giữ cùng payload `monthUsage` và điều kiện lượt thành công, bỏ component UsageChart không còn caller.
+- Vé đang mở vẫn giữ đủ tiến độ, chỉ render khi có vé. Lịch sử giao dịch giữ đủ mã/gói/số vé/tiền/trạng thái/ngày/link pending, trình bày gọn theo hàng responsive.
+- Data layer, API, database, billing và credit consumption không đổi.
+
+**Hệ quả:** ADR-227 tiếp tục đúng cho nghĩa vụ dữ liệu/quota nhưng cách trình bày chart toggle bị superseded. US-55/FDD cập nhật cùng commit; không cần thay đổi migration hay service.
+
+**Kiểm chứng:** chưa chạy build hoặc test theo yêu cầu làm việc hiện tại.
