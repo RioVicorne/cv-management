@@ -16,6 +16,7 @@ import {
   LogOutIcon,
   PlugIcon,
   SettingsIcon,
+  TicketIcon,
 } from 'lucide-react';
 
 interface SidebarUserMenuProps {
@@ -163,6 +164,18 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
           </div>
 
           <DropdownMenuGroup className="flex flex-col gap-0.5">
+            <DropdownMenuItem asChild>
+              <a
+                href="/credits"
+                className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                  <TicketIcon className="size-3.5" />
+                </div>
+                <span>Credit &amp; lượt dùng</span>
+              </a>
+            </DropdownMenuItem>
+
             {/* ADR-127: mobile KHÔNG mở modal — điều hướng sang route /settings; desktop mở modal 2 cột. */}
             {mobile ? (
               <DropdownMenuItem asChild>

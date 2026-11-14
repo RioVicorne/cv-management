@@ -674,5 +674,6 @@ AC:
 - [ ] "Lịch sử giao dịch" 20 đơn gần nhất phân cấp tên gói + số vé, mã VNH, số tiền, trạng thái, ngày; đơn pending có link "Tiếp tục" → /upgrade?code=…; mobile vẫn dễ scan.
 - [ ] (ADR-236, supersedes cách trình bày ADR-227) "Tháng này đã dùng" là summary ngang gọn, tổng lượt và số theo tính năng; không chart hoặc toggle; chỉ tính lượt chạy thật (thành công, không tính cache).
 - [ ] CTA "Nâng cấp" → /upgrade khi bán hàng bật (BILLING_ENABLED; nhãn ADR-235); chip "X/20 lượt AI" trên /dashboard link sang /credits; nav "Lượt dùng" nhóm Ví & hồ sơ (desktop + drawer mobile).
+- [ ] (ADR-237) Menu tài khoản (sidebar desktop và drawer mobile) có lối tắt "Credit & lượt dùng" tới `/credits`.
 - [ ] GET /api/credits/overview trả cùng payload (composition layer credits-stats.ts) cho tái dùng sau này (MCP/widget).
 - [ ] Mobile flush (HC#12), desktop dùng rộng (HC#12b), mọi giá trị hiển thị precompute ở frontmatter (HC#13).

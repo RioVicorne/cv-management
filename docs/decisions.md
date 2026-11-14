@@ -2962,3 +2962,13 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** ADR-227 tiếp tục đúng cho nghĩa vụ dữ liệu/quota nhưng cách trình bày chart toggle bị superseded. US-55/FDD cập nhật cùng commit; không cần thay đổi migration hay service.
 
 **Kiểm chứng:** chưa chạy build hoặc test theo yêu cầu làm việc hiện tại.
+
+## ADR-237 — 2026-11-14 — accepted — Thêm lối tắt "Credit & lượt dùng" tới /credits vào menu tài khoản desktop và mobile
+
+**Bối cảnh:** owner yêu cầu mở nhanh trang credit usage từ menu tài khoản đang mở trên `/credits`.
+
+**Quyết định:** thêm một menu item cùng kiểu với các mục Cài đặt/Kết nối MCP, dùng chung component `SidebarUserMenu` cho sidebar desktop và drawer mobile; link trực tiếp `/credits`. Không thêm dữ liệu hay thay đổi navigation hiện có.
+
+**Hệ quả:** trang lượt dùng truy cập được từ menu tài khoản ở cả hai layout. FDD và US-55 cập nhật cùng commit.
+
+**Kiểm chứng:** chưa chạy build/test theo hướng dẫn lượt này.
