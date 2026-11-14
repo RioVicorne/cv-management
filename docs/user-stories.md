@@ -482,7 +482,7 @@ AC:
 **Là** người dùng đã đưa một việc làm lên bảng theo dõi, **tôi muốn** mở thẻ là có ngay playbook chuẩn bị phỏng vấn bám theo đúng quy trình công ty đó đặt ra (JD nêu rõ thì theo JD, không thì dự kiến theo chuẩn vị trí và gõ nhãn rõ), **để** biết chính xác mình phải làm gì để PASS từng vòng cho tới thư mời.
 
 AC:
-- [ ] Mở `/dashboard/board/[id]`: chưa có playbook → tự sinh 1 lần (~10–30s, khối loading rõ), có rồi → hiện ngay từ cache; lỗi → khối lỗi inline + nút Thử lại (không toast spam).
+- [ ] Mở `/dashboard/board/[id]`: chưa có playbook → tự sinh 1 lần (~10–30s, pane loading lấp phần nội dung còn lại với minh họa JD/CV, status + line; reduced-motion được tôn trọng), có rồi → hiện ngay từ cache; lỗi → khối lỗi inline + nút Thử lại (không toast spam).
 - [ ] Playbook theo JD: JD mô tả quy trình → đúng số vòng/tên/thứ tự đó (1–8 vòng, KHÔNG ép khung); JD không nêu → 3–5 vòng dự kiến theo chuẩn loại vị trí, `processOverview` nêu rõ "dự kiến".
 - [ ] Mỗi vòng có: mục tiêu vòng (kiểm tra gì/ai phỏng vấn), tiêu chí thắng, checklist chuẩn bị 2–4 mục, 1–3 câu hỏi trọng tâm kèm mẫu trả lời STAR (badge Kỹ thuật/Hành vi/Câu bẫy; câu bẫy luôn có cách hóa giải).
 - [ ] Chiến lược xuyên suốt: hiring manager đang tìm gì + đúng 3 USP, mỗi USP chỉ neo kỹ năng user THẬT có (chip kỹ năng làm bằng chứng — validator chặn kỹ năng bịa); 3 câu hỏi nên hỏi lại ở vòng cuối kèm lý do ghi điểm.
@@ -514,7 +514,7 @@ AC:
 - [ ] Bar luôn hiện tiến bộ: chip n/N ở header + số vòng mono; vòng đã xử lý đổi màu tile ngay (optimistic, sai thì hoàn tác + toast).
 - [ ] Panel dưới bar chỉ chứa CHÍNH vòng đang chọn: "Vòng này kiểm tra" trải ngang làm ngữ cảnh, bên dưới là HAI CỘT cạnh nhau (ADR-173) — trái "Việc cần làm": prep ĐÁNH SỐ từng bước (1/2/3 mono) + nút hành động của vòng (Hoàn thành/Hoàn tác, Đặt lịch, Đậu/Rớt ở vòng cuối, đổi tên/xóa qua menu); phải "Dự đoán của AI": khối "Tiêu chí thắng" + câu hỏi theo badge loại + mẫu STAR + dòng ghi rõ đây là dự đoán theo JD (vòng thật có thể khác); Prev/Next ở đáy panel.
 - [ ] Pane hẹp (< ~36rem, mobile): tên vòng ở bar tự ẩn còn tile + số (panel vẫn đủ tên + chi tiết); bar không tràn ngang khi nhiều vòng.
-- [ ] Đang sinh chiến lược lần đầu: chỉ hiện dòng trạng thái tiến trình tự đổi 9s/bước và một thanh loading ngang indeterminate bên dưới; không render skeleton stepper/nội dung giả; lỗi → khối Thử lại.
+- [ ] Đang sinh chiến lược lần đầu: pane loading lấp phần nội dung còn lại; minh họa JD/CV có chuyển động tinh tế, status tự đổi 9s/bước và một thanh loading ngang indeterminate; không render skeleton stepper/nội dung giả; lỗi → khối Thử lại.
 - [ ] Khu phụ (phía dưới, hairline): tóm tắt đối chiếu + link phân tích đầy đủ, 3 USP + 3 câu hỏi ngược (gập/mở), thêm vòng tùy chỉnh, lịch đã đặt của vị trí.
 - [ ] Thang chữ 11/13/15/22 giữ nguyên; focus-visible rõ trên mọi nút. (ADR-223: chỉ light, tiêu chí dark mode bỏ.)
 

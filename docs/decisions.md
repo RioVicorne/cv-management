@@ -3137,3 +3137,13 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** Không đổi schema, webhook, API nghiệp vụ hoặc trang thanh toán khác; không thêm dependency/island. Dòng giao dịch tiếp tục dùng `ConfirmOrderButton` khi đơn cho phép duyệt. FDD 7.11 và US-51 cập nhật theo bảng gộp.
 
 **Kiểm chứng:** `npm run build` thành công; chưa chạy test.
+
+## ADR-251 — 2026-11-14 — accepted — Loading lộ trình phỏng vấn chiếm phần nội dung còn lại của trang
+
+**Bối cảnh:** Coach loading theo ADR-250 chỉ là status + một line trong panel cao theo nội dung. Trên trang full-page `/dashboard/board/[id]`, panel chỉ cao khoảng 130px, để trống gần hết viewport và animation không có điểm nhìn rõ.
+
+**Quyết định:** Khi trang đang tải dữ liệu hoặc đang sinh coach mà chưa có lộ trình, phần pane dưới header + hàng chọn cột co giãn lấp phần chiều cao còn lại của viewport. Loading composition căn giữa gồm minh họa SVG gọn về JD/CV đang đối chiếu (tờ tài liệu, quỹ đạo và scan line), status + một dòng mô tả, và một line indeterminate. Animation chỉ dùng transform/opacity, gỡ chuyển động khi `prefers-reduced-motion`; SVG trang trí `aria-hidden`, status vẫn `role=status` + `aria-live=polite`. Không giả lập phần trăm hay thêm skeleton nội dung. Khi có dữ liệu, pane quay lại bố cục nội dung hiện tại.
+
+**Hệ quả:** Loading có một tiêu điểm rõ và tận dụng chiều cao trang trên desktop/mobile; không đổi thời gian gọi LLM, cache, API hoặc nội dung playbook. Quyết định này thay phần trình bày loading của ADR-250; status theo pha 9 giây và line indeterminate vẫn giữ.
+
+**Kiểm chứng:** Chưa chạy build hoặc test.

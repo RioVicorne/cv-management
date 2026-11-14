@@ -38,7 +38,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { CoachReferences, CoachSkeleton, PrepSteps, StagePredictions, StageRing, type CoachStage } from '@/components/board/CoachPlaybook';
+import { CoachLoadingState, CoachReferences, PrepSteps, StagePredictions, StageRing, type CoachStage } from '@/components/board/CoachPlaybook';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 import type { EventKind, InterviewCoachPrep } from '@/lib/schemas/application';
 import { EVENT_KIND_LABELS } from '@/lib/schemas/application';
@@ -542,7 +542,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const isReady = !!match && match.score >= 70;
   const score = match?.score ?? app.score ?? null;
   const canRegen = steps.length > 0 && stepsDone === 0 && !hasOutcome;
-  // Skeleton tự thân (ADR-169/170) chỉ chiếm chỗ khi CHƯA có gì để walkthrough —
+  // Tự sinh coach chỉ khi CHƯA có gì để walkthrough —
   // steps đã có (seed từ lần trước) thì bar hiện luôn, coach sinh xong補 sung stage.
   const generating = !loading && !error && steps.length === 0 && !coachPrep && !coachError;
 
@@ -588,7 +588,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   }
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
+    <div className={cn('flex min-h-0 flex-col gap-4 sm:gap-5', (loading || generating) && 'flex-1')}>
       {/* Header trang: quay lại bảng + tiêu đề + stamps + score + Apply */}
       <div className="no-print flex flex-col gap-3 border-b border-border pb-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="flex min-w-0 items-start gap-3">
@@ -695,7 +695,10 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       {/* Pane thống nhất (ADR-167/172) — MỘT khung chứa toàn bộ: bar vòng ngang
            (frame header, nền muted) + panel vòng đang chọn + khu phụ hairline.
            @container cho label vòng tự ẩn < 36rem (tile-only, theo c-stepper-19). */}
-      <div className="@container no-print overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <div className={cn(
+        '@container no-print overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
+        (loading || generating) && 'flex min-h-80 flex-1 flex-col'
+      )}>
         {/* Frame header — stepper bar các vòng */}
         {generating || !round ? null : (
           <div
@@ -775,11 +778,13 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         )}
 
         {/* Frame panel — nội dung VÒNG ĐANG CHỌN */}
-        <div className="p-4 sm:p-6" role="tabpanel" aria-label="Nội dung vòng đang chọn">
+        <div
+          className={cn('p-4 sm:p-6', (loading || generating) && 'flex flex-1 flex-col p-0')}
+          role="tabpanel"
+          aria-label="Nội dung vòng đang chọn"
+        >
           {loading ? (
-            <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" /> Đang tải…
-            </div>
+            <CoachLoadingState fetching />
           ) : error ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
               <p className="text-[13px] text-muted-foreground">{error}</p>
@@ -788,7 +793,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
               </Button>
             </div>
           ) : generating ? (
-            <CoachSkeleton />
+            <CoachLoadingState />
           ) : !round ? (
             /* Chưa có gì: coach lỗi ngay khi chưa kịp seed steps */
             <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">

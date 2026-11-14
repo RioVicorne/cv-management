@@ -4,7 +4,7 @@
 // vòng chia HAI CỘT — "Việc cần làm" (PrepSteps: prep ĐÁNH SỐ từng bước) và
 // "Dự đoán của AI" (StagePredictions: tiêu chí thắng + câu hỏi STAR, ghi rõ
 // nguồn dự đoán). Module cũng giữ tham chiếu blueprint & câu hỏi ngược
-// (CoachReferences) và loading state dạng status + line indeterminate (ADR-250).
+// (CoachReferences) và loading full-height JD/CV (ADR-251).
 // Thang chữ 11/13/15/22 (ADR-167); khối nhấn nền
 // tint toàn phần, không sọc viền trái (impeccable BAN 1).
 
@@ -129,20 +129,49 @@ export function StageRing() {
 }
 
 /**
- * Loading trạng thái sinh playbook (ADR-250): status và một line duy nhất.
+ * Loading toàn pane cho fetch và sinh playbook (ADR-251).
  */
-export function CoachSkeleton() {
+export function CoachLoadingState({ fetching = false }: { fetching?: boolean }) {
   const [phase, setPhase] = useState(0);
   useEffect(() => {
+    if (fetching) return;
     const t = setInterval(() => setPhase((p) => Math.min(p + 1, COACH_PHASES.length - 1)), 9000);
     return () => clearInterval(t);
-  }, []);
+  }, [fetching]);
   return (
-    <div className="p-4 sm:p-6">
-      <p role="status" aria-live="polite" className="text-[13px] font-medium text-foreground">
-        {COACH_PHASES[phase]}
+    <div className="flex min-h-[20rem] flex-1 flex-col items-center justify-center overflow-hidden px-5 py-8 text-center sm:min-h-[24rem] sm:px-8">
+      <svg viewBox="0 0 288 200" className="mb-4 h-44 w-64 shrink-0 sm:mb-5 sm:h-52 sm:w-72" fill="none" aria-hidden="true">
+        <ellipse cx="144" cy="100" rx="112" ry="67" className="stroke-border/80" strokeDasharray="2 7" />
+        <g className="origin-center motion-safe:animate-[spin_24s_linear_infinite]">
+          <circle cx="32" cy="100" r="4" className="fill-primary" />
+          <circle cx="256" cy="100" r="3" className="fill-emerald-500" />
+          <circle cx="144" cy="33" r="2.5" className="fill-primary/60" />
+        </g>
+        <path d="M64 100h24m112 0h24" className="stroke-border" strokeDasharray="3 5" />
+        <rect x="94" y="35" width="100" height="130" rx="13" className="fill-card stroke-border" />
+        <rect x="109" y="51" width="34" height="17" rx="5" className="fill-primary/10" />
+        <text x="126" y="63" textAnchor="middle" className="fill-primary font-mono text-[8px] font-bold">JD</text>
+        <rect x="109" y="79" width="67" height="5" rx="2.5" className="fill-foreground/15" />
+        <rect x="109" y="92" width="57" height="4" rx="2" className="fill-foreground/10" />
+        <rect x="109" y="105" width="67" height="3" rx="1.5" className="fill-primary/20 motion-safe:animate-pulse" />
+        <rect x="109" y="117" width="49" height="4" rx="2" className="fill-foreground/10" />
+        <rect x="109" y="130" width="62" height="4" rx="2" className="fill-foreground/10" />
+        <rect x="109" y="144" width="34" height="5" rx="2.5" className="fill-emerald-500/35 motion-safe:animate-pulse" />
+        <rect x="190" y="76" width="62" height="43" rx="10" className="fill-card stroke-border" />
+        <rect x="200" y="87" width="15" height="19" rx="4" className="fill-emerald-500/15" />
+        <path d="m204 96 3 3 5-6" className="stroke-emerald-600" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+        <rect x="220" y="88" width="22" height="4" rx="2" className="fill-foreground/15" />
+        <rect x="220" y="97" width="17" height="3" rx="1.5" className="fill-foreground/10" />
+      </svg>
+      <p role="status" aria-live="polite" className="text-[15px] font-semibold text-foreground">
+        {fetching ? 'Đang mở lộ trình ứng tuyển…' : COACH_PHASES[phase]}
       </p>
-      <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+      <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted-foreground">
+        {fetching
+          ? 'Đang tải thông tin vị trí, tiến độ và nội dung chuẩn bị.'
+          : 'Đang ghép yêu cầu trong JD với kinh nghiệm và kỹ năng của bạn.'}
+      </p>
+      <div className="mt-6 h-1 w-full max-w-sm overflow-hidden rounded-full bg-muted" aria-hidden="true">
         <div className="h-full w-1/3 rounded-full bg-primary motion-safe:animate-[coach-loading-line_1.4s_ease-in-out_infinite]" />
       </div>
     </div>
