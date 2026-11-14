@@ -114,6 +114,7 @@ const STATUS_LABEL: Record<string, string> = {
 const expectedReceivingAccount = env.SEPAY_WEBHOOK_ACCOUNT?.trim() || env.SEPAY_BANK_ACCOUNT?.trim() || '';
 
 interface PaymentRowView {
+  kind: 'transaction' | 'order';
   recordLabel: string;
   txnId: string | null;
   gateway: string | null;
@@ -128,6 +129,8 @@ interface PaymentRowView {
   accumulatedText: string | null;
   receivedDay: string;
   receivedTime: string;
+  timeLabel: string;
+  transactionSummary: string;
   amountText: string;
   amountClass: string;
   orderId: string | null;
@@ -141,7 +144,8 @@ interface PaymentRowView {
   packTitle: string | null;
   credits: number | null;
   expectedAmount: string | null;
-  receivedAmount: string | null;
+  amountDetailLabel: string;
+  amountDetailText: string;
   paidWrong: boolean;
   confirmable: boolean;
   payloadPretty: string | null;
@@ -162,6 +166,7 @@ const transactionRows: PaymentRowView[] = txns.map((t) => {
   const paidAmount = t.matchedOrderPaidAmountVnd ?? t.memoOrderPaidAmountVnd;
   const timestamp = vnTime(t.receivedAt);
   return {
+    kind: 'transaction',
     recordLabel: t.transferType === 'out' ? 'Tiền ra' : 'Giao dịch ngân hàng',
     txnId: t.txnId,
     gateway: t.gateway,
@@ -176,6 +181,8 @@ const transactionRows: PaymentRowView[] = txns.map((t) => {
     accumulatedText: t.accumulatedVnd != null ? `${fmtVnd(t.accumulatedVnd)}đ` : null,
     receivedDay: timestamp.day,
     receivedTime: timestamp.time,
+    timeLabel: 'Giao dịch lúc',
+    transactionSummary: t.content || 'Không có nội dung chuyển khoản',
     amountText: `${t.transferType === 'out' ? '−' : '+'}${fmtVnd(t.amountVnd)}đ`,
     amountClass: t.transferType === 'out' ? 'text-red-600' : 'text-emerald-700',
     orderId,
@@ -189,7 +196,8 @@ const transactionRows: PaymentRowView[] = txns.map((t) => {
     packTitle: packId ? getPack(env, packId)?.title ?? packId : null,
     credits,
     expectedAmount: orderAmount != null ? `${fmtVnd(orderAmount)}đ` : null,
-    receivedAmount: paidAmount != null ? `${fmtVnd(paidAmount)}đ` : null,
+    amountDetailLabel: 'Giá đơn / tiền giao dịch',
+    amountDetailText: `${orderAmount != null ? `${fmtVnd(orderAmount)}đ` : '—'} / ${fmtVnd(t.amountVnd)}đ`,
     paidWrong: paidAmount != null && orderAmount != null && paidAmount !== orderAmount,
     confirmable: Boolean(orderId && (orderStatus === 'pending' || orderStatus === 'mismatch' || orderStatus === 'expired')),
     payloadPretty: prettyJson(t.payloadJson),
@@ -198,6 +206,7 @@ const transactionRows: PaymentRowView[] = txns.map((t) => {
 });
 
 const orderRows: PaymentRowView[] = orders.map((o) => ({
+  kind: 'order',
   recordLabel: 'Đơn chưa có giao dịch',
   txnId: o.sepayTxnId,
   gateway: null,
@@ -212,6 +221,8 @@ const orderRows: PaymentRowView[] = orders.map((o) => ({
   accumulatedText: null,
   receivedDay: fmtDay(o.createdAt),
   receivedTime: o.createdAt.slice(11, 16),
+  timeLabel: 'Đơn tạo lúc',
+  transactionSummary: 'Chưa có bản ghi webhook SePay',
   amountText: `${fmtVnd(o.amountVnd)}đ`,
   amountClass: 'text-foreground',
   orderId: o.id,
@@ -224,8 +235,9 @@ const orderRows: PaymentRowView[] = orders.map((o) => ({
   associationLabel: 'Chưa có giao dịch nhận được',
   packTitle: getPack(env, o.packId)?.title ?? o.packId,
   credits: o.credits,
-  expectedAmount: `${fmtVnd(o.amountVnd)}đ`,
-  receivedAmount: o.paidAmountVnd != null ? `${fmtVnd(o.paidAmountVnd)}đ` : null,
+  expectedAmount: null,
+  amountDetailLabel: 'Giá đơn / số tiền lưu trên đơn',
+  amountDetailText: `${fmtVnd(o.amountVnd)}đ / ${o.paidAmountVnd != null ? `${fmtVnd(o.paidAmountVnd)}đ` : 'Chưa ghi nhận'}`,
   paidWrong: o.paidAmountVnd != null && o.paidAmountVnd !== o.amountVnd,
   confirmable: o.status === 'pending' || o.status === 'mismatch' || o.status === 'expired',
   payloadPretty: null,
@@ -302,29 +314,32 @@ const paymentRows = [...visibleTransactionRows, ...orderOnlyRows].sort((a, b) =>
               <details class="group/payment">
                 <summary class="cursor-pointer list-none px-4 py-3 transition-colors hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                   <div class="grid gap-3 xl:grid-cols-[minmax(12rem,1.5fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_7rem_minmax(9rem,1fr)_7rem] xl:items-center">
-                    <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Người chuyển / nội dung</p><p class="truncate text-sm font-semibold text-foreground">{row.description || row.content || row.recordLabel}</p><p class="truncate font-mono text-[11px] text-muted-foreground">{row.content || 'Không có nội dung chuyển khoản'}{row.txnId ? ` · txn ${row.txnId}` : ''}</p></div>
+                    <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Mô tả người chuyển / nội dung</p><p class="truncate text-sm font-semibold text-foreground">{row.description || row.recordLabel}</p><p class="truncate font-mono text-[11px] text-muted-foreground">{row.transactionSummary}{row.txnId ? ` · txn ${row.txnId}` : ''}</p></div>
                     <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Nhận vào tài khoản</p><p class="truncate text-xs font-medium">{row.accountNumber || 'Chưa nhận tiền'}</p><p class="truncate text-[11px] text-muted-foreground">{row.gateway || row.packTitle || '—'}{row.subAccount ? ` · VA ${row.subAccount}` : ''}</p></div>
                     <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Người mua trên Việc Nhanh</p><p class="truncate text-xs font-medium">{row.userName || row.userEmail || 'Chưa xác định người mua'}</p><p class="truncate text-[11px] text-muted-foreground">{row.userName && row.userEmail ? row.userEmail : row.userSourceLabel}</p></div>
                     <div class="lg:text-right"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Số tiền</p><p class={`font-mono text-sm font-semibold tabular-nums ${row.amountClass}`}>{row.amountText}</p>{row.expectedAmount && <p class="text-[10px] text-muted-foreground">Đơn giá: {row.expectedAmount}</p>}</div>
                     <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Đơn / đối soát</p><p class="truncate font-mono text-xs font-semibold">{row.orderCode || 'Chưa khớp đơn'}</p><p class="truncate text-[11px] text-muted-foreground">{row.associationLabel}{row.orderStatus ? ` · ${STATUS_LABEL[row.orderStatus] ?? row.orderStatus}` : ''}</p></div>
-                    <div class="lg:text-right"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Thời gian</p><p class="font-mono text-xs tabular-nums">{row.receivedDay}</p><p class="font-mono text-[11px] text-muted-foreground">{row.receivedTime}</p></div>
+                    <div class="lg:text-right"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">{row.timeLabel}</p><p class="font-mono text-xs tabular-nums">{row.receivedDay}</p><p class="font-mono text-[11px] text-muted-foreground">{row.receivedTime}</p></div>
                   </div>
                 </summary>
                 <div class="space-y-3 border-t border-border/60 bg-muted/20 px-4 py-3">
+                  {row.kind === 'order' && <p class="border-b border-border/60 pb-3 text-xs text-muted-foreground">Đơn này chưa có bản ghi webhook SePay. Vì vậy chưa có dữ liệu ngân hàng, tài khoản nhận hay nội dung chuyển khoản.</p>}
                   <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã đơn / giao dịch</p><p class="break-all font-mono text-xs">{row.orderCode || row.orderId || '—'}{row.txnId ? ` / ${row.txnId}` : ''}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Tài khoản mua trên app</p><p class="break-all text-xs">{row.userName || '—'}{row.userEmail ? ` · ${row.userEmail}` : ''}</p><p class="break-all font-mono text-[10px] text-muted-foreground">{row.userId || row.userSourceLabel}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Gói / số việc</p><p class="text-xs">{row.packTitle || '—'}{row.credits != null ? ` · ${row.credits} việc` : ''}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">{row.amountDetailLabel}</p><p class="font-mono text-xs tabular-nums">{row.amountDetailText}</p></div>
+                  </div>
+                  {row.kind === 'transaction' && <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mô tả ngân hàng gửi</p><p class="break-words text-xs">{row.description || 'Không có mô tả'}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Nội dung / mã trích</p><p class="break-words font-mono text-xs">{row.content || '—'}{row.code ? ` / ${row.code}` : ''}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã tham chiếu</p><p class="break-all font-mono text-xs">{row.referenceCode || '—'}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Ngân hàng / tài khoản nhận</p><p class="break-all font-mono text-xs">{row.gateway || '—'} / {row.accountNumber || '—'}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Chủ tài khoản nhận</p><p class="text-xs">{row.receiverName || '—'}</p></div>
-                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Tài khoản mua trên app</p><p class="break-all text-xs">{row.userName || '—'}{row.userEmail ? ` · ${row.userEmail}` : ''}</p><p class="break-all font-mono text-[10px] text-muted-foreground">{row.userId || row.userSourceLabel}</p></div>
-                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Gói / số việc</p><p class="text-xs">{row.packTitle || '—'}{row.credits != null ? ` · ${row.credits} việc` : ''}</p></div>
-                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Tiền đơn / tiền nhận</p><p class="font-mono text-xs tabular-nums">{row.expectedAmount || '—'} / {row.receivedAmount || row.amountText}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Giờ ngân hàng</p><p class="font-mono text-xs tabular-nums">{row.transactionDate || '—'}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Webhook nhận lúc</p><p class="font-mono text-xs tabular-nums">{row.receivedDay} {row.receivedTime}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Số dư sau giao dịch</p><p class="font-mono text-xs tabular-nums">{row.accumulatedText || '—'}</p></div>
-                  </div>
+                  </div>}
                   <div class="flex flex-wrap items-center gap-2">
                     {row.orderStatus && <span class:list={['w-fit rounded-md px-2 py-1 font-mono text-[10px] font-semibold', STATUS_BADGE[row.orderStatus] ?? '']}>{STATUS_LABEL[row.orderStatus] ?? row.orderStatus}</span>}
                     {row.paidWrong && <span class="text-xs font-medium text-red-600">Số tiền nhận lệch giá đơn</span>}

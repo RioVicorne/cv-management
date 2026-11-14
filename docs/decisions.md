@@ -3106,6 +3106,16 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 
 **Kiểm chứng:** `npm run build` thành công; chưa chạy test.
 
+## ADR-249 — 2026-11-14 — accepted — /admin/payments: phân biệt dòng đơn chưa có webhook
+
+**Bối cảnh:** Sau khi gộp sổ và đơn mua, dòng đơn chưa có bản ghi `sepay_transactions` vẫn bị trình bày với ô tài khoản/ngân hàng trống và dùng `created_at` như thời gian nhận webhook. Giá trị `paid_amount_vnd` trên đơn cũng bị đặt cạnh giá đơn dưới nhãn “tiền nhận”, dễ bị hiểu nhầm là giao dịch ngân hàng đã được xác nhận.
+
+**Quyết định:** Dòng chỉ có đơn ghi rõ chưa có webhook SePay; dùng nhãn “Đơn tạo lúc”; chỉ hiện chi tiết thuộc đơn, không render ô metadata ngân hàng. Số tiền lưu trong đơn được gắn nhãn “số tiền lưu trên đơn”, tách khỏi bản ghi ngân hàng. Dòng giao dịch tiếp tục hiện giờ giao dịch và metadata webhook.
+
+**Hệ quả:** Không thay đổi dữ liệu hay logic thanh toán; giao dịch ngân hàng vắng mặt vẫn phải được tra cứu ở phía sổ SePay/đối soát, không thể suy ra từ bản ghi đơn. Cập nhật FDD 7.11 và US-51.
+
+**Kiểm chứng:** Chưa chạy build hoặc test.
+
 ## ADR-248 — 2026-11-14 — accepted — /admin/payments: bảng đối soát gộp giao dịch và đơn mua
 
 **Bối cảnh:** Sổ giao dịch ngân hàng và danh sách đơn gói việc nằm ở hai vùng riêng nên phải tự dò mã, người mua, tiền nhận và trạng thái giữa hai bảng. Quản trị viên cần đọc một dòng để biết tiền từ giao dịch nào, vào tài khoản nào và có thuộc về tài khoản mua nào trong app.
