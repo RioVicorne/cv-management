@@ -3096,3 +3096,12 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** "Chưa khớp" giờ đúng nghĩa tiền không xác định; tiền của đơn hủy hiển thị đóng dấu rõ ràng thay vì trộn lẫn. Giao dịch đã gắn trước ADR-246 (nếu có) vẫn NULL — không追溯 gắn.
 
 **Kiểm chứng:** vitest thêm case matchedOrderStatus=cancelled + rời filter unmatched; E2E staging: seed đơn cancelled → POST webhook đúng mã + đúng tiền + đúng TK → giao dịch gắn đơn, "Chưa khớp" không tăng, badge "Đã hủy" hiển thị.
+## ADR-247 — 2026-11-14 — accepted — /checkout success state: giao dịch đã xác nhận + quyền lợi + biên lai
+
+**Bối cảnh:** checkout thành công trước đó chỉ là một alert xanh hẹp, không cho thấy rõ gói, giá, memo giao dịch hay bước tiếp theo. Owner yêu cầu một trải nghiệm hoàn tất SaaS cân đối desktop/mobile, đồng thời giữ nguyên xác nhận và cộng vé từ backend.
+
+**Quyết định:** chỉ khi trạng thái đơn backend là `paid`, `/checkout/:code` chuyển sang success composition hai vùng: hero hoàn tất + quyền lợi vé việc và CTA `/credits`/`/dashboard`; order summary gồm mã đơn/memo, gói, số tiền, vé nhận, phương thức chuyển khoản và thời điểm `paid_at` khi API có dữ liệu. Tím là màu CTA/quyền lợi; xanh lá chỉ đánh dấu thành công. `paid_at` đi qua API poll hiện có. Các trạng thái pending/mismatch/expired/cancelled và luồng SePay/batch cộng credit không đổi.
+
+**Hệ quả:** không thêm route, dữ liệu balance hay database field; số dư vé hiện tại chưa được hiển thị vì trang/API checkout chưa cung cấp balance contract. FDD 8.4 và US-50 ghi nhận success state.
+
+**Kiểm chứng:** `npm run build` thành công; chưa chạy test.

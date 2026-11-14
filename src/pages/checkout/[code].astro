@@ -30,11 +30,7 @@ const accountName = env.SEPAY_ACCOUNT_NAME ?? '';
 ---
 
 <Base title={`Thanh toán ${order.code} — Việc Nhanh AI`}>
-  <div class="mx-auto flex w-full max-w-2xl flex-col gap-5 py-2 md:py-6">
-    <div class="border-b border-border pb-4">
-      <p class="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Thanh toán</p>
-      <h1 class="mt-1 text-[22px] font-bold leading-7 tracking-[-0.02em]">Hoàn tất đơn {order.code}</h1>
-    </div>
+  <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 md:py-6">
     <CheckoutPanel
       client:load
       order={{
@@ -44,6 +40,7 @@ const accountName = env.SEPAY_ACCOUNT_NAME ?? '';
         amountVnd: order.amountVnd,
         amountLabel,
         status: order.status,
+        paidAt: order.paidAt,
         expiresAt: order.expiresAt,
       }}
       bankName={bankName}

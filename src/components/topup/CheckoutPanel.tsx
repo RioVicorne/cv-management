@@ -24,6 +24,7 @@ export interface TopupOrderView {
   amountVnd: number;
   amountLabel: string;
   status: CheckoutOrderStatus;
+  paidAt: string | null;
   /** D1 datetime UTC "YYYY-MM-DD HH:MM:SS" hoặc ISO — parse về UTC an toàn. */
   expiresAt: string;
 }
@@ -100,8 +101,14 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
     `&des=${encodeURIComponent(order.code)}&template=compact`;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="border-b border-border pb-4">
+    <div className={`flex flex-col gap-4 ${liveStatus === 'paid' ? '' : 'mx-auto w-full max-w-2xl'}`}>
+      {liveStatus !== 'paid' && (
+        <div className="border-b border-border pb-4">
+          <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Thanh toán</p>
+          <h1 className="mt-1 text-[22px] font-bold leading-7 tracking-[-0.02em]">Hoàn tất đơn {order.code}</h1>
+        </div>
+      )}
+      {liveStatus !== 'paid' && <div className="border-b border-border pb-4">
         <h2 className="text-[18px] font-bold tracking-[-0.01em]">
           {order.packTitle} <span className="text-muted-foreground">·</span> +{order.credits} việc
         </h2>
@@ -118,7 +125,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
               : 'Đơn đã quá 5 phút — tạo đơn mới nếu chưa chuyển khoản'}
           </p>
         )}
-      </div>
+      </div>}
 
       {/* QR chỉ còn ý nghĩa khi đơn chờ tiền — đã paid/mismatch/expired thì ẩn
           hẳn (tránh quét lại gây giao dịch trùng). */}
@@ -147,6 +154,8 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
         bankName={bankName}
         bankAccount={bankAccount}
         accountName={accountName}
+        packTitle={order.packTitle}
+        initialPaidAt={order.paidAt}
         onStatusChange={setLiveStatus}
       />
 

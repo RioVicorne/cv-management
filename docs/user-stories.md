@@ -607,6 +607,7 @@ AC:
 - [ ] /pricing (công khai) giải thích 1 đơn vị "việc" + 2 gói từ vars giá; BILLING_ENABLED=false → nút "Sắp mở bán", POST /api/orders → 503 billing_disabled.
 - [ ] Đăng nhập + bấm mua → đơn pending mã memo VNH+5 (TTL 24h, tái dùng đơn pending cùng gói) → /checkout/[code] hiện QR VietQR (đúng STK/số tiền/nội dung) + nút copy. (ADR-225: mua chuyển vào trong app — xem US-52; route /upgrade từ ADR-235)
 - [ ] Chuyển khoản đúng mã + đúng số tiền → webhook SePay tự đối soát → trang tự chuyển "Đã thanh toán +N việc" (poll 4s) mà không cần reload.
+- [ ] (ADR-247) Khi backend xác nhận đơn `paid`, trang checkout hiển thị xác nhận hoàn tất, gói/giá/mã memo/số vé/thời điểm (nếu có) và CTA tới /credits; trạng thái pending/mismatch/expired/cancelled giữ đúng ý nghĩa hiện tại.
 - [ ] (ADR-215) /privacy v1.3 công bố dữ liệu giao dịch + 2 bên thứ ba thanh toán (QR/đối soát); sổ sepay purge bản ghi không khớp đơn sau 90 ngày (cron); title /cv/[id] không còn họ tên (pixel khỏi nhận PII); tài khoản đăng ký không bao giờ verify quá 7 ngày bị dọn (audit run-2 F08/F09/F10/F16).
 - [ ] (ADR-212) Đối soát tiền cứng hóa: webhook hết hạn đơn trước khớp memo + fail-closed tài khoản nhận + cap payload; sai số tiền KHÔNG khóa auto-pay (bỏ markMismatch); admin duyệt được cả đơn expired; manualConfirm atomic; bumpTicketGen cap SQL; credit match tiêu-trước + hoàn khi rỗng; giá var strict chữ số (audit run-2 F05/F06/F17–F22).
 - [ ] Sai số tiền → đơn chuyển "chờ kiểm tra" (mismatch), KHÔNG cộng việc; admin duyệt tay mới cộng.
