@@ -3002,3 +3002,34 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** menu tài khoản gọn hơn, chỉ giữ Credits usage inline, Cài đặt và Đăng xuất.
 
 **Kiểm chứng:** chưa chạy build/test cho thay đổi menu này.
+
+## ADR-241 — 2026-11-14 — accepted — Sidebar Minimal Workspace: nền trắng, icon outline đồng nhất, active lavender và badges chỉ cho việc cần chú ý
+
+**Bối cảnh:** owner yêu cầu làm mới sidebar theo hướng Minimal Workspace, giữ nguyên routes và hành vi điều hướng; nhấn mạnh active lavender, section rõ, account gọn, không tạo card cho mỗi menu item.
+
+**Quyết định:**
+- Desktop và drawer mobile dùng nền trắng, icon outline Lucide cùng nét, label nhóm uppercase nhỏ, hàng nav thoáng; active tint primary lavender, hover trung tính, transition nhẹ.
+- Nhóm tiếng Việt: Tổng quan riêng, Hồ sơ nghề nghiệp, Ứng tuyển. Search desktop, gập/mở nhóm, phím Ctrl/Cmd+B, rail 64px và tooltip tiếp tục hoạt động; mobile drawer có nhóm có thể gập.
+- Phiên bản hạ mức nhấn. Account trigger đáy sidebar bỏ khung card, vẫn hiện avatar/tên/email và affordance mở menu.
+- Bỏ badge tĩnh 07 và badge tổng số Theo dõi; giữ badge việc chờ quyết định và sự kiện 7 ngày tới vì đây là nhắc việc.
+- Route không đổi; không thêm mục điều hướng.
+
+**Hệ quả:** sidebar dùng một accent tím nhẹ nhất quán và ít nhiễu hơn; badge chỉ gắn với mục cần chú ý. FDD và US-29/30/32 cập nhật cùng commit.
+
+**Kiểm chứng:** chưa chạy build/test cho lượt redesign này.
+
+## ADR-242 — 2026-11-14 — accepted — Sổ SePay lưu NGUYÊN VĂN payload webhook + admin xem đủ mọi trường khi rà soát
+
+**Bối cảnh:** owner yêu cầu phần giao dịch ở admin phải lưu lại toàn bộ chi tiết giao dịch để rà soát — "SePay trả JSON có cái gì thì lưu lại hết". Phát hiện 2 lệch so với ý định migration 0024 (comment "payload gốc vẫn giữ nguyên ở payload_json"):
+
+1. Webhook lưu `JSON.stringify(zod output)` — zod mặc định STRIP field lạ nên mọi field ngoài schema (kể cả field SePay thêm sau này) bị mất khỏi `payload_json`/`orders.meta_json`.
+2. `/admin/payments` chỉ hiển thị 8/13 cột cấu trúc: thiếu account_number, sub_account, reference_code, transaction_date, accumulated_vnd và JSON gốc.
+
+**Quyết định:**
+
+- Webhook lưu nguyên văn `JSON.stringify(parsed.body)` (object sau JSON.parse, TRƯỚC zod) vào `sepay_transactions.payload_json`; cùng chuỗi này chảy vào `orders.meta_json` qua markPaid. Schema zod giữ nguyên vai trò validate + bung cột cấu trúc (cap F06/ADR-212 không đổi: body ≤64KB, payload_json ≤4.000 ký tự — payload thật ~500B nên không mất gì).
+- `SepayTxnView` mở rộng đủ 13 cột + payload_json; trang admin mỗi dòng sổ giao dịch thành `<details>` thuần SSR (không island): dòng giữ nguyên các cột cũ + chevron, mở ra panel đầy đủ (loại/gateway/tài khoản/VA/mã tham chiếu/số dư lũy kế/giờ ngân hàng/webhook nhận/mã đơn khớp) + khối `<pre>` JSON gốc pretty 2-space (JSON.parse fail → hiện nguyên văn, phòng payload cắt ở cap).
+
+**Hệ quả:** dữ liệu cũ (trước fix) vẫn là bản zod-normalized — không migrate lại; từ deploy này mọi webhook mới lưu đủ. Không đổi luồng đối soát/dedup; không thêm script client.
+
+**Kiểm chứng:** vitest thêm case `listTransactionsForAdmin` trả đủ cột + payload nguyên văn (kể cả field ngoài schema); `npm run build` + full vitest chạy sau thay đổi.

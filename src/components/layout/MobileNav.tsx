@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import { MenuIcon, LogInIcon } from 'lucide-react';
-import type { IconType } from 'react-icons';
+import type { LucideIcon } from 'lucide-react';
 import {
-  TiArrowShuffle,
-  TiCalendar,
-  TiDocumentText,
-  TiFlowSwitch,
-  TiFolderOpen,
-  TiThLarge,
-  TiTicket,
-} from 'react-icons/ti';
+  BriefcaseIcon,
+  CalendarDaysIcon,
+  ChevronDownIcon,
+  FileTextIcon,
+  FolderOpenIcon,
+  LayoutDashboardIcon,
+  ListChecksIcon,
+  LogInIcon,
+  MenuIcon,
+  TicketIcon,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LogoMarkIcon } from '@/components/LogoMarkIcon';
 import {
@@ -35,39 +37,37 @@ export interface NavUser {
 
 // Menu mobile user-space (ADR-057: console admin có AdminLayout riêng). Drawer
 // trượt từ TRÁI (2026-10-24, theo yêu cầu chủ project) — cùng cấu trúc sidebar
-// desktop: Trang chủ lẻ trên cùng + nhóm có label, icon Typicons màu riêng.
-// ADR-080: nhóm Ứng tuyển 3 trang con; badge số liệu truyền từ Base (SSR).
+// desktop: Tổng quan riêng + hai nhóm chức năng, icon outline đồng nhất.
+// ADR-080: nhóm Ứng tuyển 3 trang con; badge cần chú ý truyền từ Base (SSR).
 interface MobileNavProps {
   user: NavUser | null;
-  badges?: { pending?: number; tracking?: number; upcoming?: number };
+  badges?: { pending?: number; upcoming?: number };
 }
 
 type MobileNavItem = {
   href: string;
   label: string;
-  icon: IconType;
-  /** Màu icon riêng (mục chưa active) — trùng bộ màu sidebar desktop */
-  color?: string;
+  icon: LucideIcon;
   badge?: string;
   badgeClass?: string;
 };
 
 const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
-  { items: [{ href: '/overview', label: 'Tổng quan', icon: TiThLarge, color: '#10b981' }] },
+  { items: [{ href: '/overview', label: 'Tổng quan', icon: LayoutDashboardIcon }] },
   {
-    label: 'Ví & hồ sơ',
+    label: 'HỒ SƠ NGHỀ NGHIỆP',
     items: [
-      { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
-      { href: '/wallet/cv', label: 'CV đã tạo', icon: TiDocumentText, color: '#8b5cf6' },
-      { href: '/credits', label: 'Credits', icon: TiTicket, color: '#ec4899' },
+      { href: '/wallet', label: 'Ví hồ sơ', icon: FolderOpenIcon },
+      { href: '/wallet/cv', label: 'CV đã lưu', icon: FileTextIcon },
+      { href: '/credits', label: 'Credits', icon: TicketIcon },
     ],
   },
   {
-    label: 'Ứng tuyển',
+    label: 'ỨNG TUYỂN',
     items: [
-      { href: '/dashboard', label: 'Việc làm', icon: TiArrowShuffle, color: '#0ea5e9' },
-      { href: '/dashboard/board', label: 'Theo dõi', icon: TiFlowSwitch, color: '#6366f1' },
-      { href: '/dashboard/calendar', label: 'Lịch', icon: TiCalendar, color: '#14b8a6' },
+      { href: '/dashboard', label: 'Việc làm', icon: BriefcaseIcon },
+      { href: '/dashboard/board', label: 'Theo dõi', icon: ListChecksIcon },
+      { href: '/dashboard/calendar', label: 'Lịch', icon: CalendarDaysIcon },
     ],
   },
 ];
@@ -83,10 +83,9 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
   const hrefMatches = (h: string) => path === h || path.startsWith(`${h}/`);
   const isActive = (href: string) =>
     hrefMatches(href) && !allHrefs.some((other) => other !== href && other.length > href.length && hrefMatches(other));
-  // Badge động theo href (ADR-080) — ưu tiên badge tĩnh của mục (như "07" của ví).
+  // Chỉ giữ badge điều hướng cần chú ý: việc chờ quyết định và lịch sắp tới.
   const dynBadges: Record<string, { badge: string; badgeClass: string }> = {};
   if (badges?.pending && badges.pending > 0) dynBadges['/dashboard'] = { badge: String(badges.pending), badgeClass: 'stamp-warning' };
-  if (badges?.tracking && badges.tracking > 0) dynBadges['/dashboard/board'] = { badge: String(badges.tracking), badgeClass: 'stamp-outline' };
   if (badges?.upcoming && badges.upcoming > 0) dynBadges['/dashboard/calendar'] = { badge: String(badges.upcoming), badgeClass: 'stamp-warning' };
 
   return (
@@ -97,34 +96,21 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
             <MenuIcon className="size-4" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="flex w-[85vw] max-w-xs flex-col gap-0 p-0">
-          <SheetHeader className="border-b border-border/70 p-4 pr-14 text-left">
+        <SheetContent side="left" className="flex w-[85vw] max-w-xs flex-col gap-0 bg-white p-0">
+          <SheetHeader className="border-b border-border/50 p-4 pr-14 text-left">
             <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
               <LogoMarkIcon className="size-7 shrink-0" />
               <span className="font-semibold tracking-[-.02em] text-foreground">Việc Nhanh<span className="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
-              <span className="folio-stamp stamp-outline ml-auto">V1.0.0</span>
+              <span className="ml-auto text-[9px] font-medium tracking-[0.04em] text-muted-foreground/65">V1.0.0</span>
             </SheetTitle>
             <SheetDescription className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               Ví hồ sơ nghề nghiệp
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto p-2">
-            {NAV_SECTIONS.map((section, sIdx) => (
-              <div
-                key={section.label ?? `sec-${sIdx}`}
-                className={
-                  section.label
-                    ? 'mb-4 mt-1 flex flex-col gap-1 border-t border-border/60 pt-3'
-                    : 'mb-4 flex flex-col gap-1'
-                }
-              >
-                {section.label && (
-                  <p className="px-2.5 py-1 text-[12px] font-semibold tracking-tight text-muted-foreground/60">
-                    {section.label}
-                  </p>
-                )}
-                {section.items.map(({ href, label, icon: Icon, badge, badgeClass }) => {
+          <div className="flex-1 overflow-y-auto p-3 pt-4">
+            {NAV_SECTIONS.map((section, sIdx) => {
+              const links = section.items.map(({ href, label, icon: Icon, badge, badgeClass }) => {
                   const active = isActive(href);
                   const dyn = dynBadges[href];
                   const shownBadge = dyn?.badge ?? badge;
@@ -133,15 +119,13 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
                     <a
                       href={href}
                       aria-current={active ? 'page' : undefined}
-                      className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                      className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors duration-150 ${
                         active
-                          ? 'bg-primary font-medium text-primary-foreground'
-                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                          ? 'bg-primary/[0.085] text-primary'
+                          : 'text-muted-foreground hover:bg-muted/65 hover:text-foreground'
                       }`}
                     >
-                      {/* Icon đồng bộ sidebar: idle không tô màu brand — màu chỉ
-                          là hiệu ứng hover của sidebar, drawer giữ trung tính */}
-                      <Icon className="size-[18px] shrink-0" aria-hidden="true" />
+                      <Icon className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
                       <span>{label}</span>
                       {shownBadge && (
                         <span className={`folio-stamp ml-auto ${shownBadgeClass ?? 'stamp-outline'}`}>{shownBadge}</span>
@@ -153,9 +137,22 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
                       {link}
                     </SheetClose>
                   );
-                })}
-              </div>
-            ))}
+              });
+
+              if (!section.label) {
+                return <div key={`sec-${sIdx}`} className="mb-5 flex flex-col gap-1">{links}</div>;
+              }
+
+              return (
+                <details key={section.label} open className="group mb-5">
+                  <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between px-3 py-1 text-[10px] font-semibold tracking-[0.11em] text-muted-foreground/65 marker:hidden">
+                    {section.label}
+                    <ChevronDownIcon className="size-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <div className="mt-1 flex flex-col gap-1">{links}</div>
+                </details>
+              );
+            })}
           </div>
 
           <div className="border-t border-border/70 p-2">

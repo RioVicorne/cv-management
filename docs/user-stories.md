@@ -274,7 +274,7 @@ AC:
 AC:
 - [ ] Font mono toàn app là Space Mono (stamp/kicker/telemetry/điểm); Geist Sans giữ cho nội dung.
 - [ ] Stamp vocabulary (`.folio-stamp` + biến thể success/warning/neutral/outline/solid) dùng cho trạng thái: `[Đã có]`/`[Cần thêm]` giấy tờ, `Đủ apply`/`Cần bổ sung` match, `Đã xác thực`, version `v1.0`.
-- [ ] Chrome: sidebar h-14 + nav active nền đen + badge stamp (07/MATCH) + thẻ user đáy sidebar (Bảo mật/Đăng xuất); topbar h-14 chip WORKSPACE; mobile tab bar đáy full-width 4 nút (user) / 5 nút (admin).
+- [ ] Chrome: sidebar Minimal Workspace nền trắng + active lavender + badge chỉ cho thông báo cần chú ý; user avatar/tên/email gọn ở đáy; topbar h-14; mobile dùng drawer.
 - [ ] /dashboard: bảng ledger 12 cột (REF + checkbox, việc làm + ngân sách mono, pill điểm theo dải, tick bar 10 khe theo fit, chips khớp/`Thiếu:`, thao tác Tạo CV/Xem lộ trình) + BatchApplyBar dock trắng nổi.
 - [ ] /jobs/[id]: hero dossier + meta grid; cột phải sticky có score tile 80×80, tick bar, chips thiếu kèm nút +Ví, khối đánh giá AI; anchor `#lo-trinh` cho link "Xem lộ trình" từ dashboard.
 - [ ] /cv/[id]: toolbar sticky (REF + engine + fit score), chỉ dẫn khổ A4, canvas xám, section đánh số `01 //` mono, gapnote hộp cuối trang — in vẫn chuẩn A4.
@@ -314,8 +314,8 @@ AC:
 - [ ] Tab Tài khoản: avatar + tên + email + stamp Đã xác thực + mã tài khoản; lối tắt "Hồ sơ & ví giấy tờ" → /wallet.
 - [ ] Tab Giao diện: droplist Thanh bên mặc định (Mở rộng/Thu gọn — áp dụng luôn phiên hiện tại). (ADR-223: droplist Chủ đề màu Sáng/Tối/Theo hệ thống đã gỡ — app chỉ có light.)
 - [ ] Tab Bảo mật: 3 hàng lối tắt Passkey/Mật khẩu/Phiên → /security?tab=…; Tab Kết nối AI: hàng → /mcp.
-- [ ] Sidebar: nhóm có label ("Ví & hồ sơ", "Đối chiếu", "Tích hợp") gập/mở được, nhớ trạng thái; thanh Tìm nhanh lọc mục theo tên (kể cả tên nhóm), `/` focus, Esc xóa; Ctrl/Cmd+B thu gọn/mở rộng; thu gọn thành rail icon 64px (logo trên, nút mở dưới logo).
-- [ ] Icon nav Typicons, mỗi mục một màu riêng hiện khi hover (mobile drawer: hiện màu trực tiếp mục chưa active).
+- [ ] Sidebar: nhóm "Hồ sơ nghề nghiệp" và "Ứng tuyển" gập/mở được; thanh Tìm nhanh lọc mục theo tên (kể cả tên nhóm), `/` focus, Esc xóa; Ctrl/Cmd+B thu gọn/mở rộng; thu gọn thành rail icon 64px có tooltip.
+- [ ] Sidebar dùng nền trắng, icon outline Lucide đồng nhất, active tint lavender, label section uppercase nhẹ và item spacing thoáng; giữ route/nav state desktop + drawer mobile (ADR-241).
 - [ ] Thẻ user đáy sidebar: bấm vào mở /settings; hàng Đăng xuất full-width; mobile drawer menu trượt từ trái, nút hamburger không viền bên trái header.
 - [ ] Không có mục cài đặt không tồn tại thật (ngôn ngữ, thông báo, 2FA riêng — không bịa).
 ## US-30 — Toàn bộ giao diện theo design system Stitch "Studio Velocity": top navbar, indigo/emerald, Be Vietnam Pro (FDD 6.10, ADR-066)
@@ -347,7 +347,7 @@ AC:
 
 AC:
 - **3 trang tách riêng trong sidebar** (nhóm "Ứng tuyển", thay cho gộp tab): `/dashboard` Việc làm · `/dashboard/board` Theo dõi · `/dashboard/calendar` Lịch; active state đúng từng trang (không 2 mục cùng sáng).
-- **Badge thông báo trên nav** (SSR trong layout, có ở mọi trang): Việc làm = số việc chờ quyết định (stamp-warning); Theo dõi = số vị trí đang theo dõi; Lịch = số sự kiện chưa xong trong 7 ngày tới; tab bar đáy mobile 1 mục đại diện "Ứng tuyển" + badge chờ quyết định.
+- **Badge cần chú ý trên nav** (SSR trong layout, có ở mọi trang): Việc làm = số việc chờ quyết định; Lịch = số sự kiện chưa xong trong 7 ngày tới; không badge số CV/ví hay tổng số đang theo dõi; drawer mobile giữ badge chờ quyết định (ADR-241).
 - Trang **Việc làm** (todo list): mỗi kết quả đối chiếu chưa quyết là 1 mục todo (điểm, việc làm, công ty, % khớp kỹ năng, nhãn "Đủ điều kiện nộp" ≥70 / "Cần bổ sung" kèm link lộ trình); hành động "Sẽ ứng tuyển" (thêm vào bảng RỒI ĐIỀU HƯỚNG sang /dashboard/board, thẻ vừa thêm ring xanh + chip "Vừa thêm" ~5s — ADR-158) / "Bỏ qua" (ẩn, xem lại + hoàn tác được ở nhóm "Đã bỏ qua"); mục ≥70 chọn được cho bộ CV hàng loạt; tìm kiếm client-side.
 - Trang **Theo dõi** (kanban, restyle macOS System Settings ADR-090 + mỗi cột 1 màu header pastel theo hash id ADR-091 — supersedes gradient ADR-088): panel nền xám bảng #ebecf0 + cột trắng hairline (nền container đậm 1 bậc ADR-093; dark mode đã gỡ — ADR-223), header cột pastel màu riêng + count pill, accent system blue; **cột co theo nội dung — cột trống chỉ cao bằng header, cột dài cap bằng khung và cuộn ngầm (ADR-092)**; cột VÀ thẻ trắng cố định (ADR-095); mỗi vị trí đang theo dõi là 1 thẻ (việc làm, công ty, điểm, dòng "Đã thêm X phút trước/ngày" tự refresh 30s — ADR-160); **desktop: kéo thẻ giữa các cột và sắp xếp trong cột (HTML5 DnD); mobile dùng CHUNG kanban ngang cuộn ngang như desktop (ADR-132 bỏ pill + một-cột của ADR-122 vì chủ project thấy khó nhìn); chạm/CLICK thẻ MỌI viewport đi thẳng vào trang Lộ trình (ADR-162 bỏ overlay peek của ADR-133 theo yêu cầu chủ project); chuyển cột: kéo thả (desktop) — nút "⇄" trên thẻ đã gỡ theo ADR-165 (chủ project gỡ lần 2, không đặt lại nút chuyển cột trên thân thẻ; mobile tạm chưa có cách chuyển cột — known-limit ADR-165)**; nút thùng rác trên thẻ xóa trực tiếp (AlertDialog xác nhận, optimistic — ADR-161); optimistic update, lỗi → toast + hoàn nguyên.
 - Cột bảng tự định nghĩa kiểu Trello: seed 6 cột chuẩn (Quan tâm → Đã lên lịch → Đã nộp → Phỏng vấn → Thư mời → Đã đóng); thêm cột qua ghost "Thêm cột" cuối hàng (mọi viewport), đổi tên, kéo header sắp xếp lại (desktop), xóa cột trống (luôn giữ ≥1 cột).

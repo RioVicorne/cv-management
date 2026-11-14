@@ -104,12 +104,13 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
-          className="group flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar p-2 text-left transition-all hover:bg-sidebar-accent/80 hover:border-sidebar-border/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-open:bg-sidebar-accent data-open:border-sidebar-ring/40 data-[state=open]:bg-sidebar-accent data-[state=open]:border-sidebar-ring/40 shadow-xs"
+          className="group flex min-h-14 w-full cursor-pointer items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 data-open:bg-muted/60 data-[state=open]:bg-muted/60"
           aria-label={`Tài khoản ${user.email}`}
+          title={`${name} · ${user.email}`}
         >
-          <div className="relative size-8.5 shrink-0">
+          <div className="relative size-9 shrink-0">
             <span
-              className="grid size-8.5 place-items-center overflow-hidden rounded-full bg-primary text-[12px] font-bold text-primary-foreground ring-1 ring-sidebar-border"
+              className="grid size-9 place-items-center overflow-hidden rounded-xl bg-primary text-[12px] font-bold text-primary-foreground ring-1 ring-border/60"
               title={name}
             >
               {user.avatarUrl ? (
@@ -119,16 +120,16 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
               )}
             </span>
             <span
-              className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-sidebar"
+              className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-white"
               title="Đang hoạt động"
             />
           </div>
           <div className="sidebar-hide flex min-w-0 flex-1 flex-col leading-tight">
-            <span className="truncate text-[13px] font-semibold text-sidebar-foreground">{name}</span>
-            <span className="truncate text-[11px] text-sidebar-foreground/60">{user.email}</span>
+            <span className="truncate text-[13px] font-semibold text-foreground">{name}</span>
+            <span className="truncate text-[11px] text-muted-foreground">{user.email}</span>
           </div>
           <ChevronsUpDownIcon
-            className="sidebar-hide size-3.5 shrink-0 text-sidebar-foreground/40 transition-transform duration-200 group-hover:text-sidebar-foreground/70 group-data-open:rotate-180 group-data-[state=open]:rotate-180"
+            className="sidebar-hide size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-200 group-hover:text-foreground/70 group-data-open:rotate-180 group-data-[state=open]:rotate-180"
             aria-hidden="true"
           />
         </DropdownMenuTrigger>
@@ -137,7 +138,7 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
           side={collapsed ? 'right' : 'top'}
           sideOffset={8}
           className={cn(
-            "rounded-xl border border-border/80 bg-popover/95 backdrop-blur-md shadow-xl shadow-black/8 p-1.5 duration-150 ring-1 ring-black/5",
+            "rounded-xl border border-border/80 bg-popover p-1.5 shadow-sm duration-150",
             collapsed
               ? "w-64"
               : "w-[var(--radix-dropdown-menu-trigger-width,224px)] min-w-[220px]"

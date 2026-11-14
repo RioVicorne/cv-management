@@ -14,32 +14,28 @@ import SidebarUserMenu from '@/components/layout/SidebarUserMenu';
 import LogoMark from '@/components/LogoMark.astro';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
 import MarketingPixels from '@/components/MarketingPixels.astro';
+import type { LucideIcon } from 'lucide-react';
 import {
+  BriefcaseIcon,
+  CalendarDaysIcon,
   ChevronDownIcon,
+  FileTextIcon,
+  FolderOpenIcon,
+  LayoutDashboardIcon,
+  ListChecksIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PlusIcon,
+  SearchIcon,
+  TicketIcon,
 } from 'lucide-react';
-import type { IconType } from 'react-icons';
-import {
-  TiArrowShuffle,
-  TiCalendar,
-  TiDocumentText,
-  TiFlowSwitch,
-  TiFolderOpen,
-  TiThLarge,
-  TiTicket,
-  TiZoomOutline,
-} from 'react-icons/ti';
 
 type NavItem = {
   href: string;
   label: string;
   /** Label riêng cho tab bar mobile (vd '/dashboard' đại diện nhóm Ứng tuyển). */
   mobileLabel?: string;
-  icon: IconType;
-  /** Màu riêng của icon — hiện khi hover mục nav (CSS var --ico) */
-  color?: string;
+  icon: LucideIcon;
   badge?: string;
   badgeClass?: string;
 };
@@ -61,7 +57,7 @@ const currentPath = Astro.url.pathname;
 // mobile nav hiện số liệu thông báo (chờ quyết định / đang theo dõi / sự kiện
 // 7 ngày tới) mà không cần island. Try/catch — layout không bao giờ 500 vì
 // badge (ví dụ DB chưa migrate).
-let appBadges: { pending: number; tracking: number; upcoming: number } | null = null;
+let appBadges: { pending: number; upcoming: number } | null = null;
 if (user) {
   try {
     const env = getEnv(Astro.locals);
@@ -73,18 +69,16 @@ if (user) {
         `SELECT
            (SELECT COUNT(*) FROM matches m JOIN users u ON u.active_profile_id = m.profile_id
             WHERE u.id = ? AND NOT EXISTS (SELECT 1 FROM job_applications a WHERE a.user_id = ? AND a.job_id = m.job_id)) AS pending,
-           (SELECT COUNT(*) FROM job_applications WHERE user_id = ? AND dismissed_at IS NULL) AS tracking,
            (SELECT COUNT(*) FROM application_events WHERE user_id = ? AND done = 0 AND starts_at >= ? AND starts_at <= ?) AS upcoming`
       )
-      .bind(user.id, user.id, user.id, user.id, todayKey, next7Key)
-      .first<{ pending: number; tracking: number; upcoming: number }>();
-    if (row) appBadges = { pending: row.pending, tracking: row.tracking, upcoming: row.upcoming };
+      .bind(user.id, user.id, user.id, todayKey, next7Key)
+      .first<{ pending: number; upcoming: number }>();
+    if (row) appBadges = { pending: row.pending, upcoming: row.upcoming };
   } catch {
     /* badge không khả dụng — nav vẫn render bình thường */
   }
 }
 const pendingBadge = appBadges && appBadges.pending > 0 ? String(appBadges.pending) : undefined;
-const trackingBadge = appBadges && appBadges.tracking > 0 ? String(appBadges.tracking) : undefined;
 const upcomingBadge = appBadges && appBadges.upcoming > 0 ? String(appBadges.upcoming) : undefined;
 
 // ADR-044: menu chính 3 mục — /jobs rời UI người dùng, việc làm là database ngầm.
@@ -92,35 +86,33 @@ const upcomingBadge = appBadges && appBadges.upcoming > 0 ? String(appBadges.upc
 const PRIVATE_HREFS = new Set(['/dashboard', '/dashboard/board', '/dashboard/calendar', '/profiles', '/wallet', '/security', '/mcp']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
-// ADR-064: /mcp = trang token kết nối AI agent. Sidebar chia nhóm theo label:
-// mục lẻ trên cùng không label, mỗi nhóm có label + chevron gập/mở + divider
-// hairline; trạng thái gập lưu localStorage.
-// ADR-080: nhóm Ứng tuyển tách 3 trang con + badge số liệu thông báo.
+// Sidebar: mục Tổng quan đứng riêng, hai nhóm nghề nghiệp/ứng tuyển có
+// chevron gập/mở; trạng thái gập lưu localStorage.
+// ADR-080: nhóm Ứng tuyển tách 3 trang con + badge việc cần chú ý.
 const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
-  { id: 'home', items: [{ href: '/overview', label: 'Tổng quan', icon: TiThLarge, color: '#10b981' }] },
+  { id: 'home', items: [{ href: '/overview', label: 'Tổng quan', icon: LayoutDashboardIcon }] },
   {
     id: 'wallet',
-    label: 'Ví & hồ sơ',
+    label: 'HỒ SƠ NGHỀ NGHIỆP',
     items: [
-      { href: '/wallet', label: 'Ví hồ sơ', icon: TiFolderOpen, color: '#f59e0b', badge: '07', badgeClass: 'stamp-outline' },
-      { href: '/profiles', label: 'CV đã lưu', icon: TiDocumentText, color: '#8b5cf6' },
-      { href: '/credits', label: 'Credits', icon: TiTicket, color: '#ec4899' },
+      { href: '/wallet', label: 'Ví hồ sơ', icon: FolderOpenIcon },
+      { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
+      { href: '/credits', label: 'Credits', icon: TicketIcon },
     ],
   },
   {
     id: 'match',
-    label: 'Ứng tuyển',
+    label: 'ỨNG TUYỂN',
     items: [
-      { href: '/dashboard', label: 'Việc làm', mobileLabel: 'Ứng tuyển', icon: TiArrowShuffle, color: '#0ea5e9', badge: pendingBadge, badgeClass: 'stamp-warning' },
-      { href: '/dashboard/board', label: 'Theo dõi', icon: TiFlowSwitch, color: '#6366f1', badge: trackingBadge, badgeClass: 'stamp-outline' },
-      { href: '/dashboard/calendar', label: 'Lịch', icon: TiCalendar, color: '#14b8a6', badge: upcomingBadge, badgeClass: 'stamp-warning' },
+      { href: '/dashboard', label: 'Việc làm', mobileLabel: 'Ứng tuyển', icon: BriefcaseIcon, badge: pendingBadge, badgeClass: 'stamp-warning' },
+      { href: '/dashboard/board', label: 'Theo dõi', icon: ListChecksIcon },
+      { href: '/dashboard/calendar', label: 'Lịch', icon: CalendarDaysIcon, badge: upcomingBadge, badgeClass: 'stamp-warning' },
     ],
   },
 ];
 
-// ADR-129 (audit F-03): tab bar mobile DERIVE từ NAV_SECTIONS — một nguồn
-// định nghĩa nav duy nhất; thêm route chỉ sửa 1 chỗ (label mobile qua
-// mobileLabel, thứ tự qua MOBILE_NAV_HREFS).
+// Page label trên mobile derive từ NAV_SECTIONS — một nguồn route/label;
+// /dashboard đại diện nhóm Ứng tuyển.
 const MOBILE_NAV_HREFS = ['/overview', '/wallet', '/dashboard', '/profiles'] as const;
 const MOBILE_NAV_ITEMS: NavItem[] = MOBILE_NAV_HREFS.map(
   (href) =>
@@ -176,15 +168,15 @@ const pageLabel =
     </a>
 
     <div class="app-frame min-h-svh lg:pl-[240px]">
-      <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[240px] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
+      <aside class="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-[240px] flex-col border-r border-border/60 bg-white text-foreground lg:flex">
         <!-- Hàng đầu sidebar: brand + nút thu gọn (expanded: nút bên phải;
              collapsed: chuyển cột — logo căn giữa, nút nằm ngay dưới logo) -->
-        <div class="sidebar-header flex h-12 shrink-0 items-center gap-1 border-b border-sidebar-border px-2">
-          <a href="/" class="sidebar-brand flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring" title="Việc Nhanh AI — Trang chủ">
-            <LogoMark class="brand-logo size-8 shrink-0" />
+        <div class="sidebar-header flex h-14 shrink-0 items-center gap-1 border-b border-border/50 px-3">
+          <a href="/" class="sidebar-brand flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" title="Việc Nhanh AI — Trang chủ">
+            <LogoMark class="brand-logo size-7 shrink-0" />
             <span class="sidebar-hide flex min-w-0 flex-col gap-0.5 leading-tight">
-              <span class="truncate text-[15px] font-semibold tracking-[-.02em]">Việc Nhanh<span class="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
-              <span class="folio-stamp stamp-outline self-start">V1.0.0</span>
+              <span class="truncate text-[15px] font-semibold tracking-[-.02em]">Việc Nhanh<span class="ml-[0.12em] text-[1.15em] font-bold leading-none text-primary">AI</span></span>
+              <span class="text-[9px] font-medium tracking-[0.04em] text-muted-foreground/65">V1.0.0</span>
             </span>
           </a>
           <button
@@ -192,7 +184,7 @@ const pageLabel =
             type="button"
             aria-expanded="true"
             title="Thu gọn thanh bên (Ctrl+B)"
-            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           >
             <PanelLeftCloseIcon className="icon-collapse size-[18px]" aria-hidden="true" />
             <PanelLeftOpenIcon className="icon-expand size-[18px]" aria-hidden="true" />
@@ -200,31 +192,31 @@ const pageLabel =
         </div>
 
         <!-- Tìm nhanh trong sidebar: lọc mục nav theo label (client-side, không API) -->
-        <div class="sidebar-hide px-2 pt-2">
+        <div class="sidebar-hide px-3 pt-4 pb-1">
           <div class="relative">
-            <TiZoomOutline className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-sidebar-foreground/45" aria-hidden="true" />
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/65" aria-hidden="true" />
             <input
               id="sidebar-search"
               type="search"
               placeholder="Tìm nhanh mục điều hướng…"
               autocomplete="off"
               spellcheck="false"
-              class="h-9 w-full rounded-lg border border-sidebar-border bg-sidebar-accent/30 pl-8 pr-9 text-[13px] text-sidebar-foreground transition-colors placeholder:text-sidebar-foreground/45 focus:border-sidebar-ring focus:outline-none focus:ring-2 focus:ring-sidebar-ring/30 [&::-webkit-search-cancel-button]:hidden"
+              class="h-9 w-full rounded-lg border border-transparent bg-muted/45 pl-9 pr-9 text-[13px] text-foreground transition-colors placeholder:text-muted-foreground/70 focus:border-primary/20 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden"
             />
-            <kbd class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-sidebar-border bg-sidebar px-1.5 py-0.5 font-mono text-[10px] text-sidebar-foreground/50">/</kbd>
+            <kbd class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border/70 bg-white px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground/70">/</kbd>
           </div>
           <p id="sidebar-search-empty" class="hidden px-2.5 pb-1 pt-2 font-mono text-[11px] text-sidebar-foreground/50">Không tìm thấy mục nào.</p>
         </div>
 
-        <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-2">
+        <div class="flex flex-1 flex-col gap-5 overflow-y-auto p-3 pt-4">
           {NAV_SECTIONS.map((section) => (
-            <div class:list={['nav-section flex flex-col gap-1', section.label && 'border-t border-sidebar-border/60 pt-3']} data-nav-section={section.id}>
+            <div class="nav-section flex flex-col gap-1" data-nav-section={section.id}>
               {section.label && (
                 <button
                   type="button"
                   data-section-toggle
                   aria-expanded="true"
-                  class="sidebar-hide flex w-full cursor-pointer items-center justify-between rounded px-2.5 py-0.5 text-[12px] font-semibold tracking-tight text-sidebar-foreground/55 transition-colors hover:text-sidebar-foreground"
+                  class="sidebar-hide flex h-7 w-full cursor-pointer items-center justify-between rounded px-2.5 text-[10px] font-semibold tracking-[0.11em] text-muted-foreground/65 transition-colors hover:text-foreground"
                 >
                   <span>{section.label}</span>
                   <ChevronDownIcon className="section-chevron size-3.5" aria-hidden="true" />
@@ -235,8 +227,8 @@ const pageLabel =
                   const Icon = item.icon;
                   const active = isActive(item.href);
                   return (
-                  <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} title={item.label} style={`--ico:${item.color}`} class:list={['nav-link relative flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm', active ? 'bg-primary/10 font-medium text-primary' : 'text-sidebar-foreground/70 hover:text-sidebar-accent-foreground']}>
-                    <Icon className="nav-ico size-[18px] shrink-0" aria-hidden="true" />
+                  <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} title={item.label} class:list={['nav-link relative flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25', active ? 'bg-primary/[0.085] text-primary' : 'text-muted-foreground hover:bg-muted/65 hover:text-foreground']}>
+                    <Icon className="nav-ico size-[17px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
                     <span class="sidebar-hide truncate">{item.label}</span>
                     {item.badge && (
                       <span class:list={['sidebar-hide folio-stamp ml-auto', item.badgeClass ?? 'stamp-outline']}>{item.badge}</span>
@@ -249,7 +241,7 @@ const pageLabel =
           ))}
         </div>
 
-        <div class="border-t border-sidebar-border bg-muted/40 p-2">
+        <div class="border-t border-border/50 p-2.5">
           {user ? (
             <div class="sidebar-user-card w-full">
               <SidebarUserMenu client:load user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, followupCredits: user.followupCredits, matchCreditsMax: MATCH_CREDITS_DEFAULT }} />
@@ -388,36 +380,8 @@ const pageLabel =
     </script>
 
     <style is:global>
-      /* Hover nav sidebar: nền hiện dần mềm (::before fade + trượt nhẹ) và icon
-         đổi sang màu riêng của từng mục (CSS var --ico đặt inline từng <a>). */
-      /* isolation: isolate + z-index:-1 — lớp nền ::before nằm TRÊN nền link nhưng
-         DƯỚI text/icon (khi không có stacking context, ::before absolute sẽ đè mất text) */
-      .app-sidebar nav a.nav-link { position: relative; isolation: isolate; }
-      .app-sidebar nav a.nav-link::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-        border-radius: 0.5rem;
-        background: var(--sidebar-accent);
-        opacity: 0;
-        transform: translateX(-6px);
-        transition: opacity 0.22s ease, transform 0.22s ease;
-        pointer-events: none;
-      }
-      .app-sidebar nav a.nav-link:not([aria-current='page']):hover::before,
-      .app-sidebar nav a.nav-link:not([aria-current='page']):focus-visible::before {
-        opacity: 1;
-        transform: translateX(0);
-      }
-      .app-sidebar nav a.nav-link .nav-ico {
-        transition: color 0.22s ease, transform 0.22s ease;
-      }
-      .app-sidebar nav a.nav-link:not([aria-current='page']):hover .nav-ico,
-      .app-sidebar nav a.nav-link:not([aria-current='page']):focus-visible .nav-ico {
-        color: var(--ico, currentColor);
-        transform: scale(1.12);
-      }
+      .app-sidebar nav a.nav-link,
+      .app-sidebar nav a.nav-link .nav-ico { transition: color 0.16s ease, background-color 0.16s ease; }
 
       /* Nhóm nav có label gập/mở được (data-section-toggle): gập = ẩn items, xoay chevron */
       .nav-section.collapsed .nav-section-items { display: none; }
