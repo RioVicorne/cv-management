@@ -114,7 +114,7 @@ const creditsLabel = `${matchCredits}/${MATCH_CREDITS_DEFAULT} lượt AI · ${f
 // Chip credit (redesign 11-11): số tabular đậm + label nhỏ, nổi khỏi hàng meta
 const creditChipBase =
   'inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5';
-// Chip "việc" click-được MỌI LÚC (ADR-223) → /nap-viec — mua thêm không phải
+// Chip "việc" click-được MỌI LÚC (ADR-223) → /upgrade (ADR-235) — mua thêm không phải
 // đợi cháy sạch credit (trước đây link "Nạp thêm" chỉ hiện khi về 0)
 const creditChipLinkCls = creditChipBase + ' transition-colors hover:bg-muted';
 const creditChipWarn = 'inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5';
@@ -458,7 +458,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                   </span>
                   <span class={creditLabelCls}>lượt AI</span>
                 </a>
-                <a href="/nap-viec" class={creditChipLinkCls} title="Xem số việc &amp; nạp thêm">
+                <a href="/upgrade" class={creditChipLinkCls} title="Xem số việc &amp; nâng cấp">
                   <LayersIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                   <span class={creditNumCls}>{followupCredits}</span>
                   <span class={creditLabelCls}>việc</span>
@@ -738,6 +738,10 @@ const dismissedViews = dismissedApps.map((a) => ({
     // Tìm việc mới / chạy matching (US-06): POST /api/match → disable + spinner →
     // skeleton THAY THẾ #todo-section trong lúc chạy (ADR-226) → reload khi xong.
     // Nút nằm ở header + empty-state nên gắn theo class, không theo id duy nhất.
+    // Mỗi <script> là một ES module riêng — import toast tại đây, thiếu nó thì
+    // toast.success/error sau fetch throw ReferenceError ngầm → nút xoay mãi
+    // (request vẫn 200 nhưng handler chết trước khi reset nút/reload).
+    import { toast } from 'sonner';
     const buttons = document.querySelectorAll<HTMLButtonElement>('.run-match-btn');
     const skeleton = document.getElementById('match-skeleton');
     const todoSection = document.getElementById('todo-section');

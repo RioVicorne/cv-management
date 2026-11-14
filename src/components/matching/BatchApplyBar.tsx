@@ -94,7 +94,7 @@ export default function BatchApplyBar() {
           title: item.title,
           applyUrl: item.applyUrl,
           error: caught instanceof Error ? caught.message : 'Lỗi không xác định',
-          // Hết vé việc — dialog hiện nút "Nạp việc" (ADR-223)
+          // Hết vé việc — dialog hiện nút "Nâng cấp" (ADR-223)
           creditsOut: (caught as Error & { code?: string }).code === TOPUP_EXHAUSTED_CODE,
         });
       }
@@ -160,9 +160,9 @@ export default function BatchApplyBar() {
             </DialogDescription>
           </DialogHeader>
           {results?.some((r) => r.creditsOut) && (
-            <Button type="button" size="sm" href="/nap-viec" className="h-9 gap-1.5 self-start font-semibold">
+            <Button type="button" size="sm" href="/upgrade" className="h-9 gap-1.5 self-start font-semibold">
               <ZapIcon className="size-3.5" />
-              Nạp việc để tạo tiếp các vị trí còn lại
+              Nâng cấp để tạo tiếp các vị trí còn lại
             </Button>
           )}
           <ul className="divide-y divide-border rounded-lg border border-border">

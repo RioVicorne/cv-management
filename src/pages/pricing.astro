@@ -51,7 +51,7 @@ interface PlanCard {
   features: string[];
   popular: boolean;
   buyPackId: string | null;
-  /** CTA mua (ADR-223): đã login → /nap-viec chọn sẵn gói; chưa → login giữ intent. */
+  /** CTA mua (ADR-223, route /upgrade từ ADR-235): đã login → /upgrade chọn sẵn gói; chưa → login giữ intent. */
   buyNowHref: string | null;
   buyLoginHref: string | null;
 }
@@ -83,8 +83,8 @@ const planCards: PlanCard[] = [
     features: ['+10 việc', 'Hiệu lực mỗi việc 30 ngày', 'Tạo lại tối đa 2 lần mỗi hạng mục', 'Thanh toán chuyển khoản QR'],
     popular: true,
     buyPackId: pack10.id,
-    buyNowHref: `/nap-viec?pack=${pack10.id}`,
-    buyLoginHref: `/login?redirect=${encodeURIComponent(`/nap-viec?pack=${pack10.id}`)}`,
+    buyNowHref: `/upgrade?pack=${pack10.id}`,
+    buyLoginHref: `/login?redirect=${encodeURIComponent(`/upgrade?pack=${pack10.id}`)}`,
   },
   {
     id: pack25.id,
@@ -98,8 +98,8 @@ const planCards: PlanCard[] = [
     features: ['+25 việc', 'Hiệu lực mỗi việc 30 ngày', 'Tạo lại tối đa 2 lần mỗi hạng mục', 'Thanh toán chuyển khoản QR'],
     popular: false,
     buyPackId: pack25.id,
-    buyNowHref: `/nap-viec?pack=${pack25.id}`,
-    buyLoginHref: `/login?redirect=${encodeURIComponent(`/nap-viec?pack=${pack25.id}`)}`,
+    buyNowHref: `/upgrade?pack=${pack25.id}`,
+    buyLoginHref: `/login?redirect=${encodeURIComponent(`/upgrade?pack=${pack25.id}`)}`,
   },
 ];
 

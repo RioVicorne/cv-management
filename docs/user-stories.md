@@ -605,7 +605,7 @@ Là người dùng, tôi muốn mua thêm gói việc bằng chuyển khoản QR
 
 AC:
 - [ ] /pricing (công khai) giải thích 1 đơn vị "việc" + 2 gói từ vars giá; BILLING_ENABLED=false → nút "Sắp mở bán", POST /api/orders → 503 billing_disabled.
-- [ ] Đăng nhập + bấm mua → đơn pending mã memo VNH+5 (TTL 24h, tái dùng đơn pending cùng gói) → /checkout/[code] hiện QR VietQR (đúng STK/số tiền/nội dung) + nút copy. (ADR-225: mua chuyển vào /nap-viec 2 bước trong app — xem US-52; /checkout/:code chỉ còn redirect)
+- [ ] Đăng nhập + bấm mua → đơn pending mã memo VNH+5 (TTL 24h, tái dùng đơn pending cùng gói) → /checkout/[code] hiện QR VietQR (đúng STK/số tiền/nội dung) + nút copy. (ADR-225: mua chuyển vào trong app — xem US-52; route /upgrade từ ADR-235)
 - [ ] Chuyển khoản đúng mã + đúng số tiền → webhook SePay tự đối soát → trang tự chuyển "Đã thanh toán +N việc" (poll 4s) mà không cần reload.
 - [ ] (ADR-215) /privacy v1.3 công bố dữ liệu giao dịch + 2 bên thứ ba thanh toán (QR/đối soát); sổ sepay purge bản ghi không khớp đơn sau 90 ngày (cron); title /cv/[id] không còn họ tên (pixel khỏi nhận PII); tài khoản đăng ký không bao giờ verify quá 7 ngày bị dọn (audit run-2 F08/F09/F10/F16).
 - [ ] (ADR-212) Đối soát tiền cứng hóa: webhook hết hạn đơn trước khớp memo + fail-closed tài khoản nhận + cap payload; sai số tiền KHÔNG khóa auto-pay (bỏ markMismatch); admin duyệt được cả đơn expired; manualConfirm atomic; bumpTicketGen cap SQL; credit match tiêu-trước + hoàn khi rỗng; giá var strict chữ số (audit run-2 F05/F06/F17–F22).
@@ -618,12 +618,12 @@ AC:
 Là người dùng đang ở trong app, tôi muốn mua thêm gói việc mà không bị đẩy ra trang marketing, và ngay khi hết vé việc khi tạo CV cũng thấy ngay nút nạp, để không gián đoạn hành trình săn việc ở thời điểm tôi sẵn sàng chi tiền nhất.
 
 AC:
-- [ ] /nap-viec (private, không ép onboarding): hiện số dư (X việc · Y lượt AI) + đơn pending còn hạn "Tiếp tục" + 2 gói; bấm "Thanh toán chuyển khoản" mới tạo đơn → QR VietQR + đếm ngược TTL 24h + poll 4s tự xác nhận — 2 bước trên 1 trang, không rời app.
-- [ ] CTA /pricing: đã đăng nhập → /nap-viec?pack=… chọn sẵn gói; chưa đăng nhập → login giữ intent (?redirect= có query pack, encodeURIComponent).
+- [ ] /upgrade (đổi tên từ /nap-viec, ADR-235; private, không ép onboarding): hiện số dư (X việc · Y lượt AI) + đơn pending còn hạn "Tiếp tục" + 2 gói; bấm "Thanh toán chuyển khoản" mới tạo đơn → QR VietQR + đếm ngược TTL 24h + poll 4s tự xác nhận — 2 bước trên 1 trang, không rời app.
+- [ ] CTA /pricing: đã đăng nhập → /upgrade?pack=… chọn sẵn gói; chưa đăng nhập → login giữ intent (?redirect= có query pack, encodeURIComponent).
 - [ ] ?code= vào thẳng bước thanh toán của đơn đó; đơn của user khác → về bước chọn (không lộ).
-- [ ] Chip "việc" trên /dashboard click-được mọi lúc (không chỉ khi về 0) → /nap-viec.
-- [ ] Hết vé việc khi tạo CV (jobs/[id], board, apply-brief, batch): toast/dialog lỗi có nút "Nạp việc" → /nap-viec — không còn chỉ câu chữ "xem trang Giá cả".
-- [ ] BILLING_ENABLED=false → /nap-viec hiện thông báo chưa mở bán; backend/webhook/đối soát giữ nguyên ADR-198/212.
+- [ ] Chip "việc" trên /dashboard click-được mọi lúc (không chỉ khi về 0) → /upgrade.
+- [ ] Hết vé việc khi tạo CV (jobs/[id], board, apply-brief, batch): toast/dialog lỗi có nút "Nâng cấp" → /upgrade — không còn chỉ câu chữ "xem trang Giá cả".
+- [ ] BILLING_ENABLED=false → /upgrade hiện thông báo chưa mở bán; backend/webhook/đối soát giữ nguyên ADR-198/212.
 
 ## US-51 — Admin đối soát thanh toán: xem đơn, duyệt tay giao dịch lệch (ADR-198)
 
@@ -669,10 +669,10 @@ AC:
 Là người dùng, tôi muốn một trang riêng xem toàn bộ credit/lượt dùng của tài khoản mình — số dư, vé đang mở kèm tiến độ, lịch sử mua, lượt đã dùng tháng này — để biết mình còn bao nhiêu quyền lợi và đã dùng vào đâu, không phải đoán từ chip nhỏ trên dashboard.
 
 AC:
-- [ ] (ADR-227 redesign) `/credits` (đăng nhập mới xem, không ép onboarding) hiển thị số dư kiểu QUOTA: "Lượt AI tìm việc" bar % CÒN LẠI + "X% còn" (emerald → amber khi ≤3, không vẽ đếm ngược reset giả — lượt không tự hồi); "Vé việc" dòng giá trị "N việc" + mô tả vé đang mở (không bar — không mẫu số), hết vé có link "Nạp việc".
+- [ ] (ADR-227 redesign) `/credits` (đăng nhập mới xem, không ép onboarding) hiển thị số dư kiểu QUOTA: "Lượt AI tìm việc" bar % CÒN LẠI + "X% còn" (emerald → amber khi ≤3, không vẽ đếm ngược reset giả — lượt không tự hồi); "Vé việc" dòng giá trị "N việc" + mô tả vé đang mở (không bar — không mẫu số), hết vé có link "Nâng cấp".
 - [ ] Danh sách "Vé đang mở": mỗi vé hiện tiêu đề việc + công ty, ngày còn lại (warn khi ≤7 ngày), tiến độ 5 hạng mục (CV riêng/Lộ trình/Kế hoạch/Coach/Chấm lại) dạng x/3 + progress bar.
-- [ ] "Lịch sử mua hàng" 20 đơn gần nhất: mã VNH, gói, +N vé, số tiền, trạng thái (Đang chờ/Đã thanh toán/Sai số tiền/Đã huỷ/Hết hạn), ngày; đơn pending có link "Tiếp tục thanh toán" → /nap-viec?code=…
+- [ ] "Lịch sử mua hàng" 20 đơn gần nhất: mã VNH, gói, +N vé, số tiền, trạng thái (Đang chờ/Đã thanh toán/Sai số tiền/Đã huỷ/Hết hạn), ngày; đơn pending có link "Tiếp tục thanh toán" → /upgrade?code=…
 - [ ] (ADR-227) "Tháng này đã dùng" = MỘT chart với TOGGLE do user chọn: Vòng tròn (donut SVG, tổng ở tâm, legend màu + số + %) mặc định / Cột ngang (bar màu theo feature); lựa chọn nhớ qua localStorage, reload giữ nguyên; chỉ tính lượt chạy thật (thành công, không tính cache).
-- [ ] CTA "Nạp việc" → /nap-viec khi bán hàng bật (BILLING_ENABLED); chip "X/20 lượt AI" trên /dashboard link sang /credits; nav "Lượt dùng" nhóm Ví & hồ sơ (desktop + drawer mobile).
+- [ ] CTA "Nâng cấp" → /upgrade khi bán hàng bật (BILLING_ENABLED; nhãn ADR-235); chip "X/20 lượt AI" trên /dashboard link sang /credits; nav "Lượt dùng" nhóm Ví & hồ sơ (desktop + drawer mobile).
 - [ ] GET /api/credits/overview trả cùng payload (composition layer credits-stats.ts) cho tái dùng sau này (MCP/widget).
 - [ ] Mobile flush (HC#12), desktop dùng rộng (HC#12b), mọi giá trị hiển thị precompute ở frontmatter (HC#13).

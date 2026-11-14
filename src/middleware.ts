@@ -67,10 +67,11 @@ function withSecurityHeaders(response: Response): Response {
 // /mcp (ADR-064) = trang quản lý token MCP — riêng tư, không ép onboarding.
 // /overview (ADR-071) = Tổng quan dashboard — riêng tư, không ép onboarding (empty-state dẫn về /wallet).
 // ADR-198: /checkout — trang thanh toán đơn gói việc (riêng tư, KHÔNG ép onboarding
-// — user có thể thanh toán khi hồ sơ chưa lấp đầy). ADR-223: /nap-viec thay
-// /checkout làm nơi mua trong app — cùng chính sách (riêng tư, không ép onboarding).
+// — user có thể thanh toán khi hồ sơ chưa lấp đầy). ADR-223: /nap-viec (giờ là
+// /upgrade, ADR-235) thay /checkout làm nơi mua trong app — cùng chính sách
+// (riêng tư, không ép onboarding); /nap-viec cũ chỉ còn redirect 301.
 // ADR-224: /credits (thống kê lượt dùng/credit) riêng tư nhưng không ép onboarding.
-const PRIVATE_PREFIXES = ['/credits', '/dashboard', '/cv/', '/jobs', '/mcp', '/overview', '/profile', '/profiles', '/settings', '/wallet', '/security', '/checkout', '/nap-viec'];
+const PRIVATE_PREFIXES = ['/credits', '/dashboard', '/cv/', '/jobs', '/mcp', '/overview', '/profile', '/profiles', '/settings', '/wallet', '/security', '/checkout', '/upgrade'];
 // Route ép onboarding (ADR-041/044, wallet-first): đã đăng nhập mà chưa onboarded thì
 // đẩy về /wallet điền Hồ sơ cơ bản. KHÔNG chứa /wallet (tránh vòng lặp redirect);
 // /api/* không khớp prefix nào trong cả hai danh sách nên API route tự kiểm tra

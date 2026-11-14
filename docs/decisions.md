@@ -2933,3 +2933,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** giao dịch giả lập khớp (đúng STK test + đúng số tiền + nội dung chứa mã VNH) sẽ markPaid + **cộng vé THẬT** cho user của đơn — chủ đích khi test; chỉ owner (Admin/Developer trên SePay company) trigger được mô phỏng. Khi chuyển Live: đổi secret sang token Live + bỏ SEPAY_WEBHOOK_ACCOUNT.
 
 **Kiểm chứng:** build PASS, vitest 648/648; các bước owner trên SePay dashboard + set secret/var xem checklist commit này.
+
+
+## ADR-235 — 2026-11-14 — accepted — Đổi tên route /nap-viec → /upgrade + nhãn UI "Nạp việc" → "Nâng cấp" (supersedes phần đặt tên trang mua của ADR-225/229)
+
+**Bối cảnh:** owner 14-11 khi test flow thanh toán: "/nap-viec ko hay" — muốn đổi tên. Trang này từ ADR-229 đã là kiểu SUBSCRIPTION theo mẫu "Upgrade plan" ChatGPT (header "Nâng cấp gói" từ 2da1ce1) nên tên route cũ lệch mô hình.
+
+**Quyết định:**
+- Route **`/nap-viec` → `/upgrade`** (git mv `nap-viec.astro` → `upgrade.astro`, title "Nâng cấp — Việc Nhanh AI"). `/nap-viec` giữ lại chỉ làm **redirect 301 giữ nguyên query** (?pack= intent /pricing, ?code= deep-link đơn pending) cho link cũ đã phát hành; route redirect công khai, KHÔNG nằm trong PRIVATE_PREFIXES (middleware chỉ giữ /upgrade).
+- **Nhãn UI "Nạp việc" → "Nâng cấp"** mọi call site: `topupToastAction` label, dialog BatchApplyBar, nút + link /credits, chip dashboard title.
+- `TOPUP_URL = '/upgrade'` (src/lib/topup.ts) — mọi đường 1-click hết vé theo về route mới. Thanh toán/checkout/SePay KHÔNG đổi (ADR-229→234 giữ nguyên).
+
+**Hệ quả:** link cũ không chết (301); ads/analytics từ giờ canonical = /upgrade; fdd 8.3/8.4 + US-52/US-54 cập nhật tên route + nhãn theo commit này.
+
+**Kiểm chứng:** build PASS, vitest 648/648; smoke staging: /nap-viec?pack=… 301 → /upgrade?pack=…, /upgrade 302 login khi chưa đăng nhập.

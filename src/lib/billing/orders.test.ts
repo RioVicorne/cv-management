@@ -86,7 +86,7 @@ describe('createOrder — tạo + tái dùng đơn pending', () => {
   });
 });
 
-describe('listPendingOrdersForUser — đơn chờ thanh toán trang Nạp việc (ADR-223)', () => {
+describe('listPendingOrdersForUser — đơn chờ thanh toán trang Nâng cấp /upgrade (ADR-223)', () => {
   it('chỉ lấy đơn pending còn hạn của đúng user, mới nhất trước', async () => {
     const db = await setup();
     await createOrder(db, USER, PACK_10);

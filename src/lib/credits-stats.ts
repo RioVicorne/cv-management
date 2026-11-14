@@ -7,7 +7,7 @@
 //
 // Kiến trúc: tickets/usage gọi service module sở hữu bảng (credits.ts,
 // llm/usage.ts); orders query đặt ngay đây vì src/lib/billing/orders.ts là
-// write-path đang được mở rộng riêng (trang /nap-viec) — SELECT read-only
+// write-path đang được mở rộng riêng (trang /upgrade, ADR-235) — SELECT read-only
 // này không cần đụng module đó.
 
 import { listActiveTickets, type ActiveTicketView } from '@/lib/credits';

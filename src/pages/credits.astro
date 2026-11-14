@@ -1,5 +1,5 @@
 ---
-// Lượt dùng & Credit (ADR-224) — trang thống kê cho user tự xem: số dư (lượt
+// Credits (ADR-224) — trang thống kê cho user tự xem: số dư (lượt
 // AI + vé việc), vé đang mở kèm tiến độ 5 hạng mục, lịch sử mua hàng, lượt
 // dùng thật theo tính năng trong tháng. 100% SSR đọc qua composition layer
 // credits-stats.ts (tái dùng cho API/MCP sau này) — KHÔNG ledger mới: số dư
@@ -139,7 +139,7 @@ const orderViews: OrderView[] = overview.orders.map((o) => {
     statusLabel: status.label,
     statusCls: status.cls,
     dateText: fmtDate(dateSource),
-    href: o.status === 'pending' ? `/nap-viec?code=${o.code}` : null,
+    href: o.status === 'pending' ? `/upgrade?code=${o.code}` : null,
   };
 });
 
@@ -177,13 +177,13 @@ const barTrackCls = 'h-1.5 rounded-full bg-muted';
 const barFillCls = 'h-1.5 rounded-full bg-primary/70';
 ---
 
-<Base title="Lượt dùng — Việc Nhanh AI">
+<Base title="Credits — Việc Nhanh AI">
   <div class="mx-auto flex w-full max-w-[1280px] flex-col gap-6 pt-4 pb-12 sm:pt-6 sm:gap-8">
     {/* ============ Header — eyebrow editorial + CTA nạp ============ */}
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="flex min-w-0 flex-col gap-2">
         <p class="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-          Lượt dùng <span class="text-muted-foreground/40">·</span> {dateLabel}
+          Credits <span class="text-muted-foreground/40">·</span> {dateLabel}
         </p>
         <h1 class="text-[26px] leading-tight font-bold tracking-[-0.02em] text-foreground sm:text-[30px]">
           Credit &amp; lượt dùng của bạn
@@ -194,9 +194,9 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/70';
         </p>
       </div>
       {canBuy && (
-        <Button href="/nap-viec" class="h-10 shrink-0 rounded-lg px-4 text-[13px] font-semibold">
+        <Button href="/upgrade" class="h-10 shrink-0 rounded-lg px-4 text-[13px] font-semibold">
           <PlusIcon className="size-4" aria-hidden="true" />
-          Nạp việc
+          Nâng cấp
         </Button>
       )}
     </header>
@@ -234,8 +234,8 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/70';
               : 'Chưa xé vé nào — vé được mở khi lần đầu bật Tạo CV tối ưu cho một việc, hiệu lực 30 ngày.'}
           </p>
           {followupCredits <= 0 && canBuy && (
-            <a href="/nap-viec" class="text-[12px] font-semibold text-primary underline decoration-primary/30 underline-offset-2">
-              Nạp việc để tiếp tục →
+            <a href="/upgrade" class="text-[12px] font-semibold text-primary underline decoration-primary/30 underline-offset-2">
+              Nâng cấp để tiếp tục →
             </a>
           )}
         </div>
@@ -308,7 +308,7 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/70';
       </div>
       {orderViews.length === 0 ? (
         <p class={emptyCls}>
-          {canBuy ? 'Chưa có giao dịch nào — mở trang Nạp việc để mua gói vé.' : 'Chưa có giao dịch nào.'}
+          {canBuy ? 'Chưa có giao dịch nào — mở trang Nâng cấp để mua gói vé.' : 'Chưa có giao dịch nào.'}
         </p>
       ) : (
         <ul class="divide-y divide-border border-t border-border">

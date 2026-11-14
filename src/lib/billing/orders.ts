@@ -159,7 +159,7 @@ export async function getOrderForUser(db: D1Database, userId: string, code: stri
   return order && order.userId === userId ? order : null;
 }
 
-/** Đơn pending còn hạn của user — trang Nạp việc hiện "đơn chờ thanh toán" (ADR-223). */
+/** Đơn pending còn hạn của user — trang Nâng cấp /upgrade hiện "đơn chờ thanh toán" (ADR-223). */
 export async function listPendingOrdersForUser(db: D1Database, userId: string, limit = 3): Promise<OrderRow[]> {
   const { results } = await db
     .prepare(

@@ -503,7 +503,7 @@ const existingApp = await env.DB
       window.location.href = `/cv/${body.id}`;
     } catch (err) {
       const e = err as Error & { code?: string };
-      // Hết vé việc → nút "Nạp việc" thẳng vào trang mua trong app (ADR-223)
+      // Hết vé việc → nút "Nâng cấp" thẳng vào trang mua trong app (ADR-223)
       toast.error(`Tạo CV thất bại: ${e.message}`, {
         ...(e.code === TOPUP_EXHAUSTED_CODE ? { action: topupToastAction() } : {}),
       });

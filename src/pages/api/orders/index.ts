@@ -43,7 +43,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       status: result.order.status,
       expiresAt: result.order.expiresAt,
       reused: result.reused,
-      // ADR-229: /nap-viec là trang chọn gói — checkout tách trang riêng
+      // ADR-229: /upgrade (ADR-235) là trang chọn gói — checkout tách trang riêng
       checkoutUrl: `/checkout/${result.order.code}`,
     },
     { status: result.reused ? 200 : 201 }

@@ -1,7 +1,7 @@
 // Island thanh toán TRANG RIÊNG /checkout/:code (ADR-229, thay bước 2 của
 // TopupFlow): QR VietQR + đếm ngược TTL + poll trạng thái (tái dùng
 // CheckoutStatus) + nút "Hủy thanh toán" (ADR-232 — hủy đơn pending rồi về
-// /nap-viec). Chỉ react + lucide-react (optimizeDeps — HC#15).
+// /upgrade từ ADR-235). Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useEffect, useState } from 'react';
 import { ClockIcon, LoaderCircleIcon, XCircleIcon } from 'lucide-react';
@@ -68,7 +68,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
     try {
       const res = await fetch(`/api/orders/${order.code}/cancel`, { method: 'POST' });
       if (res.ok) {
-        window.location.href = '/nap-viec';
+        window.location.href = '/upgrade';
         return;
       }
       const data = (await res.json().catch(() => null)) as { message?: string } | null;

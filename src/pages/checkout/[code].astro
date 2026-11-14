@@ -1,8 +1,8 @@
 ---
 // Trang thanh toán RIÊNG (ADR-198 gốc → ADR-225 từng gộp vào /nap-viec →
-// ADR-229 hồi sinh): /nap-viec giờ là trang chọn gói subscription, CTA tạo
+// ADR-229 hồi sinh; /upgrade từ ADR-235): /upgrade là trang chọn gói subscription, CTA tạo
 // đơn rồi chuyển sang đây. SSR load đơn — đơn của user khác / không tồn tại
-// → redirect /nap-viec. Private, KHÔNG ép onboarding (ADR-198/225); countdown
+// → redirect /upgrade. Private, KHÔNG ép onboarding (ADR-198/225); countdown
 // + poll nằm trong island CheckoutPanel. Frontmatter precompute (HC#13).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
@@ -18,7 +18,7 @@ const code = (Astro.params.code ?? '').trim().toUpperCase();
 const order = code ? await getOrderForUser(env.DB, user.id, code) : null;
 if (!order) {
   // Đơn không tồn tại / của user khác / đã đổi trạng thái xóa mất — về chọn gói
-  return Astro.redirect('/nap-viec', 302);
+  return Astro.redirect('/upgrade', 302);
 }
 
 const packTitle = listPacks(env).find((p) => p.id === order.packId)?.title ?? 'Gói việc';

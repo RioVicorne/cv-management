@@ -123,7 +123,7 @@ async function api(path: string, method: string, body?: unknown): Promise<Record
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-  // Error mang kèm mã máy (ADR-037) — caller phân nhánh upsell nạp việc (ADR-223)
+  // Error mang kèm mã máy (ADR-037) — caller phân nhánh upsell nâng cấp (ADR-223)
   if (!res.ok) throw apiErrorWithCode(data.message ?? data.error ?? `Lỗi ${res.status}`, data.error);
   return data as Record<string, unknown>;
 }
@@ -512,7 +512,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
       toast.success('CV riêng đã được lưu trong Ví hồ sơ. Đang mở bản xem trước…');
       window.location.href = `/cv/${cvId}`;
     } catch (err) {
-      // Hết vé việc → nút "Nạp việc" thẳng trang mua trong app (ADR-223)
+      // Hết vé việc → nút "Nâng cấp" thẳng trang mua trong app (ADR-223)
       const e = err as Error & { code?: string };
       toast.error(`Tạo CV thất bại: ${e.message}`, {
         ...(e.code === TOPUP_EXHAUSTED_CODE ? { action: topupToastAction() } : {}),
