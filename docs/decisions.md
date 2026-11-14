@@ -3082,3 +3082,17 @@ Format: **ADR-nnn** — Ngày — Trạng thái (accepted / superseded) — Bố
 **Hệ quả:** nhận lúc trên sổ giờ đúng múi VN (cột + panel); không đổi luồng đối soát/duyệt tay; không thêm island (SSR thuần + ConfirmOrderButton giữ nguyên).
 
 **Kiểm chứng:** vitest 651/651 (thêm test q search + getLedgerStats); build pass; smoke 7 nhánh URL 200 trên dev local; screenshot desktop/mobile + expanded kiểm layout (bảng mobile cuộn ngang trong container như idiom admin).
+
+## ADR-246 — 2026-11-14 — accepted — Giao dịch trúng đơn ĐÃ HỦY: gắn đơn + hiện "Đã hủy", không vào "Chưa khớp"
+
+**Bối cảnh:** owner test luồng hủy đơn rồi vẫn chuyển tiền: "đối với giao dịch nào hủy thì để là đã hủy thôi chứ không cần để chưa khớp". Trước đó tiền về trúng mã đơn đã hủy (order không còn pending) rơi vào matched_order_id NULL → hiện trong "Chưa khớp" + đếm vào stat — sai ngữ nghĩa, vì "Chưa khớp" = tiền KHÔNG xác định được chủ, còn tiền này biết rõ thuộc đơn nào (đơn user tự hủy từ checkout, ADR-232).
+
+**Quyết định:**
+
+- Webhook thêm nhánh: quyết định đối soát là 'unmatched' NHƯNG đơn theo mã tồn tại với status='cancelled' → `markTxnMatched` gắn giao dịch vào đơn (giống nhánh mismatch). Không cộng việc — admin quyết hoàn tiền hay xử lý.
+- Đơn 'expired' GIỮ nguyên rơi "Chưa khớp": duyệt tay được (F05/ADR-212) và admin cần thấy tín hiệu tiền về muộn. Đơn 'paid' + giao dịch cùng mã (trả 2 lần) cũng giữ chưa khớp để admin thấy + hoàn tiền.
+- `SepayTxnView` thêm `matchedOrderStatus` (JOIN o.status); /admin/payments cột "Khớp đơn" hiện badge đỏ "Đã hủy" cạnh mã, panel chi tiết ghi rõ "đơn đã hủy — tiền về sau lúc hủy". Filter "Chưa khớp" + stat tự loại (điều kiện matched_order_id IS NULL).
+
+**Hệ quả:** "Chưa khớp" giờ đúng nghĩa tiền không xác định; tiền của đơn hủy hiển thị đóng dấu rõ ràng thay vì trộn lẫn. Giao dịch đã gắn trước ADR-246 (nếu có) vẫn NULL — không追溯 gắn.
+
+**Kiểm chứng:** vitest thêm case matchedOrderStatus=cancelled + rời filter unmatched; E2E staging: seed đơn cancelled → POST webhook đúng mã + đúng tiền + đúng TK → giao dịch gắn đơn, "Chưa khớp" không tăng, badge "Đã hủy" hiển thị.

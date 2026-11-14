@@ -356,6 +356,21 @@ describe('sổ giao dịch sepay_transactions (ADR-199)', () => {
     expect(row.payloadJson).toBe(raw); // nguyên văn, kể cả field ngoài schema
   });
 
+  // ADR-246: giao dịch trúng đơn ĐÃ HỦY → gắn đơn + hiện "Đã hủy", rời khỏi "Chưa khớp"
+  it('trả matchedOrderStatus=cancelled và rời filter chưa khớp khi đơn bị hủy', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    await cancelPendingOrder(db, USER, created.order.code);
+    await recordSepayTransaction(db, rec({ txnId: 'c1', code: created.order.code }), '{}');
+    await markTxnMatched(db, 'c1', created.order.id); // webhook gắn (nhánh ADR-246)
+
+    const [row] = await listTransactionsForAdmin(db, {});
+    expect(row?.matchedOrderStatus).toBe('cancelled');
+    const unmatched = await listTransactionsForAdmin(db, { unmatchedOnly: true });
+    expect(unmatched).toHaveLength(0); // không còn nằm trong "Chưa khớp"
+  });
+
   // ADR-245: tìm kiếm rà soát trên sổ — khớp code / content / txn_id
   it('tìm kiếm q khớp code, nội dung, txn id', async () => {
     const db = await setup();

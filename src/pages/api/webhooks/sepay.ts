@@ -116,6 +116,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
     // đơn giữ nguyên 'pending' nên giao dịch ĐÚNG số tiền sau đó vẫn auto-pay
     // (trước đây 1 giao dịch nháp bôi memo nạn nhân tắt luôn đường tự động)
     await markTxnMatched(env.DB, txnId, decision.order.id);
+  } else if (order && order.status === 'cancelled') {
+    // ADR-246: đơn USER TỰ HỦY mà tiền vẫn về → GẮN vào đơn, sổ hiện "Đã hủy"
+    // thay vì "Chưa khớp" (chưa khớp = tiền không xác định được chủ; tiền này
+    // biết rõ đơn nào). Không cộng việc — admin quyết định hoàn tiền hay duyệt.
+    // Riêng đơn 'expired' GIỮ chưa khớp vì duyệt tay được (F05) và cần admin thấy.
+    await markTxnMatched(env.DB, txnId, order.id);
   }
   // 'unmatched': đã ghi sổ, matched_order_id NULL — admin xem ở /admin/payments
 

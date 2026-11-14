@@ -133,6 +133,8 @@ const txnViews = txns.map((t) => ({
   receivedAtVn: vnTime(t.receivedAt),
   matchedOrderId: t.matchedOrderId,
   matchedOrderCode: t.matchedOrderCode,
+  // ADR-246: đơn user tự hủy mà tiền vẫn về → hiện "mã đơn · Đã hủy", không vào "Chưa khớp"
+  matchedCancelled: t.matchedOrderStatus === 'cancelled',
   payloadPretty: prettyJson(t.payloadJson),
 }));
 
@@ -291,7 +293,14 @@ const orderViews = orders.map((o) => ({
                       <span class="truncate font-mono font-semibold">{t.code || '—'}</span>
                       <span class={`text-right font-mono text-[13px] font-semibold tabular-nums ${t.amountClass}`}>{t.amountText}</span>
                       <span class="truncate font-mono text-[11px]">
-                        {t.matchedOrderCode ? t.matchedOrderCode : <span class="text-muted-foreground">—</span>}
+                        {t.matchedOrderCode ? (
+                          <Fragment>
+                            {t.matchedOrderCode}
+                            {t.matchedCancelled && <span class="ml-1 rounded bg-red-100 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-red-700">Đã hủy</span>}
+                          </Fragment>
+                        ) : (
+                          <span class="text-muted-foreground">—</span>
+                        )}
                       </span>
                       <span class="text-right font-mono text-[11px] leading-tight tabular-nums text-muted-foreground">
                         <span class="block">{t.receivedAtVn.day}</span>
@@ -335,7 +344,10 @@ const orderViews = orders.map((o) => ({
                         </div>
                         <div>
                           <p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã đơn khớp</p>
-                          <p class="font-mono text-[11px]">{t.matchedOrderCode || (t.matchedOrderId ? t.matchedOrderId : '—')}</p>
+                          <p class="font-mono text-[11px]">
+                            {t.matchedOrderCode || (t.matchedOrderId ? t.matchedOrderId : '—')}
+                            {t.matchedCancelled && <span class="ml-1.5 font-sans text-[10px] font-semibold text-red-600">· đơn đã hủy — tiền về sau lúc hủy</span>}
+                          </p>
                         </div>
                       </div>
                       <div class="mt-3">

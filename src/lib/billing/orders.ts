@@ -273,6 +273,8 @@ export interface SepayTxnView {
   receivedAt: string;
   matchedOrderId: string | null;
   matchedOrderCode: string | null;
+  /** Trạng thái đơn đã khớp (ADR-246) — 'cancelled' → sổ hiện "Đã hủy" thay "Chưa khớp". */
+  matchedOrderStatus: string | null;
   /** Nguyên văn payload webhook SePay (ADR-242) — JSON gốc chưa qua zod. */
   payloadJson: string;
 }
@@ -303,7 +305,7 @@ export async function listTransactionsForAdmin(
     .prepare(
       `SELECT t.txn_id, t.gateway, t.account_number, t.sub_account, t.transfer_type, t.amount_vnd,
               t.code, t.content, t.description, t.reference_code, t.transaction_date, t.accumulated_vnd,
-              t.received_at, t.matched_order_id, o.code AS matched_order_code, t.payload_json
+              t.received_at, t.matched_order_id, o.code AS matched_order_code, o.status AS matched_order_status, t.payload_json
        FROM sepay_transactions t
        LEFT JOIN orders o ON o.id = t.matched_order_id
        ${where}
@@ -326,6 +328,7 @@ export async function listTransactionsForAdmin(
       received_at: string;
       matched_order_id: string | null;
       matched_order_code: string | null;
+      matched_order_status: string | null;
       payload_json: string;
     }>();
   return results.map((r) => ({
@@ -344,6 +347,7 @@ export async function listTransactionsForAdmin(
     receivedAt: r.received_at,
     matchedOrderId: r.matched_order_id,
     matchedOrderCode: r.matched_order_code,
+    matchedOrderStatus: r.matched_order_status,
     payloadJson: r.payload_json,
   }));
 }
