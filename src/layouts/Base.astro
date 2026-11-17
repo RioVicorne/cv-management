@@ -146,6 +146,20 @@ const isActive = (href: string): boolean => {
 // có mục đại diện /dashboard, trang con /dashboard/board vẫn ghi "Ứng tuyển").
 const pageLabel =
   MOBILE_NAV_ITEMS.slice(1).find((i) => hrefMatches(i.href))?.label ?? 'Tổng quan';
+
+// Breadcrumb topbar (ADR-258): derive theo nhóm nav của trang đang xem —
+// "Nhóm / Trang" (vd /upgrade → "Gói & thanh toán / Nâng cấp"). Trang nhóm
+// home (Tổng quan, không label) chỉ hiện tên trang; trang ngoài nav
+// (/jobs, /cv/:id, /checkout) giữ cặp mặc định cũ.
+const NAV_FLAT = NAV_SECTIONS.flatMap((sec) => sec.items.map((it) => ({ sectionLabel: sec.label, item: it })));
+const activeNavEntry = NAV_FLAT.find(({ item }) => isActive(item.href));
+const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+const crumbParent = activeNavEntry?.sectionLabel
+  ? capFirst(activeNavEntry.sectionLabel)
+  : activeNavEntry
+    ? null
+    : 'Không gian nghề nghiệp';
+const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
 ---
 
 <!doctype html>
@@ -159,6 +173,13 @@ const pageLabel =
     <!-- ADR-223: app chỉ có light — theme-color = token --background -->
     <meta name="theme-color" content="#f5f7fb" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- PERF-04 (audit run-4): preload 4 subset woff2 dùng ngay trên mọi trang
+         (latin + vietnamese × 400 body / 600 heading) — trước đây 0 preload,
+         chữ nhảy FOUT chờ 13 request font phát hiện muộn. -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-latin-400-normal.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-latin-600-normal.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-vietnamese-600-normal.woff2" crossorigin />
     <title>{title}</title>
     <script is:inline>
       (function() {
@@ -209,7 +230,8 @@ const pageLabel =
             <input
               id="sidebar-search"
               type="search"
-              placeholder="Tìm nhanh mục điều hướng…"
+              aria-label="Tìm nhanh mục điều hướng"
+              placeholder="Tìm nhanh…"
               autocomplete="off"
               spellcheck="false"
               class="h-9 w-full rounded-lg border border-transparent bg-muted/45 pl-9 pr-9 text-[13px] text-foreground transition-colors placeholder:text-muted-foreground/70 focus:border-primary/20 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden"
@@ -352,9 +374,13 @@ const pageLabel =
 
         <div class="app-topbar sticky top-0 z-30 hidden h-12 items-center justify-between border-b border-border bg-background px-4 lg:flex xl:px-6">
           <div class="flex items-center gap-2 text-[13px] text-muted-foreground">
-            <span>Không gian nghề nghiệp</span>
-            <span aria-hidden="true" class="text-border">/</span>
-            <span class="font-medium text-foreground">Việc Nhanh AI</span>
+            {crumbParent && (
+              <Fragment>
+                <span>{crumbParent}</span>
+                <span aria-hidden="true" class="text-border">/</span>
+              </Fragment>
+            )}
+            <span class="font-medium text-foreground">{crumbCurrent}</span>
           </div>
         </div>
 
