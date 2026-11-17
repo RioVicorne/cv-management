@@ -158,12 +158,16 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
             </div>
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex items-center justify-between gap-1">
-                <span className="truncate text-[13px] font-semibold text-foreground leading-tight">{name}</span>
+                <span className="truncate text-[13px] font-semibold text-foreground leading-tight" title={name}>
+                  {name}
+                </span>
                 <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-mono font-medium text-primary">
                   {user.id ? `#${user.id.slice(0, 4).toUpperCase()}` : 'FREE'}
                 </span>
               </div>
-              <span className="truncate text-[11px] text-muted-foreground leading-tight mt-0.5">{user.email}</span>
+              <span className="truncate text-[11px] text-muted-foreground leading-tight mt-0.5" title={user.email}>
+                {user.email}
+              </span>
             </div>
           </div>
 
