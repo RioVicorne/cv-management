@@ -165,7 +165,7 @@ const isFreelanceEmpty = isFreelanceTab && khoViews.length === 0;
           href={t.href}
           aria-current={t.active ? 'page' : undefined}
           class:list={[
-            'flex-1 rounded-md px-3 py-1.5 text-center text-[13px] font-semibold transition-colors',
+            'flex min-h-11 flex-1 items-center justify-center rounded-md px-3 py-1.5 text-center text-[13px] font-semibold transition-colors md:min-h-0',
             t.active
               ? 'bg-background text-foreground shadow-xs border border-border'
               : 'text-muted-foreground hover:text-foreground',
@@ -183,7 +183,7 @@ const isFreelanceEmpty = isFreelanceTab && khoViews.length === 0;
           href={allChipHref}
           aria-current={activeCategory === '' ? 'true' : undefined}
           class:list={[
-            'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
+            'inline-flex min-h-11 items-center rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors md:min-h-0',
             activeCategory === ''
               ? 'border-foreground bg-foreground text-background'
               : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground',
@@ -196,7 +196,7 @@ const isFreelanceEmpty = isFreelanceTab && khoViews.length === 0;
             href={chip.href}
             aria-current={chip.active ? 'true' : undefined}
             class:list={[
-              'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
+              'inline-flex min-h-11 items-center rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors md:min-h-0',
               chip.active
                 ? 'border-foreground bg-foreground text-background'
                 : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground',
@@ -218,7 +218,7 @@ const isFreelanceEmpty = isFreelanceTab && khoViews.length === 0;
           </p>
           <a
             href="/jobs?tab=fulltime"
-            class="mt-4 inline-block rounded-lg border border-border bg-muted/40 px-4 py-2 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
+            class="mt-4 inline-flex min-h-11 items-center rounded-lg border border-border bg-muted/40 px-4 py-2 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
           >
             Xem tab Full-time
           </a>
@@ -236,7 +236,7 @@ const isFreelanceEmpty = isFreelanceTab && khoViews.length === 0;
           {activeCategory && (
             <a
               href={allChipHref}
-              class="mt-4 inline-block rounded-lg border border-border bg-muted/40 px-4 py-2 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
+              class="mt-4 inline-flex min-h-11 items-center rounded-lg border border-border bg-muted/40 px-4 py-2 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
             >
               Xóa bộ lọc ngành
             </a>

@@ -32,7 +32,7 @@ export default function FaqAccordion({ faqs }: FaqAccordionProps) {
               onClick={() => toggle(i)}
               aria-expanded={open}
               aria-controls={`faq-answer-${i}`}
-              className="flex w-full items-center justify-between gap-4 rounded-md py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex min-h-11 w-full items-center justify-between gap-4 rounded-md py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <span className="text-[14.5px] font-medium">{faq.q}</span>
               <ChevronDownIcon

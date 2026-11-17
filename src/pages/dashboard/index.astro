@@ -15,6 +15,8 @@ import SelectCheckbox from '@/components/matching/SelectCheckbox';
 import {
   ArrowRightIcon,
   CheckCircle2Icon,
+  SquareCheckIcon,
+  SquareIcon,
   ChevronDownIcon,
   CircleIcon,
   Clock3Icon,
@@ -266,14 +268,14 @@ const dismissedViews = dismissedApps.map((a) => ({
                 ]}
               >
                 {c.done ? (
-                  <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600" />
+                  <SquareCheckIcon className="size-4 shrink-0 text-emerald-600" />
                 ) : (
-                  <CircleIcon className="size-4 shrink-0 text-muted-foreground/60" />
+                  <SquareIcon className="size-4 shrink-0 text-muted-foreground/60" />
                 )}
                 <span class="min-w-0 flex-1">{c.label}</span>
                 <a
                   href={c.href}
-                  class="shrink-0 font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+                  class="-my-2 inline-flex min-h-11 shrink-0 items-center text-[13px] font-medium text-primary underline decoration-primary/30 underline-offset-4 hover:decoration-primary md:my-0 md:min-h-0"
                 >
                   Bổ sung
                 </a>
@@ -281,7 +283,7 @@ const dismissedViews = dismissedApps.map((a) => ({
             ))}
           </ul>
           <Button href="/wallet" className="mt-5 gap-2">
-            <span>Mở Dữ liệu chuẩn xác</span>
+            <span>Mở Ví hồ sơ để bổ sung</span>
             <ArrowRightIcon className="size-4" />
           </Button>
         </section>
