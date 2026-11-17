@@ -11,6 +11,7 @@ import {
   LogInIcon,
   MenuIcon,
   TicketIcon,
+  ZapIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LogoMarkIcon } from '@/components/LogoMarkIcon';
@@ -59,7 +60,6 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
     items: [
       { href: '/wallet', label: 'Ví hồ sơ', icon: FolderOpenIcon },
       { href: '/wallet/cv', label: 'CV đã lưu', icon: FileTextIcon },
-      { href: '/credits', label: 'Credits', icon: TicketIcon },
     ],
   },
   {
@@ -68,6 +68,14 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
       { href: '/dashboard', label: 'Việc làm', icon: BriefcaseIcon },
       { href: '/dashboard/board', label: 'Theo dõi', icon: ListChecksIcon },
       { href: '/dashboard/calendar', label: 'Lịch', icon: CalendarDaysIcon },
+    ],
+  },
+  {
+    // ADR-257: nhóm thương mại đứng cuối — đồng bộ desktop Base.astro
+    label: 'GÓI & THANH TOÁN',
+    items: [
+      { href: '/credits', label: 'Credits', icon: TicketIcon },
+      { href: '/upgrade', label: 'Nâng cấp', icon: ZapIcon },
     ],
   },
 ];

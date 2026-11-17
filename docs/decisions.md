@@ -3160,3 +3160,19 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** /pricing hiển thị đơn giá đồng bộ theo số chính xác (cùng helper). Danh sách tính năng gói cơ bản còn 3 bullet, gói featured 4 bullet (mở "Mọi tính năng của gói nhỏ").
 
 **Kiểm chứng:** tsc PASS, 654/654 vitest PASS; playwright /upgrade 390px xác nhận giá render trước CTA, đơn giá 9.900/7.960, CTA gói 25 filled primary duy nhất.
+
+## ADR-257 — 2026-11-18 — accepted — Sidebar tổ chức lại theo label: nhóm GÓI & THANH TOÁN riêng (Credits rời Hồ sơ nghề nghiệp, thêm mục Nâng cấp)
+
+**Bối cảnh:** Chủ project nhận xét Credits đang nằm trong nhóm "HỒ SƠ NGHỀ NGHIỆP" của sidebar (Base.astro + drawer MobileNav.tsx) không hợp lý — credit là dung lượng dịch vụ mang tính thương mại, không phải hồ sơ. Bên cạnh đó /upgrade trước giờ chỉ đến được qua CTA rải rác (chip /dashboard, nút cuối /credits, BatchApplyBar, checkout) — không có chỗ đứng cố định trong điều hướng chính.
+
+**Quyết định:**
+- Sidebar 4 nhóm theo label: Tổng quan (đứng riêng, không label) → HỒ SƠ NGHỀ NGHIỆP (Ví hồ sơ, CV đã lưu) → ỨNG TUYỂN (Việc làm, Theo dõi, Lịch) → **GÓI & THANH TOÁN** (Credits, Nâng cấp) — nhóm thương mại mới đứng cuối, sát user card.
+- Thêm mục nav "Nâng cấp" (`/upgrade`, ZapIcon — cùng icon CTA nâng cấp sẵn có ở BatchApplyBar) vào sidebar desktop + drawer mobile. `/nap-viec` giữ nguyên 301 → `/upgrade` (ADR-235).
+- `PRIVATE_HREFS` (Base.astro) bổ sung `/credits` + `/upgrade` — middleware PRIVATE_PREFIXES đã bảo vệ cả hai từ trước nhưng nav chưa cắm cờ `data-requires-auth`; giờ guest bấm sẽ mở AuthPromptDialog thay vì redirect trần.
+- Đồng bộ cấu trúc `NAV_SECTIONS` ở Base.astro và MobileNav.tsx; id nhóm mới `account` — trạng thái gập localStorage keyed theo id nên người dùng cũ không bị vỡ.
+
+**Phương án đã loại:** Đưa Credits xuống khu user card không label (phá mạch nhóm có label, khó mở rộng); đặt tên nhóm "TÀI KHOẢN" (settings/security/mcp đang là popup theo ADR-185, đưa vào nav là mâu thuẫn); chỉ gỡ Credits khỏi nhóm cũ mà không tạo nhóm mới (mục lơ lửng không label, nhóm 1 mục khó tìm).
+
+**Hệ quả:** Tab bar đáy mobile không đổi (4 mục đại diện theo ADR-080). Known-limit kế thừa (không đụng trong ADR này): desktop "CV đã lưu" trỏ `/profiles` còn drawer mobile trỏ `/wallet/cv` (redirect `/wallet?tab=cv`).
+
+**Kiểm chứng:** `npm run build` PASS; `npx vitest run` 70/70 file (654/654 tests) PASS.

@@ -28,6 +28,7 @@ import {
   PlusIcon,
   SearchIcon,
   TicketIcon,
+  ZapIcon,
 } from 'lucide-react';
 
 type NavItem = {
@@ -83,12 +84,15 @@ const upcomingBadge = appBadges && appBadges.upcoming > 0 ? String(appBadges.upc
 
 // ADR-044: menu chính 3 mục — /jobs rời UI người dùng, việc làm là database ngầm.
 // Tab bar đáy mobile giữ 1 mục đại diện nhóm Ứng tuyển (kéo dài quá nếu bung 3).
-const PRIVATE_HREFS = new Set(['/dashboard', '/dashboard/board', '/dashboard/calendar', '/profiles', '/wallet', '/security', '/mcp']);
+const PRIVATE_HREFS = new Set(['/dashboard', '/dashboard/board', '/dashboard/calendar', '/profiles', '/wallet', '/credits', '/upgrade', '/security', '/mcp']);
 const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href);
 
-// Sidebar: mục Tổng quan đứng riêng, hai nhóm nghề nghiệp/ứng tuyển có
-// chevron gập/mở; trạng thái gập lưu localStorage.
+// Sidebar: mục Tổng quan đứng riêng, các nhóm có label kèm chevron gập/mở;
+// trạng thái gập lưu localStorage.
 // ADR-080: nhóm Ứng tuyển tách 3 trang con + badge việc cần chú ý.
+// ADR-257: Credits rời nhóm Hồ sơ nghề nghiệp (sai bản chất — credit là dung
+// lượng dịch vụ, không phải hồ sơ) sang nhóm GÓI & THANH TOÁN đứng cuối,
+// cùng Nâng cấp /upgrade — gom toàn bộ điều hướng thương mại về một label.
 const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
   { id: 'home', items: [{ href: '/overview', label: 'Tổng quan', icon: LayoutDashboardIcon }] },
   {
@@ -97,7 +101,6 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
     items: [
       { href: '/wallet', label: 'Ví hồ sơ', icon: FolderOpenIcon },
       { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
-      { href: '/credits', label: 'Credits', icon: TicketIcon },
     ],
   },
   {
@@ -107,6 +110,14 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
       { href: '/dashboard', label: 'Việc làm', mobileLabel: 'Ứng tuyển', icon: BriefcaseIcon, badge: pendingBadge, badgeClass: 'stamp-warning' },
       { href: '/dashboard/board', label: 'Theo dõi', icon: ListChecksIcon },
       { href: '/dashboard/calendar', label: 'Lịch', icon: CalendarDaysIcon, badge: upcomingBadge, badgeClass: 'stamp-warning' },
+    ],
+  },
+  {
+    id: 'account',
+    label: 'GÓI & THANH TOÁN',
+    items: [
+      { href: '/credits', label: 'Credits', icon: TicketIcon },
+      { href: '/upgrade', label: 'Nâng cấp', icon: ZapIcon },
     ],
   },
 ];
