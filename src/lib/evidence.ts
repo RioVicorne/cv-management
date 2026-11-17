@@ -68,7 +68,7 @@ export async function listEvidenceLinks(
 ): Promise<EvidenceLink[]> {
   const sql = `SELECT id, wallet_item_id, document_id, skill_id, competency_code, tier, status, created_at
     FROM evidence_links WHERE user_id = ?${walletItemId ? ' AND wallet_item_id = ?' : ''} AND status != 'withdrawn'
-    ORDER BY created_at DESC`;
+    ORDER BY created_at DESC LIMIT 500`;  /* PERF-06: cap an toàn */
   const stmt = walletItemId ? db.prepare(sql).bind(userId, walletItemId) : db.prepare(sql).bind(userId);
   const { results } = await stmt.all<EvidenceRow>();
   return (results ?? []).map(toLink);

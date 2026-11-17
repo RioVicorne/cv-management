@@ -126,7 +126,7 @@ export async function listApplications(
        FROM job_applications a
        JOIN jobs j ON j.id = a.job_id
        WHERE a.user_id = ?
-       ORDER BY a.position, a.created_at`
+       ORDER BY a.position, a.created_at LIMIT 500`  /* PERF-06: cap an toàn */
     )
     .bind(profileId, userId)
     .all<{
@@ -233,7 +233,7 @@ export async function listEvents(db: D1Database, userId: string): Promise<Applic
        LEFT JOIN job_applications a ON a.id = e.application_id
        LEFT JOIN jobs j ON j.id = a.job_id
        WHERE e.user_id = ?
-       ORDER BY e.starts_at`
+       ORDER BY e.starts_at LIMIT 500`  /* PERF-06: cap an toàn */
     )
     .bind(userId)
     .all<{
@@ -631,7 +631,7 @@ export async function listEventsForApplication(
        LEFT JOIN job_applications a ON a.id = e.application_id
        LEFT JOIN jobs j ON j.id = a.job_id
        WHERE e.application_id = ? AND e.user_id = ?
-       ORDER BY e.starts_at`
+       ORDER BY e.starts_at LIMIT 200`  /* PERF-06: cap an toàn */
     )
     .bind(applicationId, userId)
     .all<{

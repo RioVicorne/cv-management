@@ -38,7 +38,7 @@ interface WalletItemRow {
 export async function getWalletBundle(db: D1Database, userId: string): Promise<WalletBundle> {
   const rows = await db
     .prepare(
-      'SELECT id, kind, data_json, sort_order, updated_at FROM wallet_items WHERE user_id = ? ORDER BY sort_order, created_at'
+      'SELECT id, kind, data_json, sort_order, updated_at FROM wallet_items WHERE user_id = ? ORDER BY sort_order, created_at LIMIT 500'  /* PERF-06: cap an toàn */
     )
     .bind(userId)
     .all<WalletItemRow>();
