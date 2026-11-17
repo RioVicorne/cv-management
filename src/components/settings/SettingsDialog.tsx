@@ -6,12 +6,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
-import AccountPanel from '@/components/settings/AccountPanel';
-import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
-import AppearanceSettings from '@/components/settings/AppearanceSettings';
-import PasskeyPanel from '@/components/security/PasskeyPanel';
-import PasswordPanel from '@/components/security/PasswordPanel';
-import SessionsPanel from '@/components/security/SessionsPanel';
 import type { SecurityOverview } from '@/components/security/types';
 import { cn, displayName } from '@/lib/utils';
 
@@ -57,6 +51,27 @@ class ChunkErrorBoundary extends Component<
 const ConnectPanel = lazy(() => import('@/components/mcp/ConnectPanel'));
 const CustomEndpoint = lazy(() => import('@/components/mcp/CustomEndpoint'));
 const TokenManager = lazy(() => import('@/components/mcp/TokenManager'));
+
+// PERF-01 (audit run-4): 6 panel Tài khoản/Giao diện/Bảo mật cũng lazy như bộ 3
+// MCP ở trên — dialog được client:load trên mọi trang app qua chuỗi
+// Base.astro → SidebarUserMenu → SettingsDialog, trước đây 6 panel tĩnh này kéo
+// ~112 KB gz vào sàn JS của mọi trang dù user không bao giờ mở popup.
+// Chỉ tải khi user mở đúng mục; ChunkErrorBoundary + reload deep-link ?popup=
+// theo mục đang mở (cùng cơ chế ADR-185).
+const AccountPanel = lazy(() => import('@/components/settings/AccountPanel'));
+const DeleteAccountSection = lazy(() => import('@/components/settings/DeleteAccountSection'));
+const AppearanceSettings = lazy(() => import('@/components/settings/AppearanceSettings'));
+const PasskeyPanel = lazy(() => import('@/components/security/PasskeyPanel'));
+const PasswordPanel = lazy(() => import('@/components/security/PasswordPanel'));
+const SessionsPanel = lazy(() => import('@/components/security/SessionsPanel'));
+
+// Chunk fail → reload tài liệu với deep-link ?popup=<mục đang mở> để popup tự
+// mở lại đúng chỗ (module-map của browser đã đầu độc URL chunk — xem ADR-185).
+const reloadWithPopup = (sectionId: SectionId) => () => {
+  const url = new URL(window.location.href);
+  url.searchParams.set('popup', sectionId);
+  window.location.replace(url.pathname + url.search + url.hash);
+};
 
 interface McpOverview {
   enabled: boolean;
@@ -446,137 +461,141 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
             </header>
           )}
           <div className="px-5 pb-6 md:px-7">
-            {section === 'account' && (
-              <AccountPanel
-                name={name}
-                email={user.email}
-                avatarUrl={user.avatarUrl}
-                initials={initials || 'U'}
-                userId={user.id ?? ''}
-                onNavigate={handleClose}
-              />
-            )}
-
-            {section === 'account' && <DeleteAccountSection />}
-
-            {section === 'appearance' && <AppearanceSettings />}
-
-            {section === 'security' && securityView === 'list' && (
-              <div className="flex max-w-[880px] flex-col">
-                {SECURITY_ITEMS.map((row) => (
-                  <RowButton
-                    key={row.view}
-                    onClick={() => setSecurityView(row.view)}
-                    icon={row.icon}
-                    label={row.label}
-                    desc={row.desc}
-                    buttonRef={(el) => {
-                      rowRefs.current[row.view] = el;
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-
-            {inSecurityDetail && (
-              <div className="flex max-w-[880px] flex-col gap-4">
-                {secError && (
-                  <p
-                    role="alert"
-                    className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs leading-5 text-destructive"
-                  >
-                    Không tải được dữ liệu bảo mật.
-                    <button
-                      type="button"
-                      onClick={() => void loadSecurity()}
-                      className="cursor-pointer font-semibold underline underline-offset-2"
-                    >
-                      Thử lại
-                    </button>
-                  </p>
-                )}
-                {!secData && secLoading && !secError && (
-                  <p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>
-                )}
-                {secData && !secError && securityView === 'passkey' && (
-                  <PasskeyPanel passkeys={secData.passkeys} onChange={loadSecurity} />
-                )}
-                {secData && !secError && securityView === 'password' && (
-                  <PasswordPanel
-                    hasPassword={secData.hasPassword}
-                    oauthProviders={secData.oauthProviders}
-                    onSuccess={loadSecurity}
+            <ChunkErrorBoundary onRetry={reloadWithPopup(section)}>
+              <Suspense fallback={<p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>}>
+                {section === 'account' && (
+                  <AccountPanel
+                    name={name}
+                    email={user.email}
+                    avatarUrl={user.avatarUrl}
+                    initials={initials || 'U'}
+                    userId={user.id ?? ''}
+                    onNavigate={handleClose}
                   />
                 )}
-                {secData && !secError && securityView === 'sessions' && (
-                  <SessionsPanel
-                    sessions={secData.sessions}
-                    hasPassword={secData.hasPassword}
-                    onManagePassword={() => setSecurityView('password')}
-                  />
-                )}
-              </div>
-            )}
 
-            {section === 'integrations' && (
-              <div className="flex flex-col">
-                {integError && !integLoading && (
-                  <p className="px-1 text-[13px] text-muted-foreground">
-                    Không tải được cấu hình kết nối.{' '}
-                    <button type="button" onClick={() => void loadIntegrations()} className="font-medium text-foreground underline underline-offset-2">
-                      Thử lại
-                    </button>
-                  </p>
+                {section === 'account' && <DeleteAccountSection />}
+
+                {section === 'appearance' && <AppearanceSettings />}
+
+                {section === 'security' && securityView === 'list' && (
+                  <div className="flex max-w-[880px] flex-col">
+                    {SECURITY_ITEMS.map((row) => (
+                      <RowButton
+                        key={row.view}
+                        onClick={() => setSecurityView(row.view)}
+                        icon={row.icon}
+                        label={row.label}
+                        desc={row.desc}
+                        buttonRef={(el) => {
+                          rowRefs.current[row.view] = el;
+                        }}
+                      />
+                    ))}
+                  </div>
                 )}
-                {!integData && integLoading && !integError && (
-                  <p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>
+
+                {inSecurityDetail && (
+                  <div className="flex max-w-[880px] flex-col gap-4">
+                    {secError && (
+                      <p
+                        role="alert"
+                        className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs leading-5 text-destructive"
+                      >
+                        Không tải được dữ liệu bảo mật.
+                        <button
+                          type="button"
+                          onClick={() => void loadSecurity()}
+                          className="cursor-pointer font-semibold underline underline-offset-2"
+                        >
+                          Thử lại
+                        </button>
+                      </p>
+                    )}
+                    {!secData && secLoading && !secError && (
+                      <p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>
+                    )}
+                    {secData && !secError && securityView === 'passkey' && (
+                      <PasskeyPanel passkeys={secData.passkeys} onChange={loadSecurity} />
+                    )}
+                    {secData && !secError && securityView === 'password' && (
+                      <PasswordPanel
+                        hasPassword={secData.hasPassword}
+                        oauthProviders={secData.oauthProviders}
+                        onSuccess={loadSecurity}
+                      />
+                    )}
+                    {secData && !secError && securityView === 'sessions' && (
+                      <SessionsPanel
+                        sessions={secData.sessions}
+                        hasPassword={secData.hasPassword}
+                        onManagePassword={() => setSecurityView('password')}
+                      />
+                    )}
+                  </div>
                 )}
-                {integData && !integData.enabled && (
-                  <p className="px-1 text-[13px] text-muted-foreground">Máy chủ MCP chưa được bật trên môi trường này.</p>
+
+                {section === 'integrations' && (
+                  <div className="flex flex-col">
+                    {integError && !integLoading && (
+                      <p className="px-1 text-[13px] text-muted-foreground">
+                        Không tải được cấu hình kết nối.{' '}
+                        <button type="button" onClick={() => void loadIntegrations()} className="font-medium text-foreground underline underline-offset-2">
+                          Thử lại
+                        </button>
+                      </p>
+                    )}
+                    {!integData && integLoading && !integError && (
+                      <p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>
+                    )}
+                    {integData && !integData.enabled && (
+                      <p className="px-1 text-[13px] text-muted-foreground">Máy chủ MCP chưa được bật trên môi trường này.</p>
+                    )}
+                    {integData?.enabled && (
+                      <>
+                        <div role="tablist" aria-label="Chọn khu vực Kết nối AI" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                          {INTEGRATION_TABS.map((t) => {
+                            const active = t.id === integTab;
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active ? 'true' : undefined}
+                                onClick={() => setIntegTab(t.id)}
+                                className={cn(
+                                  'min-w-0 rounded-md px-1.5 py-2 text-center text-[12px] leading-tight font-medium transition-colors',
+                                  active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                                )}
+                              >
+                                {t.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="mt-4">
+                          <ChunkErrorBoundary onRetry={retryIntegrationsChunk}>
+                            <Suspense fallback={<p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>}>
+                              {integTab === 'connect' && (
+                                <ConnectPanel
+                                  endpoint={integData.endpoint ?? ''}
+                                  oauthClientNames={integData.oauthClientNames ?? []}
+                                  userId={integData.userId ?? ''}
+                                  envNote={integData.envNote ?? ''}
+                                  envNoteUrl={integData.envNoteUrl ?? ''}
+                                />
+                              )}
+                              {integTab === 'custom' && <CustomEndpoint endpoint={integData.endpoint ?? ''} />}
+                              {integTab === 'tokens' && <TokenManager />}
+                            </Suspense>
+                          </ChunkErrorBoundary>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 )}
-                {integData?.enabled && (
-                  <>
-                    <div role="tablist" aria-label="Chọn khu vực Kết nối AI" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
-                      {INTEGRATION_TABS.map((t) => {
-                        const active = t.id === integTab;
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active ? 'true' : undefined}
-                            onClick={() => setIntegTab(t.id)}
-                            className={cn(
-                              'min-w-0 rounded-md px-1.5 py-2 text-center text-[12px] leading-tight font-medium transition-colors',
-                              active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                            )}
-                          >
-                            {t.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="mt-4">
-                      <ChunkErrorBoundary onRetry={retryIntegrationsChunk}>
-                        <Suspense fallback={<p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>}>
-                          {integTab === 'connect' && (
-                            <ConnectPanel
-                              endpoint={integData.endpoint ?? ''}
-                              oauthClientNames={integData.oauthClientNames ?? []}
-                              userId={integData.userId ?? ''}
-                              envNote={integData.envNote ?? ''}
-                              envNoteUrl={integData.envNoteUrl ?? ''}
-                            />
-                          )}
-                          {integTab === 'custom' && <CustomEndpoint endpoint={integData.endpoint ?? ''} />}
-                          {integTab === 'tokens' && <TokenManager />}
-                        </Suspense>
-                      </ChunkErrorBoundary>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
+              </Suspense>
+            </ChunkErrorBoundary>
           </div>
         </section>
       </DialogContent>
