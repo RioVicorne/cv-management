@@ -71,21 +71,24 @@ export default function WalletImportCv() {
         tabIndex={-1}
         onChange={onFile}
       />
+      {/* UX-03 (audit run-4): nút nhập CV là hành động onboarding #1 của Ví —
+          variant filled primary, full-width, nổi nhất khu vực này (trước đây là
+          nút outline mảnh yếu hơn cả tab đang chọn). */}
       <Button
         type="button"
-        variant="outline"
+        variant="default"
         onClick={pick}
         disabled={busy}
-        className="h-auto w-fit gap-2.5 rounded-lg px-4 py-2.5 text-left shadow-sm"
+        className="h-auto w-full gap-2.5 rounded-lg px-4 py-3 text-left min-h-11"
       >
         {busy ? (
-          <Loader2Icon className="size-[18px] shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+          <Loader2Icon className="size-[18px] shrink-0 animate-spin text-primary-foreground/80" aria-hidden="true" />
         ) : (
-          <FileUpIcon className="size-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
+          <FileUpIcon className="size-[18px] shrink-0 text-primary-foreground/80" aria-hidden="true" />
         )}
         <span className="flex flex-col leading-tight">
           <span className="text-sm font-semibold">Nhập từ file CV</span>
-          <span className="text-[11px] font-normal text-muted-foreground">
+          <span className="text-[11px] font-normal text-primary-foreground/75">
             {busy ? 'Đang tách CV… 10–30 giây' : 'AI phân tích & trích xuất'}
           </span>
         </span>
