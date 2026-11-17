@@ -1,8 +1,10 @@
-// Island chọn gói kiểu subscription (ADR-229 → card redesign ADR-231 theo
-// reference ChatGPT Go/Plus của owner): mỗi card tự chứa theo đúng thứ tự
-// reference — tên gói (+badge pill phải cho gói nổi bật) → headline lớn →
-// subtitle → CTA PILL (trước giá!) → giá to + dòng đơn vị → danh sách tính
-// năng icon outline → footnote. Bấm CTA tạo đơn (POST /api/orders, TTL 5
+// Island chọn gói kiểu subscription (ADR-229 → card redesign ADR-231 →
+// composition cập nhật ADR-256 theo audit run-4 UX-07): mỗi card tự chứa —
+// tên gói (+badge pill phải cho gói nổi bật) → headline lớn → subtitle →
+// GIÁ to + dòng đơn vị (đẶT TRƯỚC CTA — giá là input của quyết định mua) →
+// danh sách tính năng icon outline → CTA "Mua gói" neo đáy card. Gói
+// featured giữ CTA filled primary DUY NHẤT; gói cơ bản CTA secondary viền
+// (dẫn dắt lên gói tiết kiệm). Bấm CTA tạo đơn (POST /api/orders, TTL 5
 // phút chạy từ ý định thật) rồi chuyển TRANG CHECKOUT RIÊNG /checkout/:code.
 // KHÔNG pending-list (ADR-230): mua lại tự reuse đơn pending cùng gói.
 // Chỉ react + lucide-react (optimizeDeps — HC#15).
@@ -119,21 +121,8 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
               </h2>
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">{p.subtitle}</p>
 
-              {/* CTA đặt TRƯỚC giá (đúng reference Go/Plus) */}
-              <button
-                type="button"
-                onClick={() => buy(p.id)}
-                disabled={busyPackId !== null}
-                className={[
-                  'mt-6 inline-flex h-[46px] w-full items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60',
-                  featured ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background',
-                ].join(' ')}
-              >
-                {busy ? <LoaderCircleIcon size={16} className="animate-spin" /> : null}
-                {busy ? 'Đang tạo đơn…' : `Mua ${p.title}`}
-              </button>
-
-              {/* Giá to + dòng đơn vị */}
+              {/* Giá to + dòng đơn vị — đặt TRƯỚC tính năng và CTA (ADR-256/UX-07:
+                  giá là input của quyết định, user phải thấy giá trước nút Mua) */}
               <p className="mt-7 text-[30px] leading-none font-bold tracking-[-0.02em] tabular-nums text-foreground">
                 {p.amountLabel}
               </p>
@@ -159,10 +148,24 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
                 })}
               </ul>
 
-              {/* Footnote neo đáy (reference: "This plan may include ads") */}
-              <p className="mt-auto pt-8 text-[12px] leading-relaxed text-muted-foreground">
-                Không thuê bao, không tự gia hạn.
-              </p>
+              {/* CTA neo đáy (ADR-256): gói featured = filled primary DUY NHẤT,
+                  gói cơ bản = secondary viền — trọng số dẫn dắt lên gói tiết kiệm */}
+              <div className="mt-auto pt-7">
+                <button
+                  type="button"
+                  onClick={() => buy(p.id)}
+                  disabled={busyPackId !== null}
+                  className={[
+                    'inline-flex h-[46px] w-full items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-60',
+                    featured
+                      ? 'bg-primary text-primary-foreground hover:opacity-90'
+                      : 'border border-border bg-card text-foreground hover:bg-muted',
+                  ].join(' ')}
+                >
+                  {busy ? <LoaderCircleIcon size={16} className="animate-spin" /> : null}
+                  {busy ? 'Đang tạo đơn…' : `Mua ${p.title}`}
+                </button>
+              </div>
             </div>
           );
         })}
@@ -170,9 +173,11 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
 
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
+      {/* UX-07: copy thanh toán gộp 1 chỗ duy nhất (trước đây lặp bullet trong
+          cả 2 card + footnote "không thuê bao" mỗi card) */}
       <p className="text-xs leading-5 text-muted-foreground">
-        Chuyển khoản qua QR ngân hàng — đơn tự xác nhận trong ~1 phút sau khi nhận tiền, không cần thẻ. Lỗi kỹ thuật
-        hoàn tiền trong 7 ngày làm việc.
+        Không thuê bao, không tự gia hạn. Chuyển khoản qua QR ngân hàng — đơn tự xác nhận trong ~1 phút sau khi nhận
+        tiền, không cần thẻ. Lỗi kỹ thuật hoàn tiền trong 7 ngày làm việc.
       </p>
     </div>
   );

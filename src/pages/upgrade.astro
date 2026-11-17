@@ -62,7 +62,6 @@ function packFeaturesOf(packId: string): Array<{ icon: PackFeatureIcon; text: st
   if (!p) return [];
   const baseFeatures = [
     { icon: 'calendar', text: 'Hiệu lực 30 ngày · tạo mới 3 lần mỗi hạng mục' },
-    { icon: 'qr', text: 'Chuyển khoản QR ngân hàng — tự xác nhận sau ~1 phút' },
   ];
   if (packId === basePack.id && packs.length > 1) {
     return [

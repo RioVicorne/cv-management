@@ -3147,3 +3147,16 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** Loading có một tiêu điểm rõ và tận dụng chiều cao trang trên desktop/mobile; không đổi thời gian gọi LLM, cache, API hoặc nội dung playbook. Quyết định này thay phần trình bày loading của ADR-250; status theo pha 9 giây và line indeterminate vẫn giữ.
 
 **Kiểm chứng:** Chưa chạy build hoặc test.
+## ADR-256 — 2026-11-18 — accepted — Card gói /upgrade: giá đặt TRƯỚC CTA, gói tiết kiệm giữ CTA đậm duy nhất, đơn giá hiển thị chính xác (supersedes phần "CTA pill đặt TRƯỚC giá" của ADR-231)
+
+**Bối cảnh:** Audit run-4 (UX-07) chụp /upgrade 390px: giá nằm dưới nút Mua — user chạm CTA trước khi thấy giá; CTA gói 10 việc (`bg-foreground` đen) đọc đậm hơn CTA gói 25 (`bg-primary`) dù gói 25 là featured mang badge Tiết kiệm 20% — trọng số ngược giá trị; copy chuyển khoản lặp 2 lần (bullet QR trong cả 2 card + đoạn footer); `perJobVnd` Math.round tới nghìn làm tròn LÊN đơn giá hiển thị (99.000/10 = 9.900 → hiện 10.000; 199.000/25 = 7.960 → hiện 8.000) trong khi doc của chính hàm ghi "9.900đ/việc".
+
+**Quyết định:**
+- Thứ tự trong card: tên gói + badge → headline → subtitle → GIÁ (số to + dòng đơn vị) → checklist tính năng → CTA "Mua gói" neo đáy (`mt-auto` wrapper). Giá là input của quyết định, CTA là hành động sau khi đã thấy giá. Supersedes "CTA pill đặt TRƯỚC giá" của ADR-231; giữ nguyên phần còn lại của ADR-231 (badge pill phải, card featured nền tint tím, tính năng icon outline từng mục).
+- Trọng số CTA: gói featured (per-job rẻ nhất, badge Tiết kiệm) là CTA filled primary DUY NHẤT; gói cơ bản chuyển CTA secondary (viền + nền card) — hierarchy dẫn dắt lên gói giá trị tốt thay vì ngược.
+- Gộp copy: bỏ bullet QR/thanh khoản khỏi checklist cả 2 card, bỏ footnote "Không thuê bao, không tự gia hạn" lặp mỗi card; footer chung một đoạn (không thuê bao · QR tự xác nhận ~1 phút · hoàn tiền 7 ngày làm việc).
+- `perJobVnd` = `Math.round(amountVnd / credits)` (chính xác đến đồng): hiển thị 9.900đ/việc và 7.960đ/việc; dòng "rẻ hơn Xđ mỗi việc" tính từ số chính xác (1.940đ); badge Tiết kiệm % không đổi (19,6% ≈ 20%).
+
+**Hệ quả:** /pricing hiển thị đơn giá đồng bộ theo số chính xác (cùng helper). Danh sách tính năng gói cơ bản còn 3 bullet, gói featured 4 bullet (mở "Mọi tính năng của gói nhỏ").
+
+**Kiểm chứng:** tsc PASS, 654/654 vitest PASS; playwright /upgrade 390px xác nhận giá render trước CTA, đơn giá 9.900/7.960, CTA gói 25 filled primary duy nhất.

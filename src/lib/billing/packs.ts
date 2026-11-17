@@ -55,7 +55,11 @@ export function getPack(env: { SEPAY_PACK_10_VND?: string; SEPAY_PACK_25_VND?: s
   return listPacks(env).find((p) => p.id === packId) ?? null;
 }
 
-/** Đơn giá mỗi việc (làm tròn nghìn) — hiển thị "9.900đ/việc". */
+/** Đơn giá mỗi việc (chia chính xác đến đồng) — hiển thị "9.900đ/việc".
+ *  UX-07 (audit run-4): bản cũ Math.round tới nghìn làm tròn LÊN đơn giá hiển thị
+ *  (99.000/10 = 9.900 → lại hiện 10.000; 199.000/25 = 7.960 → 8.000) — chính doc
+ *  cũ của hàm ghi "9.900đ/việc" mà code không làm vậy. Đơn giá hiển thị không
+ *  được cao hơn phép chia thật. */
 export function perJobVnd(pack: CreditPack): number {
-  return Math.round(pack.amountVnd / pack.credits / 1000) * 1000;
+  return Math.round(pack.amountVnd / pack.credits);
 }
