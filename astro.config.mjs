@@ -35,6 +35,10 @@ export default defineConfig({
       // dùng nháy kép): thiếu 1 dep → Vite discover trễ → chunk React bị nạp 2
       // URL (có/không ?v=) → 2 bản React → "reading 'useState'" (board, ADR-192).
       include: [
+        'react',
+        'react-dom',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
         'lucide-react',
         'sonner',
         'react-icons/si',
