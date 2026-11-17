@@ -65,7 +65,7 @@ src/
 workers/         worker entries: ingest.ts (cron trigger), mcp.ts (MCP server — ADR-064)
 wrangler.jsonc          main app IaC (env.staging, env.production)
 wrangler.ingest.jsonc   ingest cron worker IaC (env.staging, env.production)
-wrangler.mcp.jsonc      MCP worker IaC `cv-match-mcp` — 5 tools đọc + run_match, PAT mcp_tokens (ADR-064)
+wrangler.mcp.jsonc      MCP worker IaC `cv-match-mcp` — 7 tools (5 đọc + run_match ADR-064, thêm get_wallet + add_wallet_item ADR-099), PAT mcp_tokens
 ```
 
 Notes:
