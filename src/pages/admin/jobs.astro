@@ -460,7 +460,7 @@ const filters: Record<string, string | undefined> = {
               {hasFilter ? 'Không có việc làm khớp bộ lọc.' : 'Kho việc làm trống — chưa nguồn nào được đồng bộ.'}
             </p>
             {hasFilter && (
-              <a href="/admin/jobs" class="mt-2 inline-block text-xs font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Xóa bộ lọc</a>
+              <a href="/admin/jobs" class="mt-2 inline-flex min-h-6 items-center rounded text-xs font-medium text-foreground underline decoration-border underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:decoration-foreground">Xóa bộ lọc</a>
             )}
           </li>
         )}
@@ -469,8 +469,8 @@ const filters: Record<string, string | undefined> = {
         <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
           <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
           <span class="flex gap-2">
-            {pager.page > 1 && <a href={pageUrl('/admin/jobs', filters, pager.page - 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
-            {pager.page < pager.totalPages && <a href={pageUrl('/admin/jobs', filters, pager.page + 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
+            {pager.page > 1 && <a href={pageUrl('/admin/jobs', filters, pager.page - 1)} class="inline-flex min-h-6 items-center rounded font-medium text-foreground underline decoration-border underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:decoration-foreground">Trang trước</a>}
+            {pager.page < pager.totalPages && <a href={pageUrl('/admin/jobs', filters, pager.page + 1)} class="inline-flex min-h-6 items-center rounded font-medium text-foreground underline decoration-border underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:decoration-foreground">Trang sau</a>}
           </span>
         </div>
       )}

@@ -3176,3 +3176,22 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** Tab bar đáy mobile không đổi (4 mục đại diện theo ADR-080). Known-limit kế thừa (không đụng trong ADR này): desktop "CV đã lưu" trỏ `/profiles` còn drawer mobile trỏ `/wallet/cv` (redirect `/wallet?tab=cv`).
 
 **Kiểm chứng:** `npm run build` PASS; `npx vitest run` 70/70 file (654/654 tests) PASS.
+
+## ADR-258 — 2026-11-18 — accepted — /upgrade fix UI/UX desktop: dòng ngữ cảnh số dư, phân cấp chữ card theo thang chốt, gỡ copy trùng, footer cam kết 3 cột, breadcrumb topbar derive theo nhóm nav (điều chỉnh composition của ADR-231/256, không đụng giá/CTA)
+
+**Bối cảnh:** Theo fix list UI/UX desktop cho /upgrade: (1) trang không cho biết user còn bao nhiêu việc/lượt trước khi mua; (2) tên gói 15 medium, headline 24–26 bold và giá 30 bold gần bằng trọng lượng nhau — không có điểm nhấn; (3) headline/subtitle/bullet đầu mỗi card nói cùng một ý ("đợt săn việc chủ lực" lặp 2 lần trong card 10); (4) footer cam kết là 1 dòng dài ~1000px chữ 12px, dấu `~` trong "~1 phút" ở cỡ nhỏ dễ đọc nhầm "-1 phút"; (5) checklist mỗi dòng icon khác nhau (layers/briefcase/trending/calendar/check); (6) breadcrumb topbar hardcoded "Không gian nghề nghiệp / Việc Nhanh AI" không khớp trang nào; (7) placeholder ô tìm kiếm sidebar dài hơn ô (bị cắt "điều hu…"), email trong dropdown user menu cắt không xem được full.
+
+**Quyết định:**
+- Thang chữ chốt toàn trang: h1 32 / headline card 20 semibold / tên gói 15 semibold (nhãn nhỏ phía trên) / giá 32 bold (điểm nhấn lớn nhất card) / body 13–13.5 / footer cam kết 13. Chỉ dùng token màu hiện có + primary cho check/CTA; không gradient, không đổi font.
+- Thêm dòng ngữ cảnh dưới h1 (SSR từ `Astro.locals.user` đã nạp sẵn match_credits/followup_credits — không query mới): đủ số → "Bạn đang có N việc và M/20 lượt AI"; 0 việc → "Bạn chưa có việc nào — còn M/20 lượt AI miễn phí"; thiếu số liệu → câu chung; luôn kèm link "Xem Credits" → /credits.
+- Gỡ bullet đầu mỗi card ("N việc — …": trùng headline + đã có ở dòng "+N việc" dưới giá). Ý "không phải nạp giữa chừng" (chỉ có ở bullet card 25) được gộp vào subtitle card 25: "Săn nhiều việc cùng lúc, không phải nạp giữa chừng." Không thêm lợi ích mới, không đổi con số.
+- Checklist: MỘT loại icon (CheckIcon 17/2) + MỘT màu (text-primary) cho cả hai card; bỏ map icon từng dòng + type `PackFeatureIcon` (features thành `string[]`).
+- Footer cam kết tách 3 ý có icon (RefreshCw/QrCode/ShieldCheck), `sm:grid-cols-3` desktop / xếp dọc mobile, 13px; "trong ~1 phút" viết rõ "trong khoảng 1 phút".
+- Breadcrumb topbar Base.astro derive từ NAV_SECTIONS theo currentPath: "Nhóm / Trang" (vd "Gói & thanh toán / Nâng cấp", "Ứng tuyển / Theo dõi"); nhóm home (Tổng quan) chỉ tên trang; trang ngoài nav (/jobs, /cv/:id, /checkout) giữ cặp mặc định cũ — dùng chung `isActive` (mục dài nhất thắng) nên không sai khi /dashboard vs /dashboard/board.
+- Placeholder search sidebar rút còn "Tìm nhanh…" + aria-label giữ nguyên nhãn đầy đủ; dropdown SidebarUserMenu thêm `title` cho tên + email (trigger đã có sẵn title).
+
+**Phương án đã loại:** Đổi giá/viết lại CTA (ngoài phạm vi, ADR-256 giữ nguyên trọng số CTA); lấy số dư qua API/island mới (SSR có sẵn, tránh fetch thừa); breadcrumb truyền prop từng trang (12+ trang phải khai báo, dễ quên — derive một chỗ); breadcrumb hardcode riêng /upgrade (không nhất quán với /credits cùng nhóm).
+
+**Hệ quả:** Component dùng chung bị ảnh hưởng: Base.astro (breadcrumb + placeholder — mọi trang user-space; breadcrumb giờ phản ánh nhóm nav của từng trang) và SidebarUserMenu.tsx (title tooltip — vô hại). `TopupPackFeature`/`PackFeatureIcon` export bị xóa — chỉ upgrade.astro dùng (đã kiểm tra grep). Mobile /upgrade chỉ thay đổi do mục 1 (dòng ngữ cảnh) + mục 4 (footer xếp dọc) — bản thân card + CTA không đổi, không phá UX-07.
+
+**Kiểm chứng:** `npx tsc --noEmit` PASS; `npx vitest run` PASS 669/669 (baseline chung nhánh đã lên 669 do batch song song); DOM audit playwright 1440 xác nhận h1 32/700, headline 20/600, giá 32/700, breadcrumb "Gói & thanh toán / Nâng cấp", placeholder "Tìm nhanh…"; screenshot trước/sau 1440 + 390 (~/audits/cv-match/upgrade-ux-2026-11-18/).

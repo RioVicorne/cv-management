@@ -1,48 +1,28 @@
 // Island chọn gói kiểu subscription (ADR-229 → card redesign ADR-231 →
-// composition cập nhật ADR-256 theo audit run-4 UX-07): mỗi card tự chứa —
-// tên gói (+badge pill phải cho gói nổi bật) → headline lớn → subtitle →
-// GIÁ to + dòng đơn vị (đẶT TRƯỚC CTA — giá là input của quyết định mua) →
-// danh sách tính năng icon outline → CTA "Mua gói" neo đáy card. Gói
-// featured giữ CTA filled primary DUY NHẤT; gói cơ bản CTA secondary viền
-// (dẫn dắt lên gói tiết kiệm). Bấm CTA tạo đơn (POST /api/orders, TTL 5
-// phút chạy từ ý định thật) rồi chuyển TRANG CHECKOUT RIÊNG /checkout/:code.
-// KHÔNG pending-list (ADR-230): mua lại tự reuse đơn pending cùng gói.
-// Chỉ react + lucide-react (optimizeDeps — HC#15).
+// composition cập nhật ADR-256 → phân cấp chữ + checklist + footer ADR-258):
+// mỗi card tự chứa — tên gói 15 semibold (+badge pill phải cho gói nổi bật)
+// → headline 20 semibold → subtitle → GIÁ 32 to (điểm nhấn lớn nhất card,
+// ĐẶT TRƯỚC CTA — giá là input của quyết định mua) → checklist MỘT loại
+// check + MỘT màu duy nhất (ADR-258 bỏ icon lẫn lộn từng dòng) → CTA "Mua
+// gói" neo đáy card. Gói featured giữ CTA filled primary DUY NHẤT; gói cơ
+// bản CTA secondary viền (dẫn dắt lên gói tiết kiệm). Bấm CTA tạo đơn (POST
+// /api/orders, TTL 5 phút chạy từ ý định thật) rồi chuyển TRANG CHECKOUT
+// RIÊNG /checkout/:code. KHÔNG pending-list (ADR-230): mua lại tự reuse đơn
+// pending cùng gói. Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useState } from 'react';
 import {
-  BriefcaseIcon,
-  CalendarClockIcon,
   CheckIcon,
-  LayersIcon,
   LoaderCircleIcon,
   QrCodeIcon,
   RefreshCwIcon,
-  TrendingDownIcon,
+  ShieldCheckIcon,
 } from 'lucide-react';
-
-/** Key icon serialize được qua props Astro → island (HC#15 island boundary). */
-export type PackFeatureIcon = 'layers' | 'calendar' | 'refresh' | 'qr' | 'check' | 'briefcase' | 'trending';
-
-const FEATURE_ICONS: Record<PackFeatureIcon, typeof LayersIcon> = {
-  layers: LayersIcon,
-  calendar: CalendarClockIcon,
-  refresh: RefreshCwIcon,
-  qr: QrCodeIcon,
-  check: CheckIcon,
-  briefcase: BriefcaseIcon,
-  trending: TrendingDownIcon,
-};
-
-export interface TopupPackFeature {
-  icon: PackFeatureIcon;
-  text: string;
-}
 
 export interface TopupPackCard {
   id: string;
   title: string;
-  /** Headline lớn bold dưới tên gói (đúng vị trí "Expanded access" reference). */
+  /** Headline 20 semibold dưới tên gói (đúng vị trí "Expanded access" reference). */
   headline: string;
   /** Subtitle xám dưới headline. */
   subtitle: string;
@@ -52,9 +32,9 @@ export interface TopupPackCard {
   perJobLabel: string;
   /** Badge pill "Tiết kiệm X%" cho gói per-job rẻ hơn — undefined với gói cơ bản. */
   badge?: string;
-  /** Card nổi bật (gói lớn): nền tint + icon/CTA tím (idiom /pricing duyệt). */
+  /** Card nổi bật (gói lớn): nền tint + CTA tím (idiom /pricing duyệt). */
   featured?: boolean;
-  features: TopupPackFeature[];
+  features: string[];
 }
 
 interface PackCardsProps {
@@ -105,9 +85,9 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
                 preselectPackId === p.id ? 'ring-2 ring-primary/30' : '',
               ].join(' ')}
             >
-              {/* Hàng tên gói + badge pill phải (reference: Plus "LIMITED TIME") */}
+              {/* Hàng tên gói (nhãn nhỏ 15 semibold) + badge pill phải */}
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[15px] font-medium text-foreground">{p.title}</p>
+                <p className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">{p.title}</p>
                 {p.badge ? (
                   <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-[3px] text-[10.5px] font-semibold uppercase tracking-wide text-primary">
                     {p.badge}
@@ -115,37 +95,35 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
                 ) : null}
               </div>
 
-              {/* Headline + subtitle (reference: "Expanded access" / mô tả) */}
-              <h2 className="mt-3 text-[24px] leading-[1.15] font-bold tracking-[-0.02em] text-foreground sm:text-[26px]">
+              {/* Headline 20 semibold + subtitle (ADR-258: hạ từ 24–26 bold —
+                  giá mới là điểm nhấn lớn nhất card, headline chỉ dẫn dắt) */}
+              <h2 className="mt-3 text-[20px] leading-snug font-semibold tracking-[-0.01em] text-foreground">
                 {p.headline}
               </h2>
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">{p.subtitle}</p>
 
               {/* Giá to + dòng đơn vị — đặt TRƯỚC tính năng và CTA (ADR-256/UX-07:
                   giá là input của quyết định, user phải thấy giá trước nút Mua) */}
-              <p className="mt-7 text-[30px] leading-none font-bold tracking-[-0.02em] tabular-nums text-foreground">
+              <p className="mt-7 text-[32px] leading-none font-bold tracking-[-0.02em] tabular-nums text-foreground">
                 {p.amountLabel}
               </p>
-              <p className="mt-1.5 text-[13px] tabular-nums text-muted-foreground">
+              <p className="mt-2 text-[13px] tabular-nums text-muted-foreground">
                 +{p.credits} việc · {p.perJobLabel} · một lần
               </p>
 
-              {/* Tính năng — icon outline (xám / tím card nổi bật), không divider */}
-              <ul className="mt-7 flex flex-col gap-[18px]">
-                {p.features.map((f) => {
-                  const Icon = FEATURE_ICONS[f.icon] ?? LayersIcon;
-                  return (
-                    <li key={f.text} className="flex items-start gap-3 text-[13.5px] leading-5 text-foreground/85">
-                      <Icon
-                        size={17}
-                        strokeWidth={1.75}
-                        className={`mt-[2px] shrink-0 ${featured ? 'text-primary' : 'text-muted-foreground'}`}
-                        aria-hidden="true"
-                      />
-                      <span>{f.text}</span>
-                    </li>
-                  );
-                })}
+              {/* Tính năng — MỘT loại check + MỘT màu cho cả hai card (ADR-258) */}
+              <ul className="mt-7 flex flex-col gap-4">
+                {p.features.map((f) => (
+                  <li key={f} className="flex items-start gap-3 text-[13.5px] leading-5 text-foreground/85">
+                    <CheckIcon
+                      size={17}
+                      strokeWidth={2}
+                      className="mt-[2px] shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>{f}</span>
+                  </li>
+                ))}
               </ul>
 
               {/* CTA neo đáy (ADR-256): gói featured = filled primary DUY NHẤT,
@@ -173,12 +151,21 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
 
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
-      {/* UX-07: copy thanh toán gộp 1 chỗ duy nhất (trước đây lặp bullet trong
-          cả 2 card + footnote "không thuê bao" mỗi card) */}
-      <p className="text-xs leading-5 text-muted-foreground">
-        Không thuê bao, không tự gia hạn. Chuyển khoản qua QR ngân hàng — đơn tự xác nhận trong ~1 phút sau khi nhận
-        tiền, không cần thẻ. Lỗi kỹ thuật hoàn tiền trong 7 ngày làm việc.
-      </p>
+      {/* UX-07 gộp copy thanh toán 1 chỗ; ADR-258 tách 3 cam kết ngắn có icon,
+          3 cột desktop / xếp dọc mobile, 13px đọc được (trước đây 1 dòng dài
+          12px — "~1 phút" dễ đọc nhầm thành "-1 phút", viết rõ "khoảng"). */}
+      <div className="grid gap-3 border-t border-border/70 pt-5 sm:grid-cols-3 sm:gap-5">
+        {[
+          { Icon: RefreshCwIcon, text: 'Không thuê bao, không tự gia hạn.' },
+          { Icon: QrCodeIcon, text: 'Chuyển khoản QR ngân hàng — tự xác nhận trong khoảng 1 phút, không cần thẻ.' },
+          { Icon: ShieldCheckIcon, text: 'Lỗi kỹ thuật hoàn tiền trong 7 ngày làm việc.' },
+        ].map(({ Icon, text }) => (
+          <div key={text} className="flex items-start gap-2.5 text-[13px] leading-5 text-muted-foreground">
+            <Icon size={16} strokeWidth={1.75} className="mt-[2px] shrink-0 text-primary" aria-hidden="true" />
+            <span>{text}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -14,7 +14,8 @@ import { getEnv } from '@/lib/env';
 import { formatBudget } from '@/lib/labels';
 import { billingEnabled, listPacks, perJobVnd } from '@/lib/billing/packs';
 import { expireStaleOrders } from '@/lib/billing/orders';
-import PackCards, { type TopupPackCard, type PackFeatureIcon } from '@/components/topup/PackCards';
+import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
+import PackCards, { type TopupPackCard } from '@/components/topup/PackCards';
 
 const env = getEnv(Astro.locals);
 
@@ -30,11 +31,13 @@ if (codeParam) {
 const packs = listPacks(env);
 const amountLabelOf = (vnd: number) => formatBudget(vnd, vnd, 'VND') ?? `${vnd}đ`;
 
-// Card subscription (ADR-229 → ADR-231 card redesign theo reference ChatGPT
-// Go/Plus): tên gói + badge phải → headline lớn (tagline) → subtitle → CTA
-// pill TRƯỚC giá → giá to + dòng đơn vị → tính năng icon outline → footnote.
-// Gói per-job rẻ hơn = featured: nền tint tím + icon/CTA tím; badge "Tiết
-// kiệm X%" so với gói per-job đắt nhất. Checklist precompute (HC#13).
+// Card subscription (ADR-229 → ADR-231 → ADR-256 giá trước CTA → ADR-258
+// phân cấp chữ + gỡ trùng): tên gói 15 semibold + badge phải → headline 20
+// semibold → subtitle → GIÁ 32 (điểm nhấn lớn nhất) + dòng đơn vị → checklist
+// check thống nhất → CTA. Gói per-job rẻ hơn = featured: nền tint tím + CTA
+// tím; badge "Tiết kiệm X%" so với gói per-job đắt nhất.
+// ADR-258 bỏ bullet đầu mỗi gói ("N việc — …") — trùng headline + đã có ở
+// dòng "+N việc" dưới giá; checklist precompute (HC#13).
 const vndFmt = new Intl.NumberFormat('vi-VN');
 const priciestPerJob = Math.max(...packs.map((p) => p.amountVnd / p.credits));
 const PACK_HEADLINES: Record<string, { headline: string; subtitle: string }> = {
@@ -44,43 +47,35 @@ const PACK_HEADLINES: Record<string, { headline: string; subtitle: string }> = {
   },
   pack_25: {
     headline: 'Tiết kiệm hơn cho hành trình dài',
-    subtitle: 'Giá mỗi việc rẻ hơn khi săn nhiều việc cùng lúc.',
+    // ADR-258: gộp ý "không phải nạp giữa chừng" (từ bullet đã bỏ) vào
+    // subtitle; "rẻ hơn mỗi việc" đã có trong bullet giá với số chính xác.
+    subtitle: 'Săn nhiều việc cùng lúc, không phải nạp giữa chừng.',
   },
 };
 // Danh sách tính năng KHÁC NHAU mỗi gói (owner: 2 list giống hệt thì user
 // không có lý do mua gói lớn) — gói lớn mở bằng "Mọi tính năng của gói nhỏ"
-// (pattern Go/Plus) rồi nêu đúng delta giá trị: nhiều việc hơn + rẻ hơn mỗi
-// việc. Số liệu tính động từ packs, không hard-code (đổi giá tự cập nhật).
+// (pattern Go/Plus) rồi nêu đúng delta giá trị. Số liệu tính động từ packs,
+// không hard-code (đổi giá tự cập nhật).
 const perJobOf = (packId: string) => perJobVnd(packs.find((p) => p.id === packId) ?? packs[0]);
 const byPerJobAsc = [...packs].sort((a, b) => a.amountVnd / a.credits - b.amountVnd / b.credits);
 // Gói NỀN = per-job đắt nhất (pack_10 — kiểu "mua lẻ"); gói KHÁC (per-job rẻ
 // hơn) là gói nâng cấp nhận pattern "Mọi tính năng của…, cộng thêm".
 const basePack = byPerJobAsc[byPerJobAsc.length - 1];
 
-function packFeaturesOf(packId: string): Array<{ icon: PackFeatureIcon; text: string }> {
+function packFeaturesOf(packId: string): string[] {
   const p = packs.find((x) => x.id === packId);
   if (!p) return [];
-  const baseFeatures = [
-    { icon: 'calendar', text: 'Hiệu lực 30 ngày · tạo mới 3 lần mỗi hạng mục' },
-  ];
+  const baseFeatures = ['Hiệu lực 30 ngày · tạo mới 3 lần mỗi hạng mục'];
   if (packId === basePack.id && packs.length > 1) {
     return [
-      { icon: 'briefcase', text: `${p.credits} việc — đủ cho một đợt săn việc chủ lực` },
-      {
-        icon: 'layers',
-        text: 'Mỗi việc = 5 công cụ: CV riêng, lộ trình học, kế hoạch, coach phỏng vấn, chấm lại điểm',
-      },
+      'Mỗi việc = 5 công cụ: CV riêng, lộ trình học, kế hoạch, coach phỏng vấn, chấm lại điểm',
       ...baseFeatures,
     ];
   }
   const savedPerJob = perJobOf(basePack.id) - perJobOf(packId);
   return [
-    { icon: 'check', text: `Mọi tính năng của ${basePack.title}` },
-    { icon: 'briefcase', text: `${p.credits} việc — dài hơi cho hành trình săn, không phải nạp giữa chừng` },
-    {
-      icon: 'trending',
-      text: `Giá chỉ ${vndFmt.format(perJobOf(packId))}đ/việc — rẻ hơn ${vndFmt.format(Math.max(0, savedPerJob))}đ mỗi việc so với ${basePack.title}`,
-    },
+    `Mọi tính năng của ${basePack.title}`,
+    `Giá chỉ ${vndFmt.format(perJobOf(packId))}đ/việc — rẻ hơn ${vndFmt.format(Math.max(0, savedPerJob))}đ mỗi việc so với ${basePack.title}`,
     ...baseFeatures,
   ];
 }
@@ -104,15 +99,47 @@ const packViews: TopupPackCard[] = packs.map((p) => {
 // ?pack= chọn sẵn gói (từ CTA /pricing) — highlight card
 const packParam = Astro.url.searchParams.get('pack');
 const preselectPackId = packs.some((p) => p.id === packParam) ? packParam : null;
+
+// Dòng ngữ cảnh "bạn đang có gì" (ADR-258): số việc còn lại từ chính session
+// user (session.ts đã nạp match_credits/followup_credits — không query thêm).
+// Precompute đủ nhánh (HC#13): đủ số liệu / 0 việc / thiếu số liệu (lỗi DB).
+const ctxUser = Astro.locals.user;
+const ctxJobs = typeof ctxUser?.followupCredits === 'number' ? ctxUser.followupCredits : null;
+const ctxMatch = typeof ctxUser?.matchCredits === 'number' ? ctxUser.matchCredits : null;
+const ctxHasStats = ctxJobs !== null && ctxMatch !== null;
+const ctxHasJobs = (ctxJobs ?? 0) > 0;
 ---
 
 <Base title="Nâng cấp — Việc Nhanh AI">
   <div class="mx-auto flex w-full max-w-6xl flex-col gap-7 pt-4 pb-12 sm:gap-8 sm:pt-6">
-    <!-- Header tối giản kiểu "Upgrade plan" (owner 13-11): chỉ còn tên trang -->
+    <!-- Header tối giản kiểu "Upgrade plan" (owner 13-11) + dòng ngữ cảnh số
+         dư hiện tại (ADR-258) — user biết mình còn bao nhiêu trước khi chọn gói. -->
     <header>
-      <h1 class="text-[26px] leading-[1.12] font-bold tracking-[-0.02em] text-foreground sm:text-[30px]">
-        Nâng cấp gói
-      </h1>
+      <h1 class="text-[32px] leading-[1.12] font-bold tracking-[-0.02em] text-foreground">Nâng cấp gói</h1>
+      <p class="mt-2 text-[13.5px] leading-6 text-muted-foreground">
+        {ctxHasStats ? (
+          ctxHasJobs ? (
+            <Fragment>
+              Bạn đang có <strong class="font-semibold text-foreground">{ctxJobs} việc</strong> và{' '}
+              <strong class="font-semibold text-foreground">
+                {ctxMatch}/{MATCH_CREDITS_DEFAULT} lượt AI
+              </strong>
+              .
+            </Fragment>
+          ) : (
+            <Fragment>
+              Bạn chưa có việc nào — còn{' '}
+              <strong class="font-semibold text-foreground">
+                {ctxMatch}/{MATCH_CREDITS_DEFAULT} lượt AI
+              </strong>{' '}
+              miễn phí.
+            </Fragment>
+          )
+        ) : (
+          <Fragment>Xem số việc và lượt AI còn lại của bạn.</Fragment>
+        )}
+        <a href="/credits" class="ml-1.5 font-medium text-primary underline-offset-2 hover:underline">Xem Credits</a>
+      </p>
     </header>
 
     {
