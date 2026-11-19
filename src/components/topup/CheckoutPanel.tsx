@@ -106,11 +106,16 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
         <div className="border-b border-border pb-4">
           <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Thanh toán</p>
           <h1 className="mt-1 text-[22px] font-bold leading-7 tracking-[-0.02em]">Hoàn tất đơn {order.code}</h1>
+          {/* P0-2 (run-6): danh tính cửa hàng cạnh tên chủ TK cá nhân — người
+              mua lần đầu cần biết mình đang trả cho AI nào */}
+          <p className="mt-1 text-[12.5px] text-muted-foreground">
+            Cửa hàng <strong className="font-semibold text-foreground">Việc Nhanh AI</strong> (viecnhanhai.com) · thanh toán qua VietQR/{bankName}
+          </p>
         </div>
       )}
       {liveStatus !== 'paid' && <div className="border-b border-border pb-4">
         <h2 className="text-[18px] font-bold tracking-[-0.01em]">
-          {order.packTitle} <span className="text-muted-foreground">·</span> +{order.credits} việc
+          {order.packTitle} <span className="text-muted-foreground">·</span> {order.credits} lượt việc
         </h2>
         <p className="mt-0.5 text-2xl font-bold tracking-[-0.02em]">{order.amountLabel}</p>
         {liveStatus === 'pending' && (
@@ -123,6 +128,11 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
             {msLeft > 0
               ? `Đơn giữ hiệu lực còn ${formatCountdown(msLeft)}`
               : 'Đơn đã quá 5 phút — tạo đơn mới nếu chưa chuyển khoản'}
+          </p>
+        )}
+        {liveStatus === 'pending' && (
+          <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+            Sắp hết giờ mà đã chuyển khoản? Không sao — tiền của bạn vẫn được đối soát, không mất.
           </p>
         )}
       </div>}
@@ -201,6 +211,18 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
             </AlertDialogContent>
           </AlertDialog>
         </div>
+      )}
+
+      {/* P0-2 (run-6): kênh hỗ trợ ngay trên trang tiền — tiền chưa về là lúc
+          user cần giúp nhất */}
+      {liveStatus !== 'paid' && (
+        <p className="text-center text-xs text-muted-foreground">
+          Cần giúp? Gửi email{' '}
+          <a href="mailto:support@viecnhanhai.com" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
+            support@viecnhanhai.com
+          </a>{' '}
+          kèm mã đơn — phản hồi trong giờ hành chính.
+        </p>
       )}
     </div>
   );
