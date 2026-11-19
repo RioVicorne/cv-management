@@ -107,20 +107,34 @@ interface KhoView {
   id: string;
   title: string;
   meta: string;
+  budget: string | null;
+  /** P1-6 (run-6): 'applied' = đã lên bảng theo dõi, 'dismissed' = đã bỏ qua */
+  appState: 'applied' | 'dismissed' | null;
   source: string;
   employmentChip: string | null;
   categoryChip: string | null;
   dateText: string;
 }
 
+// Trạng thái ứng tuyển của user với các việc trong trang (1 query nhẹ, precompute HC#13)
+const { results: appStateRows } = await env.DB
+  .prepare('SELECT job_id, dismissed_at FROM job_applications WHERE user_id = ?')
+  .bind(user.id)
+  .all<{ job_id: string; dismissed_at: string | null }>();
+const appStateByJob = new Map<string, 'applied' | 'dismissed'>(
+  (appStateRows ?? []).map((r) => [r.job_id, r.dismissed_at ? 'dismissed' : 'applied']),
+);
+
 const khoViews: KhoView[] = khoRows.map((row) => {
   const budget = formatBudget(row.budget_min, row.budget_max, row.currency);
   const place = row.location || (row.remote ? 'Remote' : null);
-  const meta = [row.company ?? null, place, budget].filter(Boolean).join(' · ');
+  const meta = [row.company ?? null, place].filter(Boolean).join(' · ');
   return {
     id: row.id,
     title: row.title,
     meta,
+    budget: budget || null,
+    appState: appStateByJob.get(row.id) ?? null,
     source: sourceLabel(row.source),
     employmentChip: employmentLabel(row.employment_type),
     categoryChip: categoryLabel(row.category),
@@ -144,8 +158,11 @@ const isFreelanceEmpty = isFreelanceTab && khoViews.length === 0;
       </p>
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h1 class="text-[22px] font-bold tracking-[-0.015em] text-foreground">Kho việc làm</h1>
-        <p class="text-xs text-muted-foreground">
-          {khoViews.length} tin đang mở · danh sách mới nhất trước
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>{khoViews.length} tin đang mở · danh sách mới nhất trước</span>
+          <a href="/dashboard" class="font-medium text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary">
+            Việc phù hợp với tôi →
+          </a>
         </p>
       </div>
       <p class="max-w-xl text-[13px] leading-relaxed text-muted-foreground">
@@ -252,7 +269,20 @@ const isFreelanceEmpty = isFreelanceTab && khoViews.length === 0;
               class="flex flex-col gap-1 px-1 py-4 transition-colors hover:bg-muted/40 md:flex-row md:items-center md:gap-4 md:px-4"
             >
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[14px] font-semibold text-foreground">{job.title}</span>
+                <span class="flex items-center gap-2">
+                  <span class="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">{job.title}</span>
+                  {job.appState === 'applied' && (
+                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700">
+                      <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>Đã lên bảng
+                    </span>
+                  )}
+                  {job.appState === 'dismissed' && (
+                    <span class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">Đã bỏ qua</span>
+                  )}
+                </span>
+                {job.budget && (
+                  <span class="mt-0.5 block truncate text-[13px] font-semibold tabular-nums text-foreground/85">{job.budget}</span>
+                )}
                 {job.meta && <span class="mt-0.5 block truncate text-xs text-muted-foreground">{job.meta}</span>}
               </span>
               <span class="flex shrink-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
