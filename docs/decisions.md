@@ -3195,3 +3195,16 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** Component dùng chung bị ảnh hưởng: Base.astro (breadcrumb + placeholder — mọi trang user-space; breadcrumb giờ phản ánh nhóm nav của từng trang) và SidebarUserMenu.tsx (title tooltip — vô hại). `TopupPackFeature`/`PackFeatureIcon` export bị xóa — chỉ upgrade.astro dùng (đã kiểm tra grep). Mobile /upgrade chỉ thay đổi do mục 1 (dòng ngữ cảnh) + mục 4 (footer xếp dọc) — bản thân card + CTA không đổi, không phá UX-07.
 
 **Kiểm chứng:** `npx tsc --noEmit` PASS; `npx vitest run` PASS 669/669 (baseline chung nhánh đã lên 669 do batch song song); DOM audit playwright 1440 xác nhận h1 32/700, headline 20/600, giá 32/700, breadcrumb "Gói & thanh toán / Nâng cấp", placeholder "Tìm nhanh…"; screenshot trước/sau 1440 + 390 (~/audits/cv-match/upgrade-ux-2026-11-18/).
+
+## ADR-259 — 2026-11-19 — accepted — Trang chi tiết việc: cụm CTA luôn hiển thị kể cả việc chưa đối chiếu + sticky action bar mobile (mở rộng ADR-180, theo audit run-6 P0-1)
+
+**Bối cảnh:** Walkthrough user mới (audit run-6) cho thấy việc mở từ Kho việc làm `/jobs` đa số CHƯA có match; toàn bộ cụm CTA ("Sẽ ứng tuyển", "Tạo CV riêng", "Mở tin đăng gốc") nằm trong nhánh `{match &&}` của `/jobs/[id]` → trang chi tiết không còn nút hành động nào, dead-end duy nhất là hộp chữ "Mở Đối chiếu". API shortlist (POST /api/applications) không hề cần match row — chỉ là lỗi template.
+
+**Quyết định:**
+- Cụm CTA tách khỏi match-panel, đặt ĐẦU cột phải, hiển thị MỌI lúc: "Sẽ ứng tuyển" (primary, label ngắn + caption giải thích) / "Tạo CV riêng cho vị trí này" / "Mở tin đăng gốc". Nút có `[data-shortlist]` thay vì id để bind nhiều instance.
+- Sticky action bar mobile (`fixed bottom-0`, md:hidden): "Sẽ ứng tuyển" full-width + nút icon mở tin gốc — hành động chính luôn trong vùng ngón tay khi lướt JD dài (audit: mọi action cũ nằm đầu trang, vùng tệ nhất). Spacer `h-16` chừa chỗ.
+- Nhánh chưa match đổi copy: giải thích vì sao chưa có điểm + 2 lối đi (ứng tuyển luôn / mở "Đối chiếu việc mới"), thay vì chỉ link chữ "Đối chiếu".
+
+**Hệ quả:** Người dùng từ Kho việc làm ứng tuyển được việc bất kỳ không cần chạy match trước. Không đổi API, không đổi ADR-180 contract (toast + redirect `?new` highlight giữ nguyên).
+
+**Kiểm chứng:** tsc PASS; playwright: việc chưa match có 2 nút shortlist + sticky bar ở y=788 khi cuộn sâu 3000px; bấm ứng tuyển việc chưa match → `/dashboard/board` với thẻ mới xuất hiện.

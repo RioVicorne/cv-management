@@ -271,6 +271,52 @@ const existingApp = await env.DB
 
       <!-- CỘT PHẢI: engine đối chiếu + lộ trình (sticky desktop, ngay sau hero trên mobile) -->
       <aside class="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-20">
+        <!-- CTA (ADR-180, mở rộng ADR-259 — audit run-6 P0-1): cụm hành động
+             LUÔN hiển thị kể cả việc CHƯA đối chiếu — trước đây nằm trong nhánh
+             {match &&} khiến việc mở từ Kho việc làm không có nút ứng tuyển nào.
+             Mobile có thêm sticky bar cuối trang (thuộc vùng ngón tay). -->
+        <div class="flex flex-col gap-2">
+          {existingApp ? (
+            <Button
+              variant="outline"
+              type="button"
+              href={`/dashboard/board/${existingApp.id}`}
+              className="h-11 w-full gap-2 text-sm font-semibold"
+            >
+              <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
+              <span>Đang theo dõi — mở lộ trình ứng tuyển</span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              data-shortlist
+              data-job-id={job.id}
+              className="h-11 w-full gap-2 text-sm font-semibold"
+            >
+              <PlusIcon className="size-4" aria-hidden="true" />
+              <span>Sẽ ứng tuyển</span>
+            </Button>
+          )}
+          <p class="text-[11.5px] leading-4 text-muted-foreground">
+            Đưa việc lên bảng theo dõi tiến độ ứng tuyển của bạn.
+          </p>
+          <Button
+            type="button"
+            id="tailor-generate"
+            data-job-id={job.id}
+            variant={existingApp ? 'default' : 'outline'}
+            className="h-10 w-full gap-2 text-sm font-semibold"
+          >
+            <ZapIcon className="size-4" aria-hidden="true" />
+            <span>Tạo CV riêng cho vị trí này</span>
+          </Button>
+          {safeUrl && (
+            <Button variant="outline" type="button" href={job.url} target="_blank" rel="noopener noreferrer" className="h-10 w-full gap-1.5 text-[13px] font-medium">
+              <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+              <span>Mở tin đăng gốc</span>
+            </Button>
+          )}
+        </div>
         {match ? (
           <div class="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-sm sm:p-6">
             <div class="flex items-center justify-between border-b border-border pb-3">
@@ -387,53 +433,16 @@ const existingApp = await env.DB
               </div>
             )}
 
-            <!-- CTA (ADR-180): quyết định ứng tuyển ngay tại trang chi tiết —
-                 chưa lên bảng → "Sẽ ứng tuyển" (primary); đã rồi → mở lộ trình. -->
-            <div class="flex flex-col gap-2 pt-1">
-              {existingApp ? (
-                <Button
-                  variant="outline"
-                  type="button"
-                  href={`/dashboard/board/${existingApp.id}`}
-                  className="h-11 w-full gap-2 text-sm font-semibold"
-                >
-                  <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
-                  <span>Đang theo dõi — mở lộ trình ứng tuyển</span>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  id="shortlist-btn"
-                  data-job-id={job.id}
-                  className="h-11 w-full gap-2 text-sm font-semibold"
-                >
-                  <PlusIcon className="size-4" aria-hidden="true" />
-                  <span>Sẽ ứng tuyển — đưa lên bảng theo dõi</span>
-                </Button>
-              )}
-              <Button
-                type="button"
-                id="tailor-generate"
-                data-job-id={job.id}
-                variant={existingApp ? 'default' : 'outline'}
-                className="h-10 w-full gap-2 text-sm font-semibold"
-              >
-                <ZapIcon className="size-4" aria-hidden="true" />
-                <span>Tạo CV riêng cho vị trí này</span>
-              </Button>
-              {safeUrl && (
-                <Button variant="outline" type="button" href={job.url} target="_blank" rel="noopener noreferrer" className="h-10 w-full gap-1.5 text-[13px] font-medium">
-                  <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                  <span>Mở tin đăng gốc</span>
-                </Button>
-              )}
-            </div>
+            <!-- (ADR-259) CTA đã tách lên đầu aside — xem khối CTA ở trên -->
           </div>
         ) : (
-          <div class="rounded-lg border border-dashed border-border bg-muted/10 p-6 text-center text-[13px] text-muted-foreground">
-            Chưa có kết quả đối chiếu cho Ví hồ sơ hiện hành. Mở{' '}
-            <a href="/dashboard" class="font-medium text-foreground underline hover:no-underline">Đối chiếu</a>{' '}
-            để bắt đầu đối chiếu.
+          <div class="rounded-lg border border-dashed border-border bg-muted/10 p-5 text-center">
+            <p class="text-[13px] leading-relaxed text-muted-foreground">
+              Việc này chưa được so khớp với hồ sơ của bạn nên chưa có điểm phù hợp.
+              Bạn vẫn ứng tuyển được bằng nút phía trên, hoặc mở{' '}
+              <a href="/dashboard" class="font-medium text-foreground underline hover:no-underline">Đối chiếu việc mới</a>{' '}
+              để hệ thống chấm điểm cả kho việc theo hồ sơ của bạn.
+            </p>
           </div>
         )}
 
@@ -450,6 +459,47 @@ const existingApp = await env.DB
       </aside>
     </div>
   </div>
+
+  <!-- Sticky action bar mobile (ADR-259 — audit run-6 P0-1): hành động chính
+       luôn trong vùng ngón tay khi lướt JD dài; ẩn trên desktop. -->
+  <div class="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-border bg-card/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
+    {existingApp ? (
+      <Button
+        variant="outline"
+        type="button"
+        href={`/dashboard/board/${existingApp.id}`}
+        className="h-11 flex-1 gap-2 text-sm font-semibold"
+      >
+        <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
+        <span>Đang theo dõi — mở lộ trình</span>
+      </Button>
+    ) : (
+      <Button
+        type="button"
+        data-shortlist
+        data-job-id={job.id}
+        className="h-11 flex-1 gap-2 text-sm font-semibold"
+      >
+        <PlusIcon className="size-4" aria-hidden="true" />
+        <span>Sẽ ứng tuyển</span>
+      </Button>
+    )}
+    {safeUrl && (
+      <Button
+        variant="outline"
+        type="button"
+        href={job.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Mở tin đăng gốc (tab mới)"
+        className="h-11 shrink-0 gap-1.5 px-3"
+      >
+        <ExternalLinkIcon className="size-4" aria-hidden="true" />
+      </Button>
+    )}
+  </div>
+  <!-- chừa chỗ cho sticky bar không che nội dung cuối -->
+  <div class="h-16 md:hidden" aria-hidden="true"></div>
 </Base>
 
 <script>
@@ -459,27 +509,30 @@ const existingApp = await env.DB
   // ADR-180: "Sẽ ứng tuyển" ngay trên trang chi tiết — cùng contract với nút
   // quyết định ở /dashboard (POST /api/applications action=shortlist), xong
   // sang board kèm ?new để highlight thẻ vừa thêm.
-  const shortlistBtn = document.getElementById('shortlist-btn') as HTMLButtonElement | null;
-  shortlistBtn?.addEventListener('click', async () => {
-    const jobId = shortlistBtn.dataset.jobId;
-    if (!jobId) return;
-    shortlistBtn.disabled = true;
-    const originalHtml = shortlistBtn.innerHTML;
-    shortlistBtn.innerHTML = `<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent inline-block"></span>`;
-    try {
-      const res = await fetch('/api/applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobId, action: 'shortlist' }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
-      if (!res.ok || !body.ok) throw new Error(body.message ?? body.error ?? 'Không lưu được quyết định.');
-      location.href = `/dashboard/board?new=${encodeURIComponent(jobId)}`;
-    } catch (err) {
-      toast.error((err as Error).message);
-      shortlistBtn.disabled = false;
-      shortlistBtn.innerHTML = originalHtml;
-    }
+  // ADR-259: có 2 nút cùng lúc (in-flow desktop + sticky bar mobile) → bind
+  // theo [data-shortlist], bấm nút nào spin nút đó.
+  document.querySelectorAll<HTMLButtonElement>('[data-shortlist]').forEach((shortlistBtn) => {
+    shortlistBtn.addEventListener('click', async () => {
+      const jobId = shortlistBtn.dataset.jobId;
+      if (!jobId) return;
+      shortlistBtn.disabled = true;
+      const originalHtml = shortlistBtn.innerHTML;
+      shortlistBtn.innerHTML = `<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent inline-block"></span>`;
+      try {
+        const res = await fetch('/api/applications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jobId, action: 'shortlist' }),
+        });
+        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+        if (!res.ok || !body.ok) throw new Error(body.message ?? body.error ?? 'Không lưu được quyết định.');
+        location.href = `/dashboard/board?new=${encodeURIComponent(jobId)}`;
+      } catch (err) {
+        toast.error((err as Error).message);
+        shortlistBtn.disabled = false;
+        shortlistBtn.innerHTML = originalHtml;
+      }
+    });
   });
 
   const tailorBtn = document.getElementById('tailor-generate') as HTMLButtonElement | null;
