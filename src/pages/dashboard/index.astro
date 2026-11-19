@@ -518,6 +518,7 @@ const dismissedViews = dismissedApps.map((a) => ({
               </div>
               <p class="shrink-0 px-1 text-xs tabular-nums text-muted-foreground lg:px-0">
                 <span id="todo-count">{pendingViews.length} việc chờ bạn quyết định</span>
+                <span class="mt-0.5 block text-[11px] leading-4 text-muted-foreground">Điểm ≥ 70 = nên ứng tuyển ngay · thấp hơn = xem kỹ năng cần bù</span>
                 <a href="/jobs" class="ml-2 font-medium text-foreground underline decoration-border underline-offset-2 transition-colors hover:text-primary">
                   Kho việc làm
                 </a>
@@ -556,7 +557,7 @@ const dismissedViews = dismissedApps.map((a) => ({
               </section>
             ) : (
               <ol class="flex flex-col rounded-none border-0 px-1 md:rounded-xl md:border md:border-border md:bg-card md:px-4 md:shadow-xs">
-                {pendingViews.map((item) => (
+                {pendingViews.map((item, index) => (
                   <li
                     data-todo-item
                     data-search={item.searchText}
@@ -571,7 +572,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                           'grid size-10 shrink-0 place-items-center rounded-lg font-mono text-[13px] font-bold tabular-nums',
                           item.scoreClass,
                         ]}
-                        title={`Điểm phù hợp ${item.score}/100`}
+                        title={`Điểm phù hợp ${item.score}/100 — ${item.score >= 70 ? 'nên ứng tuyển ngay' : item.score >= 60 ? 'khớp khá' : 'khớp thấp — xem kỹ năng cần bù'}`}
                       >
                         {item.score}
                       </span>
@@ -582,6 +583,9 @@ const dismissedViews = dismissedApps.map((a) => ({
                         >
                           {item.title}
                         </a>
+                        {index === 0 && pendingViews.length > 1 && (
+                          <span class="ml-1.5 inline-flex shrink-0 items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10.5px] font-semibold text-primary">Phù hợp nhất</span>
+                        )}
                         {item.employmentText && (
                           <span class="ml-1.5 inline-block rounded border border-border px-1 py-px align-middle text-[10px] font-medium text-muted-foreground">{item.employmentText}</span>
                         )}
