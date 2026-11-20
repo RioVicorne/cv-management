@@ -7,6 +7,7 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  Clock3Icon,
   ClockIcon,
   ExternalLinkIcon,
   FileTextIcon,
@@ -18,7 +19,9 @@ import {
   PlusIcon,
   RotateCwIcon,
   SparklesIcon,
+  TicketIcon,
   Trash2Icon,
+  TriangleAlertIcon,
   XCircleIcon,
   XIcon,
 } from 'lucide-react';
@@ -56,8 +59,8 @@ import { cn } from '@/lib/utils';
 // Steps là trục thao tác; stage coach khớp theo index (steps được seed
 // từ stages — ADR-163). CV riêng ở /cv/[id] (ADR-166). Fetch GET
 // /api/applications/:id — SSR chỉ truyền fallback header. Thang chữ 11/13/15/22
-// (ADR-167); label vòng ẩn thành sr-only khi pane hẹp < 36rem (container
-// query, theo c-stepper-19) — tile vẫn đủ đọc nhờ panel.
+// (ADR-167); tên vòng luôn hiện và tự xuống dòng; bar cuộn ngang khi số vòng
+// vượt quá chiều rộng có thể đọc được.
 
 interface StepData {
   id: string;
@@ -112,8 +115,6 @@ interface ApplyBrief {
     provider: string | null;
     createdAt: string;
   } | null;
-  /** ADR-269: việc này đã có vé còn hạn chưa — quyết định auto-sinh hay chờ CTA. */
-  hasTicket: boolean;
 }
 
 export interface ApplyBriefFallback {
@@ -217,9 +218,6 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const [coaching, setCoaching] = useState(false);
   const [coachError, setCoachError] = useState<string | null>(null);
   const [coachErrorCode, setCoachErrorCode] = useState<string | null>(null);
-  // Auto-sinh chiến lược phỏng vấn đúng 1 lần mỗi application (ADR-163) —
-  // ref chặn fire lại sau refetch/failed, tránh loop và double-spend quota.
-  const autoCoachedFor = useRef<string | null>(null);
   // Vòng đang mở trong framed stepper (ADR-172) + refs cho focus handoff.
   const [roundIdx, setRoundIdx] = useState(0);
   // Hướng chuyển vòng gần nhất (ADR-174): +1 = đi tới, -1 = lùi — panel
@@ -235,6 +233,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const [newStepLabel, setNewStepLabel] = useState('');
   // Form "Đặt lịch" cho một bước (tự chứa trong trang).
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [coachConfirmOpen, setCoachConfirmOpen] = useState(false);
   const [scheduleKind, setScheduleKind] = useState<EventKind>('deadline');
   const [scheduleTitle, setScheduleTitle] = useState('');
   const [scheduleAt, setScheduleAt] = useState('');
@@ -322,18 +321,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
     }
   }
 
-  // ADR-163 + ADR-269: mở thẻ là có ngay chiến lược phỏng vấn — tự sinh 1 lần
-  // khi chưa có (lần sau cache trả ngay), NHƯNG CHỈ khi việc đã có vé. Chưa có
-  // vé thì panel chính hiện CTA chờ user bấm — xé vé phải là hành động chủ đích,
-  // không đốt credit ngầm chỉ vì user mở trang xem.
-  useEffect(() => {
-    if (loading || !brief || brief.coach) return;
-    if (!brief.hasTicket) return;
-    if (autoCoachedFor.current === applicationId) return;
-    autoCoachedFor.current = applicationId;
-    void generateCoach();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brief, loading, applicationId]);
+  // ADR-285: KHÔNG auto-sinh coach khi mở trang — mọi lần tạo tốn 1 credit,
+  // phải là hành động chủ đích qua CTA + dialog xác nhận (supersedes auto-fire
+  // ADR-163; hasTicket guard ADR-269/272 đã dỡ theo ADR-285).
 
   async function toggleStep(step: StepData): Promise<void> {
     if (busyStepId) return;
@@ -472,7 +462,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       // CV đã tách sang trang riêng (ADR-166) — tạo xong mở thẳng bản xem trước/in.
       window.location.assign(`/cv/${data.id}`);
     } catch (err) {
-      // Hết vé việc → nút "Nâng cấp" thẳng trang mua trong app (ADR-223)
+      // Hết credit AI → nút "Nâng cấp" thẳng trang mua trong app (ADR-223/274)
       const e = err as Error & { code?: string };
       toast.error(`Tạo CV thất bại: ${e.message}`, {
         ...(e.code === TOPUP_EXHAUSTED_CODE ? { action: topupToastAction() } : {}),
@@ -526,12 +516,10 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const isReady = !!match && match.score >= 70;
   const score = match?.score ?? app.score ?? null;
   const canRegen = steps.length > 0 && stepsDone === 0 && !hasOutcome;
-  // Tự sinh coach chỉ khi CHƯA có gì để walkthrough —
-  // steps đã có (seed từ lần trước) thì bar hiện luôn, coach sinh xong bổ sung stage.
-  // ADR-269: việc chưa có vé thì KHÔNG auto-sinh — hiện CTA chờ user bấm
-  // (awaitingTicket) thay vì loading state; bấm xong (coaching) mới hiện loading.
-  const awaitingTicket = !loading && !error && steps.length === 0 && !coachPrep && !coachError && !brief?.hasTicket;
-  const generating = !loading && !error && steps.length === 0 && !coachPrep && !coachError && !awaitingTicket;
+  // ADR-285: chưa có coach + chưa lỗi → hero CTA chờ user bấm (mở trang không
+  // bao giờ tự tốn credit); bấm CTA → dialog xác nhận → coaching → loading.
+  const awaitingStart = !loading && !error && steps.length === 0 && !coachPrep && !coachError;
+  const generating = awaitingStart && coaching;
 
   // Vòng của luồng ADR-172: steps làm trục (nguồn thao tác); stage coach khớp
   // theo index (steps seed từ stages). Steps rỗng nhưng có coach → xem được
@@ -640,9 +628,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
           )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {/* CV riêng tách hẳn sang trang /cv/[id] (ADR-166) — nút vào duy nhất ở
-              đây. ADR-269: luôn hiển thị mọi lúc — CV riêng là bước CUỐI của hành
-              trình, dùng chung vé đã xé, không còn bị ẩn chờ gate. */}
+          {/* CV riêng tách hẳn sang trang /cv/[id] (ADR-166) — nút vào duy nhất
+              ở đây. ADR-285: luôn hiển thị; bấm tạo mới = trừ 1 credit như mọi
+              tính năng AI (dialog xác nhận ở client tailor chủ động bấm). */}
           {!loading && tailored?.cv ? (
             <Button variant="default" size="sm" href={`/cv/${tailored.id}`} className="h-8 gap-1.5 text-xs font-semibold">
               <FileTextIcon className="size-3.5" />
@@ -670,10 +658,10 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       </div>
 
       {/* Pane thống nhất (ADR-167/172) — MỘT khung chứa toàn bộ: bar vòng ngang
-           (frame header, nền muted) + panel vòng đang chọn + khu phụ hairline.
-           @container cho label vòng tự ẩn < 36rem (tile-only, theo c-stepper-19). */}
+           (tên vòng tự xuống dòng, cuộn khi thiếu chỗ) + panel vòng đang chọn
+           + khu phụ hairline. */}
       <div className={cn(
-        '@container no-print flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
+        'no-print flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
         (loading || generating) && 'min-h-80'
       )}>
         {/* Frame header — stepper bar các vòng */}
@@ -691,11 +679,11 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
               tabRefs.current[next]?.focus();
             }}
           >
-            <div className="flex flex-wrap items-center gap-0.5">
+            <div className="flex w-full items-stretch gap-1 overflow-x-auto">
               {rounds.map((r, i) => {
                 const state = tileStateFor(r, i);
                 return (
-                  <div key={r.step?.id ?? `stage-${i}`} className={cn('flex min-w-0 shrink-0 items-center gap-0.5', i < rounds.length - 1 && 'flex-1')}>
+                  <div key={r.step?.id ?? `stage-${i}`} className="flex min-w-32 flex-1 items-center gap-1">
                     <button
                       ref={(el) => {
                         tabRefs.current[i] = el;
@@ -705,7 +693,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       aria-selected={i === idx}
                       onClick={() => selectRound(i)}
                       className={cn(
-                        'flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                        'flex min-h-full min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-lg px-2 py-2 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                         // Vòng đang chọn = thumb đen cả nút (ADR-171 "đang chọn
                         // = đen"); các vòng khác chỉ hover nhẹ trên bar muted.
                         state === 'active'
@@ -714,25 +702,13 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       )}
                     >
                       <RoundTile state={state} n={i + 1} />
-                      <span className="flex min-w-0 flex-col items-start text-start @max-xl:sr-only">
-                        <span
-                          className={cn(
-                            'max-w-40 truncate text-[13px] leading-5',
-                            state === 'active' ? 'font-bold text-background' : 'font-semibold text-foreground/70'
-                          )}
-                        >
-                          {r.label}
-                        </span>
-                        {r.hint && (
-                          <span
-                            className={cn(
-                              'max-w-40 truncate font-mono text-[11px] leading-4',
-                              state === 'active' ? 'text-background/70' : 'text-foreground/50'
-                            )}
-                          >
-                            {r.hint}
-                          </span>
+                      <span
+                        className={cn(
+                          'min-w-0 whitespace-normal break-words pt-0.5 text-[12px] leading-4',
+                          state === 'active' ? 'font-bold text-background' : 'font-semibold text-foreground/75'
                         )}
+                      >
+                        {r.label}
                       </span>
                       {state !== 'active' && (
                         <span className="sr-only">{state === 'todo' ? ', chưa đến' : ', hoàn thành'}</span>
@@ -772,9 +748,10 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
           ) : generating ? (
             <CoachLoadingState />
           ) : !round ? (
-            /* Chưa có gì: chưa xé vé (ADR-269) → CTA mở bộ công cụ; có lỗi →
-               phân nhánh hết vé (CTA nạp) hay lỗi tạm thời (Thử lại). */
-            awaitingTicket ? (
+            /* Chưa có gì: chưa tạo lần nào (ADR-285) → hero CTA xác nhận tốn
+               1 credit; có lỗi → phân nhánh hết credit (CTA nạp) hay lỗi
+               tạm thời (Thử lại). */
+            awaitingStart ? (
               <MotionConfig reducedMotion="user">
                 <div className="flex flex-1 items-center px-5 py-8 sm:px-8 lg:px-12" role="status" aria-live="polite">
                   <div className="mx-auto grid w-full max-w-4xl items-center gap-7 md:grid-cols-[minmax(13rem,0.8fr)_minmax(0,1.2fr)] md:gap-10">
@@ -829,7 +806,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                         Bắt đầu chuẩn bị cho vị trí này
                       </h2>
                       <p className="mt-2 max-w-xl text-[13px] leading-6 text-muted-foreground">
-                        Bấm để tạo chiến lược phỏng vấn ngay — dùng 1 vé việc, mở trọn bộ công cụ của vị trí này trong 30 ngày.
+                        Mỗi lần tạo mới dùng 1 credit AI — xác nhận trước khi tạo. Lỗi hệ thống được hoàn credit.
                       </p>
                       <div className="mt-4 flex flex-wrap justify-center gap-2 md:justify-start">
                         <span className="rounded-md bg-violet-50 px-2.5 py-1.5 text-[11px] font-semibold text-violet-700">CV riêng</span>
@@ -837,7 +814,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                         <span className="rounded-md bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700">Chiến lược phỏng vấn</span>
                         <span className="rounded-md bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700">Chấm lại điểm</span>
                       </div>
-                      <Button size="sm" className="mt-5 h-10 gap-2 px-4 shadow-md shadow-primary/20" onClick={() => void generateCoach()} disabled={coaching}>
+                      <Button size="sm" className="mt-5 h-10 gap-2 px-4 shadow-md shadow-primary/20" onClick={() => setCoachConfirmOpen(true)} disabled={coaching}>
                         {coaching ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
                         {coaching ? 'Đang tạo…' : 'Tạo chiến lược phỏng vấn'}
                       </Button>
@@ -845,18 +822,100 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                   </div>
                 </div>
               </MotionConfig>
+            ) : needsTopup ? (
+              <MotionConfig reducedMotion="user">
+                <div className="flex flex-1 items-center px-5 py-8 sm:px-8 lg:px-12" role="status" aria-live="polite">
+                  <div className="mx-auto grid w-full max-w-4xl items-center gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-10">
+                    <div className="relative mx-auto grid h-48 w-52 place-items-center" aria-hidden="true">
+                      <div className="absolute inset-3 rounded-[2rem] border border-amber-200 bg-amber-50" />
+                      <motion.div
+                        className="relative z-10 w-36 rotate-[-3deg] rounded-2xl border border-border bg-white p-3.5 shadow-xl shadow-amber-900/10"
+                        animate={{ y: [0, -5, 0], rotate: [-3, -1, -3] }}
+                        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="grid size-9 place-items-center rounded-xl bg-amber-100 text-amber-700">
+                            <TicketIcon className="size-5" />
+                          </span>
+                          <span className="rounded-md bg-rose-50 px-2 py-1 font-mono text-[10px] font-bold text-rose-700">0 CÒN</span>
+                        </div>
+                        <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Credit còn lại</p>
+                        <div className="mt-2 flex gap-1" aria-hidden="true">
+                          <span className="h-1.5 flex-1 rounded-full bg-amber-300" />
+                          <span className="h-1.5 flex-1 rounded-full bg-amber-300" />
+                          <span className="h-1.5 flex-1 rounded-full bg-amber-300" />
+                        </div>
+                        <div className="mt-3 flex items-center gap-1.5 rounded-lg bg-rose-50 px-2 py-1.5 text-[10px] font-semibold text-rose-700">
+                          <XCircleIcon className="size-3" /> Đã dùng hết credit
+                        </div>
+                      </motion.div>
+                      <motion.span
+                        className="absolute left-1 top-12 z-20 grid size-11 place-items-center rounded-2xl border border-sky-100 bg-white text-sky-600 shadow-lg shadow-sky-900/10"
+                        animate={{ y: [0, 5, 0], rotate: [4, 0, 4] }}
+                        transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut', delay: 0.2 }}
+                      >
+                        <FileTextIcon className="size-5" />
+                      </motion.span>
+                      <motion.span
+                        className="absolute right-0 top-20 z-20 grid size-12 place-items-center rounded-2xl border border-violet-100 bg-white text-violet-700 shadow-lg shadow-violet-900/10"
+                        animate={{ y: [0, -5, 0], rotate: [-4, 1, -4] }}
+                        transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
+                      >
+                        <SparklesIcon className="size-5" />
+                      </motion.span>
+                      <span className="absolute bottom-5 left-7 size-2 rounded-full bg-emerald-400" />
+                      <span className="absolute right-8 top-5 size-2 rounded-full bg-sky-400" />
+                    </div>
+
+                    <div className="min-w-0 text-left">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-rose-800">
+                        <XCircleIcon className="size-3.5" aria-hidden="true" /> Hết credit AI · cần nạp thêm
+                      </span>
+                      <h2 className="mt-3 text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">
+                        {app.jobTitle}
+                      </h2>
+                      {app.jobCompany && <p className="mt-1 text-[13px] font-semibold text-muted-foreground">{app.jobCompany}</p>}
+                      <p className="mt-2 max-w-xl text-[13px] leading-6 text-muted-foreground">
+                        <span className="font-bold text-rose-700">Bạn đã dùng hết credit AI.</span>{' '}
+                        Nạp thêm credit để tạo chiến lược phỏng vấn cho vị trí này và các công cụ AI khác.
+                      </p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <span className="rounded-md bg-violet-50 px-2.5 py-1.5 text-[11px] font-semibold text-violet-700">Chiến lược phỏng vấn</span>
+                        <span className="rounded-md bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-sky-700">Lộ trình học</span>
+                        <span className="rounded-md bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700">CV riêng</span>
+                      </div>
+                      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <Button size="sm" className="h-10 gap-2 px-4 shadow-md shadow-primary/20" href="/upgrade">
+                          <TicketIcon className="size-4" aria-hidden="true" /> Nạp credit
+                        </Button>
+                        <a href="/pricing" className="text-[12px] font-semibold text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground">
+                          Xem gói và giá
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </MotionConfig>
             ) : (
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center" role="status" aria-live="polite">
-                <p className="text-[13px] text-muted-foreground">{coachError ?? 'Chưa có dữ liệu cho vị trí này.'}</p>
-                {needsTopup ? (
-                  <Button size="sm" className="h-9 gap-1.5" href="/upgrade">
-                    Nạp thêm việc
+              /* Lỗi tạm thời (đã hoàn credit): panel editorial + nút Thử lại. */
+              <div className="flex flex-1 items-center px-5 py-8 sm:px-8 lg:px-12" role="status" aria-live="polite">
+                <div className="mx-auto flex w-full max-w-2xl flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3.5">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
+                      <TriangleAlertIcon className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="text-[15px] font-semibold leading-6 text-foreground">Chiến lược phỏng vấn chưa tạo được</h2>
+                      <p className="mt-1 max-w-xl text-[13px] leading-5 text-muted-foreground">
+                        {coachError ?? 'Chưa có dữ liệu cho vị trí này.'}
+                      </p>
+                    </div>
+                  </div>
+                  <Button size="sm" className="h-10 shrink-0 gap-2 px-4" onClick={() => void generateCoach()} disabled={coaching}>
+                    {coaching ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCwIcon className="size-4" aria-hidden="true" />}
+                    Thử lại
                   </Button>
-                ) : (
-                  <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => void generateCoach()} disabled={coaching}>
-                    {coaching ? <Loader2Icon className="size-3.5 animate-spin" /> : <RotateCwIcon className="size-3.5" />} Thử lại
-                  </Button>
-                )}
+                </div>
               </div>
             )
           ) : (
@@ -1153,7 +1212,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 </p>
                 {needsTopup ? (
                   <Button size="sm" className="h-9 shrink-0 gap-1.5" href="/upgrade">
-                    Nạp thêm việc
+                    Nạp credit
                   </Button>
                 ) : (
                   <Button variant="outline" size="sm" className="h-9 shrink-0 gap-1.5" onClick={() => void generateCoach()} disabled={coaching}>
@@ -1247,6 +1306,84 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
           </div>
         ) : null}
       </div>
+
+      {/* Xác nhận tốn 1 credit trước khi tạo chiến lược cho vị trí này (ADR-285). */}
+      <Dialog open={coachConfirmOpen} onOpenChange={setCoachConfirmOpen}>
+        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <div className="relative overflow-hidden bg-[#f2f0ff] px-6 pb-5 pt-5 sm:px-7">
+            <span className="absolute -left-7 -top-8 size-28 rounded-full bg-sky-200/55" aria-hidden="true" />
+            <span className="absolute -right-5 bottom-0 size-24 rounded-full bg-amber-200/60" aria-hidden="true" />
+            <div className="relative mx-auto flex h-28 max-w-xs items-center justify-center" aria-hidden="true">
+              <span className="absolute left-3 top-8 grid size-12 place-items-center rounded-2xl border border-sky-100 bg-white text-sky-600 shadow-lg shadow-sky-900/10">
+                <ListChecksIcon className="size-5" />
+              </span>
+              <span className="absolute right-3 top-7 grid size-12 place-items-center rounded-2xl border border-amber-100 bg-white text-amber-600 shadow-lg shadow-amber-900/10">
+                <Clock3Icon className="size-5" />
+              </span>
+              <div className="flex items-center gap-2.5 rounded-2xl border border-white bg-white/95 px-3 py-2.5 shadow-xl shadow-violet-900/10">
+                <span className="grid size-11 place-items-center rounded-xl bg-violet-100 text-violet-700">
+                  <SparklesIcon className="size-5" />
+                </span>
+                <span className="text-left">
+                  <span className="block text-[9px] font-bold uppercase tracking-[0.12em] text-violet-600">AI playbook</span>
+                  <span className="block text-[13px] font-bold text-foreground">Phỏng vấn</span>
+                </span>
+              </div>
+              <span className="absolute bottom-1 rounded-full border border-violet-200 bg-white px-2.5 py-1 text-[10px] font-bold tracking-wide text-violet-700 shadow-sm">
+                1 CREDIT / LẦN TẠO
+              </span>
+            </div>
+          </div>
+          <div className="p-5 sm:p-6">
+            <DialogHeader className="gap-2 text-left">
+              <DialogTitle className="text-[18px] font-bold leading-6">Tạo chiến lược phỏng vấn?</DialogTitle>
+              <DialogDescription className="text-[13px] leading-5">
+                Chiến lược được cá nhân hóa cho <span className="font-semibold text-foreground">{app.jobTitle}</span>
+                {app.jobCompany ? ` tại ${app.jobCompany}` : ''}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <div className="flex items-center gap-2.5 rounded-xl border border-violet-200 bg-violet-50/80 p-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-violet-700 shadow-sm">
+                  <TicketIcon className="size-4" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-[13px] font-bold text-foreground">1 credit</span>
+                  <span className="block text-[10px] text-muted-foreground">mỗi lần tạo mới</span>
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-emerald-700 shadow-sm">
+                  <Clock3Icon className="size-4" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-[13px] font-bold text-foreground">Lỗi = hoàn credit</span>
+                  <span className="block text-[10px] text-muted-foreground">không mất khi hệ thống lỗi</span>
+                </span>
+              </div>
+            </div>
+            <p className="mt-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-[12px] leading-5 text-muted-foreground">
+              Xác nhận sẽ trừ 1 credit AI để tạo chiến lược phỏng vấn cho vị trí này. Tạo lại sau này cũng tính 1 credit; lỗi hệ thống được hoàn lại credit.
+            </p>
+            <DialogFooter className="mt-5 flex-col-reverse gap-2 sm:flex-row">
+              <Button variant="outline" className="h-11 w-full sm:w-auto" onClick={() => setCoachConfirmOpen(false)}>
+                Để sau
+              </Button>
+              <Button
+                className="h-11 w-full gap-2 sm:w-auto"
+                disabled={coaching}
+                onClick={() => {
+                  setCoachConfirmOpen(false);
+                  void generateCoach();
+                }}
+              >
+                <SparklesIcon className="size-4" aria-hidden="true" />
+                Xác nhận
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Dialog: Đặt lịch cho một bước (kind/tiêu đề gợi ý sẵn) */}
       <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>

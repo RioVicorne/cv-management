@@ -223,7 +223,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
   useEffect(() => {
     if (!newJobId) return;
     const el = document.querySelector(`article[data-job-id="${CSS.escape(newJobId)}"]`);
-    el?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center', inline: 'center' });
+    el?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center', inline: 'nearest' });
   }, [newJobId, reduceMotion]);
   // Ref mirror để handler pinch native đọc zoom mới nhất không cần re-bind listener.
   const zoomRef = useRef(1);
@@ -512,7 +512,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
       toast.success('CV riêng đã được lưu trong Ví hồ sơ. Đang mở bản xem trước…');
       window.location.href = `/cv/${cvId}`;
     } catch (err) {
-      // Hết vé việc → nút "Nâng cấp" thẳng trang mua trong app (ADR-223)
+      // Hết credit AI → nút "Nâng cấp" thẳng trang mua trong app (ADR-223/274)
       const e = err as Error & { code?: string };
       toast.error(`Tạo CV thất bại: ${e.message}`, {
         ...(e.code === TOPUP_EXHAUSTED_CODE ? { action: topupToastAction() } : {}),
@@ -633,18 +633,26 @@ export default function ApplicationBoard({ columns, applications, className }: A
 
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col gap-3', className)}>
+      {/* UX-04 (audit run-4): mobile xếp cột dọc (ADR-254) và không có DnD —
+          thêm MỘT dòng hướng dẫn ngay đầu bảng (mobile-only) thay vì để cơ chế
+          chuyển cột chỉ được nhắc trong empty-state từng cột. Không đặt nút
+          chuyển cột trên thân thẻ (ADR-165 giữ nguyên) — chạm thẻ mở trang
+          chi tiết /dashboard/board/[id] nơi có chip "Chuyển cột" (ADR-159). */}
+      <p className="text-center text-[11.5px] leading-relaxed text-[#6E6E73] md:hidden">
+        Chạm thẻ để mở chi tiết — chuyển cột, thêm lịch, xem lộ trình.
+      </p>
       <div
         ref={railRef}
-        className="flex min-h-0 flex-1 flex-row touch-pan-x touch-pan-y overflow-x-auto pb-2"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden pb-2 md:flex-row md:touch-pan-x md:touch-pan-y md:overflow-x-auto"
         role="list"
         aria-label="Bảng tiến độ ứng tuyển"
       >
         {/* Wrapper riêng nhận zoom — rail giữ nguyên khung + overflow để cuộn. */}
-        <div className="flex min-h-0 flex-row gap-3" style={{ zoom }}>
-        {columnState.map((column) => {
+        <div data-board-scale className="flex min-h-0 flex-col gap-3 md:flex-row" style={{ zoom }}>
+        {columnState.map((column, columnIndex) => {
           const cards = cardsByColumn.get(column.id) ?? [];
           const isDropTarget = drag?.type === 'card' && dragOverColumnId === column.id;
-          const accent = columnAccent(column.id);
+          const accent = COLUMN_ACCENTS[columnIndex % COLUMN_ACCENTS.length]; // ADR-260: màu theo vị trí — hết trùng màu giữa các cột
           return (
             <section
               key={column.id}
@@ -656,9 +664,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 // cột dài cuộn ngầm bên trong — đúng kiểu Trello thật.
                 // ADR-095: cột LUÔN trắng (cả dark mode) đồng bộ với thẻ —
                 // trước cột theo theme nên ở dark trùng nền, không phân tầng.
-                // ADR-132: MỌI viewport dùng chung kanban ngang 280px (mobile
-                // cuộn ngang như desktop, bỏ chế độ một-cột của ADR-122).
-                'flex max-h-full w-[280px] shrink-0 flex-col self-start rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors',
+                'flex max-h-none w-full flex-col self-stretch rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors md:max-h-full md:w-[280px] md:shrink-0 md:self-start',
                 isDropTarget ? 'ring-2 ring-[#0071E3]' : undefined
               )}
               onDragOver={(e) => {
@@ -728,7 +734,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="grid size-6.5 shrink-0 place-items-center rounded-md opacity-70 transition-opacity hover:bg-[#0000001A] hover:opacity-100"
+                      className="-my-2 -ml-1 grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md opacity-70 transition-opacity hover:bg-[#0000001A] hover:opacity-100 md:my-0 md:ml-0 md:size-6.5 md:min-h-0 md:min-w-0"
                       aria-label={`Tùy chọn cột ${column.label}`}
                     >
                       <MoreVerticalIcon className="size-4" />
@@ -754,7 +760,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 {cards.length === 0 && (
                   <div className="rounded-lg border border-dashed border-[#091E421F] bg-[#F7F8FA] p-4 text-center text-xs text-[#6E6E73]">
                     {/* ADR-122→157: mobile không kéo được — chỉ đường qua overlay thẻ */}
-                    <span className="md:hidden">Chưa có thẻ nào — mở thẻ ở cột khác rồi chọn “Chuyển cột” để đưa vào đây</span>
+                    <span className="md:hidden">Trống</span>
                     <span className="hidden md:inline">Kéo thẻ vào đây</span>
                   </div>
                 )}
@@ -900,9 +906,9 @@ export default function ApplicationBoard({ columns, applications, className }: A
                                 aria-label={`Xóa ${app.jobTitle} khỏi bảng`}
                                 title="Xóa khỏi bảng"
                                 onClick={() => setDeleteApp(app)}
-                                className="grid size-6 cursor-pointer place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-red-50 hover:text-red-600"
+                                className="-my-2 -ml-2 grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-md text-[#6E6E73] transition-colors hover:bg-red-50 hover:text-red-600 md:my-0 md:ml-0 md:size-6 md:min-h-0 md:min-w-0"
                               >
-                                <Trash2Icon className="size-3.5" aria-hidden="true" />
+                                <Trash2Icon className="size-4 md:size-3.5" aria-hidden="true" />
                               </button>
                             </div>
                             {app.jobUrl && (
@@ -1051,11 +1057,11 @@ export default function ApplicationBoard({ columns, applications, className }: A
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-red-600/10 text-red-600">
               <Trash2Icon className="size-5" aria-hidden="true" />
             </span>
-            <div className="flex min-w-0 flex-col gap-1 pt-0.5">
+            <div className="flex min-w-0 flex-col gap-1 overflow-hidden pt-0.5">
               <AlertDialogTitle className="text-left text-[15px] leading-snug font-semibold">
                 Xóa thẻ khỏi bảng?
               </AlertDialogTitle>
-              <p className="min-w-0 truncate text-[13px] text-muted-foreground">
+              <p className="min-w-0 break-words text-[13px] text-muted-foreground">
                 <span className="font-medium text-foreground">{deleteApp?.jobTitle}</span>
                 <span> · {deleteApp?.jobCompany}</span>
               </p>

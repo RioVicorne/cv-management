@@ -123,9 +123,9 @@ export default function CheckoutStatus({
                 <TicketCheckIcon size={22} aria-hidden="true" />
               </span>
               <div>
-                <p className="text-2xl font-semibold tracking-tight text-primary">+{credits} vé việc</p>
+                <p className="text-2xl font-semibold tracking-tight text-primary">+{credits} credit AI</p>
                 <p className="mt-1 text-sm font-medium">đã được cộng vào tài khoản của bạn</p>
-                <p className="mt-2 text-xs leading-5 text-muted-foreground">Mỗi vé mở bộ công cụ hỗ trợ cho một công việc trong 30 ngày.</p>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">Mỗi credit dùng cho một lần chạy AI bất kỳ — quét việc hoặc tạo mới kết quả.</p>
               </div>
             </div>
           </div>
@@ -155,7 +155,7 @@ export default function CheckoutStatus({
           <dl className="mt-2 divide-y divide-border/70">
             <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Mã đơn / nội dung CK</dt><dd className="font-mono text-sm font-semibold">{code}</dd></div>
             <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Gói đã mua</dt><dd className="text-right text-sm font-medium">{packTitle}</dd></div>
-            <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Vé việc nhận được</dt><dd className="text-sm font-semibold">{credits} vé</dd></div>
+            <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Credit nhận được</dt><dd className="text-sm font-semibold">{credits} credit</dd></div>
             <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Phương thức</dt><dd className="text-right text-sm font-medium">Chuyển khoản ngân hàng</dd></div>
             {paidAt ? <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Thời điểm</dt><dd className="text-right text-sm font-medium">{new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(paidAt.includes('T') ? paidAt : `${paidAt.replace(' ', 'T')}Z`))}</dd></div> : null}
           </dl>

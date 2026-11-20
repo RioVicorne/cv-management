@@ -18,13 +18,7 @@ import { LlmError } from '@/lib/llm/client';
 import type { Roadmap } from '@/lib/schemas/roadmap';
 import { getOwnedMatch } from '@/lib/matches';
 import { getFreshRoadmap, getOwnedLatestRoadmap, saveRoadmap } from '@/lib/roadmaps';
-import {
-  bumpTicketGen,
-  ensureTicket,
-  FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE,
-  TICKET_GENS_EXHAUSTED_MESSAGE,
-  ticketAllowsGen,
-} from '@/lib/credits';
+import { consumeCredit, refundCredit, CREDITS_EXHAUSTED_MESSAGE } from '@/lib/credits';
 
 export const POST: APIRoute = async ({ params, locals, request, url }) => {
   const user = requireUser(locals);
@@ -52,13 +46,10 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
     return Response.json({ id: cached.id, roadmap: cached.roadmap, provider: 'cache' });
   }
 
-  // ADR-269: bấm công cụ nào trước thì công cụ đó xé vé — chưa có vé cho việc
-  // này thì xé ngay (trừ 1 credit việc); hết credit mới chặn kèm CTA nạp.
-  const ensure = await ensureTicket(env.DB, user.id, match.jobId);
-  if (!ensure.ok) return apiError(429, 'followup_credits_exhausted', FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE);
-  const ticket = ensure.ticket;
-  if (!(await ticketAllowsGen(env.DB, ticket.id, 'roadmap'))) {
-    return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
+  // ADR-285: mỗi lần sinh mới trừ 1 credit (atomic) — đặt SAU cache check
+  // (roadmap còn mới là free) và ownership; không sinh được thì hoàn lại.
+  if (!(await consumeCredit(env.DB, user.id))) {
+    return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
   }
 
   const profile = parseCVProfile(match.profile);
@@ -90,15 +81,16 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
     if (err instanceof LlmError) {
       await recordUsage(env.DB, user.id, toUsageAttempts('roadmap', err.attempts));
     }
-    return apiError(502, 'llm_failed', 'Không sinh được lộ trình lúc này — AI provider gặp lỗi. Vui lòng thử lại.', {
+    await refundCredit(env.DB, user.id); // ADR-285: sinh không thành công → hoàn credit
+    return apiError(502, 'llm_failed', 'Không sinh được lộ trình lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
       detail: (err as Error).message,
     });
   }
 
   const id = await saveRoadmap(env.DB, matchId, roadmap);
-  // ADR-197: đếm lần sinh mới khi LLM thực sự chạy — missingSkills rỗng thì
-  // generateRoadmap trả steps rỗng 0 call, không tốn lượt.
-  if (generatedUsage.length > 0) await bumpTicketGen(env.DB, ticket.id, 'roadmap');
+  // ADR-285: missingSkills rỗng → generateRoadmap trả steps rỗng 0 call LLM —
+  // không ai bị trừ credit cho phiên bản rỗng.
+  if (generatedUsage.length === 0) await refundCredit(env.DB, user.id);
 
   return Response.json({ id, roadmap, provider }, { status: 201 });
 };

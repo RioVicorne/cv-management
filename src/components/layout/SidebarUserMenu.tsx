@@ -24,8 +24,7 @@ interface SidebarUserMenuProps {
     email: string;
     avatarUrl?: string | null;
     matchCredits: number;
-    followupCredits: number;
-    matchCreditsMax: number;
+      matchCreditsMax: number;
   };
   /** Trong drawer mobile: menu rộng gần bằng drawer */
   mobile?: boolean;
@@ -188,10 +187,6 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
                 aria-valuenow={Math.min(user.matchCredits, user.matchCreditsMax)}
               >
                 <div className={cn('h-full rounded-full', matchProgressCls)} style={{ width: `${matchPct}%` }} />
-              </div>
-              <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-2">
-                <span className="text-xs text-muted-foreground">Vé việc</span>
-                <span className="font-mono text-xs font-semibold tabular-nums text-foreground">{user.followupCredits}</span>
               </div>
             </div>
 

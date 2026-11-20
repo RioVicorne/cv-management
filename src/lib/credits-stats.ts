@@ -1,22 +1,21 @@
-// Tổng quan credit/lượt dùng của MỘT user (ADR-224) — composition layer gom
-// dữ liệu rải rác (users / followup_tickets / orders / llm_usage) thành một
+// Tổng quan credit/lượt dùng của MỘT user (ADR-224; ADR-285 bỏ vé việc) —
+// composition layer gom dữ liệu rải rác (users / orders / llm_usage) thành một
 // payload duy nhất cho trang /credits và GET /api/credits/overview; sau này
 // MCP tool hay widget đều gọi lại đây. KHÔNG tạo ledger credit_events (chốt
 // ADR-224): số dư lấy thẳng từ users (chính xác tuyệt đối), lượt dùng tháng
 // là proxy đếm từ llm_usage (gần đúng — gồm cả lượt chạy miễn phí đầu tiên).
 //
-// Kiến trúc: tickets/usage gọi service module sở hữu bảng (credits.ts,
-// llm/usage.ts); orders query đặt ngay đây vì src/lib/billing/orders.ts là
-// write-path đang được mở rộng riêng (trang /upgrade, ADR-235) — SELECT read-only
-// này không cần đụng module đó.
+// Kiến trúc: usage gọi service module sở hữu bảng (llm/usage.ts); orders
+// query đặt ngay đây vì src/lib/billing/orders.ts là write-path đang được mở
+// rộng riêng (trang /upgrade, ADR-235) — SELECT read-only này không cần đụng
+// module đó.
 
-import { listActiveTickets, type ActiveTicketView } from '@/lib/credits';
 import { monthUsageByTask, type MonthTaskUsage } from '@/lib/llm/usage';
 import type { OrderStatus } from '@/lib/billing/orders';
 
 export interface CreditsBalance {
-  matchCredits: number;
-  followupCredits: number;
+  /** Số credit AI còn lại — pool chung mọi tính năng AI (ADR-285). */
+  credits: number;
 }
 
 export interface CreditsOrderView {
@@ -31,8 +30,6 @@ export interface CreditsOrderView {
 
 export interface CreditsOverview {
   balances: CreditsBalance;
-  /** Vé còn hạn, sắp hết hạn lên đầu. */
-  tickets: ActiveTicketView[];
   /** 20 đơn gần nhất (pending lên đầu, còn lại theo ngày tạo) — lịch sử mua. */
   orders: CreditsOrderView[];
   /** Lượt chạy thật tháng hiện tại nhóm theo tính năng. */
@@ -75,28 +72,26 @@ async function listOrdersForStats(db: D1Database, userId: string): Promise<Credi
 
 /**
  * Gom toàn bộ dữ liệu trang /credits cho 1 user. Caller đã có SessionUser thì
- * truyền sẵn `balances` (Astro.locals.user.matchCredits/followupCredits) để
- * tiết kiệm 1 query — để trống sẽ tự đọc từ users.
+ * truyền sẵn `balances` (Astro.locals.user.matchCredits) để tiết kiệm 1 query
+ * — để trống sẽ tự đọc từ users.
  */
 export async function getCreditsOverview(
   db: D1Database,
   userId: string,
   balances?: CreditsBalance
 ): Promise<CreditsOverview> {
-  const [balanceRow, tickets, orders, usage] = await Promise.all([
+  const [balanceRow, orders, usage] = await Promise.all([
     balances
       ? Promise.resolve(balances)
       : db
-          .prepare('SELECT match_credits AS matchCredits, followup_credits AS followupCredits FROM users WHERE id = ?')
+          .prepare('SELECT match_credits AS credits FROM users WHERE id = ?')
           .bind(userId)
           .first<CreditsBalance>(),
-    listActiveTickets(db, userId),
     listOrdersForStats(db, userId),
     monthUsageByTask(db, userId),
   ]);
   return {
-    balances: balanceRow ?? { matchCredits: 0, followupCredits: 0 },
-    tickets,
+    balances: balanceRow ?? { credits: 0 },
     orders,
     monthUsage: usage,
   };

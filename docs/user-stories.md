@@ -587,17 +587,17 @@ AC:
 - [ ] ID cấu hình qua wrangler.jsonc vars (đủ local/staging/production), không bị deploy xoá (không dùng dashboard vars).
 
 
-## US-49 — Vé "việc": 3 việc miễn phí, xé 1 việc cho trọn bộ theo đuổi 1 tin tuyển dụng (ADR-197, cập nhật ADR-272)
+## US-49 — Credit AI dùng chung: 20 credit miễn phí, mỗi lần chạy AI trừ 1 credit (ADR-197 → ADR-283)
 
-Là người tìm việc, tôi muốn mỗi lần quyết tâm theo đuổi một việc chỉ tốn đúng 1 "việc" và mở trọn bộ (chiến lược phỏng vấn + lộ trình + kế hoạch + chấm lại điểm + CV riêng) trong 30 ngày, để đầu tư xứng đáng cho từng cơ hội thật sự đáng; là chủ sản phẩm, tôi muốn chi phí AI bị trần theo từng việc.
+Là người tìm việc, tôi muốn một đơn vị "credit" duy nhất dùng cho mọi tính năng AI để luôn biết chính xác mình còn bao nhiêu và mỗi thao tác tốn bao nhiêu; là chủ sản phẩm, tôi muốn chi phí AI trần theo từng lần chạy và mô hình bán đơn giản dễ giải thích.
 
 AC:
-- [ ] Tài khoản mới có 3 việc miễn phí; dashboard hiện "x/20 lượt AI · N việc".
-- [ ] (ADR-272) Lần đầu dùng BẤT KỲ công cụ nào trong bộ 5 cho 1 việc (chiến lược phỏng vấn / lộ trình / kế hoạch / CV riêng / chấm lại điểm) → tự xé 1 việc (atomic, không xé đúp kể cả request song song); việc đã xé còn vé → mọi tính năng trong vé dùng tiếp không tốn thêm.
-- [ ] (ADR-272) Bấm vào công cụ là chạy ngay — KHÔNG còn gate "tạo CV riêng trước": chưa có vé thì route tự xé; brief page chưa có vé hiện CTA "Tạo chiến lược phỏng vấn" (auto-sinh coach chỉ khi đã có vé, không đốt credit ngầm khi mở trang); re-score 1 việc (POST /api/jobs/:id/rescore) không trừ lượt AI match.
-- [ ] Mỗi hạng mục tạo mới tối đa 3 lần/vé (1 gốc + 2 lại); cache reuse 24h/7 ngày và lỗi LLM KHÔNG tính.
-- [ ] Hết 3 việc: 429 followup_credits_exhausted kèm thông báo tiếng Việt + CTA nạp /upgrade; đơn đã thanh toán cộng đúng số việc (E2E local: webhook → +N).
-- [ ] Quota tháng tailor 5 lượt được gỡ (gộp vào vé); rate limit + guard ngân sách vẫn chạy song song.
+- [ ] Tài khoản mới có 20 credit AI; dashboard/overview//credits hiện MỘT số dư credit chung.
+- [ ] (ADR-283) Mỗi lần chạy AI trừ đúng 1 credit: quét "Tìm việc mới" (lần đầu miễn phí) và MỖI lần sinh mới kết quả (chiến lược phỏng vấn / lộ trình / kế hoạch / CV riêng / chấm lại điểm) — tạo lại tốn thêm, không còn vé 30 ngày hay cap số lần.
+- [ ] Cache còn mới (input không đổi) trả kết quả free; LLM hỏng → hoàn credit + thông báo "đã hoàn lại"; trừ atomic không âm kể cả request song song.
+- [ ] Hết credit: 429 credits_exhausted (mã thống nhất toàn app) kèm CTA "Nạp credit" → /upgrade; đơn đã thanh toán cộng đúng số credit vào cùng pool (E2E local: webhook → +N).
+- [ ] Mở trang Lộ trình ứng tuyển KHÔNG tự tốn credit — hero CTA + dialog "1 credit/lần tạo" xác nhận trước khi sinh.
+- [ ] Migration 0026: user cũ được cộng dồn số dư vé việc cũ vào credit; bảng followup_tickets bị drop; không còn code nào đọc followup_credits.
 
 ## US-50 — Mua gói việc bằng chuyển khoản QR, tự động xác nhận trong ~1 phút (ADR-198)
 

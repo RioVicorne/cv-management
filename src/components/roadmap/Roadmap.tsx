@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { RouteIcon, SparklesIcon, CircleCheckIcon, BookOpenIcon, ClockIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -133,22 +133,25 @@ export default function Roadmap({ matchId }: { matchId: string }) {
         </div>
 
         {!roadmap && (
-          <Button
-            type="button"
-            size="sm"
-            onClick={generate}
-            disabled={phase === 'generating'}
-            className="gap-2 font-semibold shadow-none"
-          >
-            {phase === 'generating' ? (
-              <>
-                <Spinner className="size-3.5" />
-                <span>Đang phân tích lộ trình…</span>
-              </>
-            ) : (
-              <span>Tạo lộ trình học với AI</span>
-            )}
-          </Button>
+          <Fragment>
+            <Button
+              type="button"
+              size="sm"
+              onClick={generate}
+              disabled={phase === 'generating'}
+              className="gap-2 font-semibold shadow-none"
+            >
+              {phase === 'generating' ? (
+                <>
+                  <Spinner className="size-3.5" />
+                  <span>Đang phân tích lộ trình…</span>
+                </>
+              ) : (
+                <span>Tạo lộ trình học với AI</span>
+              )}
+            </Button>
+            <span className="text-[11px] text-muted-foreground">1 credit / lần tạo</span>
+          </Fragment>
         )}
       </div>
 

@@ -17,13 +17,7 @@ import { generateInterviewPlan } from '@/lib/llm/generate-interview-plan';
 import { recordUsage, toUsageAttempts } from '@/lib/llm/usage';
 import { generatePlanSchema } from '@/lib/schemas/application';
 import { LlmError } from '@/lib/llm/client';
-import {
-  bumpTicketGen,
-  ensureTicket,
-  FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE,
-  TICKET_GENS_EXHAUSTED_MESSAGE,
-  ticketAllowsGen,
-} from '@/lib/credits';
+import { consumeCredit, refundCredit, CREDITS_EXHAUSTED_MESSAGE } from '@/lib/credits';
 
 // POST /api/applications/:id/plan — sinh LỘ TRÌNH ỨNG TUYỂN bằng AI (góc nhìn
 // người đi phỏng vấn: từng vòng, nội dung, việc chuẩn bị, khung thời gian tương
@@ -64,15 +58,6 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     }
   }
 
-  // ADR-269: bấm công cụ nào trước thì công cụ đó xé vé — chưa có vé cho việc
-  // này thì xé ngay (trừ 1 credit việc); hết credit mới chặn kèm CTA nạp.
-  const ensure = await ensureTicket(env.DB, user.id, app.jobId);
-  if (!ensure.ok) return apiError(429, 'followup_credits_exhausted', FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE);
-  const ticket = ensure.ticket;
-  if (!(await ticketAllowsGen(env.DB, ticket.id, 'plan'))) {
-    return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
-  }
-
   // F29 (ADR-213): plan là route thứ 3 thiếu guardLlmBudget (coach có sẵn)
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
@@ -88,6 +73,12 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
   if (!jobRow) return apiError(404, 'job_not_found', 'Không tìm thấy việc làm.');
 
   const match = await getMatchByJob(env.DB, user.id, app.jobId);
+
+  // ADR-285: mỗi lần sinh mới trừ 1 credit (atomic) — đặt SAU mọi validation
+  // rẻ để lỗi 4xx không đốt credit; LLM hỏng thì hoàn lại ở catch.
+  if (!(await consumeCredit(env.DB, user.id))) {
+    return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
+  }
 
   let generated: Awaited<ReturnType<typeof generateInterviewPlan>>;
   try {
@@ -106,7 +97,8 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     if (err instanceof LlmError) {
       console.error('[plan] LLM thất bại:', err.attempts);
       await recordUsage(env.DB, user.id, toUsageAttempts('plan', err.attempts));
-      return apiError(502, 'llm_failed', 'Không tạo được lộ trình lúc này — AI provider gặp lỗi. Vui lòng thử lại.', {
+      await refundCredit(env.DB, user.id); // ADR-285: sinh không thành công → hoàn credit
+      return apiError(502, 'llm_failed', 'Không tạo được lộ trình lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
         detail: err.message,
       });
     }
@@ -117,7 +109,6 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
 
   if (existing.length > 0) await clearSteps(env.DB, user.id, app.id);
   await seedSteps(env.DB, app.id, generated.plan.stages);
-  await bumpTicketGen(env.DB, ticket.id, 'plan'); // sinh mới thành công mới đếm (ADR-197)
 
   const steps = await listSteps(env.DB, user.id, app.id);
   return Response.json({ steps, provider: generated.provider }, { status: 201 });

@@ -3,11 +3,10 @@
 // (ADR-007, tự fallback bulk) → INSERT tailored_cvs (template 'classic', ghi created_at).
 // Các tầng trước khi đốt tiền premium:
 //   1. reuse 24h theo input_hash (CV+JD+template+prompt version) — cache hit 0 call,
-//      không tốn vé việc (forceNew để tạo lại);
-//   2. vé "việc" (ADR-197): lần đầu tạo CV cho một việc = xé 1 credit → sinh vé
-//      30 ngày cho (user, job); mỗi lần sinh mới thành công đếm gen_tailor,
-//      tối đa 3 lần/vé (1 gốc + 2 tạo lại). Thay quota tháng 5 lượt (P1 §4).
-//   3. ngân sách tháng toàn hệ (LLM_MONTHLY_BUDGET_USD) + burst 10/15p giữ nguyên (ADR-054).
+//      không tốn credit (forceNew để tạo lại);
+//   2. ngân sách tháng toàn hệ (LLM_MONTHLY_BUDGET_USD) + burst 10/15p giữ nguyên (ADR-054);
+//   3. credit (ADR-285): mỗi lần sinh mới trừ 1 credit — kể cả tạo lại; LLM hỏng
+//      thì hoàn lại (refundCredit). Thay vé việc 30 ngày của ADR-197/272.
 // Mọi attempt (kể cả fail) ghi llm_usage để tính chi phí.
 
 import type { APIRoute } from 'astro';
@@ -23,13 +22,7 @@ import { TAILOR_CACHE_VERSION, tailorCvForJob } from '@/lib/llm/tailor-cv';
 import { LlmError } from '@/lib/llm/client';
 import { recordUsage, toUsageAttempts } from '@/lib/llm/usage';
 import { guardLlmBudget } from '@/lib/llm/quota';
-import {
-  bumpTicketGen,
-  ensureTicket,
-  FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE,
-  TICKET_GENS_EXHAUSTED_MESSAGE,
-  ticketAllowsGen,
-} from '@/lib/credits';
+import { consumeCredit, refundCredit, CREDITS_EXHAUSTED_MESSAGE } from '@/lib/credits';
 
 const TAILOR_ATTEMPT_LIMIT = 10;
 
@@ -83,17 +76,15 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     }
   }
 
-  // ---- Tầng 2: vé "việc" (ADR-197) — xé vé lần đầu cho việc, đếm lần sinh mới ----
-  const ensure = await ensureTicket(env.DB, user.id, jobId);
-  if (!ensure.ok) return apiError(429, 'followup_credits_exhausted', FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE);
-  const ticket = ensure.ticket;
-  if (!(await ticketAllowsGen(env.DB, ticket.id, 'tailor'))) {
-    return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
-  }
-
-  // ---- Tầng 3: ngân sách tháng toàn hệ ----
+  // ---- Tầng 2: ngân sách tháng toàn hệ ----
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
+
+  // ---- Tầng 3: credit (ADR-285) — mỗi lần sinh mới trừ 1 credit (atomic);
+  //      LLM hỏng thì hoàn lại ở catch bên dưới ----
+  if (!(await consumeCredit(env.DB, user.id))) {
+    return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
+  }
 
   // skills_json hỏng → mảng rỗng, vẫn tailor theo description
   const skills = parseStringArray(jobRow.skills_json);
@@ -109,7 +100,8 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     if (err instanceof LlmError) {
       console.error('[tailor] LLM thất bại:', err.attempts);
       await recordUsage(env.DB, user.id, toUsageAttempts('tailor', err.attempts)); // fail vẫn tốn tiền thật
-      return apiError(502, 'llm_failed', 'Không tạo được CV tối ưu lúc này — AI provider gặp lỗi. Vui lòng thử lại.', {
+      await refundCredit(env.DB, user.id); // ADR-285: sinh không thành công → hoàn credit
+      return apiError(502, 'llm_failed', 'Không tạo được CV tối ưu lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
         detail: err.message,
       });
     }
@@ -118,7 +110,6 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   const id = await saveTailoredCv(env.DB, profileId, jobId, tailored.cv, tailored.provider, inputHash);
   await recordUsage(env.DB, user.id, tailored.usage);
-  await bumpTicketGen(env.DB, ticket.id, 'tailor'); // sinh mới thành công mới đếm (ADR-197)
 
   return Response.json({ id, cv: tailored.cv, provider: tailored.provider }, { status: 201 });
 };

@@ -1,11 +1,12 @@
-// Gói việc bán trên /pricing (ADR-198, pricing.md P1 §3). Giá đặt trong wrangler
+// Gói credit bán trên /pricing (ADR-198, pricing.md P1 §3; đơn vị credit chung
+// từ ADR-285). Giá đặt trong wrangler
 // vars (SEPAY_PACK_10_VND / SEPAY_PACK_25_VND) để owner duyệt giá xong chỉ cần
 // đổi var + bật BILLING_ENABLED, không sửa code. Placeholder mặc định 99k/199k
 // theo hướng biz-sustain — CHƯA được duyệt: BILLING_ENABLED=false ẩn nút mua.
 
 export interface CreditPack {
   id: string;
-  /** Số việc (follow-up credit ADR-197) cộng vào tài khoản khi đơn được thanh toán. */
+  /** Số credit cộng vào tài khoản khi đơn được thanh toán (ADR-285). */
   credits: number;
   title: string;
   tagline: string;
@@ -37,14 +38,14 @@ export function listPacks(env: { SEPAY_PACK_10_VND?: string; SEPAY_PACK_25_VND?:
     {
       id: 'pack_10',
       credits: 10,
-      title: 'Gói 10 việc',
+      title: 'Gói 10 credit',
       tagline: 'Đúng cho đợt săn việc chủ lực',
       amountVnd: pack10,
     },
     {
       id: 'pack_25',
       credits: 25,
-      title: 'Gói 25 việc',
+      title: 'Gói 25 credit',
       tagline: 'Tiết kiệm hơn cho hành trình dài',
       amountVnd: pack25,
     },
@@ -55,11 +56,11 @@ export function getPack(env: { SEPAY_PACK_10_VND?: string; SEPAY_PACK_25_VND?: s
   return listPacks(env).find((p) => p.id === packId) ?? null;
 }
 
-/** Đơn giá mỗi việc (chia chính xác đến đồng) — hiển thị "9.900đ/việc".
+/** Đơn giá mỗi credit (chia chính xác đến đồng) — hiển thị "9.900đ/credit".
  *  UX-07 (audit run-4): bản cũ Math.round tới nghìn làm tròn LÊN đơn giá hiển thị
  *  (99.000/10 = 9.900 → lại hiện 10.000; 199.000/25 = 7.960 → 8.000) — chính doc
  *  cũ của hàm ghi "9.900đ/việc" mà code không làm vậy. Đơn giá hiển thị không
  *  được cao hơn phép chia thật. */
-export function perJobVnd(pack: CreditPack): number {
+export function perCreditVnd(pack: CreditPack): number {
   return Math.round(pack.amountVnd / pack.credits);
 }

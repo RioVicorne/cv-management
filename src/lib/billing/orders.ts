@@ -3,7 +3,7 @@
 // khoản; đối soát 3 điều kiện của owner: đơn pending + đúng số tiền + bank
 // txn id chưa xử lý (PK sepay_events chặn webhook trùng trước khi đụng đơn).
 // markPaid chạy 1 D1 batch: UPDATE orders (guard status='pending') → UPDATE
-// users cộng followup_credits (guard vé txn vừa ghi xong tồn tại) — cùng
+// users cộng match_credits (credit chung ADR-285) (guard vé txn vừa ghi xong tồn tại) — cùng
 // transaction nên không có trạng thái "trừ/thiếu nửa chừng".
 
 import type { CreditPack } from '@/lib/billing/packs';
@@ -486,7 +486,7 @@ export async function markPaid(
       .bind(txnId, paidAmountVnd, metaJson, order.id),
     db
       .prepare(
-        `UPDATE users SET followup_credits = followup_credits + ?
+        `UPDATE users SET match_credits = match_credits + ?
          WHERE id = ? AND EXISTS (
            SELECT 1 FROM orders WHERE id = ? AND status = 'paid' AND sepay_txn_id = ?
          )`
@@ -543,7 +543,7 @@ export async function manualConfirm(db: D1Database, orderId: string, actor: stri
     // confirm này (meta_json duy nhất theo nonce) — request thua cuộc không cộng
     db
       .prepare(
-        `UPDATE users SET followup_credits = followup_credits + ?
+        `UPDATE users SET match_credits = match_credits + ?
          WHERE id = ? AND EXISTS (
            SELECT 1 FROM orders WHERE id = ? AND status = 'paid' AND meta_json = ?
          )`

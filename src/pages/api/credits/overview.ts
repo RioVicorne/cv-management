@@ -14,8 +14,7 @@ export const GET: APIRoute = async ({ locals }) => {
   const env = getEnv(locals);
 
   const overview = await getCreditsOverview(env.DB, user.id, {
-    matchCredits: user.matchCredits,
-    followupCredits: user.followupCredits,
+    credits: user.matchCredits,
   });
 
   return new Response(JSON.stringify(overview), {

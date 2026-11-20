@@ -36,9 +36,9 @@ async function setup(): Promise<D1Database> {
   return db;
 }
 
-async function followups(db: D1Database, userId: string): Promise<number> {
-  const row = await db.prepare('SELECT followup_credits FROM users WHERE id = ?').bind(userId).first<{ followup_credits: number }>();
-  return row?.followup_credits ?? -1;
+async function creditsOf(db: D1Database, userId: string): Promise<number> {
+  const row = await db.prepare('SELECT match_credits FROM users WHERE id = ?').bind(userId).first<{ match_credits: number }>();
+  return row?.match_credits ?? -1;
 }
 
 describe('generateOrderCode — mã memo 8 ký tự', () => {
@@ -214,14 +214,14 @@ describe('đối soát đầy đủ trên D1 thật', () => {
     if (decision.kind !== 'pay') return;
     expect(await markPaid(db, decision.order, '92704', 99_000, '{}')).toBe(true);
     await markTxnMatched(db, '92704', order.id);
-    await expect(followups(db, USER)).resolves.toBe(3 + 10);
+    await expect(creditsOf(db, USER)).resolves.toBe(20 + 10);
 
     // Webhook 2 (SePay retry cùng txn id) → dedup sổ giao dịch chặn trước markPaid
     expect(await recordSepayTransaction(db, txnRec({ code: order.code }), '{}')).toBe(false);
     // Kể cả markPaid lặp trực tiếp: guard status='pending' chặn + EXISTS chặn cộng
     const paidOrder = (await getOrderByCode(db, order.code))!;
     expect(await markPaid(db, paidOrder, '92704', 99_000, '{}')).toBe(false);
-    await expect(followups(db, USER)).resolves.toBe(3 + 10);
+    await expect(creditsOf(db, USER)).resolves.toBe(20 + 10);
   });
 
   it('F22: sai số tiền → đơn GIỮ pending (không khóa auto-pay); giao dịch ĐÚNG tiền sau đó vẫn pay 1 lần', async () => {
@@ -238,7 +238,7 @@ describe('đối soát đầy đủ trên D1 thật', () => {
     );
     expect(wrong.kind).toBe('mismatch'); // webhook giờ chỉ ghi sổ + markTxnMatched, KHÔNG đổi status
     await markTxnMatched(db, '555', order.id);
-    await expect(followups(db, USER)).resolves.toBe(3);
+    await expect(creditsOf(db, USER)).resolves.toBe(20);
     expect((await getOrderByCode(db, order.code))?.status).toBe('pending');
 
     // Giao dịch ĐÚNG số tiền đến sau → vẫn auto-pay đúng 1 lần
@@ -250,7 +250,7 @@ describe('đối soát đầy đủ trên D1 thật', () => {
     expect(right.kind).toBe('pay');
     if (right.kind !== 'pay') return;
     expect(await markPaid(db, right.order, '556', 199_000, '{}')).toBe(true);
-    await expect(followups(db, USER)).resolves.toBe(3 + 25);
+    await expect(creditsOf(db, USER)).resolves.toBe(20 + 25);
   });
 
   it('admin duyệt tay (pending) cộng đúng 1 lần, double-click không cộng đôi', async () => {
@@ -262,11 +262,11 @@ describe('đối soát đầy đủ trên D1 thật', () => {
     const first = await manualConfirm(db, order.id, 'admin');
     expect(first?.credited).toBe(true);
     expect(first?.order.status).toBe('paid');
-    await expect(followups(db, USER)).resolves.toBe(3 + 25);
+    await expect(creditsOf(db, USER)).resolves.toBe(20 + 25);
 
     const second = await manualConfirm(db, order.id, 'admin'); // double-click
     expect(second?.credited).toBe(false);
-    await expect(followups(db, USER)).resolves.toBe(3 + 25);
+    await expect(creditsOf(db, USER)).resolves.toBe(20 + 25);
   });
 
   it('F05: admin duyệt được đơn EXPIRED có tiền về muộn — cộng đúng 1 lần', async () => {
@@ -281,7 +281,7 @@ describe('đối soát đầy đủ trên D1 thật', () => {
     const res = await manualConfirm(db, created.order.id, 'admin');
     expect(res?.credited).toBe(true);
     expect(res?.order.status).toBe('paid');
-    await expect(followups(db, USER)).resolves.toBe(3 + 10);
+    await expect(creditsOf(db, USER)).resolves.toBe(20 + 10);
   });
 });
 
@@ -450,7 +450,7 @@ describe('manualConfirm — chống double-credit khi confirm chồng nhau (run-
     // Winner confirm thành công
     const first = await manualConfirm(db, created.order.id, 'admin');
     expect(first?.credited).toBe(true);
-    await expect(followups(db, USER)).resolves.toBe(3 + 25);
+    await expect(creditsOf(db, USER)).resolves.toBe(20 + 25);
 
     // Giả lập loser: cùng đọc được pending (early-return đã qua), batch chạy SAU
     // khi winner commit — stmt1 changes=0 nhưng stmt2 vẫn chạy. Reproduce bằng
@@ -463,12 +463,12 @@ describe('manualConfirm — chống double-credit khi confirm chồng nhau (run-
          WHERE id = ? AND status IN ('pending','mismatch','expired')`
       ).bind(loserMeta, created.order.id),
       db.prepare(
-        `UPDATE users SET followup_credits = followup_credits + ?
+        `UPDATE users SET match_credits = match_credits + ?
          WHERE id = ? AND EXISTS (
            SELECT 1 FROM orders WHERE id = ? AND status = 'paid' AND meta_json = ?
          )`
       ).bind(25, USER, created.order.id, loserMeta),
     ]);
-    await expect(followups(db, USER)).resolves.toBe(3 + 25); // KHÔNG cộng đôi
+    await expect(creditsOf(db, USER)).resolves.toBe(20 + 25); // KHÔNG cộng đôi
   });
 });

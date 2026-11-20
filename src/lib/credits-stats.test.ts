@@ -3,24 +3,17 @@ import { createAuthDb } from '@/testing/d1';
 import { getCreditsOverview } from './credits-stats';
 
 // CODE-003 (audit run-4): composition layer /credits — balances (truyền sẵn
-// hoặc đọc users), vé còn hạn, orders pending-trước, usage tháng loại cache_hit
-// và bản lỗi.
+// hoặc đọc users), orders pending-trước, usage tháng loại cache_hit và bản
+// lỗi. (ADR-285: bỏ vé việc — chỉ còn MỘT pool credit.)
 
 const USER = 'u-cred-1';
 
 async function seedUser(db: D1Database): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO users (id, primary_auth_key, email, name, onboarded, match_credits, followup_credits) VALUES (?, 'google:cs1', ?, 'An', 1, 17, 3)",
+      "INSERT INTO users (id, primary_auth_key, email, name, onboarded, match_credits) VALUES (?, 'google:cs1', ?, 'An', 1, 17)",
     )
     .bind(USER, `${USER}@example.com`)
-    .run();
-}
-
-async function seedJob(db: D1Database, jobId: string): Promise<void> {
-  await db
-    .prepare("INSERT INTO jobs (id, source, external_id, title, url, description) VALUES (?, 'remoteok', ?, 'React dev', 'https://example.com/j', 'React')")
-    .bind(jobId, `ext-${jobId}`)
     .run();
 }
 
@@ -41,22 +34,10 @@ async function seedUsage(db: D1Database): Promise<void> {
 }
 
 describe('credits-stats service', () => {
-  it('getCreditsOverview: ghép balances + tickets + orders + usage', async () => {
+  it('getCreditsOverview: ghép balances + orders + usage', async () => {
     const db = createAuthDb();
     await seedUser(db);
-    await seedJob(db, 'j-cs-1');
     await seedUsage(db);
-
-    // Vé: 1 còn hạn + 1 hết hạn (khác job — bảng UNIQUE(user_id, job_id))
-    await db
-      .prepare("INSERT INTO followup_tickets (id, user_id, job_id, expires_at) VALUES ('tk-1', ?, 'j-cs-1', datetime('now', '+10 days'))")
-      .bind(USER)
-      .run();
-    await seedJob(db, 'j-cs-2');
-    await db
-      .prepare("INSERT INTO followup_tickets (id, user_id, job_id, expires_at) VALUES ('tk-2', ?, 'j-cs-2', datetime('now', '-1 days'))")
-      .bind(USER)
-      .run();
 
     // Đơn: pending tạo SAU vẫn đứng trước paid
     await db
@@ -70,8 +51,7 @@ describe('credits-stats service', () => {
 
     const overview = await getCreditsOverview(db, USER);
 
-    expect(overview.balances).toEqual({ matchCredits: 17, followupCredits: 3 });
-    expect(overview.tickets.map((t) => t.id)).toEqual(['tk-1']); // chỉ vé còn hạn
+    expect(overview.balances).toEqual({ credits: 17 });
     expect(overview.orders.map((o) => o.code)).toEqual(['VNA2', 'VNA1']); // pending trước
     expect(overview.orders[0].amountVnd).toBe(199000);
     const match = overview.monthUsage.find((u) => u.task === 'match');
@@ -85,12 +65,11 @@ describe('credits-stats service', () => {
     await seedUser(db);
     await seedUsage(db);
 
-    const withArg = await getCreditsOverview(db, USER, { matchCredits: 5, followupCredits: 0 });
-    expect(withArg.balances.matchCredits).toBe(5);
+    const withArg = await getCreditsOverview(db, USER, { credits: 5 });
+    expect(withArg.balances.credits).toBe(5);
 
     const stranger = await getCreditsOverview(db, 'khong-ton-tai');
-    expect(stranger.balances).toEqual({ matchCredits: 0, followupCredits: 0 });
+    expect(stranger.balances).toEqual({ credits: 0 });
     expect(stranger.orders).toEqual([]);
-    expect(stranger.tickets).toEqual([]);
   });
 });

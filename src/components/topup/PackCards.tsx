@@ -1,7 +1,8 @@
 // Island chọn gói kiểu subscription (ADR-229 → card redesign ADR-231 →
 // composition cập nhật ADR-256 → phân cấp chữ + checklist + footer ADR-258):
-// mỗi card tự chứa — tên gói 15 semibold (+badge pill phải cho gói nổi bật)
-// → headline 20 semibold → subtitle → GIÁ 32 to (điểm nhấn lớn nhất card,
+// mỗi card tự chứa — huy hiệu credit (số lượng + TicketIcon; badge tiết kiệm
+// bên phải cho gói nổi bật) → headline 20 semibold → subtitle → GIÁ 32 to
+// (điểm nhấn lớn nhất card,
 // ĐẶT TRƯỚC CTA — giá là input của quyết định mua) → checklist MỘT loại
 // check + MỘT màu duy nhất (ADR-258 bỏ icon lẫn lộn từng dòng) → CTA "Mua
 // gói" neo đáy card. Gói featured giữ CTA filled primary DUY NHẤT; gói cơ
@@ -17,18 +18,19 @@ import {
   QrCodeIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
+  TicketIcon,
 } from 'lucide-react';
 
 export interface TopupPackCard {
   id: string;
   title: string;
-  /** Headline 20 semibold dưới tên gói (đúng vị trí "Expanded access" reference). */
+  /** Headline 20 semibold dưới huy hiệu số credit. */
   headline: string;
   /** Subtitle xám dưới headline. */
   subtitle: string;
   credits: number;
   amountLabel: string;
-  /** Dòng đơn vị dưới giá: "+N việc · giá/việc · một lần". */
+  /** Dòng đơn vị dưới giá: "+N credit · giá/credit · một lần". */
   perJobLabel: string;
   /** Badge pill "Tiết kiệm X%" cho gói per-job rẻ hơn — undefined với gói cơ bản. */
   badge?: string;
@@ -85,11 +87,22 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
                 preselectPackId === p.id ? 'ring-2 ring-primary/30' : '',
               ].join(' ')}
             >
-              {/* Hàng tên gói (nhãn nhỏ 15 semibold) + badge pill phải */}
+              {/* Huy hiệu số credit thay nhãn gói trùng lặp, giúp so lượng ngay. */}
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">{p.title}</p>
+                <div
+                  className={[
+                    'inline-flex items-center gap-2 rounded-xl border px-3 py-2',
+                    featured
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-foreground bg-foreground text-background',
+                  ].join(' ')}
+                >
+                  <TicketIcon size={17} strokeWidth={1.9} aria-hidden="true" />
+                  <span className="text-xl leading-none font-bold tabular-nums">{p.credits}</span>
+                  <span className="text-xs font-medium">credit</span>
+                </div>
                 {p.badge ? (
-                  <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-[3px] text-[10.5px] font-semibold uppercase tracking-wide text-primary">
+                  <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-primary">
                     {p.badge}
                   </span>
                 ) : null}
@@ -108,7 +121,7 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
                 {p.amountLabel}
               </p>
               <p className="mt-2 text-[13px] tabular-nums text-muted-foreground">
-                +{p.credits} việc · {p.perJobLabel} · một lần
+                {p.perJobLabel} · thanh toán một lần
               </p>
 
               {/* Tính năng — MỘT loại check + MỘT màu cho cả hai card (ADR-258) */}

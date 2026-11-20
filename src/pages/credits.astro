@@ -1,27 +1,23 @@
 ---
-// Credits (ADR-243) — balance AI/vé, Usage Activity tổng hợp theo tháng,
-// quyền vé đang mở và giao dịch mua thu gọn. Dữ liệu đọc qua composition
-// layer credits-stats.ts; không trình bày llm_usage như nhật ký trừ credit.
-// Mọi chuỗi hiển thị/class/width precompute ở frontmatter — template thuần
-// (Hard constraint #13).
+// Credits (ADR-243; ADR-285 pool credit chung) — balance credit, Usage
+// Activity tổng hợp theo tháng và giao dịch mua thu gọn. Dữ liệu đọc qua
+// composition layer credits-stats.ts; không trình bày llm_usage như nhật ký
+// trừ credit. Mọi chuỗi hiển thị/class/width precompute ở frontmatter —
+// template thuần (Hard constraint #13).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { billingEnabled } from '@/lib/billing/packs';
 import { getCreditsOverview } from '@/lib/credits-stats';
-import {
-  MATCH_CREDITS_DEFAULT,
-  TICKET_FEATURE_GEN_LIMIT,
-  type TicketFeature,
-} from '@/lib/credits';
+import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
 import type { LlmTask } from '@/lib/llm/usage';
 import { formatBudget } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import {
   ActivityIcon,
+  InfoIcon,
   PlusIcon,
   ReceiptTextIcon,
   SparklesIcon,
-  TicketIcon,
 } from 'lucide-react';
 
 const env = getEnv(Astro.locals);
@@ -29,75 +25,20 @@ const user = Astro.locals.user!;
 const canBuy = billingEnabled(env);
 
 const overview = await getCreditsOverview(env.DB, user.id, {
-  matchCredits: user.matchCredits,
-  followupCredits: user.followupCredits,
+  credits: user.matchCredits,
 });
 
-// ---- Quota panel (ADR-227): bar % CÒN LẠI kiểu dashboard quota — thay thế
-// stat strip 3 ô số. Lượt AI có mẫu số (20) nên có bar %; vé việc mua không
-// giới hạn trên → dòng giá trị (như "Paid credits" panel tham chiếu). ----
-const matchCredits = overview.balances.matchCredits;
-const matchLow = matchCredits <= 3; // cảnh báo sớm — còn ≤3 lượt
-const followupCredits = overview.balances.followupCredits;
+// ---- Quota panel (ADR-227): bar % mức MIỄN PHÍ còn lại kiểu dashboard
+// quota. Nạp thêm có thể vượt 20 → bar cap 100%, con số credit hiển thị thật. ----
+const credits = overview.balances.credits;
+const creditsLow = credits <= 3; // cảnh báo sớm — còn ≤3 credit
 const monthTotal = overview.monthUsage.reduce((sum, u) => sum + u.runs, 0);
 
-const matchLeftPct = Math.min(100, Math.round((matchCredits / MATCH_CREDITS_DEFAULT) * 100));
-const matchUsed = Math.max(0, MATCH_CREDITS_DEFAULT - matchCredits);
-const matchLeftWidthStyle = `width: ${matchLeftPct}%;`;
-const matchRingStyle = `background: conic-gradient(var(--primary) ${matchLeftPct}%, var(--muted) 0);`;
-const matchBarFillCls = matchLow ? 'bg-amber-500' : 'bg-primary';
-const matchPctCls = matchLow ? 'text-amber-700' : 'text-primary';
-const openTickets = overview.tickets.length;
-
-// ---- Vé đang mở: view thuần cho template ----
-const MS_PER_DAY = 86_400_000;
-const FEATURE_LABELS: Array<{ key: TicketFeature; label: string }> = [
-  { key: 'tailor', label: 'CV riêng' },
-  { key: 'roadmap', label: 'Lộ trình học' },
-  { key: 'plan', label: 'Kế hoạch' },
-  { key: 'coach', label: 'Coach phỏng vấn' },
-  { key: 'rescore', label: 'Chấm lại điểm' },
-];
-
-interface TicketFeatureView {
-  label: string;
-  countText: string;
-  widthStyle: string;
-  usedCls: string;
-}
-
-interface TicketView {
-  id: string;
-  title: string;
-  company: string | null;
-  expiryText: string;
-  expiryCls: string;
-  features: TicketFeatureView[];
-}
-
-const ticketViews: TicketView[] = overview.tickets.map((t) => {
-  const daysLeft = Math.max(
-    0,
-    Math.ceil((Date.parse(t.expiresAt.replace(' ', 'T') + 'Z') - Date.now()) / MS_PER_DAY)
-  );
-  const expiryText = daysLeft <= 0 ? 'hết hạn hôm nay' : daysLeft === 1 ? 'còn 1 ngày' : `còn ${daysLeft} ngày`;
-  return {
-    id: t.id,
-    title: t.jobTitle ?? 'Việc đã bị gỡ nguồn',
-    company: t.company,
-    expiryText,
-    expiryCls: daysLeft <= 7 ? 'text-amber-700' : 'text-muted-foreground',
-    features: FEATURE_LABELS.map((f) => {
-      const used = t.gens[f.key];
-      return {
-        label: f.label,
-        countText: `${used}/${TICKET_FEATURE_GEN_LIMIT}`,
-        widthStyle: `width: ${Math.round((used / TICKET_FEATURE_GEN_LIMIT) * 100)}%;`,
-        usedCls: used >= TICKET_FEATURE_GEN_LIMIT ? 'text-muted-foreground' : 'text-foreground',
-      };
-    }),
-  };
-});
+const creditsLeftPct = Math.min(100, Math.round((credits / MATCH_CREDITS_DEFAULT) * 100));
+const creditsLeftWidthStyle = `width: ${creditsLeftPct}%;`;
+const creditsRingStyle = `background: conic-gradient(var(--primary) ${creditsLeftPct}%, var(--muted) 0);`;
+const creditsBarFillCls = creditsLow ? 'bg-amber-500' : 'bg-primary';
+const creditsPctCls = creditsLow ? 'text-amber-700' : 'text-primary';
 
 // ---- Lịch sử mua hàng: view thuần ----
 const ORDER_STATUS_VIEWS: Record<string, { label: string; cls: string }> = {
@@ -112,7 +53,7 @@ function fmtDate(s: string): string {
   return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 }
 
-const PACK_TITLES: Record<string, string> = { pack_10: 'Gói 10 việc', pack_25: 'Gói 25 việc' };
+const PACK_TITLES: Record<string, string> = { pack_10: 'Gói 10 credit', pack_25: 'Gói 25 credit' };
 
 interface OrderView {
   code: string;
@@ -130,8 +71,8 @@ const orderViews: OrderView[] = overview.orders.map((o) => {
   const dateSource = o.paidAt ?? o.createdAt;
   return {
     code: o.code,
-    packTitle: PACK_TITLES[o.packId] ?? 'Gói việc',
-    creditsText: `+${o.credits} vé`,
+    packTitle: PACK_TITLES[o.packId] ?? 'Gói credit',
+    creditsText: `+${o.credits} credit`,
     amountText: formatBudget(o.amountVnd, o.amountVnd, 'VND') ?? `${o.amountVnd}đ`,
     statusLabel: status.label,
     statusCls: status.cls,
@@ -140,8 +81,7 @@ const orderViews: OrderView[] = overview.orders.map((o) => {
   };
 });
 
-// ---- Tháng này đã dùng: 1 chart toggle Donut/Cột (ADR-227) — màu cố định
-// theo tính năng (SVG stroke cần hex, không dùng class tailwind) ----
+// ---- Tháng này đã dùng: tổng hợp theo tính năng ----
 const TASK_LABELS: Record<LlmTask, string> = {
   match: 'Tìm việc',
   extract: 'Đọc hồ sơ CV',
@@ -159,8 +99,12 @@ const usageRows = [...overview.monthUsage].sort((a, b) => b.runs - a.runs).map((
 const panelCls = 'rounded-xl border border-border/75 bg-white';
 const sectionTitleCls = 'text-lg font-semibold tracking-[-0.02em] text-foreground sm:text-[22px]';
 const countChipCls = 'rounded-full border border-border/80 bg-background px-2.5 py-1 text-xs font-medium tabular-nums text-muted-foreground';
-const barTrackCls = 'h-1.5 rounded-full bg-muted';
-const barFillCls = 'h-1.5 rounded-full bg-primary/75';
+
+const CREDIT_RULES = [
+  'Mỗi lần chạy AI — quét việc hoặc tạo mới kết quả — tốn đúng 1 credit.',
+  'Không tính khi: kết quả trùng chưa đổi (cache), hoặc hệ thống lỗi (credit được hoàn lại).',
+  'Dùng chung cho mọi công cụ: tìm việc, CV riêng, lộ trình học, kế hoạch, chiến lược phỏng vấn, chấm lại điểm.',
+];
 ---
 
 <Base title="Credits — Việc Nhanh AI">
@@ -171,13 +115,13 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/75';
           Số dư &amp; lượt dùng
         </h1>
         <p class="max-w-[58ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-          Nắm rõ số dư hiện tại và cách bạn sử dụng các công cụ AI.
+          Nắm rõ số credit AI hiện tại và cách bạn sử dụng các công cụ.
         </p>
       </div>
       {canBuy && (
         <Button href="/upgrade" class="h-11 w-fit shrink-0 rounded-lg px-5 text-sm font-semibold shadow-sm shadow-primary/15 sm:h-12 sm:px-6">
           <PlusIcon className="size-4" aria-hidden="true" />
-          Nạp việc
+          Nạp credit
         </Button>
       )}
     </header>
@@ -193,58 +137,58 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/75';
                 <SparklesIcon className="size-[18px]" aria-hidden="true" />
               </span>
               <div class="min-w-0">
-                <h3 class="text-base font-semibold tracking-[-0.01em] text-foreground">Credits usage</h3>
-                <p class="mt-0.5 text-sm text-muted-foreground">Lượt AI tìm việc</p>
+                <h3 class="text-base font-semibold tracking-[-0.01em] text-foreground">Credit AI</h3>
+                <p class="mt-0.5 text-sm text-muted-foreground">Pool chung cho mọi tính năng AI</p>
               </div>
             </div>
             <div class="mt-5 pt-0 sm:mt-auto sm:pt-8">
               <p class="text-[52px] leading-[0.95] font-semibold tracking-[-0.065em] tabular-nums text-foreground sm:text-[68px] lg:text-[72px]">
-                {matchCredits}<span class="ml-2 text-[25px] font-medium tracking-[-0.03em] text-muted-foreground sm:text-[30px]">/ {MATCH_CREDITS_DEFAULT}</span>
+                {credits}<span class="ml-2 text-[25px] font-medium tracking-[-0.03em] text-muted-foreground sm:text-[30px]">credit</span>
               </p>
-              <p class="mt-1.5 text-sm font-medium text-muted-foreground">lượt còn lại</p>
+              <p class="mt-1.5 text-sm font-medium text-muted-foreground">còn lại</p>
             </div>
             <div class="mt-5 sm:mt-6">
               <div class="flex items-center justify-between gap-3 text-xs">
-                <span class="text-muted-foreground"><span class="font-semibold tabular-nums text-foreground">{matchUsed}</span> lượt đã dùng</span>
-                <span class:list={['font-semibold tabular-nums', matchPctCls]}>{matchLeftPct}% còn</span>
+                <span class="text-muted-foreground">Mức miễn phí: <span class="font-semibold tabular-nums text-foreground">{MATCH_CREDITS_DEFAULT}</span> credit</span>
+                <span class:list={['font-semibold tabular-nums', creditsPctCls]}>{creditsLeftPct}% còn</span>
               </div>
-              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/10" role="progressbar" aria-label="Tỷ lệ credits usage còn lại" aria-valuemin="0" aria-valuemax="100" aria-valuenow={matchLeftPct}>
-                <div class:list={['h-full rounded-full transition-[width]', matchBarFillCls]} style={matchLeftWidthStyle}></div>
+              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/10" role="progressbar" aria-label="Tỷ lệ mức miễn phí còn lại" aria-valuemin="0" aria-valuemax="100" aria-valuenow={creditsLeftPct}>
+                <div class:list={['h-full rounded-full transition-[width]', creditsBarFillCls]} style={creditsLeftWidthStyle}></div>
               </div>
-              <p class="mt-2.5 text-sm leading-5 text-muted-foreground">Chỉ trừ lượt khi đối chiếu có kết quả mới. Cache và lượt lỗi không tính.</p>
+              <p class="mt-2.5 text-sm leading-5 text-muted-foreground">Chỉ trừ credit khi lần chạy AI có kết quả mới. Cache và lượt lỗi không tính.</p>
             </div>
           </div>
           <div class="hidden flex-col items-center gap-3 justify-self-end lg:flex">
-            <div class="grid size-[104px] place-items-center rounded-full p-[7px] sm:size-[124px]" style={matchRingStyle} aria-hidden="true">
+            <div class="grid size-[104px] place-items-center rounded-full p-[7px] sm:size-[124px]" style={creditsRingStyle} aria-hidden="true">
               <div class="grid size-full place-items-center rounded-full bg-white text-center">
                 <div>
-                  <span class:list={['block text-[23px] font-semibold tracking-[-0.05em] tabular-nums sm:text-[27px]', matchPctCls]}>{matchLeftPct}%</span>
+                  <span class:list={['block text-[23px] font-semibold tracking-[-0.05em] tabular-nums sm:text-[27px]', creditsPctCls]}>{creditsLeftPct}%</span>
                   <span class="mt-0.5 block text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground">còn lại</span>
                 </div>
               </div>
             </div>
-            <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Hạn mức AI</span>
+            <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Mức miễn phí</span>
           </div>
         </article>
 
         <article class="flex min-h-0 flex-col rounded-xl border border-border/80 bg-white p-5 sm:min-h-[260px] sm:p-7 lg:min-h-[280px] lg:p-8">
           <div class="flex items-center gap-3">
             <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-primary/10 bg-primary/[0.055] text-primary sm:size-10">
-              <TicketIcon className="size-[18px]" aria-hidden="true" />
+              <InfoIcon className="size-[18px]" aria-hidden="true" />
             </span>
             <div class="min-w-0">
-              <h3 class="text-base font-semibold tracking-[-0.01em] text-foreground">Vé việc</h3>
-              <p class="mt-0.5 text-sm text-muted-foreground">Dành cho từng công việc bạn theo đuổi</p>
+              <h3 class="text-base font-semibold tracking-[-0.01em] text-foreground">Credit tính thế nào?</h3>
+              <p class="mt-0.5 text-sm text-muted-foreground">Một đơn vị dùng cho mọi tính năng AI</p>
             </div>
           </div>
-          <div class="mt-5 flex items-baseline gap-3 sm:mt-auto sm:pt-8">
-            <p class="text-[52px] leading-[0.95] font-semibold tracking-[-0.065em] tabular-nums text-foreground sm:text-[68px] lg:text-[72px]">{followupCredits}</p>
-            <p class="text-sm font-medium text-muted-foreground">vé sẵn sàng sử dụng</p>
-          </div>
-          <div class="mt-4 border-t border-border/70 pt-3.5">
-            <p class="text-sm leading-5 text-muted-foreground">Dùng một vé khi bạn lần đầu dùng một công cụ bất kỳ của việc đó — chiến lược phỏng vấn, lộ trình học, kế hoạch, chấm điểm lại hay CV riêng. Hiệu lực 30 ngày.</p>
-            {openTickets > 0 && <p class="mt-2 text-xs font-medium tabular-nums text-muted-foreground">{openTickets} vé đang mở</p>}
-          </div>
+          <ul class="mt-5 flex flex-col gap-3 sm:mt-auto sm:pt-6">
+            {CREDIT_RULES.map((rule) => (
+              <li class="flex items-start gap-2.5 text-sm leading-5 text-muted-foreground">
+                <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary/60" aria-hidden="true"></span>
+                <span>{rule}</span>
+              </li>
+            ))}
+          </ul>
         </article>
       </div>
     </section>
@@ -293,43 +237,6 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/75';
       </div>
     </section>
 
-    {ticketViews.length > 0 && (
-      <section aria-labelledby="tickets-title" class="flex flex-col gap-4">
-        <div>
-          <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Quyền lợi đang mở</p>
-          <h2 id="tickets-title" class:list={[sectionTitleCls, 'mt-1.5']}>Vé theo công việc</h2>
-        </div>
-        <div class={panelCls}>
-          <ul class="divide-y divide-border/70">
-            {ticketViews.map((t) => (
-              <li class="flex flex-col gap-4 px-5 py-5 sm:px-6 sm:py-6">
-                <div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <p class="min-w-0 truncate text-sm font-semibold text-foreground">{t.title}</p>
-                    {t.company && <span class="text-xs text-muted-foreground">{t.company}</span>}
-                  </div>
-                  <span class:list={['shrink-0 text-xs font-medium tabular-nums', t.expiryCls]}>{t.expiryText}</span>
-                </div>
-                <div class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-5">
-                  {t.features.map((f) => (
-                    <div class="flex min-w-0 flex-col gap-1.5">
-                      <div class="flex items-baseline justify-between gap-2">
-                        <span class="truncate text-xs font-medium text-muted-foreground">{f.label}</span>
-                        <span class:list={['shrink-0 font-mono text-xs font-semibold tabular-nums', f.usedCls]}>{f.countText}</span>
-                      </div>
-                      <div class={barTrackCls}>
-                        <div class={barFillCls} style={f.widthStyle}></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-    )}
-
     <details class="group border-t border-border/80 pt-5">
       <summary class="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg py-1 outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0 [&::-webkit-details-marker]:hidden">
         <span class="grid size-9 place-items-center rounded-lg border border-border/80 bg-white text-muted-foreground group-open:text-primary">
@@ -337,7 +244,7 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/75';
         </span>
         <span class="min-w-0 flex-1">
           <span class="block text-sm font-semibold text-foreground">Lịch sử giao dịch</span>
-          <span class="mt-0.5 block text-xs text-muted-foreground">Các gói vé đã mua và trạng thái thanh toán</span>
+          <span class="mt-0.5 block text-xs text-muted-foreground">Các gói credit đã mua và trạng thái thanh toán</span>
         </span>
         <span class={countChipCls}>{orderViews.length}</span>
         <span class="ml-1 text-xs font-semibold text-primary group-open:hidden">Xem</span>
@@ -346,12 +253,12 @@ const barFillCls = 'h-1.5 rounded-full bg-primary/75';
       <div class="mt-4 overflow-hidden rounded-xl border border-border/75 bg-white">
         {orderViews.length === 0 ? (
           <p class="px-5 py-6 text-sm text-muted-foreground sm:px-6">
-            {canBuy ? 'Chưa có giao dịch nào. Mở trang Nạp việc để chọn gói vé.' : 'Chưa có giao dịch nào.'}
+            {canBuy ? 'Chưa có giao dịch nào. Mở trang Nạp credit để chọn gói.' : 'Chưa có giao dịch nào.'}
           </p>
         ) : (
           <>
             <div class="hidden grid-cols-[minmax(0,1.5fr)_minmax(130px,0.7fr)_minmax(150px,0.9fr)_minmax(130px,0.8fr)_auto] gap-4 border-b border-border/70 bg-muted/25 px-6 py-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground sm:grid">
-              <span>Gói việc</span><span>Số tiền</span><span>Trạng thái</span><span>Thời gian</span><span></span>
+              <span>Gói credit</span><span>Số tiền</span><span>Trạng thái</span><span>Thời gian</span><span></span>
             </div>
             <ul class="divide-y divide-border/70">
               {orderViews.map((o) => (

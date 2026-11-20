@@ -142,6 +142,11 @@ const existingApp = await env.DB
   )
   .bind(user.id, job.id)
   .first<{ id: string }>();
+const statusIconClass = existingApp
+  ? 'mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700'
+  : 'mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground';
+const statusLabelClass = existingApp ? 'text-[13px] font-semibold text-emerald-700' : 'text-[13px] font-semibold text-foreground';
+const tailorButtonVariant = existingApp ? 'default' : 'outline';
 ---
 
 <Base title={`${job.title} — Việc Nhanh AI`}>
@@ -165,18 +170,60 @@ const existingApp = await env.DB
         </div>
         <h1 class="mt-1 text-[22px] font-bold leading-7 tracking-[-0.02em]">Hồ sơ vị trí {job.title}</h1>
       </div>
-      {safeUrl && (
-        <Button variant="outline" size="sm" href={job.url} target="_blank" rel="noopener noreferrer" className="h-9 gap-1.5 text-[13px]">
-          <ExternalLinkIcon className="size-3.5" />
-          <span>Xem tin gốc</span>
-        </Button>
-      )}
     </div>
 
-    <!-- 12 cột: trái = hồ sơ việc làm, phải =engine đối chiếu + lộ trình (sticky) -->
-    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-      <!-- CỘT TRÁI -->
-      <section class="flex flex-col gap-6 lg:col-span-7">
+    <!-- Trạng thái gọn; phần mô tả công việc dùng toàn bộ chiều ngang. -->
+    <section class="flex flex-col gap-3 border-y border-border py-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Trạng thái ứng tuyển">
+      <div class="flex min-w-0 items-start gap-3">
+        <span class={statusIconClass}>
+          {existingApp ? <CheckIcon className="size-4" aria-hidden="true" /> : <CalendarDaysIcon className="size-4" aria-hidden="true" />}
+        </span>
+        <div class="min-w-0">
+          <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Trạng thái ứng tuyển</p>
+          <div class="mt-1 flex flex-wrap items-center gap-1.5">
+            <span class={statusLabelClass}>
+              {existingApp ? 'Đang theo dõi' : 'Chưa đưa lên bảng'}
+            </span>
+            {match ? (
+              <Fragment>
+                <span aria-hidden="true" class="text-border">·</span>
+                <span class:list={['rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums', scoreClass(match.score)]}>
+                  {match.score}/100
+                </span>
+                <span class:list={['text-[11px] font-medium', isReady ? 'text-emerald-700' : 'text-amber-700']}>
+                  {isReady ? 'Đủ điều kiện ứng tuyển' : 'Cần bổ sung kỹ năng'}
+                </span>
+              </Fragment>
+            ) : (
+              <Fragment>
+                <span aria-hidden="true" class="text-border">·</span>
+                <a href="/dashboard" class="text-[11px] font-medium text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground">Chưa có điểm đối chiếu</a>
+              </Fragment>
+            )}
+          </div>
+        </div>
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-2">
+        {existingApp ? (
+          <Button variant="outline" size="sm" type="button" href={`/dashboard/board/${existingApp.id}`} className="hidden h-9 gap-1.5 text-[13px] md:inline-flex">
+            <CheckIcon className="size-3.5 text-emerald-600" aria-hidden="true" />
+            <span>Mở lộ trình</span>
+          </Button>
+        ) : (
+          <Button size="sm" type="button" data-shortlist data-job-id={job.id} className="hidden h-9 gap-1.5 text-[13px] md:inline-flex">
+            <PlusIcon className="size-3.5" aria-hidden="true" />
+            <span>Đưa lên bảng</span>
+          </Button>
+        )}
+        <Button type="button" id="tailor-generate" data-job-id={job.id} variant={tailorButtonVariant} size="sm" className="h-9 gap-1.5 text-[13px]">
+          <ZapIcon className="size-3.5" aria-hidden="true" />
+          <span>Tạo CV riêng</span>
+        </Button>
+      </div>
+    </section>
+
+    <div class="flex flex-col gap-5">
+      <section class="flex flex-col gap-5">
         <!-- Job hero dossier -->
         <article class="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-sm sm:p-6">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
@@ -240,10 +287,9 @@ const existingApp = await env.DB
             <div class="border-t border-border pt-3">
               <p class="folio-kicker">Kỹ năng yêu cầu ({skills.length})</p>
               <div class="mt-2 flex flex-wrap gap-1.5">
-                {skills.slice(0, 15).map((skill) => (
+                {skills.map((skill) => (
                   <span class="rounded border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-foreground">{skill}</span>
                 ))}
-                {skills.length > 15 && <span class="rounded border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground">+{skills.length - 15}</span>}
               </div>
             </div>
           )}
@@ -269,56 +315,16 @@ const existingApp = await env.DB
         </article>
       </section>
 
-      <!-- CỘT PHẢI: engine đối chiếu + lộ trình (sticky desktop, ngay sau hero trên mobile) -->
-      <aside class="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-20">
-        <!-- CTA (ADR-180, mở rộng ADR-259 — audit run-6 P0-1): cụm hành động
-             LUÔN hiển thị kể cả việc CHƯA đối chiếu — trước đây nằm trong nhánh
-             {match &&} khiến việc mở từ Kho việc làm không có nút ứng tuyển nào.
-             Mobile có thêm sticky bar cuối trang (thuộc vùng ngón tay). -->
-        <div class="flex flex-col gap-2">
-          {existingApp ? (
-            <Button
-              variant="outline"
-              type="button"
-              href={`/dashboard/board/${existingApp.id}`}
-              className="h-11 w-full gap-2 text-sm font-semibold"
-            >
-              <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
-              <span>Đang theo dõi — mở lộ trình ứng tuyển</span>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              data-shortlist
-              data-job-id={job.id}
-              className="h-11 w-full gap-2 text-sm font-semibold"
-            >
-              <PlusIcon className="size-4" aria-hidden="true" />
-              <span>Sẽ ứng tuyển</span>
-            </Button>
-          )}
-          <p class="text-[11.5px] leading-4 text-muted-foreground">
-            Đưa việc lên bảng theo dõi tiến độ ứng tuyển của bạn.
-          </p>
-          <Button
-            type="button"
-            id="tailor-generate"
-            data-job-id={job.id}
-            variant={existingApp ? 'default' : 'outline'}
-            className="h-10 w-full gap-2 text-sm font-semibold"
-          >
-            <ZapIcon className="size-4" aria-hidden="true" />
-            <span>Tạo CV riêng cho vị trí này</span>
-          </Button>
-          {safeUrl && (
-            <Button variant="outline" type="button" href={job.url} target="_blank" rel="noopener noreferrer" className="h-10 w-full gap-1.5 text-[13px] font-medium">
-              <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-              <span>Mở tin đăng gốc</span>
-            </Button>
-          )}
-        </div>
+      <details class="group overflow-hidden rounded-lg border border-border bg-card">
+        <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5">
+          <span class="text-[13px] font-semibold text-foreground">Phân tích độ phù hợp của hồ sơ</span>
+          <span class="flex items-center gap-2 text-[12px] text-muted-foreground">
+            {match ? <span class:list={['font-mono font-bold tabular-nums', scoreClass(match.score)]}>{match.score}/100 · {fitPct}% kỹ năng</span> : 'Chưa có kết quả đối chiếu'}
+            <ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" aria-hidden="true" />
+          </span>
+        </summary>
         {match ? (
-          <div class="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-sm sm:p-6">
+          <div class="flex flex-col gap-4 border-t border-border p-4 sm:p-6">
             <div class="flex items-center justify-between border-b border-border pb-3">
               <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Hồ sơ đối chiếu AI</span>
               <span class="folio-stamp stamp-outline">AI match</span>
@@ -433,18 +439,18 @@ const existingApp = await env.DB
               </div>
             )}
 
-            <!-- (ADR-259) CTA đã tách lên đầu aside — xem khối CTA ở trên -->
           </div>
         ) : (
           <div class="rounded-lg border border-dashed border-border bg-muted/10 p-5 text-center">
             <p class="text-[13px] leading-relaxed text-muted-foreground">
               Việc này chưa được so khớp với hồ sơ của bạn nên chưa có điểm phù hợp.
-              Bạn vẫn ứng tuyển được bằng nút phía trên, hoặc mở{' '}
+              Bạn vẫn có thể đưa việc lên bảng từ phần Trạng thái ở đầu trang, hoặc mở{' '}
               <a href="/dashboard" class="font-medium text-foreground underline hover:no-underline">Đối chiếu việc mới</a>{' '}
               để hệ thống chấm điểm cả kho việc theo hồ sơ của bạn.
             </p>
           </div>
         )}
+      </details>
 
         {match && (
           <!-- Lộ trình học bù kỹ năng -->
@@ -456,7 +462,6 @@ const existingApp = await env.DB
             <Roadmap client:visible matchId={match.id} />
           </section>
         )}
-      </aside>
     </div>
   </div>
 
@@ -556,7 +561,7 @@ const existingApp = await env.DB
       window.location.href = `/cv/${body.id}`;
     } catch (err) {
       const e = err as Error & { code?: string };
-      // Hết vé việc → nút "Nâng cấp" thẳng vào trang mua trong app (ADR-223)
+      // Hết credit AI → nút "Nâng cấp" thẳng vào trang mua trong app (ADR-223/274)
       toast.error(`Tạo CV thất bại: ${e.message}`, {
         ...(e.code === TOPUP_EXHAUSTED_CODE ? { action: topupToastAction() } : {}),
       });

@@ -13,13 +13,7 @@ import { recordUsage, toUsageAttempts } from '@/lib/llm/usage';
 import { generateCoachSchema } from '@/lib/schemas/application';
 import { coachInputHash, getFreshCoachPrep, saveCoachPrep } from '@/lib/coach';
 import { LlmError } from '@/lib/llm/client';
-import {
-  bumpTicketGen,
-  ensureTicket,
-  FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE,
-  TICKET_GENS_EXHAUSTED_MESSAGE,
-  ticketAllowsGen,
-} from '@/lib/credits';
+import { consumeCredit, refundCredit, CREDITS_EXHAUSTED_MESSAGE } from '@/lib/credits';
 
 // POST /api/applications/:id/coach — sinh CHIẾN LƯỢC PHỎNG VẤN (playbook theo
 // từng vòng của quy trình công ty đích — JD nêu rõ thì chép đúng, không thì dự
@@ -89,17 +83,14 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     }
   }
 
-  // ADR-269: bấm công cụ nào trước thì công cụ đó xé vé — chưa có vé cho việc
-  // này thì xé ngay (trừ 1 credit việc); hết credit mới chặn kèm CTA nạp.
-  const ensure = await ensureTicket(env.DB, user.id, app.jobId);
-  if (!ensure.ok) return apiError(429, 'followup_credits_exhausted', FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE);
-  const ticket = ensure.ticket;
-  if (!(await ticketAllowsGen(env.DB, ticket.id, 'coach'))) {
-    return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
-  }
-
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
+
+  // ADR-285: mỗi lần sinh mới trừ 1 credit (atomic) — đặt SAU cache check
+  // (cache còn mới là free) và mọi validation rẻ; LLM hỏng thì hoàn ở catch.
+  if (!(await consumeCredit(env.DB, user.id))) {
+    return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
+  }
 
   let generated: Awaited<ReturnType<typeof generateInterviewCoach>>;
   try {
@@ -120,7 +111,8 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     if (err instanceof LlmError) {
       console.error('[coach] LLM thất bại:', err.attempts);
       await recordUsage(env.DB, user.id, toUsageAttempts('coach', err.attempts));
-      return apiError(502, 'llm_failed', 'Không tạo được chiến lược phỏng vấn lúc này — AI provider gặp lỗi. Vui lòng thử lại.', {
+      await refundCredit(env.DB, user.id); // ADR-285: sinh không thành công → hoàn credit
+      return apiError(502, 'llm_failed', 'Không tạo được chiến lược phỏng vấn lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
         detail: err.message,
       });
     }
@@ -130,7 +122,6 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
   await recordUsage(env.DB, user.id, generated.usage);
 
   const id = await saveCoachPrep(env.DB, app.id, user.id, inputHash, generated.prep, generated.provider);
-  await bumpTicketGen(env.DB, ticket.id, 'coach'); // sinh mới thành công mới đếm (ADR-197)
 
   // Chưa có lộ trình → seed application_steps từ các vòng playbook (label/
   // focus=goal/prep/timelineHint; seedSteps tự thêm bước "Kết quả cuối").

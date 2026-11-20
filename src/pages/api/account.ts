@@ -51,11 +51,10 @@ export const DELETE: APIRoute = async ({ cookies, locals, request, url }) => {
     return apiError(503, 'storage_busy', 'Không xoá được tệp lưu trữ — thử lại sau ít phút.');
   }
 
-  // Hai bảng không FK phải xoá tay: followup_tickets (0022), passkey_challenges
-  // (0008). orders KHÔNG xoá (chứng từ tài chính). ID giữa 2 lần gọi có thể
-  // khác nhau — câu lệnh idempotent, chạy lại không hại.
+  // Bảng không FK phải xoá tay: passkey_challenges (0008). orders KHÔNG xoá
+  // (chứng từ tài chính). ID giữa 2 lần gọi có thể khác nhau — câu lệnh
+  // idempotent, chạy lại không hại. (followup_tickets đã drop ở migration 0026.)
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM followup_tickets WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM passkey_challenges WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
   ]);

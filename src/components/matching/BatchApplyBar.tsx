@@ -94,7 +94,7 @@ export default function BatchApplyBar() {
           title: item.title,
           applyUrl: item.applyUrl,
           error: caught instanceof Error ? caught.message : 'Lỗi không xác định',
-          // Hết vé việc — dialog hiện nút "Nâng cấp" (ADR-223)
+          // Hết credit AI — dialog hiện nút "Nâng cấp" (ADR-223/274)
           creditsOut: (caught as Error & { code?: string }).code === TOPUP_EXHAUSTED_CODE,
         });
       }

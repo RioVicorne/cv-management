@@ -5,7 +5,7 @@
 // với cột sessions.id phải đi qua hashSessionId.
 
 import { randomHex, sha256Hex } from './codec';
-import { FOLLOWUP_CREDITS_DEFAULT, MATCH_CREDITS_DEFAULT } from '@/lib/credits';
+import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
 
 const SESSION_TTL_DAYS = 30;
 
@@ -20,10 +20,9 @@ export interface SessionUser {
   avatarUrl: string | null;
   /** false = user chưa điền form onboarding (ADR-015) — middleware ép về /onboarding. */
   onboarded: boolean;
-  /** Số lượt AI tìm việc còn lại (ADR-189, migration 0021) — hiển thị trên UI. */
+  /** Số credit AI còn lại (ADR-189; pool chung cho mọi tính năng AI từ ADR-285,
+   *  migration 0021/0026) — hiển thị trên UI. */
   matchCredits: number;
-  /** Số việc (follow-up credit) còn lại (ADR-197, migration 0022) — hiển thị trên UI. */
-  followupCredits: number;
 }
 
 function toIso(d: Date): string {
@@ -57,7 +56,7 @@ export async function getSessionUser(db: D1Database, sessionId: string | undefin
   // chết ngay tại request kế tiếp, phủ toàn bộ trang + API xác thực session.
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.avatar_url, u.onboarded, u.match_credits, u.followup_credits,
+      `SELECT u.id, u.email, u.name, u.avatar_url, u.onboarded, u.match_credits,
               json_extract(p.structured_json, '$.fullName') AS profile_name
        FROM sessions s
        JOIN users u ON u.id = s.user_id AND u.status = 'active'
@@ -65,7 +64,7 @@ export async function getSessionUser(db: D1Database, sessionId: string | undefin
        WHERE s.id = ? AND s.expires_at > datetime('now')`
     )
     .bind(await sha256Hex(sessionId))
-    .first<{ id: string; email: string; name: string | null; avatar_url: string | null; onboarded: number; match_credits: number | null; followup_credits: number | null; profile_name: string | null }>();
+    .first<{ id: string; email: string; name: string | null; avatar_url: string | null; onboarded: number; match_credits: number | null; profile_name: string | null }>();
   if (!row) return null;
   return {
     id: row.id,
@@ -74,7 +73,6 @@ export async function getSessionUser(db: D1Database, sessionId: string | undefin
     avatarUrl: row.avatar_url,
     onboarded: !!row.onboarded,
     matchCredits: row.match_credits ?? MATCH_CREDITS_DEFAULT,
-    followupCredits: row.followup_credits ?? FOLLOWUP_CREDITS_DEFAULT,
   };
 }
 

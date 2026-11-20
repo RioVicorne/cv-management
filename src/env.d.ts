@@ -111,9 +111,9 @@ declare namespace App {
   interface Locals {
     runtime: Runtime;
     // set bởi src/middleware.ts sau khi xác thực session (ADR-006);
-    // matchCredits = số lượt AI tìm việc còn lại (ADR-189);
-    // followupCredits = số việc (follow-up credit) còn lại (ADR-197)
-    user?: { id: string; email: string; name: string | null; avatarUrl: string | null; onboarded: boolean; matchCredits: number; followupCredits: number };
+    // matchCredits = số credit AI còn lại (ADR-189; pool chung mọi tính năng
+    // AI từ ADR-285 — quét + mỗi lần sinh mới)
+    user?: { id: string; email: string; name: string | null; avatarUrl: string | null; onboarded: boolean; matchCredits: number };
     // set bởi middleware khi request /admin* mang cookie phiên quản trị hợp lệ (ADR-046)
     adminAuthed?: boolean;
   }

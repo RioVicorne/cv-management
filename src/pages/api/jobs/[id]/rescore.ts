@@ -1,9 +1,8 @@
-// POST /api/jobs/:id/rescore — chấm lại độ phù hợp cho 1 việc (ADR-197, P1 §2).
-// Thuộc vé "việc" (ADR-269: chưa có vé thì lần gọi này tự xé vé), KHÔNG trừ
-// match credit (ADR-189 giữ nguyên cho batch quét việc). Tái dùng pipeline chấm của batch
+// POST /api/jobs/:id/rescore — chấm lại độ phù hợp cho 1 việc (ADR-285).
+// Mỗi lần chấm trừ 1 credit (pool credit chung); không sinh được kết quả thì
+// hoàn lại. Tái dùng pipeline chấm của batch
 // (matchProfileToJobs với 1 job) + upsertMatches — chủ đích bỏ qua TTL 7 ngày
-// để trả điểm MỚI sau khi user cập nhật CV/kỹ năng. Mỗi lần chấm thành công
-// đếm gen_rescore của vé.
+// để trả điểm MỚI sau khi user cập nhật CV/kỹ năng.
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
@@ -15,13 +14,7 @@ import { matchProfileToJobs } from '@/lib/llm/match-jobs';
 import { upsertMatches } from '@/lib/matches';
 import { recordUsage } from '@/lib/llm/usage';
 import { guardLlmBudget } from '@/lib/llm/quota';
-import {
-  bumpTicketGen,
-  ensureTicket,
-  FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE,
-  TICKET_GENS_EXHAUSTED_MESSAGE,
-  ticketAllowsGen,
-} from '@/lib/credits';
+import { consumeCredit, refundCredit, CREDITS_EXHAUSTED_MESSAGE } from '@/lib/credits';
 
 export const POST: APIRoute = async ({ params, request, locals, url }) => {
   const user = requireUser(locals);
@@ -32,15 +25,6 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
 
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
-
-  // ADR-269: bấm công cụ nào trước thì công cụ đó xé vé — chưa có vé cho việc
-  // này thì xé ngay (trừ 1 credit việc); hết credit mới chặn kèm CTA nạp.
-  const ensure = await ensureTicket(env.DB, user.id, jobId);
-  if (!ensure.ok) return apiError(429, 'followup_credits_exhausted', FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE);
-  const ticket = ensure.ticket;
-  if (!(await ticketAllowsGen(env.DB, ticket.id, 'rescore'))) {
-    return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
-  }
 
   // body optional { profileId } — thiếu thì dùng profile active (như /api/match)
   const parsed = await parseJsonBody<{ profileId?: unknown }>(request);
@@ -57,6 +41,12 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     .first<{ title: string; skills_json: string; description: string }>();
   if (!jobRow) return apiError(404, 'job_not_found', 'Không tìm thấy việc làm.');
 
+  // ADR-285: mỗi lần chấm lại trừ 1 credit (atomic) — đặt SAU validation rẻ;
+  // không chấm được kết quả nào thì hoàn ở nhánh `!m` bên dưới.
+  if (!(await consumeCredit(env.DB, user.id))) {
+    return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
+  }
+
   const { matches, failed, usage } = await matchProfileToJobs(
     env,
     profile,
@@ -68,7 +58,8 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
 
   const m = matches[0];
   if (!m) {
-    return apiError(502, 'llm_failed', 'Không chấm lại được lúc này — AI provider gặp lỗi. Vui lòng thử lại.');
+    await refundCredit(env.DB, user.id); // ADR-285: không chấm được việc nào → hoàn credit
+    return apiError(502, 'llm_failed', 'Không chấm lại được lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.');
   }
 
   await upsertMatches(env.DB, profileId, [
@@ -81,8 +72,6 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
       provider: m.provider,
     },
   ]);
-  await bumpTicketGen(env.DB, ticket.id, 'rescore'); // chấm thành công mới đếm (ADR-197)
-
   return Response.json(
     {
       jobId,

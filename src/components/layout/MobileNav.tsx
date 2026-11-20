@@ -32,7 +32,6 @@ export interface NavUser {
   email: string;
   avatarUrl?: string | null;
   matchCredits: number;
-  followupCredits: number;
   matchCreditsMax: number;
 }
 
@@ -109,7 +108,6 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
             <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
               <LogoMarkIcon className="size-7 shrink-0" />
               <span className="font-semibold tracking-[-.02em] text-foreground">Việc Nhanh<span className="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
-              <span className="ml-auto text-[9px] font-medium tracking-[0.04em] text-muted-foreground/65">V1.0.0</span>
             </SheetTitle>
             <SheetDescription className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               Ví hồ sơ nghề nghiệp
@@ -166,7 +164,7 @@ export default function MobileNav({ user, badges }: MobileNavProps) {
           <div className="border-t border-border/70 p-2">
             {user ? (
               <div className="sidebar-user-card w-full">
-                <SidebarUserMenu mobile user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, followupCredits: user.followupCredits, matchCreditsMax: user.matchCreditsMax }} />
+                <SidebarUserMenu mobile user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, matchCreditsMax: user.matchCreditsMax }} />
               </div>
             ) : (
               <div className="flex flex-col gap-2 p-1">

@@ -276,7 +276,7 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
         <div class="border-t border-border/50 p-2.5">
           {user ? (
             <div class="sidebar-user-card w-full">
-              <SidebarUserMenu client:load user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, followupCredits: user.followupCredits, matchCreditsMax: MATCH_CREDITS_DEFAULT }} />
+              <SidebarUserMenu client:load user={{ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, matchCreditsMax: MATCH_CREDITS_DEFAULT }} />
             </div>
           ) : (
             <a href="/login" title="Tạo tài khoản" class="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
@@ -363,8 +363,8 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
       <div class="flex min-h-svh flex-col">
         <header class="app-mobile-header sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-md pt-[env(safe-area-inset-top)] lg:hidden">
           <div class="flex items-center gap-2.5">
-            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, followupCredits: user.followupCredits, matchCreditsMax: MATCH_CREDITS_DEFAULT } : null} badges={appBadges ?? undefined} />
-            <BrandChip href="/" />
+            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, matchCreditsMax: MATCH_CREDITS_DEFAULT } : null} badges={appBadges ?? undefined} />
+            <BrandChip href="/" stamp={null} />
           </div>
           <div class="flex items-center gap-2">
             <span class="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[.04em] text-muted-foreground sm:inline-block">{pageLabel}</span>
