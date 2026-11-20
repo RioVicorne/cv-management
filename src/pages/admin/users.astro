@@ -79,7 +79,7 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
     <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <p class="text-xs text-muted-foreground">
-          <a href="/admin" class="transition-colors hover:text-foreground">Quản trị</a>
+          <a href="/admin" class="inline-flex min-h-6 items-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:text-foreground">Quản trị</a>
           <span class="mx-1.5 text-border" aria-hidden="true">/</span>
           <span class="font-medium text-foreground">Người dùng</span>
         </p>
@@ -110,7 +110,7 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
             href={filterUrl(f.value)}
             aria-current={active ? 'true' : undefined}
             class:list={[
-              'rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors',
+              'inline-flex min-h-6 items-center rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               active
                 ? 'border-transparent bg-foreground text-background'
                 : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground',
@@ -122,25 +122,25 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
       })}
     </div>
 
-    <div class="overflow-x-auto rounded-lg border border-border bg-card">
-      <div class="min-w-[620px]">
-        <div class="grid grid-cols-[minmax(0,2fr)_7rem_5rem_5.5rem_6rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+    <div class="rounded-lg border border-border bg-card">
+      <div>
+        <div class="hidden grid-cols-[minmax(0,2fr)_7rem_5rem_5.5rem_6rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:grid">
           <span>Tài khoản</span>
           <span>Trạng thái</span>
           <span class="text-right">Mục ví</span>
           <span class="text-right">Lượt match</span>
           <span class="text-right">Ngày tạo</span>
         </div>
-        <ul class="divide-y divide-border">
+        <ul class="admin-responsive-list md:divide-y md:divide-border">
           {users.map((u) => (
-            <li class="grid grid-cols-[minmax(0,2fr)_7rem_5rem_5.5rem_6rem] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
-              <div class="min-w-0">
-                <a href={`/admin/users/${u.id}`} class="truncate text-sm font-medium text-foreground transition-colors hover:underline">
+            <li class="admin-responsive-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 text-xs transition-colors hover:bg-muted/25 md:grid-cols-[minmax(0,2fr)_7rem_5rem_5.5rem_6rem] md:px-4">
+              <div data-label="Tài khoản" class="min-w-0">
+                <a href={`/admin/users/${u.id}`} class="inline-flex min-h-6 items-center rounded text-sm font-medium text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:underline">
                   {u.name || '(Chưa có tên)'}
                 </a>
                 <p class="mt-0.5 truncate font-mono text-muted-foreground">{u.email}</p>
               </div>
-              <span class="flex flex-wrap gap-1">
+              <span data-label="Trạng thái" class="flex flex-wrap gap-1">
                 {u.status === 'locked' ? (
                   <span class="rounded-md px-2 py-1 font-mono text-[10px] font-semibold badge-danger">Bị khóa</span>
                 ) : (
@@ -149,9 +149,9 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
                   </span>
                 )}
               </span>
-              <span class="text-right font-mono tabular-nums text-foreground">{u.wallet_items}</span>
-              <span class="text-right font-mono tabular-nums text-foreground">{u.matches}</span>
-              <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtDay(u.created_at)}</span>
+              <span data-label="Mục ví" class="font-mono tabular-nums text-foreground">{u.wallet_items}</span>
+              <span data-label="Lượt match" class="font-mono tabular-nums text-foreground">{u.matches}</span>
+              <span data-label="Ngày tạo" class="font-mono tabular-nums text-muted-foreground">{fmtDay(u.created_at)}</span>
             </li>
           ))}
           {users.length === 0 && (
@@ -164,8 +164,8 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
           <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
             <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
             <span class="flex gap-2">
-              {pager.page > 1 && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page - 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
-              {pager.page < pager.totalPages && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page + 1)} class="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
+              {pager.page > 1 && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page - 1)} class="inline-flex min-h-6 items-center rounded font-medium text-foreground underline decoration-border underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:decoration-foreground">Trang trước</a>}
+              {pager.page < pager.totalPages && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page + 1)} class="inline-flex min-h-6 items-center rounded font-medium text-foreground underline decoration-border underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:decoration-foreground">Trang sau</a>}
             </span>
           </div>
         )}

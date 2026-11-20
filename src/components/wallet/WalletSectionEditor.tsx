@@ -179,6 +179,8 @@ interface ListMeta {
   fields: FieldDef[];
   summary: (d: Record<string, unknown>) => { title: string; meta: string };
   hasContent: (d: Draft) => boolean;
+  /** Field bắt buộc tối thiểu cho validate on-blur trong ItemForm. */
+  requiredKeys: string[];
   emptyError: string;
 }
 
@@ -201,6 +203,7 @@ const LIST_META: Record<ListKind, ListMeta> = {
       return { title, meta: period };
     },
     hasContent: (d) => Boolean(draftValue(d, 'company') || draftValue(d, 'title')),
+    requiredKeys: ['company', 'title'],
     emptyError: 'Hãy nhập ít nhất công ty hoặc vị trí.',
   },
   education: {
@@ -216,6 +219,7 @@ const LIST_META: Record<ListKind, ListMeta> = {
       meta: [d.field, [d.start, d.end].filter(Boolean).map(String).join(' – ')].filter(Boolean).map(String).join(' · '),
     }),
     hasContent: (d) => Boolean(draftValue(d, 'school') || draftValue(d, 'degree')),
+    requiredKeys: ['school', 'degree'],
     emptyError: 'Hãy nhập ít nhất tên trường hoặc bằng cấp.',
   },
   certification: {
@@ -229,6 +233,7 @@ const LIST_META: Record<ListKind, ListMeta> = {
       meta: [d.issuer, d.year].filter(Boolean).map(String).join(' · '),
     }),
     hasContent: (d) => Boolean(draftValue(d, 'name')),
+    requiredKeys: ['name'],
     emptyError: 'Hãy nhập tên chứng chỉ.',
   },
   language: {
@@ -238,6 +243,7 @@ const LIST_META: Record<ListKind, ListMeta> = {
     ],
     summary: (d) => ({ title: String(d.name ?? ''), meta: String(d.level ?? '') }),
     hasContent: (d) => Boolean(draftValue(d, 'name')),
+    requiredKeys: ['name'],
     emptyError: 'Hãy nhập tên ngôn ngữ.',
   },
   project: {
@@ -249,6 +255,7 @@ const LIST_META: Record<ListKind, ListMeta> = {
     ],
     summary: (d) => ({ title: String(d.name ?? ''), meta: String(d.url ?? '') }),
     hasContent: (d) => Boolean(draftValue(d, 'name')),
+    requiredKeys: ['name'],
     emptyError: 'Hãy nhập tên dự án.',
   },
 };
@@ -299,12 +306,22 @@ interface ItemFormProps {
   onCancel?: () => void;
   busy: boolean;
   saveLabel: string;
+  /** Field bắt buộc tối thiểu (mỗi nhóm có 1-2 field "tên") — validate on
+   *  blur (pattern ADR-254: không validate khi gõ) thay vì đợi bấm Lưu. */
+  requiredKeys?: string[];
+  /** Thông điệp lỗi khi field bắt buộc bỏ trống. */
+  requiredError?: string;
 }
 
-function ItemForm({ fields, draft, onDraftChange, onSave, onCancel, busy, saveLabel }: ItemFormProps) {
+function ItemForm({ fields, draft, onDraftChange, onSave, onCancel, busy, saveLabel, requiredKeys = [], requiredError = 'Nhập thông tin này để lưu mục.' }: ItemFormProps) {
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const fieldError = (key: string): string | null => {
+    if (!touched[key] || !requiredKeys.includes(key)) return null;
+    return String(draft[key] ?? '').trim() === '' ? requiredError : null;
+  };
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
         {fields.map((field) => {
           if (field.type === 'checkbox') {
             return (
@@ -334,6 +351,7 @@ function ItemForm({ fields, draft, onDraftChange, onSave, onCancel, busy, saveLa
               </label>
             );
           }
+          const err = fieldError(field.key);
           return (
             <label key={field.key} className="block space-y-1.5">
               <span className={labelClass}>{field.label}</span>
@@ -341,11 +359,17 @@ function ItemForm({ fields, draft, onDraftChange, onSave, onCancel, busy, saveLa
                 type="text"
                 value={String(draft[field.key] ?? '')}
                 onChange={(e) => onDraftChange(field.key, e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, [field.key]: true }))}
                 disabled={busy}
                 placeholder={field.placeholder}
+                aria-invalid={err ? true : undefined}
                 className={inputClass}
               />
-              {field.hint && <span className="block text-[11px] text-muted-foreground">{field.hint}</span>}
+              {err ? (
+                <span className="block text-[11px] font-medium text-destructive">{err}</span>
+              ) : (
+                field.hint && <span className="block text-[11px] text-muted-foreground">{field.hint}</span>
+              )}
             </label>
           );
         })}
@@ -459,6 +483,8 @@ function ListEditor({ kind, items, hideHeader = false }: { kind: ListKind; items
             fields={meta.fields}
             draft={editing.draft}
             onDraftChange={setDraftValue}
+            requiredKeys={meta.requiredKeys}
+            requiredError={meta.emptyError}
             onSave={save}
             onCancel={() => setEditing(null)}
             busy={busy}
@@ -484,6 +510,8 @@ function ListEditor({ kind, items, hideHeader = false }: { kind: ListKind; items
                   fields={meta.fields}
                   draft={editing.draft}
                   onDraftChange={setDraftValue}
+                  requiredKeys={meta.requiredKeys}
+                  requiredError={meta.emptyError}
                   onSave={save}
                   onCancel={() => setEditing(null)}
                   busy={busy}
@@ -1034,7 +1062,7 @@ function SkillEditor({ items, hideHeader = false }: { items: WalletItemProp[]; h
                 )}
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4">
                 <div className="space-y-1.5">
                   <label htmlFor="skill-dialog-level" className={labelClass}>
                     Trình độ / Mức độ thành thạo

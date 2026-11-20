@@ -4,8 +4,8 @@ import { getEnv } from '@/lib/env';
 import { listApplications, listEvents } from '@/lib/applications';
 import ScheduleCalendar from '@/components/board/ScheduleCalendar';
 
-// Trang Lịch (ADR-080): lịch tháng hành trình ứng tuyển — sự kiện hạn nộp /
-// phỏng vấn / nhắc theo dõi / lưu ý, gắn vị trí trên bảng hoặc tự do.
+// Trang Lịch của tôi: lịch tháng/tuần/ngày và sự kiện gắn vị trí hoặc tự do
+// (ADR-080/267/280).
 // Một trang trong bộ 3 Ứng tuyển: /dashboard (Quyết định) · /dashboard/board
 // (Tiến độ) · /dashboard/calendar (Lịch).
 
@@ -20,12 +20,12 @@ const calendarEventsProp = events;
 const calendarAppsProp = boardApps.map((a) => ({ id: a.id, label: `${a.jobTitle} — ${a.jobCompany}` }));
 ---
 
-<Base title="Lịch ứng tuyển — Việc Nhanh AI">
+<Base title="Lịch của tôi — Việc Nhanh AI">
   <script is:inline>
     document.documentElement.classList.add('js-reveal');
   </script>
   <div data-reveal>
-    <h1 class="sr-only">Lịch ứng tuyển</h1>
+    <h1 class="sr-only">Lịch của tôi</h1>
     <ScheduleCalendar client:load events={calendarEventsProp} applications={calendarAppsProp} />
   </div>
 </Base>

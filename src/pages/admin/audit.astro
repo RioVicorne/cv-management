@@ -107,26 +107,26 @@ const filterUrl = (overrides: { action?: string; result?: string }): string => {
       )}
     </div>
 
-    <div class="overflow-x-auto rounded-lg border border-border bg-card">
-      <div class="min-w-[640px]">
-        <div class="grid grid-cols-[8.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_minmax(0,1.4fr)] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+    <div class="rounded-lg border border-border bg-card">
+      <div>
+        <div class="hidden grid-cols-[8.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_minmax(0,1.4fr)] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:grid">
           <span>Thời gian</span>
           <span>Hành động</span>
           <span>Tài khoản bị tác động</span>
           <span>Kết quả</span>
           <span>Lý do</span>
         </div>
-        <ul class="divide-y divide-border">
+        <ul class="admin-responsive-list md:divide-y md:divide-border">
           {audit.rows.map((row) => {
             const targetEmail = row.target_user_id ? targetEmails.get(row.target_user_id) : undefined;
             return (
-              <li class="grid grid-cols-[8.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_minmax(0,1.4fr)] items-center gap-3 px-4 py-3 text-xs transition-colors hover:bg-muted/25">
-                <span class="font-mono tabular-nums text-muted-foreground">{fmtStamp(row.created_at)}</span>
-                <span class="min-w-0">
+              <li class="admin-responsive-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 text-xs transition-colors hover:bg-muted/25 md:grid-cols-[8.5rem_minmax(0,1.3fr)_minmax(0,1fr)_5.5rem_minmax(0,1.4fr)] md:px-4">
+                <span data-label="Thời gian" class="font-mono tabular-nums text-muted-foreground">{fmtStamp(row.created_at)}</span>
+                <span data-label="Hành động" class="min-w-0">
                   <span class="block truncate text-[13px] font-medium text-foreground">{ADMIN_AUDIT_ACTION_LABELS[row.action] ?? row.action}</span>
                   <span class="block truncate font-mono text-[10px] text-muted-foreground">bởi {row.actor}</span>
                 </span>
-                <span class="min-w-0 truncate">
+                <span data-label="Tài khoản bị tác động" class="min-w-0 break-words">
                   {row.target_user_id ? (
                     targetEmail ? (
                       <a href={`/admin/users/${row.target_user_id}`} class="truncate font-mono text-[12px] text-foreground transition-colors hover:underline">{targetEmail}</a>
@@ -137,7 +137,7 @@ const filterUrl = (overrides: { action?: string; result?: string }): string => {
                     <span class="text-muted-foreground/60">—</span>
                   )}
                 </span>
-                <span class="flex items-center gap-1.5">
+                <span data-label="Kết quả" class="flex items-center gap-1.5">
                   {row.result === 'ok' ? (
                     <>
                       <CheckCircle2Icon className="size-3.5 shrink-0 text-emerald-500" />
@@ -150,7 +150,7 @@ const filterUrl = (overrides: { action?: string; result?: string }): string => {
                     </>
                   )}
                 </span>
-                <span class="min-w-0 truncate text-muted-foreground" title={row.reason ?? undefined}>{row.reason || '—'}</span>
+                <span data-label="Lý do" class="min-w-0 break-words text-muted-foreground" title={row.reason ?? undefined}>{row.reason || '—'}</span>
               </li>
             );
           })}

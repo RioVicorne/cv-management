@@ -17,6 +17,7 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
   const [confirm, setConfirm] = useState('');
   const [show, setShow] = useState({ current: false, next: false, confirm: false });
   const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -86,8 +87,19 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
           maxLength={128}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={() => setFieldErrors((currentErrors) => {
+            const message = keyVis === 'current'
+              ? (!value ? 'Nhập mật khẩu hiện tại.' : '')
+              : keyVis === 'next'
+                ? (value.length < 8 ? 'Dùng ít nhất 8 ký tự cho mật khẩu mới.' : '')
+                : (value !== next ? 'Nhập lại đúng mật khẩu mới.' : '');
+            return { ...currentErrors, [keyVis]: message };
+          })}
+          aria-invalid={Boolean(fieldErrors[keyVis])}
+          aria-describedby={fieldErrors[keyVis] ? `${id}-error` : undefined}
+          disabled={busy}
           placeholder={placeholder}
-          className="h-10 w-full rounded-lg border border-border bg-muted/50 px-3 pr-10 font-mono text-sm tracking-wider text-foreground outline-none transition-all placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground/70 focus:bg-card focus:ring-2 focus:ring-foreground"
+          className="h-10 w-full rounded-lg border border-border bg-muted/50 px-3 pr-10 font-mono text-sm tracking-wider text-foreground outline-none transition-all placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground/70 focus:bg-card focus:ring-2 focus:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <button
           type="button"
@@ -98,13 +110,14 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
           {show[keyVis] ? <EyeOffIcon className="size-4" aria-hidden="true" /> : <EyeIcon className="size-4" aria-hidden="true" />}
         </button>
       </div>
+      {fieldErrors[keyVis] ? <p id={`${id}-error`} className="text-xs leading-5 text-destructive">{fieldErrors[keyVis]}</p> : null}
     </div>
   );
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       {field('password-current', 'Mật khẩu hiện tại', current, setCurrent, 'current-password', 'Nhập mật khẩu hiện tại', 'current')}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3">
         {field('password-next', 'Mật khẩu mới', next, setNext, 'new-password', 'Tối thiểu 8 ký tự…', 'next', 8)}
         {field('password-confirm', 'Xác nhận mật khẩu mới', confirm, setConfirm, 'new-password', 'Nhập lại mật khẩu mới…', 'confirm', 8)}
       </div>

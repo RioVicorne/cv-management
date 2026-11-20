@@ -112,6 +112,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   const [otpFlow, setOtpFlow] = useState<'register' | 'forgot'>('register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [code, setCode] = useState('');
   const [resendIn, setResendIn] = useState(0);
   const [showPass, setShowPass] = useState(false);
@@ -181,6 +182,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
   const switchMode = (next: Mode) => {
     setMode(next);
+    setFieldErrors({});
     setError('');
     setNotice('');
     setPassword('');
@@ -404,7 +406,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         </div>
       )}
 
-      <form ref={formRef} onSubmit={submit} className="flex flex-col gap-4">
+      <form ref={formRef} onSubmit={submit} aria-busy={busy} className="flex flex-col gap-4">
         {showEmail && (
           <Field id="auth-email" label="Email">
             <div className={inputShell}>
@@ -418,10 +420,22 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                 maxLength={254}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+                onBlur={(event) => setFieldErrors((current) => ({
+                  ...current,
+                  email: !event.target.value.trim()
+                    ? 'Nhập địa chỉ email để tiếp tục.'
+                    : !event.target.validity.valid
+                      ? 'Kiểm tra định dạng email, ví dụ ten@domain.com.'
+                      : undefined,
+                }))}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
+                disabled={busy}
                 className={inputCore}
                 placeholder="ban@email.com"
               />
             </div>
+            {fieldErrors.email ? <p id="auth-email-error" className="text-[12px] leading-5 text-destructive">{fieldErrors.email}</p> : null}
           </Field>
         )}
 
@@ -463,7 +477,11 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
             hint={
               mode === 'login' ? (
-                <button type="button" onClick={() => switchMode('forgot')} className="text-[13px] font-medium text-indigo-600 transition-colors hover:text-indigo-500">
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot')}
+                  className="-my-3 inline-flex items-center py-3 text-[13px] font-medium text-indigo-600 transition-colors hover:text-indigo-500 md:my-0 md:py-0"
+                >
                   Quên mật khẩu?
                 </button>
               ) : undefined
@@ -481,6 +499,17 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                 maxLength={128}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
+                onBlur={(event) => setFieldErrors((current) => ({
+                  ...current,
+                  password: !event.target.value
+                    ? 'Nhập mật khẩu để tiếp tục.'
+                    : event.target.value.length < 8 && mode !== 'login'
+                      ? 'Dùng ít nhất 8 ký tự cho mật khẩu.'
+                      : undefined,
+                }))}
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'auth-password-error' : (mode === 'register' || mode === 'reset') ? 'auth-password-hint' : undefined}
+                disabled={busy}
                 className={`${inputCore} tracking-widest`}
                 placeholder={mode === 'login' ? '••••••••••••' : 'Ít nhất 8 ký tự'}
               />
@@ -488,14 +517,15 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
                 type="button"
                 onClick={() => setShowPass((v) => !v)}
                 aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="shrink-0 p-1 text-muted-foreground transition-colors hover:text-foreground"
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground md:min-h-9 md:min-w-9"
               >
                 {showPass ? <EyeOffIcon className="size-4" aria-hidden="true" /> : <EyeIcon className="size-4" aria-hidden="true" />}
               </button>
             </div>
             {(mode === 'register' || mode === 'reset') && (
-              <p className="text-[12px] leading-5 text-muted-foreground">Tối thiểu 8 ký tự — dùng cụm dài dễ nhớ an toàn hơn ký tự ngẫu nhiên.</p>
+              <p id="auth-password-hint" className="text-[12px] leading-5 text-muted-foreground">Tối thiểu 8 ký tự — dùng cụm dài dễ nhớ an toàn hơn ký tự ngẫu nhiên.</p>
             )}
+            {fieldErrors.password ? <p id="auth-password-error" className="text-[12px] leading-5 text-destructive">{fieldErrors.password}</p> : null}
           </Field>
         )}
 

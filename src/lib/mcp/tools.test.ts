@@ -4,7 +4,7 @@ import { MCP_TOOLS, type McpEnv } from './tools';
 import { RUN_MATCH_SCOPE } from './tokens';
 
 // run_match (ADR-064) — agent ngoài chạy ĐÚNG chuỗi /api/match: prefilter → LLM
-// bulk tier → validate chống bịa (ADR-005) → upsert; rate limit riêng 5 lần/15 phút.
+// bulk tier → validate chống bịa (ADR-005) → upsert; quota theo credit và ngân sách tháng.
 
 const USER = 'u-mcp-run';
 const PROFILE = 'p-mcp-run';
@@ -100,14 +100,11 @@ describe('run_match (ADR-064)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1); // đúng 1 call LLM cho cả 2 lần chạy
   });
 
-  it('đúng 3 lần/15 phút (bucket chung llm-match với web) — lần thứ 4 báo rate_limited', async () => {
+  it('không chặn matching sau 3 lần/15 phút', async () => {
     const env = await setup();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(llmMatchResponse()));
 
-    for (let i = 0; i < 3; i++) {
-      await runMatchTool(env); // lần 2–3 tái dùng TTL, nhưng vẫn đếm bucket rate limit
-    }
-    await expect(runMatchTool(env)).rejects.toMatchObject({ code: 'rate_limited' });
+    for (let i = 0; i < 4; i++) await runMatchTool(env);
   });
 
   it('thiếu cấu hình LLM → job bị bỏ qua an toàn, báo failed (không sập run)', async () => {

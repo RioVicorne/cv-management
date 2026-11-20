@@ -76,7 +76,7 @@
 
 ## 2. P1 — Định nghĩa đơn vị bán & quy tắc trừ credit (draft)
 
-**Đơn vị bán: "1 follow-up credit = theo đuổi 1 việc"** — bán theo việc theo đuổi, KHÔNG bán theo lượt tạo CV. ~~(SUPERSEDED 2026-11-20 bởi ADR-283: đơn vị bán giờ là "1 credit = 1 lần chạy AI" — mọi tính năng AI trừ 1 credit, tạo lại tốn thêm; giá gói giữ nguyên 99k/199k)~~
+**Đơn vị bán: "1 follow-up credit = theo đuổi 1 việc"** — bán theo việc theo đuổi, KHÔNG bán theo lượt tạo CV. ~~(SUPERSEDED 2026-11-20 bởi ADR-285: đơn vị bán giờ là "1 credit = 1 lần chạy AI" — mọi tính năng AI trừ 1 credit, tạo lại tốn thêm; giá gói giữ nguyên 99k/199k)~~
 
 | # | Quy tắc | Định nghĩa |
 |---|---|---|

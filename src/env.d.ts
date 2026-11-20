@@ -66,7 +66,6 @@ interface CloudflareEnv {
   MARKETING_PIXELS_ENABLED?: string;
 
   // Audit LLM 2026-10-31 — quota/budget backend (mặc định trong code, env override)
-  LLM_MATCH_15M_LIMIT?: string; // mặc định 3 lượt/15p
   LLM_ROADMAP_15M_LIMIT?: string; // mặc định 5 lượt/15p
   LLM_TAILOR_MONTHLY_LIMIT?: string; // deprecated (ADR-197): route tailor giờ theo vé "việc", không còn quota tháng
   LLM_MONTHLY_BUDGET_USD?: string; // mặc định 50 USD/tháng; '0' = tắt guard

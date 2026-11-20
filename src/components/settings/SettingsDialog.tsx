@@ -394,7 +394,7 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
           </div>
           <nav
             aria-label="Danh mục cài đặt"
-            className="sticky top-0 z-10 flex gap-1 overflow-x-auto bg-card/95 p-2 backdrop-blur-md md:static md:flex-col md:overflow-visible md:bg-transparent md:p-0 md:backdrop-blur-none"
+            className="sticky top-0 z-10 flex flex-wrap gap-1 bg-card/95 p-2 backdrop-blur-md md:static md:flex-col md:bg-transparent md:p-0 md:backdrop-blur-none"
           >
             {groups.length === 0 && (
               <p className="hidden px-3 py-2 text-[13px] text-muted-foreground md:block">

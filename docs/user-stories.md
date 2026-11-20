@@ -34,8 +34,8 @@ AC:
 **Là** người tìm việc, **tôi muốn** có nhiều CV/profile và xóa profile không dùng, **để** ứng tuyển theo nhiều hướng khác nhau.
 
 AC:
-- [ ] Danh sách profile của user; chọn profile active cho matching.
-- [ ] Xóa profile → xóa cả matches liên quan; file CV trong R2 cũng bị xóa.
+- [ ] Danh sách profile của user tại `/profiles` theo Modern Minimal SaaS (ADR-253, thay thế folio legacy): thẻ CV chính sáng viền tím + badge đang kích hoạt, hiển thị số việc đã match và điểm cao nhất, danh sách các bản khác có nút 1-click đặt làm CV chính.
+- [ ] Xóa profile an toàn 2 bước → xóa cả matches liên quan; file CV trong R2 cũng bị xóa.
 
 ## US-04 — Thu thập job từ nguồn public (FDD 2.1–2.4) — ops-only từ ADR-044 (không còn UI user)
 **Là** admin/ops, **tôi muốn** hệ thống tự động thu thập job từ Freelancer.com (API), vLance (crawler best-effort), RemoteOK/Remotive (API public) và import thủ công JSON/CSV, **để** dữ liệu việc làm luôn mới.
@@ -65,6 +65,9 @@ AC:
 - [ ] LLM chấm từng cặp: score 0–100, matched_skills, missing_skills, lý do ngắn — theo zod schema, lỗi parse thì retry 1 lần.
 - [ ] Kết quả lưu bảng `matches`, có thời điểm tạo; chạy lại không tạo trùng cho cùng (profile, job) chưa cũ.
 - [ ] Giới hạn số job mỗi lần chạy để kiểm soát chi phí LLM.
+- [ ] Dashboard trình bày section “Quyết định ứng tuyển” theo thứ bậc hồ sơ → ba chỉ số → vùng hành động matching; lượt AI, vé việc, lần đối chiếu gần nhất và CTA nằm cạnh nhau trong vùng hành động (ADR-266).
+- [ ] Khi bấm "Tìm việc mới", loading pane minh họa thay danh sách đến khi xong; lỗi thì danh sách hiện lại, animation tôn trọng `prefers-reduced-motion` (ADR-263).
+- [ ] Bấm chủ động "Tìm việc mới" mở dialog xác nhận minh họa nêu rõ: so khớp tới 10 việc, tốn 1 lượt AI (kèm số lượt còn lại, hoàn nếu không chấm được việc mới), ~30–60 giây; xác nhận mới chạy, hủy/Esc/bấm nền thì đóng; auto-run (onboarding/đúng thời điểm) không qua dialog (ADR-281).
 
 ## US-07 — Xem kết quả match (FDD 3.3)
 **Là** người tìm việc, **tôi muốn** xem danh sách job sắp theo độ phù hợp với điểm số và lý do, **để** ưu tiên ứng tuyển đúng chỗ.
@@ -175,6 +178,7 @@ AC:
 
 AC:
 - [ ] Bảng `wallet_items` (migration 0006) lưu từng mục theo `kind`; dữ liệu active profile hiện có được backfill thành các mục ví; `basic_info` là mục đơn (1 row/user).
+- [ ] Onboarding và form chỉnh sửa Ví xếp một cột, label nằm trên field, báo lỗi sau blur; chỉ dẫn lỗi nêu cách sửa và không đổi thứ tự field/API.
 - [ ] Sau mỗi thêm/sửa/xóa, service sinh lại `structured_json` + `raw_text` của active profile từ ví (write-through) — matching/roadmap/tailoring không đổi; user chưa có active profile lưu mục đầu tiên → tự tạo "Hồ sơ hiện hành" + `onboarded = 1`.
 - [ ] `POST /api/wallet/items`, `PATCH/DELETE /api/wallet/items/[id]` theo envelope + Origin check của ADR-037; chỉ chủ sở hữu sửa/xóa được mục của mình; `basic_info` không xóa được.
 - [ ] Trang `/wallet` = TAB THEO CHỨC NĂNG `?tab=` (ADR-119): tab **Hồ sơ** (mặc định) = ACCORDION (ADR-121, tinh chỉnh ADR-120) — 2 cột cap 1200px: cột chính 2/3 = accordion 7 nhóm (header: icon + tên + n unit + check/circle trạng thái + chevron; MỘT nhóm mở tại một lúc; mở = items + form inline + nút "+ Thêm mục" cuối list; empty state 1 dòng; nhóm đang mở lưu vào #hash nên save-reload vẫn mở; kỹ năng chips + dialog có đổi thứ tự; Hồ sơ cơ bản mở thẳng form); cột phụ 1/3 (mobile trên) = tiến độ thật (x/7 + progress bar + kỹ năng n/3 + ngày cập nhật) + Nhập từ file CV + "Cần bổ sung" link mở nhóm; chip xác thực THẬT (user_emails.verified_at hoặc OAuth); tab **CV tối ưu** (n); tab **Tài liệu gốc** (flag walletEnabled). OnboardingBoard giữ đầu cột chính khi chưa onboarded.
@@ -303,7 +307,7 @@ AC:
 - [ ] Tạo token: đặt tên (1–60 ký tự), tick thêm "cho phép chạy đối chiếu mới" (scope `match:run`) hoặc giữ chỉ đọc; token raw `cvmpt_…` hiển thị đúng 1 lần kèm nút copy; DB chỉ lưu SHA-256 hash.
 - [ ] Giới hạn: tối đa 10 token active/user; tạo tối đa 10 lần/15 phút (429 `rate_limited`); thu hồi 2 bước ngay trong dòng (soft revoke — token chết ở request kế tiếp); danh sách hiện scopes, ngày tạo, dùng gần nhất, trạng thái đã thu hồi.
 - [ ] Worker `cv-match-mcp` (Streamable HTTP stateless): initialize/ping/tools/list/tools/call; thiếu/sai token → 401; flag tắt → 404; tool lỗi nghiệp vụ trả `isError` kèm mã (`insufficient_scope`, `no_profile`, `rate_limited`, `not_found`…).
-- [ ] `run_match` chạy đúng chuỗi app (prefilter 25 → LLM bulk → chống bịa ADR-005 → TTL ADR-054 → upsert), rate limit riêng 5 lần/15 phút/user; token chỉ đọc gọi run_match → `insufficient_scope`.
+- [ ] `run_match` chạy đúng chuỗi app (prefilter 25 → LLM bulk → chống bịa ADR-005 → TTL ADR-054 → upsert), không rate limit 15 phút; vẫn dùng credit/user + ngân sách LLM; token chỉ đọc gọi run_match → `insufficient_scope` (ADR-264).
 - [ ] `get_profile` chỉ trả dữ liệu nghề nghiệp rút gọn (headline, skills, ≤5 kinh nghiệm, học vấn, ngôn ngữ) — không fullName/email/phone.
 - [ ] Không bao giờ trả file gốc (worker không binding R2); mọi truy vấn matches/profile ràng buộc user của token.
 ## US-29 — Cài đặt tài khoản & giao diện ở trang /settings (FDD 6.9, ADR-065; mobile-first ADR-127: danh sách dọc 4 mục + trang con ?tab= có back, bỏ modal/nav chip trên mobile — /security & /mcp có back mobile về /settings; desktop giữ nav cột + modal)
@@ -340,7 +344,8 @@ AC:
 - [ ] Nav mọi bề mặt (sidebar desktop, drawer mobile, tab bar đáy) đổi "Trang chủ" → "Tổng quan" → /overview, icon lưới, active nền đen.
 - [ ] Landing responsive mobile (flush, không card bao hero copy); chỉ light (ADR-223).
 
-- [ ] Tổng quan dạng Editorial SaaS (ADR-176, thay ADR-116): header rule-line + stat strip 4 số không card; khối ink "Hồ sơ nghề nghiệp" (% 7 nhóm ví + progress + checklist nhóm thiếu + CTA); "Cơ hội phù hợp nhất" = 1 feature item (score lớn + tỷ lệ kỹ năng khớp + còn thiếu, đọc từ matches) + compact rows; "Hoạt động gần đây" feed ghép thật (đối chiếu / lên bảng / sự kiện lịch) — đủ state empty; mobile ẩn tab bar đáy theo yêu cầu chủ project (pattern board ADR-133 — nav qua nút menu header); không overflow ngang 360-1440px.
+- [ ] Tổng quan dạng Career Mission Control (ADR-255, thay ADR-221/176): header greeting cá nhân hóa + chip hồ sơ chính; 4 KPI stat cards (Ví hồ sơ, Cơ hội việc làm, Đang theo dõi, Số dư AI & vé việc); khối chính 8/12 gồm #1 Featured Job Match phân tích sâu điểm/kỹ năng khớp/thiếu + Top 2-5 matches + Tiến độ ứng tuyển (Pipeline Funnel); khối phụ 4/12 gồm Checklist 7 nhóm giấy tờ Ví, Lịch hẹn/Hạn nộp từ application_events, Hoạt động gần đây; empty-state onboarding 3 bước trực quan; mobile phẳng flush canvas; không overflow ngang 360-1440px.
+- [ ] `/overview` giữ token Studio Velocity, CTA mobile xếp theo mức ưu tiên; 44px target controls đến tablet; focus dễ thấy, màu chữ trạng thái đạt AA, tôn trọng reduced motion (ADR-254).
 
 ## US-32 — Hành trình ứng tuyển: Việc làm / Theo dõi / Lịch — 3 trang trong nav Ứng tuyển (FDD 3.6, ADR-080; đổi tên hiển thị 2026-10-31 từ Quyết định / Tiến độ)
 **Là** người tìm việc, **tôi muốn** theo dõi hành trình ứng tuyển từng vị trí — quyết định việc nào đáng nộp, đặt hạn và phỏng vấn vào lịch, kéo thẻ việc qua các bước tiến độ — **để** không bỏ lỡ cơ hội nào và luôn biết mình đang đứng ở đâu với từng vị trí.
@@ -349,11 +354,13 @@ AC:
 - **3 trang tách riêng trong sidebar** (nhóm "Ứng tuyển", thay cho gộp tab): `/dashboard` Việc làm · `/dashboard/board` Theo dõi · `/dashboard/calendar` Lịch; active state đúng từng trang (không 2 mục cùng sáng).
 - **Badge cần chú ý trên nav** (SSR trong layout, có ở mọi trang): Việc làm = số việc chờ quyết định; Lịch = số sự kiện chưa xong trong 7 ngày tới; không badge số CV/ví hay tổng số đang theo dõi; drawer mobile giữ badge chờ quyết định (ADR-241).
 - Trang **Việc làm** (todo list): mỗi kết quả đối chiếu chưa quyết là 1 mục todo (điểm, việc làm, công ty, % khớp kỹ năng, nhãn "Đủ điều kiện nộp" ≥70 / "Cần bổ sung" kèm link lộ trình); hành động "Sẽ ứng tuyển" (thêm vào bảng RỒI ĐIỀU HƯỚNG sang /dashboard/board, thẻ vừa thêm ring xanh + chip "Vừa thêm" ~5s — ADR-158) / "Bỏ qua" (ẩn, xem lại + hoàn tác được ở nhóm "Đã bỏ qua"); mục ≥70 chọn được cho bộ CV hàng loạt; tìm kiếm client-side.
-- Trang **Theo dõi** (kanban, restyle macOS System Settings ADR-090 + mỗi cột 1 màu header pastel theo hash id ADR-091 — supersedes gradient ADR-088): panel nền xám bảng #ebecf0 + cột trắng hairline (nền container đậm 1 bậc ADR-093; dark mode đã gỡ — ADR-223), header cột pastel màu riêng + count pill, accent system blue; **cột co theo nội dung — cột trống chỉ cao bằng header, cột dài cap bằng khung và cuộn ngầm (ADR-092)**; cột VÀ thẻ trắng cố định (ADR-095); mỗi vị trí đang theo dõi là 1 thẻ (việc làm, công ty, điểm, dòng "Đã thêm X phút trước/ngày" tự refresh 30s — ADR-160); **desktop: kéo thẻ giữa các cột và sắp xếp trong cột (HTML5 DnD); mobile dùng CHUNG kanban ngang cuộn ngang như desktop (ADR-132 bỏ pill + một-cột của ADR-122 vì chủ project thấy khó nhìn); chạm/CLICK thẻ MỌI viewport đi thẳng vào trang Lộ trình (ADR-162 bỏ overlay peek của ADR-133 theo yêu cầu chủ project); chuyển cột: kéo thả (desktop) — nút "⇄" trên thẻ đã gỡ theo ADR-165 (chủ project gỡ lần 2, không đặt lại nút chuyển cột trên thân thẻ; mobile tạm chưa có cách chuyển cột — known-limit ADR-165)**; nút thùng rác trên thẻ xóa trực tiếp (AlertDialog xác nhận, optimistic — ADR-161); optimistic update, lỗi → toast + hoàn nguyên.
+- Trang **Theo dõi** (kanban, restyle macOS System Settings ADR-090 + mỗi cột 1 màu header pastel theo hash id ADR-091 — supersedes gradient ADR-088): panel nền xám bảng #ebecf0 + cột trắng hairline (nền container đậm 1 bậc ADR-093; dark mode đã gỡ — ADR-223), header cột pastel màu riêng + count pill, accent system blue; **cột co theo nội dung — cột trống chỉ cao bằng header, cột dài cap bằng khung và cuộn ngầm (ADR-092)**; cột VÀ thẻ trắng cố định (ADR-095); mỗi vị trí đang theo dõi là 1 thẻ (việc làm, công ty, điểm, dòng "Đã thêm X phút trước/ngày" tự refresh 30s — ADR-160); **desktop: kéo thẻ giữa các cột và sắp xếp trong cột (HTML5 DnD); mobile xếp các cột theo chiều dọc, không cuộn ngang (ADR-254); chạm/CLICK thẻ MỌI viewport đi thẳng vào trang Lộ trình (ADR-162 bỏ overlay peek của ADR-133 theo yêu cầu chủ project); chuyển cột: kéo thả (desktop) — nút "⇄" trên thẻ đã gỡ theo ADR-165 (chủ project gỡ lần 2, không đặt lại nút chuyển cột trên thân thẻ; mobile tạm chưa có cách chuyển cột — known-limit ADR-165)**; nút thùng rác trên thẻ xóa trực tiếp (AlertDialog xác nhận, optimistic — ADR-161); optimistic update, lỗi → toast + hoàn nguyên.
 - Cột bảng tự định nghĩa kiểu Trello: seed 6 cột chuẩn (Quan tâm → Đã lên lịch → Đã nộp → Phỏng vấn → Thư mời → Đã đóng); thêm cột qua ghost "Thêm cột" cuối hàng (mọi viewport), đổi tên, kéo header sắp xếp lại (desktop), xóa cột trống (luôn giữ ≥1 cột).
 - Thẻ có menu: Tạo CV riêng (POST /api/tailor), Thêm hạn vào lịch (chọn loại + ngày giờ), Ghi chú, Bỏ khỏi bảng (việc quay lại trang Việc làm nếu còn khớp).
 - Trang **Lịch** (ADR-080/084/085 → **workflow Google Calendar ADR-155**): header trang kiểu Theo dõi (eyebrow + số sự kiện sắp tới + pill lọc loại + nút thêm); **mặc định lịch tháng full-width** (không còn panel agenda bên phải — bỏ theo ADR-155), hôm nay nền tròn đặc, chip sự kiện trong ô (tối đa 2 + "+N"); **click ô ngày → day view**: mini-month nằm sidebar trái (hôm nay tròn đặc, ngày chọn ring, chấm nhỏ ngày có sự kiện, nút "＋ Thêm sự kiện" pill, mobile xếp trên cùng) + phải là **time-grid 24h** — khối sự kiện màu loại chiếm 1 giờ, chồng lấn tự chia cột ngang, vạch đỏ "bây giờ" khi xem hôm nay, tự cuộn tới sự kiện đầu (mặc định 08:00); **click khối sự kiện → dialog chi tiết** (loại, ngày giờ, vị trí gắn, ghi chú, link lộ trình; đánh dấu hoàn thành/xóa 2 bước xác nhận — PATCH/DELETE /api/events/:id); nút "Tháng" quay lại lịch tháng; **kéo khối sự kiện lên/xuống để đổi giờ** (desktop kéo ngay sau 4px; mobile giữ ~260ms để nhấc khối — rung nhẹ — rồi kéo 1:1, snap 5 phút, gần mép tự cuộn, thả lưu PATCH startsAt optimistic — ADR-156); thêm sự kiện qua dialog (gắn vị trí hoặc tự do, ghi chú); badge nav "sự kiện 7 ngày tới" giữ nguyên.
 - Toàn bộ mutation qua API envelope ADR-037 (requireUser + assertSameOrigin); dữ liệu ở bảng riêng user-level (không đụng matches — ADR-080); nav mục /dashboard đổi "Đối chiếu" → "Ứng tuyển", wording theo ngữ nghĩa business, không còn "Slots/Scenarios/Todos" hay stamp kỹ thuật.
+- Bổ sung theo ADR-267: cùng trang hỗ trợ Tháng/Tuần/Ngày và giữ ngày đang chọn khi đổi chế độ; tháng có rail sự kiện sắp tới; tuần dùng time-grid 7 ngày trên desktop và agenda của ngày chọn trên mobile; mọi chế độ dùng chung event state, bộ lọc loại và dialog chi tiết. KPI chỉ lấy từ dữ liệu có sẵn, không hiển thị tỷ lệ phản hồi khi chưa có nguồn. Time-grid vẫn biểu diễn mỗi event 1 giờ vì schema chưa lưu thời lượng hoặc sự kiện cả ngày.
+- Bố cục lịch theo ADR-280/282/284/286/287: header “Lịch của tôi” + KPI có dữ liệu thật; tháng đặt lưới cạnh rail sự kiện có thể thu gọn/mở lại bằng motion 300ms để lịch dùng toàn chiều ngang, rail tự cao theo nội dung và empty state có minh họa calendar màu, không tạo khoảng trống lớn; click ngày mở panel chi tiết mà vẫn giữ lịch; tuần có panel ngày bên phải ở desktop; gợi ý phỏng vấn chỉ xuất hiện khi event có application liên kết và mở lộ trình sẵn có. Giữ mode Ngày với time-grid kéo-thả, filter, dialog và mutation hiện hành; không hiện tỷ lệ phản hồi, địa điểm, thời lượng hay sự kiện cả ngày nếu nguồn chưa có.
 
 ## US-33 — Click thẻ trên trang Theo dõi mở "Chi tiết ứng tuyển": chuẩn bị + CV in ngay (FDD 3.7, ADR-087)
 **Là** người tìm việc, **tôi muốn** bấm vào thẻ vị trí trên bảng Theo dõi và thấy ngay mọi thứ cần để apply vị trí đó — việc phải chuẩn bị, CV riêng cho vị trí và nút in — **để** hoàn tất hồ sơ nộp mà không rời khỏi bảng.
@@ -402,7 +409,7 @@ AC:
 AC:
 - Tạo token /mcp và consent OAuth /mcp/connect đều có **checkbox riêng "Cho AI thêm thông tin cá nhân vào ví"** — mặc định KHÔNG tick; token cũ không có scope `wallet:write` gọi tool ghi nhận `insufficient_scope` (đúng hành vi test 2026-10-27).
 - Tool `add_wallet_item` chỉ làm MỘT việc: **THÊM** mục `{kind, data}` với 7 loại ví; AI không sửa/xóa được mục đã có qua MCP.
-- (ADR-214) `get_wallet` không trả thông tin liên lạc (email/phone/ngày sinh/địa điểm); basic_info add-only thật — giá trị đã có không bị đè, response liệt kê `skippedExisting`; consent match:run ghi đúng 3 lần/15p + tiêu 1 lượt/20; `?next=` sau onboarding qua `sanitizeRedirect`; tên skill cap 200 ký tự (audit run-2 F07/F24/F25/F33/F34).
+- (ADR-214/264) `get_wallet` không trả thông tin liên lạc (email/phone/ngày sinh/địa điểm); basic_info add-only thật — giá trị đã có không bị đè, response liệt kê `skippedExisting`; consent match:run không giới hạn 15p, tiêu 1 lượt/20 khi chạy thành công; `?next=` sau onboarding qua `sanitizeRedirect`; tên skill cap 200 ký tự (audit run-2 F07/F24/F25/F33/F34).
 - AI thêm `basic_info` (mục đơn) thì các trường gửi vào được **GỘP** vào dữ liệu hiện có — thêm số điện thoại không làm mất tên đã lưu; `skill` trùng tên (không phân biệt hoa thường) không tạo bản sao, trả id mục cũ.
 - Mọi mục thêm qua MCP đi đúng ràng buộc của UI: validate zod schema từng loại, ownership theo user, và **tự chiếu lại active profile** (ADR-041) — mục mới hiện ngay ở /wallet và các lần match sau.
 - Tool `get_wallet` đọc toàn bộ ví **kèm id từng mục** để AI biết cấu trúc trước khi ghi (scope đọc profile:read, không cần scope ghi).
@@ -489,6 +496,7 @@ AC:
 - [ ] Lần đầu sinh playbook cũng seed lộ trình application_steps từ các vòng (+1 bước hệ thống "Kết quả cuối"); không seed đúp khi user bấm "Tạo lộ trình" song song.
 - [ ] Chi phí: cache 7 ngày theo input-hash (JD/đối chiếu/profile/label vòng đổi → sinh lại); cache hit không tốn call; rate limit 10 lần/15p + guard ngân sách chung.
 - [ ] Minh bạch: ghi chú "số liệu trong mẫu STAR là minh họa — thay số thật"; không URL, không ngày tuyệt đối ở timeline, không tên người/link bịa (validator).
+- [ ] Lỗi thiếu vé theo từng việc nêu rõ cần tạo CV riêng và có CTA tạo CV ngay trong panel; lỗi không lặp ở khu tóm tắt khi chưa có vòng ứng tuyển để xem (ADR-268).
 - [ ] Mobile có tab "Phỏng vấn" riêng; desktop nằm trên lộ trình; bản in CV không bị dính playbook.
 
 ## US-41 — Kết nối trợ lý AI bằng một nút, tự biết khi kết nối thành công (FDD 3.8, ADR-164)
@@ -513,9 +521,12 @@ AC:
 - [ ] Trên pane có MỘT bar ngang các vòng: mỗi vòng một tile trạng thái (Đậu = xanh emerald ✓ · Rớt = đỏ ✕ · đã xong = accent ✓ · đang chọn = đen · chưa tới = vòng nét đứt + số), nối bằng mũi tên nhỏ; tile/vòng bấm được để chọn, bàn phím ←/→ di chuyển.
 - [ ] Bar luôn hiện tiến bộ: chip n/N ở header + số vòng mono; vòng đã xử lý đổi màu tile ngay (optimistic, sai thì hoàn tác + toast).
 - [ ] Panel dưới bar chỉ chứa CHÍNH vòng đang chọn: "Vòng này kiểm tra" trải ngang làm ngữ cảnh, bên dưới là HAI CỘT cạnh nhau (ADR-173) — trái "Việc cần làm": prep ĐÁNH SỐ từng bước (1/2/3 mono) + nút hành động của vòng (Hoàn thành/Hoàn tác, Đặt lịch, Đậu/Rớt ở vòng cuối, đổi tên/xóa qua menu); phải "Dự đoán của AI": khối "Tiêu chí thắng" + câu hỏi theo badge loại + mẫu STAR + dòng ghi rõ đây là dự đoán theo JD (vòng thật có thể khác); Prev/Next ở đáy panel.
-- [ ] Pane hẹp (< ~36rem, mobile): tên vòng ở bar tự ẩn còn tile + số (panel vẫn đủ tên + chi tiết); bar không tràn ngang khi nhiều vòng.
+- [ ] Tên đầy đủ của từng vòng luôn hiện trong bar và được phép xuống dòng, không cắt chữ; nếu nhiều vòng không vừa chiều ngang thì cuộn ngang để xem hết. Panel vẫn giữ tên và chi tiết vòng đang chọn.
 - [ ] Đang sinh chiến lược lần đầu: pane loading lấp phần nội dung còn lại; minh họa JD/CV có chuyển động tinh tế, status tự đổi 9s/bước và một thanh loading ngang indeterminate; không render skeleton stepper/nội dung giả; lỗi → khối Thử lại.
 - [ ] Khu phụ (phía dưới, hairline): tóm tắt đối chiếu + link phân tích đầy đủ, 3 USP + 3 câu hỏi ngược (gập/mở), thêm vòng tùy chỉnh, lịch đã đặt của vị trí.
+- [ ] Khung lộ trình giãn hết chiều cao phần thân trang còn lại; panel vòng mở rộng theo chiều dọc và dải tóm tắt nằm sát đáy khung (ADR-269).
+- [ ] Header gọn một hàng trên desktop; trạng thái thiếu vé có minh họa CV/roadmap/phỏng vấn nhiều màu với chuyển động nhẹ, tắt theo prefers-reduced-motion (ADR-270).
+- [ ] Trên trang Lộ trình, bấm tên việc hoặc metadata mở chi tiết `/jobs/[id]`; lối tới tin gốc hiển thị dạng text-link, không dùng nút (ADR-271).
 - [ ] Thang chữ 11/13/15/22 giữ nguyên; focus-visible rõ trên mọi nút. (ADR-223: chỉ light, tiêu chí dark mode bỏ.)
 
 ## US-43 — UX audit end-user 11-03 — batch fix (ADR-180)
@@ -523,8 +534,8 @@ AC:
 Là người tìm việc dùng điện thoại, tôi muốn hoàn thành trọn vòng đời ứng tuyển (quyết định → theo dõi → tiến độ) mà không cần desktop, và các trang tự dẫn tôi tới bước kế tiếp đúng nơi tôi đang đứng.
 
 AC:
-- [ ] Trên /dashboard/board/[id] (mọi viewport): có hàng chips "Cột" liệt kê cột board của tôi; cột hiện tại nền tối aria-pressed; chạm chip khác → thẻ chuyển cột (optimistic, lỗi rollback + toast); kéo-thả desktop giữ nguyên.
-- [ ] Trên /jobs/[id]: khi việc CHƯA trên bảng → nút primary "Sẽ ứng tuyển — đưa lên bảng theo dõi" (bấm → thêm + sang board ?new= highlight); khi ĐÃ trên bảng → nút "Đang theo dõi — mở lộ trình ứng tuyển"; "Tạo CV riêng" chỉ là primary khi việc đã được theo dõi.
+- [ ] Trên /dashboard/board/[id]: bỏ hàng chọn cột; kéo-thả desktop giữ nguyên, kết quả offer/reject vẫn tự chuyển cột. Trên mobile không có thao tác chuyển cột thủ công (ADR-270).
+- [ ] Trên /jobs/[id]: nội dung vị trí hiển thị toàn chiều ngang; trạng thái ứng tuyển là dải gọn cùng thao tác; phân tích AI thu gọn được và lộ trình vẫn xem dưới mô tả việc. Khi chưa theo dõi vẫn thêm lên bảng được; khi đã theo dõi vẫn mở lộ trình; giữ CTA tạo CV riêng (ADR-273).
 - [ ] /jobs là trang "Kho việc làm" (đăng nhập + onboarded): tối đa 100 tin chưa hết hạn, mới nhất trước, mỗi hàng link chi tiết + nguồn + ngày; trống thì có empty state; vào được từ link "Kho việc làm" cạnh đếm hàng chờ ở /dashboard (link không biến mất khi tìm kiếm).
 - [ ] Queue /dashboard: không còn 2 hàng cùng vị trí từ nhiều nguồn — hiển thị 1 hàng (điểm cao nhất) kèm dòng "N tin trùng tên từ nhiều nguồn — đã gộp"; budget không công bố không hiển thị "0 US$" nữa; chip kỹ năng viết hoa chuẩn ("React Native" thay "react native").
 - [ ] Menu (mobile + desktop): mục "CV đã tạo" dẫn /wallet/cv (danh sách CV tailored); /profiles vẫn mở được cho link cũ.
@@ -574,7 +585,7 @@ AC:
 - [ ] Chạy lại khi mọi việc còn trong TTL 7 ngày (không gọi LLM) hoặc hỏng hết provider → KHÔNG trừ credit.
 - [ ] Hết 20 lượt: nút "Tìm việc mới" (đổi tên từ "Chạy đối chiếu" — ADR-226) disabled + nhãn "Hết lượt AI tìm việc"; gọi thẳng API → 429 credits_exhausted kèm thông báo tiếng Việt; MCP run_match cũng bị chặn như web.
 - [ ] Dashboard hiện "Còn X/20 lượt AI"; toast sau lần chạy nêu số lượt còn lại.
-- [ ] Rate limit 3 lần/15 phút + guard ngân sách tháng vẫn hoạt động song song.
+- [ ] Không có rate limit 15 phút; 20 credit/user và guard ngân sách LLM toàn hệ thống vẫn kiểm soát số lượt/chi phí (ADR-264).
 ## US-47 — Pixel đo lường & quảng cáo chỉ chạy sau khi tôi đồng ý (ADR-190, UI 2 tầng theo ADR-203)
 
 Là khách truy cập, tôi muốn được hỏi trước khi trang tải script đo lường của Google/Meta/OpenAI, để dữ liệu của tôi không bị thu khi tôi chưa đồng ý — và là chủ sản phẩm, tôi cần GA4 + Meta Pixel + OpenAI Ads hoạt động ngay khi điền ID để đo chiến dịch launch.
@@ -587,13 +598,13 @@ AC:
 - [ ] ID cấu hình qua wrangler.jsonc vars (đủ local/staging/production), không bị deploy xoá (không dùng dashboard vars).
 
 
-## US-49 — Credit AI dùng chung: 20 credit miễn phí, mỗi lần chạy AI trừ 1 credit (ADR-197 → ADR-283)
+## US-49 — Credit AI dùng chung: 20 credit miễn phí, mỗi lần chạy AI trừ 1 credit (ADR-197 → ADR-285)
 
 Là người tìm việc, tôi muốn một đơn vị "credit" duy nhất dùng cho mọi tính năng AI để luôn biết chính xác mình còn bao nhiêu và mỗi thao tác tốn bao nhiêu; là chủ sản phẩm, tôi muốn chi phí AI trần theo từng lần chạy và mô hình bán đơn giản dễ giải thích.
 
 AC:
 - [ ] Tài khoản mới có 20 credit AI; dashboard/overview//credits hiện MỘT số dư credit chung.
-- [ ] (ADR-283) Mỗi lần chạy AI trừ đúng 1 credit: quét "Tìm việc mới" (lần đầu miễn phí) và MỖI lần sinh mới kết quả (chiến lược phỏng vấn / lộ trình / kế hoạch / CV riêng / chấm lại điểm) — tạo lại tốn thêm, không còn vé 30 ngày hay cap số lần.
+- [ ] (ADR-285) Mỗi lần chạy AI trừ đúng 1 credit: quét "Tìm việc mới" (lần đầu miễn phí) và MỖI lần sinh mới kết quả (chiến lược phỏng vấn / lộ trình / kế hoạch / CV riêng / chấm lại điểm) — tạo lại tốn thêm, không còn vé 30 ngày hay cap số lần.
 - [ ] Cache còn mới (input không đổi) trả kết quả free; LLM hỏng → hoàn credit + thông báo "đã hoàn lại"; trừ atomic không âm kể cả request song song.
 - [ ] Hết credit: 429 credits_exhausted (mã thống nhất toàn app) kèm CTA "Nạp credit" → /upgrade; đơn đã thanh toán cộng đúng số credit vào cùng pool (E2E local: webhook → +N).
 - [ ] Mở trang Lộ trình ứng tuyển KHÔNG tự tốn credit — hero CTA + dialog "1 credit/lần tạo" xác nhận trước khi sinh.
@@ -619,9 +630,9 @@ AC:
 Là người dùng đang ở trong app, tôi muốn mua thêm gói việc mà không bị đẩy ra trang marketing, và ngay khi hết vé việc khi tạo CV cũng thấy ngay nút nạp, để không gián đoạn hành trình săn việc ở thời điểm tôi sẵn sàng chi tiền nhất.
 
 AC:
-- [ ] /upgrade (đổi tên từ /nap-viec, ADR-235; private, không ép onboarding): hiện số dư (X việc · Y lượt AI) + đơn pending còn hạn "Tiếp tục" + 2 gói; bấm "Thanh toán chuyển khoản" mới tạo đơn → QR VietQR + đếm ngược TTL 24h + poll 4s tự xác nhận — 2 bước trên 1 trang, không rời app.
+- [ ] /upgrade (đổi tên từ /nap-viec, ADR-235; private, không ép onboarding): hiện số dư (X việc · Y lượt AI) và 2 gói; card cho thấy nổi bật số việc trong gói và đơn giá chính xác, gói tiết kiệm có badge; giá đứng trước CTA; bấm CTA tạo đơn → trang checkout riêng với QR VietQR, TTL 5 phút và tự cập nhật trạng thái (ADR-230/256/258/279).
 - [ ] CTA /pricing: đã đăng nhập → /upgrade?pack=… chọn sẵn gói; chưa đăng nhập → login giữ intent (?redirect= có query pack, encodeURIComponent).
-- [ ] ?code= vào thẳng bước thanh toán của đơn đó; đơn của user khác → về bước chọn (không lộ).
+- [ ] ?code= chuyển thẳng tới trang checkout của đơn đó; đơn của user khác → về bước chọn (không lộ).
 - [ ] Chip "việc" trên /dashboard click-được mọi lúc (không chỉ khi về 0) → /upgrade.
 - [ ] Hết vé việc khi tạo CV (jobs/[id], board, apply-brief, batch): toast/dialog lỗi có nút "Nâng cấp" → /upgrade — không còn chỉ câu chữ "xem trang Giá cả".
 - [ ] BILLING_ENABLED=false → /upgrade hiện thông báo chưa mở bán; backend/webhook/đối soát giữ nguyên ADR-198/212.

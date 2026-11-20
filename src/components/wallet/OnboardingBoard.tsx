@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { Loader2Icon, XIcon } from 'lucide-react';
+import { Loader2Icon, PlusIcon, XIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,6 +36,9 @@ export interface OnboardingDraft {
 }
 
 export const MAX_SKILLS = 20;
+
+/** Gợi ý kỹ năng phổ biến trong kho việc (ingest nặng tech/remote EN). */
+const SKILL_SUGGESTIONS = ['React', 'TypeScript', 'Node.js', 'Python', 'SQL', 'English', 'Excel', 'Figma', 'Photoshop', 'Kế toán', 'Marketing', 'Sales'];
 const MAX_SKILL_LENGTH = 60;
 const MAX_YEARS = 45;
 // Dấu phẩy để thêm kỹ năng; chấm phẩy/xuống dòng cho trường hợp dán cả danh sách.
@@ -124,6 +127,12 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
   const [role, setRole] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
   const [skillInput, setSkillInput] = useState('');
+
+  // P1-5 (run-6): gợi ý kỹ năng phổ biến theo corpus việc (tech/remote nặng)
+  // — bấm-là-thêm, lọc trùng với chip đã có, tối đa 8 dòng hiển thị.
+  const skillSuggestions = SKILL_SUGGESTIONS.filter(
+    (skill) => !skills.some((added) => added.toLowerCase() === skill.toLowerCase()),
+  ).slice(0, 8);
   const [years, setYears] = useState('');
   const [jobInterest, setJobInterest] = useState<JobInterest>('any');
   const [errors, setErrors] = useState<OnboardingErrors>({});
@@ -146,11 +155,13 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
   const busy = pending !== null;
   const skillsFull = skills.length >= MAX_SKILLS;
   const errorId = (field: Field): string | undefined => (errors[field] ? `ob-${field}-error` : undefined);
-  const clearError = (field: Field) => setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+  const validateField = (field: Field, draft: OnboardingDraft) => {
+    const message = validateOnboarding(draft)[field];
+    setErrors((previous) => ({ ...previous, [field]: message }));
+  };
 
   const addSkills = (parts: readonly string[]) => {
     setSkills((prev) => mergeSkills(prev, parts));
-    clearError('skills');
   };
 
   const onSkillChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -248,17 +259,15 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
       aria-busy={busy}
       className="flex flex-col gap-5 md:rounded-lg md:border md:border-border md:bg-card md:p-6"
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5">
         <div className="space-y-1.5">
           <Label htmlFor="ob-fullname">Họ tên</Label>
           <Input
             ref={fullNameRef}
             id="ob-fullname"
             value={fullName}
-            onChange={(event) => {
-              setFullName(event.currentTarget.value);
-              clearError('fullName');
-            }}
+            onChange={(event) => setFullName(event.currentTarget.value)}
+            onBlur={(event) => validateField('fullName', { fullName: event.currentTarget.value, role, skills, years })}
             required
             autoComplete="name"
             maxLength={120}
@@ -276,10 +285,8 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
             ref={roleRef}
             id="ob-role"
             value={role}
-            onChange={(event) => {
-              setRole(event.currentTarget.value);
-              clearError('role');
-            }}
+            onChange={(event) => setRole(event.currentTarget.value)}
+            onBlur={(event) => validateField('role', { fullName, role: event.currentTarget.value, skills, years })}
             required
             autoComplete="organization-title"
             maxLength={120}
@@ -301,10 +308,14 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
           value={skillInput}
           onChange={onSkillChange}
           onKeyDown={onSkillKeyDown}
-          onBlur={commitSkillInput}
+          onBlur={() => {
+            const allSkills = mergeSkills(skills, skillInput.split(SKILL_SEPARATOR));
+            commitSkillInput();
+            validateField('skills', { fullName, role, skills: allSkills, years });
+          }}
           autoComplete="off"
           enterKeyHint="enter"
-          placeholder={skillsFull ? `Tối đa ${MAX_SKILLS} kỹ năng` : 'VD: React, SQL — Enter để thêm'}
+          placeholder={skillsFull ? `Tối đa ${MAX_SKILLS} kỹ năng` : 'VD: React, SQL — phẩy hoặc Enter để thêm'}
           disabled={busy || skillsFull}
           aria-required="true"
           aria-invalid={errors.skills ? true : undefined}
@@ -322,7 +333,7 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
                     aria-label={`Xóa ${skill}`}
                     disabled={busy}
                     onClick={() => setSkills((prev) => prev.filter((s) => s !== skill))}
-                    className="ml-0.5 rounded-sm opacity-60 transition-opacity hover:opacity-100 disabled:pointer-events-none"
+                    className="ml-0.5 inline-flex size-11 items-center justify-center rounded-sm opacity-70 transition-opacity hover:opacity-100 disabled:pointer-events-none"
                   >
                     <XIcon className="size-3" />
                   </button>
@@ -332,12 +343,33 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
           </ul>
         )}
         <p id="ob-skills-hint" className="text-xs leading-5 text-muted-foreground">
-          Thêm từ 3 kỹ năng để gợi việc chính xác hơn
+          {skills.length >= 3
+            ? `Đã thêm ${skills.length} kỹ năng — có thể thêm nữa cho chính xác hơn`
+            : `Đã thêm ${skills.length}/3 kỹ năng để gợi việc chính xác hơn`}
         </p>
+        {/* P1-5 (run-6): gợi ý bấm-là-thêm cho user ít rành kỹ thuật — khỏi
+            phải tự nghĩ + gõ đúng tên kỹ năng */}
+        {skillSuggestions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Kỹ năng gợi ý">
+            <span className="text-[11px] font-medium text-muted-foreground">Gợi ý:</span>
+            {skillSuggestions.map((skill) => (
+              <button
+                key={skill}
+                type="button"
+                disabled={busy || skillsFull}
+                onClick={() => addSkills([skill])}
+                className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:pointer-events-none disabled:opacity-50"
+              >
+                <PlusIcon className="size-3" aria-hidden="true" />
+                {skill}
+              </button>
+            ))}
+          </div>
+        )}
         <FieldError id="ob-skills-error" message={errors.skills} />
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5">
         <div className="space-y-1.5">
           <Label htmlFor="ob-years">
             Số năm kinh nghiệm
@@ -348,10 +380,8 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
               ref={yearsRef}
               id="ob-years"
               value={years}
-              onChange={(event) => {
-                setYears(event.currentTarget.value.replace(/\D/g, '').slice(0, 2));
-                clearError('years');
-              }}
+              onChange={(event) => setYears(event.currentTarget.value.replace(/\D/g, '').slice(0, 2))}
+              onBlur={(event) => validateField('years', { fullName, role, skills, years: event.currentTarget.value })}
               inputMode="numeric"
               pattern="[0-9]*"
               maxLength={2}
@@ -379,7 +409,7 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
                   onChange={() => setJobInterest(option.value)}
                   className="peer sr-only"
                 />
-                <span className="inline-flex h-10 items-center rounded-full border border-border bg-background px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground peer-checked:border-primary/20 peer-checked:bg-primary/10 peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
+                <span className="inline-flex h-11 items-center rounded-full border border-border bg-background px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground peer-checked:border-primary/20 peer-checked:bg-primary/10 peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
                   {option.label}
                 </span>
               </label>

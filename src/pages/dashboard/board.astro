@@ -105,6 +105,11 @@ const boardApplicationsProp = boardApps.map((a) => ({
     --mac-fill: #e3e4e9;
     --mac-blue: #0071e3;
   }
+  @media (max-width: 767px) {
+    .board-page [data-board-scale] {
+      zoom: 1 !important;
+    }
+  }
   /* Full-screen board: chuỗi flex-1/min-h-0 chỉ giãn khi nội dung NGẮN hơn
      khung; khi cột dài hơn viewport, main (min-h-svh shell) giãn theo nội dung
      và cột tràn xuống dưới góc màn hình. Chặn main không vượt khung nhìn —

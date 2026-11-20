@@ -97,11 +97,11 @@ describe('recordUsage + countMonthSuccess + budgetState', () => {
 });
 
 describe('llmLimits + guards', () => {
-  it('mặc định 3/5/5/50; env override; "0" tắt budget', () => {
-    expect(llmLimits({} as CloudflareEnv)).toEqual({ match15m: 3, roadmap15m: 5, tailorMonth: 5, budgetUsd: 50 });
+  it('mặc định 5/5/50; env override; "0" tắt budget', () => {
+    expect(llmLimits({} as CloudflareEnv)).toEqual({ roadmap15m: 5, tailorMonth: 5, budgetUsd: 50 });
     expect(
-      llmLimits({ LLM_MATCH_15M_LIMIT: '10', LLM_TAILOR_MONTHLY_LIMIT: '8', LLM_MONTHLY_BUDGET_USD: '0' } as CloudflareEnv)
-    ).toMatchObject({ match15m: 10, tailorMonth: 8, budgetUsd: 0 });
+      llmLimits({ LLM_TAILOR_MONTHLY_LIMIT: '8', LLM_MONTHLY_BUDGET_USD: '0' } as CloudflareEnv)
+    ).toMatchObject({ tailorMonth: 8, budgetUsd: 0 });
   });
 
   it('quota tháng tailor chặn đúng lúc đạt limit; trả remaining', async () => {

@@ -3147,6 +3147,60 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** Loading có một tiêu điểm rõ và tận dụng chiều cao trang trên desktop/mobile; không đổi thời gian gọi LLM, cache, API hoặc nội dung playbook. Quyết định này thay phần trình bày loading của ADR-250; status theo pha 9 giây và line indeterminate vẫn giữ.
 
 **Kiểm chứng:** Chưa chạy build hoặc test.
+
+## ADR-255 — 2026-11-17 — accepted — Redesign toàn diện trang /overview thành Career Mission Control (thay thế giao diện của ADR-221)
+
+> *Đánh lại số (2026-11-18, CODE-001 audit run-4): bản draft dùng số 252 — trùng ADR-252 của nhánh `feat/tear-ticket-on-shortlist` (chưa merge, xé vé tại Sẽ ứng tuyển). Theo quy tắc "ADR/US numbering on parallel branches" trong AGENTS.md, ADR overview này nhận số 255 để nhánh kia merge vào không trùng.*
+
+**Bối cảnh:** Trang Tổng quan `/overview` theo thiết kế editorial rev 2 (ADR-221) bị đánh giá là rời rạc, chưa tối ưu thông tin: thiếu vắng toàn bộ thông tin quan trọng về số dư AI & vé việc (`credits`), tiến độ hành trình ứng tuyển (`job_applications`), và lịch phỏng vấn / hạn nộp hồ sơ sắp tới (`application_events`). Khu vực hero chiếm diện tích lớn với gauge bán nguyệt SVG đơn độc, dot-matrix 10 chấm chiếm diện tích nhưng ít thông tin. Chủ project yêu cầu đập đi xây lại toàn bộ giao diện của trang `/overview`.
+
+**Quyết định:**
+- **Kiến trúc Career Mission Control (Trung tâm Điều hành Nghề nghiệp)**: Bố cục 2 cột (8/12 trái, 4/12 phải) trên desktop (`max-w-[1360px]`), tận dụng chiều ngang rộng với mật độ thông tin cao (HC#12b).
+- **Header & Quick Action Hub**: Lời chào thân thiện `greetingPrefix, firstName!` + chip hiển thị hồ sơ chính (`profileTitle`) + ngày vi-VN + 3 nút hành động nhanh: `Đối chiếu việc mới` (Primary), `Mở Ví hồ sơ`, `Bảng ứng tuyển`.
+- **Dải 4 KPI Stat Cards (Top Strip)**:
+  1. *Ví hồ sơ*: Tiến độ `{filled}/7` nhóm giấy tờ & progress bar % hoàn thiện.
+  2. *Cơ hội việc làm*: Tổng số việc đã đối chiếu & điểm cao nhất.
+  3. *Đang theo dõi*: Số lượng vị trí trên bảng Kanban & tóm tắt các bước.
+  4. *Số dư AI & Vé việc*: Lượt AI còn lại `{matchCredits}/20` & số vé việc còn hạn.
+- **Cột Trái (8/12 — Cơ hội & Hành trình)**:
+  1. *Cơ hội nổi bật nhất (#1)*: Card phân tích sâu với điểm số Fit Score lớn, nhãn mức lương, tỷ lệ trùng khớp kỹ năng, danh sách badge kỹ năng khớp (emerald) và kỹ năng cần bổ sung (amber), nút xem chi tiết & tạo CV tối ưu.
+  2. *Cơ hội phù hợp tiếp theo (Top 2–5)*: Danh sách thứ tự `#02`–`#05` với điểm số fit, công ty, địa điểm, mức lương và nút xem chi tiết.
+  3. *Hành trình ứng tuyển (Pipeline Funnel)*: Dải 4 cột tiến độ (Quan tâm, Đã nộp, Phỏng vấn, Thư mời) và danh sách thẻ ứng tuyển cập nhật gần nhất.
+- **Cột Phải (4/12 — Bổ trợ & Lập kế hoạch)**:
+  1. *Checklist 7 nhóm giấy tờ Ví hồ sơ*: Tiến độ trực quan từng mục kèm link bổ sung nhanh `/wallet/[slug]`.
+  2. *Lịch hẹn & Hạn nộp*: Lọc từ `application_events` chưa xong (`done = 0`), hiển thị badge ngày giờ, phân loại sự kiện (Phỏng vấn, Hạn nộp, Nhắc nhở) và việc làm gắn kèm.
+  3. *Hoạt động gần đây*: Timeline tinh gọn với thời gian tương đối (`agoLabel`).
+- **Trạng thái trống**: Onboarding 3 bước minh họa rõ ràng và truyền cảm hứng khi tài khoản chưa có hồ sơ kích hoạt.
+- **Tuân thủ quy chuẩn**: 100% logic precomputed ở frontmatter (HC#13), mobile phẳng flush canvas không viền hộp (HC#12), không dark mode (ADR-223), không `asChild` (HC#9).
+
+**Kiểm chứng:** `npm run build` thành công (0 error); `npx vitest run` 70/70 file (654/654 tests pass); `bash scripts/check-no-dark.sh switches` và `all` PASS; visual SSR render sạch sẽ.
+
+## ADR-253 — 2026-11-17 — accepted — Redesign toàn diện trang /profiles (CV đã lưu) theo Modern Minimal SaaS, bỏ card đen đảo màu và folio tokens
+
+**Bối cảnh:** Trang `/profiles` (danh sách CV đã lưu) trước đó sử dụng các class legacy (`folio-panel`, `folio-stamp`, `stamp-neutral`). Thẻ CV chính (Active profile) bị ép kiểu thành một khối đen tuyền (`bg-foreground text-background`), gây chói gắt và kéo theo các CSS hack phức tạp (`[data-inverted].delete-profile[data-armed]`) để nút xóa màu đỏ có thể đọc được trên nền đen. Ngoài ra thẻ thiếu các số liệu quan trọng về hiệu quả đối chiếu (số việc khớp, điểm fit cao nhất).
+
+**Quyết định:**
+- **Đồng bộ Modern Minimal SaaS**: Loại bỏ hoàn toàn các class `folio-*` và phong cách đảo màu nền đen. Sử dụng ngôn ngữ thiết kế đồng bộ với `/overview` (ADR-255): nền card sáng, viền hairline `border-border`, số liệu font mono `tabular-nums`.
+- **Tôn vinh CV chính (Active Profile)**: Thẻ CV chính sử dụng viền tím thương hiệu `border-primary/40` kèm dải gradient nền tinh tế, badge trạng thái `CV chính mặc định` với chấm xanh pulse, dải 4 thước đo thông số (Kinh nghiệm, Kỹ năng, Học vấn, Việc phù hợp), và nút hành động nhanh vào Ví hồ sơ (`/wallet`) hoặc xem việc làm phù hợp (`/dashboard`).
+- **Thống kê đối chiếu từng phiên bản CV**: D1 query tích hợp 2 subqueries `COUNT(matches)` và `MAX(score)` — mỗi thẻ hiển thị rõ số việc đã match và điểm fit cao nhất đạt được (`Fit cao nhất: Xđ`).
+- **Các bản CV khác (Secondary Profiles)**: Hiển thị dạng lưới thẻ 2 cột trang nhã kèm nút 1-click `Đặt làm CV chính` (gọi `POST /api/cv/active` kèm loading spinner và toast Sonner) và nút `Xóa` an toàn 2 bước.
+- **Dải Metric Bar 4 ô**: Tóm tắt Tổng số hồ sơ, CV chính hiện hành, Tổng lượt đối chiếu việc, và Lối tắt Ví hồ sơ.
+- **Empty state tinh gọn**: Minh họa `FileTextIcon` kèm nút CTA `Mở Ví hồ sơ ngay` ngắn gọn, súc tích.
+
+**Kiểm chứng:** `npm run build` thành công; `npx vitest run` 70/70 file (654/654 tests pass); `bash scripts/check-no-dark.sh all` PASS.
+
+## ADR-254 — 2026-11-17 — accepted — Tối ưu khả năng đọc, nhập liệu và responsive cho dashboard cùng các luồng chính
+
+**Bối cảnh:** Rà soát giao diện tại `/overview` và các luồng nhập hồ sơ cho thấy thao tác nhanh bị chật trên mobile; một số form xếp nhiều cột, chỉ báo lỗi chưa xuất hiện theo trường; các bảng quản trị/chính sách và board ứng tuyển có thể tạo cuộn ngang ở màn hình hẹp. Các nút/ô nhập chuẩn hiện tại cũng có chiều cao dưới mục tiêu chạm 44px.
+
+**Quyết định:** Giữ hệ thống token Studio Velocity đang dùng (nền `#f5f7fb`, bề mặt `#ffffff`, chữ `#0f172a`, muted `#5f6b79`, primary/focus `#4f46e5`); không thêm gradient hay palette mới. Form nhập liệu người dùng giữ nguyên thứ tự trường và API, xếp một cột, nhãn nằm trên control; lỗi client hiện sau `blur` với hướng dẫn sửa. Target controls tối thiểu 44px đến tablet (`≤1023px`); vòng focus dùng màu ring đặc, ưu tiên tương phản rõ; reduced motion giữ theo `prefers-reduced-motion` toàn cục. Bảng quản trị và bảng dữ liệu pháp lý thành card dưới 768px. Board xếp các cột theo chiều dọc trên mobile, desktop giữ Kanban ngang như hiện tại. Các mã xanh/amber trạng thái dùng sắc chữ đủ đậm cho cỡ nhỏ. Placeholder và biến thể muted có opacity được chuẩn hóa về sắc muted đủ tương phản.
+
+**Phương án đã loại:** Thêm validation khi gõ; đổi thứ tự field hoặc API; ẩn tràn ngang toàn trang bằng `overflow-x:hidden`; thay bố cục desktop; thêm thư viện kiểm thử hoặc màu thương hiệu mới.
+
+**Hệ quả:** Cần duy trì `data-label` khi thêm hàng vào bảng responsive và kiểm tra cả trạng thái blur/error/loading/disabled của form. Bố cục Kanban mobile dài theo chiều dọc; thao tác kéo thả/API không đổi.
+
+
+
 ## ADR-256 — 2026-11-18 — accepted — Card gói /upgrade: giá đặt TRƯỚC CTA, gói tiết kiệm giữ CTA đậm duy nhất, đơn giá hiển thị chính xác (supersedes phần "CTA pill đặt TRƯỚC giá" của ADR-231)
 
 **Bối cảnh:** Audit run-4 (UX-07) chụp /upgrade 390px: giá nằm dưới nút Mua — user chạm CTA trước khi thấy giá; CTA gói 10 việc (`bg-foreground` đen) đọc đậm hơn CTA gói 25 (`bg-primary`) dù gói 25 là featured mang badge Tiết kiệm 20% — trọng số ngược giá trị; copy chuyển khoản lặp 2 lần (bullet QR trong cả 2 card + đoạn footer); `perJobVnd` Math.round tới nghìn làm tròn LÊN đơn giá hiển thị (99.000/10 = 9.900 → hiện 10.000; 199.000/25 = 7.960 → hiện 8.000) trong khi doc của chính hàm ghi "9.900đ/việc".
@@ -3209,6 +3263,104 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Kiểm chứng:** tsc PASS; playwright: việc chưa match có 2 nút shortlist + sticky bar ở y=788 khi cuộn sâu 3000px; bấm ứng tuyển việc chưa match → `/dashboard/board` với thẻ mới xuất hiện.
 
+## ADR-260 — 2026-11-19 — accepted — Board: màu header cột gán theo VỊ TRÍ thay vì hash id (điều chỉnh ADR-091, theo audit run-6 P1-4)
+
+**Bối cảnh:** ADR-091 gán pastel màu cột theo hash id — 2 cột bất kỳ có thể trùng màu (run-4 thấy 2 cam, run-6 thấy 2 xanh), user không phân biệt giai đoạn khi màu trùng.
+
+**Quyết định:** `COLUMN_ACCENTS[index % length]` — cột đứng cạnh nhau LUÔN khác màu (palette 6 > số cột seed mặc định 4-6); đổi thứ tự cột (kéo header) thì màu đi theo vị trí mới. Cột user tự tạo (>6) có thể trùng màu với cột xa — chấp nhận.
+
+**Kiểm chứng:** tsc PASS, 669/669.
+
+## ADR-261 — 2026-11-20 — accepted — Nút "Tìm việc mới" dùng loading screen minh họa thay danh sách trong lúc matching
+
+**Bối cảnh:** Loading của matching trên `/dashboard` đang là ba hàng skeleton. Chủ project muốn khi bấm "Tìm việc mới" chuyển sang một loading screen rõ ràng hơn, cùng ngôn ngữ trực quan với pane loading của lộ trình ứng tuyển.
+
+**Quyết định:** Thay nội dung `#match-skeleton` bằng pane loading cao tối thiểu 24rem (28rem từ `sm`): minh họa CV và kết quả đang được đối chiếu, status + mô tả, thanh indeterminate. Pane tiếp tục thay toàn bộ `#todo-section` trong lúc request; trạng thái lỗi khôi phục danh sách và thành công reload như ADR-226. Chuyển động trang trí tôn trọng `prefers-reduced-motion`; status dùng `role="status"` và `aria-live="polite"`.
+
+**Hệ quả:** Bấm tay, auto-run và `?welcome=1` cùng handler đều dùng cùng loading screen; không đổi API matching, cache, giới hạn lượt AI hay xử lý lỗi.
+
+## ADR-262 — 2026-11-20 — accepted — Matching dùng status loading gọn, giữ danh sách việc hiện tại trên màn hình
+
+**Bối cảnh:** Loading screen toàn pane của ADR-261 đẩy danh sách việc làm ra khỏi vùng nhìn và làm section thống kê chiếm gần hết chiều cao màn hình. Người dùng yêu cầu giữ không gian cho phần việc làm.
+
+**Quyết định:** Thay loading pane cao bằng status một hàng (spinner + dòng trạng thái, thanh indeterminate ngắn trên màn rộng). Trong lúc POST `/api/match`, giữ danh sách hiện tại hiển thị; status nằm ngay trước danh sách và tự ẩn khi lỗi. Nén section đầu trang: ba chỉ số chuyển thành các ô thấp, gọn; phần ví, lượt AI, vé việc và nút chạy giữ nguyên.
+
+**Hệ quả:** Kết quả cũ vẫn xem được trong lúc matching, sau thành công trang tải lại để hiển thị kết quả mới. Không thay API, toast, auto-run, hay logic matching. Quyết định này supersedes cách trình bày loading của ADR-226 và ADR-261.
+
+## ADR-263 — 2026-11-20 — accepted — Khôi phục loading screen toàn pane cho matching; giữ section thống kê gọn
+
+**Bối cảnh:** Người dùng xem bản status loading gọn và yêu cầu quay lại loading screen minh họa toàn pane như ADR-261.
+
+**Quyết định:** Khi matching chạy, hiện pane minh họa CV/kết quả, status và thanh indeterminate; pane thay danh sách hiện tại. Lỗi khôi phục danh sách, thành công tải lại trang. Giữ việc nén section thống kê ở đầu trang theo ADR-262 để phần nội dung phía trên vẫn gọn. Animation trang trí tiếp tục tôn trọng `prefers-reduced-motion`.
+
+**Hệ quả:** Quyết định này supersedes phần loading presentation của ADR-262; luồng API, xử lý lỗi, auto-run và giới hạn AI không đổi.
+
+## ADR-264 — 2026-11-20 — accepted — Bỏ rate limit 3 lần/15 phút cho matching
+
+**Bối cảnh:** User bấm “Tìm việc mới” nhưng bị 429 `rate_limited` khi đã chạy matching ba lần trong 15 phút. User yêu cầu bỏ giới hạn này.
+
+**Quyết định:** Gỡ rate limit `llm-match` khỏi `/api/match`, MCP `run_match` và `/api/jobs/:id/rescore`; xóa biến `LLM_MATCH_15M_LIMIT` và hiển thị/copy giới hạn đã hết hiệu lực. Không thay đổi guard ngân sách LLM toàn hệ thống, quota 20 match credits/user, giới hạn cứng 10 job/run, cache TTL 7 ngày hay quyền scope `match:run`.
+
+**Hệ quả:** Matching có thể chạy nhiều lần liên tiếp, nhưng lượt thành công vẫn tiêu credit theo ADR-189 và call mới vẫn bị chặn khi ngân sách tháng chạm ngưỡng. Các rate limit của roadmap, tailor, ví và thao tác khác không đổi.
+
+## ADR-265 — 2026-11-20 — accepted — Gộp ngữ cảnh Ví hồ sơ vào header “Quyết định ứng tuyển”
+
+**Bối cảnh:** `/dashboard` hiển thị trạng thái Ví hồ sơ thành một banner riêng ngay trên section “Quyết định ứng tuyển”, khiến cùng một vùng nội dung có hai khung lớn liên tiếp trước danh sách việc làm.
+
+**Quyết định:** Bỏ banner ví độc lập. Gộp tên hồ sơ, số kỹ năng, trạng thái đạt chuẩn và link cập nhật thành hàng ngữ cảnh trong cùng section; desktop đặt cạnh tiêu đề khi đủ chỗ, màn hẹp xếp dưới tiêu đề. Giữ dải ba chỉ số, số dư, lượt AI, CTA và loading screen.
+
+**Hệ quả:** Header ứng tuyển là một panel thống nhất, bớt một khung viền và khoảng cách trước danh sách việc làm. Không đổi dữ liệu Ví, trạng thái sẵn sàng hay luồng matching.
+
+## ADR-266 — 2026-11-20 — accepted — Redesign bố cục section “Quyết định ứng tuyển”
+
+**Bối cảnh:** Sau khi gộp banner Ví vào section, bố cục cũ vẫn giữ ba stat card màu và hàng điều khiển rời rạc, chưa tạo phân cấp rõ cho thông tin và hành động.
+
+**Quyết định:** Tổ chức lại section thành ba lớp: tiêu đề và ngữ cảnh hồ sơ ở đầu; ba chỉ số trong một dải trung tính; vùng matching riêng bên phải trên màn rộng, gồm số dư lượt AI/vé việc, lần đối chiếu gần nhất và CTA. Màn hẹp xếp dọc; giữ nguyên dữ liệu, điều kiện nút, link và loading pane toàn màn hình.
+
+**Hệ quả:** Section dùng một khung thống nhất, bớt màu nền cạnh tranh và gom các thao tác matching vào một vùng dễ quét; danh sách việc bắt đầu gần hơn với đầu trang. Không đổi API hay hành vi matching.
+
+## ADR-267 — 2026-11-20 — accepted — Lịch dùng chung chế độ tháng, tuần và ngày
+
+**Bối cảnh:** Brief redesign lịch yêu cầu ba chế độ xem nhất quán, điều hướng qua lại giữ ngày đang chọn, và tận dụng dữ liệu sự kiện hiện có. ADR-155 đã chọn month/day-only; lịch hiện có cần thêm tuần mà không đổi nghiệp vụ.
+
+**Quyết định:** Giữ một island `ScheduleCalendar` tại `/dashboard/calendar`, với view state `month | week | day`, selected date và cùng một collection sự kiện đã lọc. Tháng hiển thị lịch 7 cột và rail sự kiện sắp tới; ngày giữ mini-month cùng time-grid 24 giờ; tuần hiển thị time-grid 7 ngày trên desktop và dải chọn 7 ngày cùng agenda ngày chọn trên mobile. Điều hướng tuần ±7 ngày, ngày ±1 ngày; đổi chế độ giữ selected date. Event click tiếp tục mở dialog hiện có. Thống kê chỉ dùng số đơn ứng tuyển, phỏng vấn sắp tới và sự kiện hoàn tất từ dữ liệu đã tải; bỏ tỷ lệ phản hồi vì không có nguồn hiện tại.
+
+**Giữ nguyên:** API/schema, quyền sở hữu và mutation event, bộ lọc loại, tạo/hoàn tất/xóa, kéo đổi giờ trong day view, màu semantic event và luồng gắn ứng tuyển. Mỗi event vẫn chiếm một giờ trên time-grid như ADR-155 vì `application_events` không lưu duration hoặc all-day; không thêm giả lập hai khả năng đó.
+
+**Hệ quả:** ADR-267 supersedes phần month/day-only presentation của ADR-155. Month/week/day không tải dữ liệu riêng hay đổi route; responsive weekly agenda chỉ là một cách trình bày cùng tuần. Kéo đổi giờ vẫn chỉ có trong day view theo ADR-156.
+
+## ADR-268 — 2026-11-20 — accepted — Lộ trình ứng tuyển: trạng thái lỗi có hành động đúng và không lặp thông báo
+
+**Bối cảnh:** Khi chiến lược phỏng vấn bị chặn vì vị trí chưa có CV riêng, trang hiển thị cùng một thông báo ở panel chính và hàng phụ; panel căn giữa với khoảng trống lớn và chỉ có nút “Thử lại”, dù thao tác đúng là tạo CV.
+
+**Quyết định:** Panel chính căn nội dung theo trục trái, nêu trạng thái rõ ràng và phân biệt lỗi cần vé việc với lỗi thử lại được. Khi cần vé, CTA “Tạo CV riêng” gọi luồng tailor hiện có; lỗi khác giữ nút thử lại và trạng thái bận. Khu phụ trình bày số kỹ năng thiếu/đã sẵn sàng thành chỉ số gọn; chỉ hiển thị lỗi coach tại đây khi vẫn có vòng để người dùng tiếp tục xem, tránh lặp lỗi khi danh sách vòng rỗng.
+
+**Hệ quả:** Không đổi quyền truy cập, API hay logic tạo CV/coach. Lỗi vé việc vẫn do server quyết định; CTA chỉ giúp người dùng đi đúng luồng hiện có.
+
+## ADR-269 — 2026-11-20 — accepted — Trang lộ trình ứng tuyển lấp đầy phần thân trang còn lại
+
+**Bối cảnh:** Panel lộ trình kết thúc ngay sau nội dung ngắn, để lại một vùng trống lớn phía dưới trong khi trang đang dùng chiều cao viewport đầy đủ. Chủ project yêu cầu kéo panel đến hết phần thân trang.
+
+**Quyết định:** Root của `ApplyBriefPage` nhận chiều cao linh hoạt còn lại từ app shell. Khung stepper/panel chiếm phần không gian còn lại; tabpanel giãn theo khung và hàng tóm tắt/coach giữ ở cuối. Nội dung nhiều bước vẫn được phép tăng chiều cao tự nhiên.
+
+**Hệ quả:** Header trang và chọn cột giữ nguyên kích thước; không đổi dữ liệu, điều hướng hay thao tác lộ trình.
+
+## ADR-270 — 2026-11-20 — accepted — Lộ trình ứng tuyển: minh họa lỗi nhiều màu, header gọn và bỏ bộ chọn cột
+
+**Bối cảnh:** Review UI trang lộ trình yêu cầu (1) trạng thái thiếu vé trực quan hơn với graphic và animation, (2) bỏ hàng chips chọn cột, (3) thu gọn header.
+
+**Quyết định:** Trạng thái `followup_ticket_required` có minh họa CV riêng cùng các lợi ích CV/lộ trình/phỏng vấn/chấm điểm, dùng Motion đã cài và tôn trọng reduced-motion; lỗi khác giữ khối thử lại gọn. Header gom công ty, điểm, tiến độ và trạng thái vào meta line, đưa nút quay lại và hành động về một hàng từ breakpoint `lg`. Bỏ bộ chọn cột khỏi trang chi tiết cùng state/mutation client chỉ phục vụ nó; cập nhật ADR-180 phần mobile. Khi trạng thái thiếu vé đang hiện, ẩn CTA tạo CV trên header để chỉ còn một nút chính trong minh họa. Quyết định này supersedes phần layout ADR-251 nhắc hàng chọn cột cạnh pane loading.
+
+**Hệ quả:** Desktop tiếp tục đổi cột bằng kéo-thả; offer/reject tiếp tục tự chuyển cột. Mobile không còn thao tác chuyển cột thủ công từ trang chi tiết. API GET vẫn trả `columnId` và `columns` để không đổi contract hiện có; không thay backend hay schema.
+
+## ADR-271 — 2026-11-20 — accepted — Xem chi tiết việc từ header lộ trình bằng liên kết tên việc
+
+**Bối cảnh:** Header trang Lộ trình có nút “Apply / Xem tin gốc”, nhưng người dùng cần mở trang chi tiết việc ngay trong app mà không thêm nút xem riêng.
+
+**Quyết định:** Khi có `jobId`, tên việc cùng metadata công ty/điểm/trạng thái là một anchor tới `/jobs/[id]`, có affordance hover/focus. Link tin đăng ngoài chuyển thành text-link “Xem tin gốc”; không thêm nút xem chi tiết. Lối về Theo dõi và CTA CV giữ nguyên theo trạng thái hiện tại.
+
+**Hệ quả:** Trang chi tiết app truy cập được trực tiếp từ tên việc; tin đăng nguồn vẫn mở tab mới. Không đổi route, API hay dữ liệu.
+
 ## ADR-272 — 2026-11-20 — accepted — Xé vé khi dùng công cụ đầu tiên của việc; CV riêng là bước cuối, không còn là chìa khoá
 
 **Bối cảnh:** Luật xé vé của ADR-197 chỉ cho xé vé qua "Tạo CV tối ưu" (`/api/tailor` là nơi duy nhất gọi `ensureTicket`); plan/coach/roadmap/rescore chỉ đọc vé qua `getActiveTicket` nên trả 429 `followup_ticket_required` khi chưa có CV riêng — bấm vào chiến lược phỏng vấn không bao giờ chạy. Chủ project xác nhận intent ban đầu: bấm công cụ nào là chạy ngay; CV riêng là bước CUỐI của hành trình (làm xong lộ trình/chuẩn bị mới xuất CV), không phải điều kiện mở đầu.
@@ -3217,12 +3369,120 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Hệ quả:** Không đổi schema hay bảng `followup_tickets`; `ensureTicket`/`bumpTicketGen` giữ nguyên; rescore vẫn không trừ match credit (ADR-189). Nhánh unmerged `feat/tear-ticket-on-shortlist` (ADR-252) nếu merge sau thì giải conflict theo hướng này.
 
+## ADR-273 — 2026-11-20 — accepted — Trang chi tiết việc dùng toàn chiều ngang, thay aside bằng dải trạng thái gọn
+
+**Bối cảnh:** Aside trên `/jobs/[id]` chiếm gần nửa thân trang bằng CTA, phân tích AI và thông tin theo dõi; người dùng muốn đọc đầy đủ mô tả việc trên thân trang, đồng thời vẫn xem được trạng thái ứng tuyển và chi tiết đối chiếu mà không cần nút mở chi tiết mới.
+
+**Quyết định:** Bỏ bố cục 2 cột và aside. Hiển thị hồ sơ vị trí cùng toàn bộ kỹ năng yêu cầu và mô tả công việc theo chiều ngang nội dung chính; thay aside bằng dải trạng thái ứng tuyển gọn ở đầu phần nội dung, kèm các thao tác hiện có. Đưa phân tích AI vào phần `<details>` có thể mở rộng; giữ lộ trình ở full-width phía dưới. Link tin gốc vẫn nằm trong hồ sơ vị trí; không thêm nút xem chi tiết.
+
+**Hệ quả:** Người dùng đọc JD mà không bị cột bên cạnh thu hẹp, vẫn có thể theo dõi trạng thái, tạo CV, mở lộ trình, xem phân tích AI và truy cập tin gốc. Không đổi API, schema hay luồng hành động.
+
+## ADR-274 — 2026-11-20 — accepted — Xác nhận trước khi dùng vé tạo chiến lược phỏng vấn lần đầu
+
+**Bối cảnh:** CTA `Tạo chiến lược phỏng vấn` trên trang Theo dõi là hành động đầu tiên có thể kích hoạt vé và trừ 1 credit việc trong 30 ngày. Người dùng muốn được hỏi xác nhận trước khi việc đó xảy ra.
+
+**Quyết định:** Khi chưa có vé, bấm CTA mở dialog xác nhận có minh họa trực quan, nêu rõ chi phí 1 vé và thời hạn 30 ngày. Chọn “Để sau” chỉ đóng dialog, không gọi API; chọn “Xác nhận và tạo” mới gọi endpoint coach hiện có. Khi đã có vé, giữ nguyên hành vi tự sinh coach lúc mở trang. Quyết định này điều chỉnh riêng điểm khởi phát coach so với nguyên tắc “bấm công cụ là chạy ngay” của ADR-272.
+
+**Hệ quả:** Lần đầu dùng coach cần một thao tác xác nhận rõ ràng trước khi backend xé vé; không đổi API, quy tắc vé, cache, giới hạn sinh hay luồng tạo chiến lược.
+
+## ADR-275 — 2026-11-20 — accepted — Empty state hết vé trên trang Theo dõi có minh họa và hành động nạp rõ ràng
+
+**Bối cảnh:** Khi hết vé, panel coach chỉ hiện một dòng thông báo chung cùng nút “Nạp thêm việc”, nằm giữa một vùng trống lớn. Thông báo chung còn nhắc tạo CV riêng dù người dùng đang muốn tạo chiến lược phỏng vấn.
+
+**Quyết định:** Thay nhánh `followup_credits_exhausted` trong `ApplyBriefPage` bằng bố cục hai vùng responsive: minh họa vé việc đã hết ở một bên, hướng dẫn gắn với chiến lược phỏng vấn và các công cụ được mở trong 30 ngày ở bên còn lại; CTA chính tới `/upgrade`, link phụ tới `/pricing`. Motion của illustration tôn trọng `prefers-reduced-motion`. Lỗi khác vẫn giữ trạng thái thử lại hiện có; không đổi API hoặc copy chung được dùng ở các route khác.
+
+**Hệ quả:** Trạng thái hết vé dễ nhận biết và có bước tiếp theo rõ ràng trên cả màn rộng lẫn mobile, không gây hiểu nhầm về thao tác cần nạp. Không đổi số dư vé, billing hay điều kiện truy cập.
+
+## ADR-276 — 2026-11-20 — accepted — Empty state hết vé gắn rõ với vị trí đang xem
+
+**Bối cảnh:** Review hình ảnh ADR-275 cho thấy illustration ghi “0 còn” nhưng nhãn phía dưới lại nói “Sẵn sàng cho vị trí mới”; copy cũng chỉ nói “vị trí này” nên chưa kết nối rõ trạng thái vé với job đang mở.
+
+**Quyết định:** Đổi nhãn illustration thành trạng thái nhất quán “Đã dùng hết vé miễn phí”; CTA panel nêu rõ “Chiến lược cần 1 vé việc”, đặt tên vị trí hiện tại (`jobTitle`) làm tiêu đề, hiện công ty nếu có, rồi giải thích hết vé và cách tiếp tục ngay bên dưới. Giữ CTA `/upgrade`, link `/pricing` và nội dung mở công cụ 30 ngày.
+
+**Hệ quả:** Người dùng nhận ra ngay thông báo áp dụng cho đúng vị trí họ đang xem, không nhầm trạng thái vé đã hết với sẵn sàng sử dụng. Không đổi API, credit, hay luồng nạp.
+
+## ADR-277 — 2026-11-20 — accepted — Trạng thái hết vé dùng màu đỏ cảnh báo có tương phản cao
+
+**Bối cảnh:** Review tiếp theo cho thấy dù empty state đã nêu tên vị trí, badge hết vé và câu nguyên nhân vẫn nhạt, chưa nổi bật như một trạng thái chặn hành động.
+
+**Quyết định:** Dùng icon cùng badge nền đỏ nhạt/chữ đỏ đậm cho “Hết vé miễn phí · cần 1 vé”; nhấn câu “Bạn đã dùng hết vé miễn phí” bằng chữ đỏ đậm. Tên vị trí vẫn là tiêu đề chính; phần hướng dẫn và CTA giữ thứ bậc hiện tại.
+
+**Hệ quả:** Lý do chưa thể tạo chiến lược được quét thấy ngay, vẫn giữ màu đỏ cho trạng thái cảnh báo và CTA thương hiệu riêng. Không đổi API hay luồng vé.
+
+## ADR-278 — 2026-11-20 — accepted — Stepper ứng tuyển luôn hiển thị đầy đủ tên vòng
+
+**Bối cảnh:** Tab bar vòng ứng tuyển cắt tên dài bằng truncate và ẩn tên ở pane hẹp, khiến người dùng khó hiểu các vòng tiếp theo gồm những gì.
+
+**Quyết định:** Luôn hiển thị tên đầy đủ trong từng tab, cho phép xuống dòng; bỏ timeline hint khỏi hàng stepper vì hint của vòng đang chọn đã có trong panel nội dung. Giữ số vòng, trạng thái, bàn phím ←/→ và mũi tên nối; bar chỉ cuộn ngang khi các tab tối thiểu không thể cùng vừa. Quyết định này supersedes phần truncate/ẩn tên của ADR-172.
+
+**Hệ quả:** Người dùng quét được tên vòng đầy đủ trên màn rộng; trên màn hẹp có thể cuộn để đọc hết tên mà không làm chữ bị cắt. Không đổi dữ liệu hay thao tác chọn vòng.
+
+## ADR-279 — 2026-11-20 — accepted — /upgrade dùng huy hiệu vé trực quan để so sánh số việc trong gói
+
+**Bối cảnh:** Hai card giá có cùng cấu trúc và phần phân biệt số lượng chỉ nằm trong tên gói/dòng giá, nên người dùng khó quét nhanh giá trị 10 việc so với 25 việc.
+
+**Quyết định:** Thay nhãn tên gói ở đầu mỗi card bằng huy hiệu vé có icon và số việc; giữ badge tiết kiệm trên gói 25. Bỏ phần lặp “+N việc” bên dưới giá, chỉ để đơn giá chính xác và thanh toán một lần. Giữ headline, giá lớn nhất trong card, danh sách quyền lợi, phân cấp CTA và các giá trị/luồng mua hiện tại theo ADR-256/258.
+
+**Hệ quả:** Số lượng và mức tiết kiệm dễ so sánh hơn trước khi đọc chi tiết; không đổi giá, tính năng, quyền lợi, đơn hàng hoặc thanh toán.
+
+## ADR-280 — 2026-11-20 — accepted — Calendar có rail sự kiện tháng và panel chi tiết ngày cạnh lịch
+
+**Bối cảnh:** Trang lịch cần bám ba trạng thái tham chiếu: tháng kèm sự kiện sắp tới, ngày được chọn cạnh lịch, và tuần với timeline cùng chi tiết ngày. Giao diện hiện chỉ có rail ở tháng; tuần không có panel chi tiết, còn click ngày tháng chuyển sang time-grid nên làm mất ngữ cảnh tháng.
+
+**Quyết định:** Tách tiêu đề “Lịch của tôi” khỏi nhóm điều khiển và trình bày ba KPI có dữ liệu thật. Tháng giữ lưới 7 cột bên trái và rail sắp tới bên phải; chọn ngày mở panel chi tiết thay rail, đóng panel trở về lịch tháng. Tuần dùng time-grid desktop với panel ngày bên phải; chọn ngày cập nhật panel, đóng panel cho timeline dùng toàn chiều rộng. Panel liệt kê sự kiện thật, có empty state và chỉ gợi ý mở lộ trình phỏng vấn hiện có khi event gắn với application. Giữ chế độ Ngày 24 giờ có kéo-thả, bộ lọc, dialog và mutation.
+
+**Giới hạn dữ liệu:** Không hiển thị tỷ lệ phản hồi vì chưa có nguồn; không giả lập địa điểm, thời lượng, sự kiện cả ngày hoặc nội dung AI. Event tiếp tục chiếm một giờ trên time-grid theo schema hiện tại.
+
+**Hệ quả:** Quyết định này supersedes cách trình bày tháng full-width và thao tác click-ngày chuyển ngay sang day view của ADR-155, đồng thời bổ sung panel chi tiết cho tháng/tuần so với ADR-267. API, schema, quyền sở hữu, dữ liệu, thao tác tạo/sửa/xóa/hoàn thành và kéo đổi giờ không đổi.
+
+## ADR-281 — 2026-11-20 — accepted — Dialog xác nhận trước khi chạy "Tìm việc mới"
+
+**Bối cảnh:** Nút "Tìm việc mới" trên trang Quyết định chạy matching ngay khi bấm, trong khi mỗi lần chạy tiêu 1 lượt AI (ADR-189) và mất ~30–60 giây. Người dùng có thể bấm nhầm hoặc không biết trước chi phí/thời gian cho tới khi danh sách biến thành loading pane.
+
+**Quyết định:** Chèn một bước xác nhận dạng `<dialog>` native giữa nút và việc chạy, chỉ áp dụng cho cú bấm CHỦ ĐỘNG của người dùng. Dialog gồm: hero minh họa nhiều màu (thẻ hồ sơ → lõi AI sparkle/radar → quạt 3 thẻ việc với pill điểm 87/64/52 đúng idiom pill điểm của app, nền gradient indigo→sky→amber + blob mờ, chuyển động orbit/nét đứt chạy/thẻ nổi — đều `motion-safe`); ba dòng thông tin có chip màu riêng (so khớp tới 10 việc làm mới · tốn 1 lượt AI kèm số lượt còn lại và chính sách hoàn khi không chấm được việc mới · khoảng 30–60 giây); footer "Để sau" + "Bắt đầu tìm việc". Esc, nút hủy và bấm vùng trống của dialog (event trúng chính `<dialog>`) đều đóng. Hai luồng auto-run (`?welcome=1` ADR-188 và `data-auto-run` ADR-044) gọi thẳng `runMatch()` tách riêng, không qua dialog để không chặn onboarding. Luồng chạy thật, API và semantics credit không đổi.
+
+**Kỹ thuật:** Dialog native để 0 hydration, có sẵn focus trap/Esc/top-layer. Chuỗi hiển thị precompute ở frontmatter (HC#13); keyframes `match-pop/fade/dash/float/pulse` nằm trong `global.css` kèm guard `prefers-reduced-motion`. Gotcha: Tailwind preflight reset `margin: 0` giết `margin: auto` của UA stylesheet cho modal dialog — dialog bị dính góc trên-trái; phải thêm `m-auto` class.
+
+## ADR-282 — 2026-11-20 — accepted — Rail sự kiện tháng thu gọn được và không kéo cao trạng thái rỗng
+
+**Bối cảnh:** Trên viewport hẹp, rail sự kiện rỗng bị căn giữa trong chiều cao cả lưới tháng, tạo vùng trống lớn và làm phần lịch bị chật. Người dùng cần chủ động mở rộng lịch khi muốn tập trung xem ngày.
+
+**Quyết định:** Rail tháng tự cao theo nội dung; trạng thái rỗng dùng bố cục gọn. Nút thu gọn đặt trong header của rail; khi rail ẩn, nút mở lại xuất hiện trong header lịch và lưới dùng toàn bộ chiều ngang. Trên desktop rail có giới hạn chiều cao và cuộn nội bộ khi danh sách dài; dưới desktop rail xếp sau lưới và không có chiều cao rỗng.
+
+**Hệ quả:** Người dùng có thể ưu tiên toàn chiều ngang cho lịch và mở rail lại ngay tại header. Không đổi dữ liệu, API hoặc hành vi sự kiện.
+
+
 ## ADR-285 — 2026-11-20 — accepted — Bỏ vé việc: MỘT pool credit cho mọi tính năng AI, mỗi lần chạy trừ 1 credit
 
 **Bối cảnh:** Mô hình vé việc (ADR-197, chỉnh ADR-272) tạo 2 đơn vị song song (lượt AI tìm việc 20 + vé việc 3) và nhiều luật đi kèm (TTL 30 ngày, cap 3 lần/hạng mục, gate theo việc) — owner xác nhận user khó hiểu và khó giải thích. Quyết định gộp về MỘT đơn vị "credit" duy nhất, đúng nghĩa chi phí AI: mọi tính năng dùng LLM đều trừ credit, tạo lại tốn thêm.
 
 **Quyết định:** `users.match_credits` (giữ tên cột lịch sử) là pool credit chung 20 credit miễn phí/tài khoản. Quét việc giữ nguyên `consumeMatchCreditOrFirstRun` (lần đầu miễn phí, F19). Mỗi lần SINH MỚI kết quả (tailor/roadmap/plan/coach/rescore) trừ 1 credit qua `consumeCredit` mới (atomic `WHERE > 0`), đặt SAU validation rẻ + cache check và TRƯỚC LLM; LLM hỏng / không sinh kết quả → `refundCredit` hoàn lại. Migration 0026: cộng dồn `followup_credits` vào `match_credits`, DROP cột + DROP bảng `followup_tickets`. Xoá `ensureTicket`/`getActiveTicket`/`bumpTicketGen`/`ticketAllowsGen`/`listActiveTickets` và mã lỗi `followup_ticket_required`/`ticket_gens_exhausted`; `TOPUP_EXHAUSTED_CODE` thống nhất `'credits_exhausted'` toàn app. Bỏ auto-sinh coach khi mở trang (ADR-163) — mở trang không bao giờ tự tốn credit; hero CTA + dialog xác nhận "1 credit/lần tạo". Giá gói giữ nguyên 99k/199k, đơn vị hiển thị đ/credit. Supersedes: ADR-197 toàn bộ mô hình vé, ADR-272 (xé vé khi dùng công cụ đầu tiên), phần auto-coach ADR-163, `hasTicket`/CTA gate của ADR-269/272; điều chỉnh ADR-189: `match_credits` giờ là credit dùng chung, không chỉ lượt quét.
 
+**Hệ quả (audit chống lạm dụng):** (1) trừ atomic 1 statement — không double-spend kể cả request song song; (2) refund chỉ khi LLM thật sự không trả kết quả — không có đường "gây lỗi để free", chạy toàn cache không charge; (3) cache TTL trả trước gate — input không đổi không tốn lần 2; (4) rate limit per-user per-route + `guardLlmBudget` (F29) trần thiệt hại mỗi user; (5) ownership check trước charge. Rủi ro còn lại (accepted): farm tài khoản mới nhận 20 credit — chi phí farming đã được nâng bởi email verification bắt buộc + OAuth; có thể hạ default sau nếu thấy lạm dụng. Dashboard/overview//credits//upgrade//pricing/terms đổi sang đơn vị "credit"; `SidebarUserMenu` bỏ dòng vé; số dư có thể vượt 20 sau khi nạp (bar % hiển thị theo mức miễn phí, cap 100%).
+
+## ADR-284 — 2026-11-20 — accepted — Chuyển động thu/mở rail lịch ngắn và tôn trọng reduced-motion
+
+**Bối cảnh:** Thu/mở rail đã đổi bố cục đúng nhưng trạng thái chuyển tức thì, khiến việc lịch nở ra hoặc rail xuất hiện bị đột ngột.
+
+**Quyết định:** Animate cột lưới, khoảng cách, chiều cao tối đa, opacity và translate trong 300ms với easing giảm tốc; khi `prefers-reduced-motion` bật, bỏ transition.
+
+**Hệ quả:** Thao tác thu/mở có phản hồi liên tục mà không thêm thư viện animation hay thay đổi dữ liệu.
+
+## ADR-286 — 2026-11-20 — accepted — Nút mở lại rail lịch là tay nắm riêng ở mép ngoài
+
+**Bối cảnh:** Nút mở lại rail đặt trên thanh công cụ của lịch khiến aside trông như một chế độ của calendar, dù rail là panel độc lập.
+
+**Quyết định:** Nút thu gọn ở trong aside. Khi aside ẩn, nút mở lại trở thành tay nắm nhỏ ở mép phải vùng nội dung, nằm ngoài section lịch và không chiếm cột lưới. Giữ chuyển động theo ADR-284. Quyết định này supersedes vị trí nút mở lại trong header lịch của ADR-282.
+
+**Hệ quả:** Thanh điều khiển lịch chỉ giữ thao tác ngày; aside vẫn mở lại được mà calendar không phải dành chiều ngang cho một cột phụ.
+
+## ADR-287 — 2026-11-20 — accepted — Empty state lịch dùng minh họa calendar nhiều màu
+
+**Bối cảnh:** Empty state rail sự kiện chỉ có icon calendar đơn sắc nên chìm giữa khoảng trắng và chưa gợi được nội dung lịch.
+
+**Quyết định:** Thay icon rời bằng minh họa calendar nhiều lớp màu tím, xanh và vàng, có dấu sparkle/check trang trí; đặt cạnh tiêu đề, lời hướng dẫn và CTA thêm sự kiện. Giữ copy và mutation hiện có, không giả lập dữ liệu sự kiện.
+
+**Hệ quả:** Empty state có điểm nhận diện thị giác rõ hơn mà vẫn giữ nguyên ý nghĩa và thao tác.
 **Hệ quả (audit chống lạm dụng):** (1) trừ atomic 1 statement — không double-spend kể cả request song song; (2) refund chỉ khi LLM thật sự không trả kết quả — không có đường "gây lỗi để free", chạy toàn cache không charge; (3) cache TTL trả trước gate — input không đổi không tốn lần 2; (4) rate limit per-user per-route + `guardLlmBudget` (F29) trần thiệt hại mỗi user; (5) ownership check trước charge. Rủi ro còn lại (accepted): farm tài khoản mới nhận 20 credit — chi phí farming đã được nâng bởi email verification bắt buộc + OAuth; có thể hạ default sau nếu thấy lạm dụng. Dashboard/overview//credits//upgrade//pricing/terms đổi sang đơn vị "credit"; `SidebarUserMenu` bỏ dòng vé; số dư có thể vượt 20 sau khi nạp (bar % hiển thị theo mức miễn phí, cap 100%).
 
 ## ADR-288 — 2026-11-20 — accepted — SePay chuyển workspace LIVE trên production: webhook riêng + API key sinh riêng, bỏ biến test

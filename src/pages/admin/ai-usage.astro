@@ -219,10 +219,6 @@ const hasData = totals.attempts > 0 || byModel.length > 0;
             <p class="mt-0.5 text-xs text-muted-foreground">Chỉ đọc — cấu hình qua biến môi trường + deploy lại.</p>
             <ul class="mt-3 space-y-2 text-xs">
               <li class="flex items-center justify-between gap-2">
-                <span class="text-muted-foreground">Đối chiếu / 15 phút / user</span>
-                <span class="font-mono font-semibold tabular-nums text-foreground">{limits.match15m}</span>
-              </li>
-              <li class="flex items-center justify-between gap-2">
                 <span class="text-muted-foreground">Lộ trình / 15 phút / user</span>
                 <span class="font-mono font-semibold tabular-nums text-foreground">{limits.roadmap15m}</span>
               </li>
@@ -277,23 +273,23 @@ const hasData = totals.attempts > 0 || byModel.length > 0;
             <h2 class="text-sm font-semibold text-foreground">Theo model — tháng hiện tại</h2>
             <span class="font-mono text-[11px] tabular-nums text-muted-foreground">tổng ước tính {fmtUsd(modelCostTotal)}</span>
           </div>
-          <div class="overflow-x-auto">
-            <div class="min-w-[560px]">
-              <div class="grid grid-cols-[minmax(0,1.6fr)_4.5rem_7rem_7rem_5.5rem] gap-3 border-b border-border px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div>
+            <div>
+              <div class="hidden grid-cols-[minmax(0,1.6fr)_4.5rem_7rem_7rem_5.5rem] gap-3 border-b border-border px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:grid">
                 <span>Model</span>
                 <span class="text-right">Call</span>
                 <span class="text-right">Token vào/ra</span>
                 <span class="text-right">Token ước lượng</span>
                 <span class="text-right">Chi phí ước tính</span>
               </div>
-              <ul class="divide-y divide-border">
+              <ul class="admin-responsive-list md:divide-y md:divide-border">
                 {byModel.map((m) => (
-                  <li class="grid grid-cols-[minmax(0,1.6fr)_4.5rem_7rem_7rem_5.5rem] items-center gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-muted/25">
-                    <span class="truncate font-mono font-semibold text-foreground">{m.model}</span>
-                    <span class="text-right font-mono tabular-nums text-foreground">{m.n}</span>
-                    <span class="text-right font-mono tabular-nums text-muted-foreground">{fmtTokens(m.tokensIn)} / {fmtTokens(m.tokensOut)}</span>
-                    <span class="text-right font-mono tabular-nums text-muted-foreground">{m.estimatedShare}%</span>
-                    <span class="text-right font-mono font-semibold tabular-nums text-foreground">{fmtUsd(m.costUsd)}</span>
+                  <li class="admin-responsive-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 text-xs transition-colors hover:bg-muted/25 md:grid-cols-[minmax(0,1.6fr)_4.5rem_7rem_7rem_5.5rem] md:px-4 md:py-2.5">
+                    <span data-label="Model" class="break-words font-mono font-semibold text-foreground">{m.model}</span>
+                    <span data-label="Call" class="font-mono tabular-nums text-foreground">{m.n}</span>
+                    <span data-label="Token vào/ra" class="font-mono tabular-nums text-muted-foreground">{fmtTokens(m.tokensIn)} / {fmtTokens(m.tokensOut)}</span>
+                    <span data-label="Token ước lượng" class="font-mono tabular-nums text-muted-foreground">{m.estimatedShare}%</span>
+                    <span data-label="Chi phí ước tính" class="font-mono font-semibold tabular-nums text-foreground">{fmtUsd(m.costUsd)}</span>
                   </li>
                 ))}
                 {byModel.length === 0 && <li class="px-4 py-6 text-center text-xs text-muted-foreground">Tháng này chưa có call nào.</li>}

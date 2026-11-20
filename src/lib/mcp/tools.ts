@@ -2,8 +2,7 @@
 // đọc jobs/matches/profile qua cùng query D1, chạy matching qua đúng chuỗi
 // prefilter → LLM bulk tier → validate chống bịa → upsert của /api/match.
 // ADR-053 mục 4: mặc định chỉ đọc; scope ghi opt-in từng cái một — match:run
-// (ADR-064) đốt quota LLM nên rate limit 5/15p, wallet:write (ADR-099) chỉ
-// thêm mục ví qua saveWalletItem nên giới hạn 30/15p.
+// (ADR-064) dùng credit/ngân sách LLM; wallet:write (ADR-099) giới hạn 30/15p.
 
 import type { LlmEnv } from '@/lib/llm/providers';
 import { allowUserAction } from '@/lib/auth/rate-limit';
@@ -12,7 +11,7 @@ import { filterRecentlyMatched, upsertMatches } from '@/lib/matches';
 import { selectCandidateJobs } from '@/lib/matching/prefilter';
 import { matchProfileToJobs } from '@/lib/llm/match-jobs';
 import { recordUsage } from '@/lib/llm/usage';
-import { guardLlmBudget, llmLimits } from '@/lib/llm/quota';
+import { guardLlmBudget } from '@/lib/llm/quota';
 import { parseStringArray } from '@/lib/json';
 import { isSafeHttpUrl } from '@/lib/url';
 import { EMPLOYMENT_TYPES } from '@/ingest/types';
@@ -411,19 +410,10 @@ const MAX_JOBS_PER_RUN = 10;
 const runMatch: McpTool = {
   name: 'run_match',
   description:
-    'Tìm việc mới (chạy đối chiếu): chọn tối đa 25 việc phù hợp nhất (prefilter) rồi LLM chấm điểm từng việc cho hồ sơ active. Kết quả lưu lại — list_matches đọc được sau đó. Tốn quota LLM nên bị giới hạn tần suất; mỗi tài khoản có 20 lượt (lượt đầu miễn phí).',
+    'Tìm việc mới (chạy đối chiếu): chọn tối đa 25 việc phù hợp nhất (prefilter) rồi LLM chấm điểm từng việc cho hồ sơ active. Kết quả lưu lại — list_matches đọc được sau đó. Mỗi tài khoản có 20 lượt (lượt đầu miễn phí), ngoài ra áp dụng ngân sách LLM toàn hệ thống.',
   scope: RUN_MATCH_SCOPE,
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   run: async ({ env, auth }) => {
-    // Audit LLM: DÙNG CHUNG bucket 'llm-match' với web — user không thể nhân đôi
-    // quota bằng cách gọi song song 2 kênh (một user một pool).
-    const matchLimit = llmLimits(env as unknown as CloudflareEnv).match15m;
-    if (!(await allowUserAction(env.DB, 'llm-match', auth.userId, matchLimit))) {
-      throw new McpToolError(
-        'rate_limited',
-        `Đã chạy quá ${matchLimit} lần trong 15 phút — thử lại sau hoặc dùng /match trong app.`
-      );
-    }
     const budget = await guardLlmBudget(env.DB, env as unknown as CloudflareEnv);
     if (!budget.ok) throw new McpToolError(budget.code, budget.message);
     // ADR-189 + F19 (ADR-212): credit dùng chung với web, tiêu TRƯỚC khi chạy —

@@ -1,12 +1,11 @@
 // Hạn mức & ngân sách LLM cho route (audit LLM P0b/P1).
 // Mặc định an toàn trong code; override qua env vars (không hardcode rải rác):
-// LLM_MATCH_15M_LIMIT=3 · LLM_ROADMAP_15M_LIMIT=5 · LLM_TAILOR_MONTHLY_LIMIT=5
+// LLM_ROADMAP_15M_LIMIT=5 · LLM_TAILOR_MONTHLY_LIMIT=5
 // · LLM_MONTHLY_BUDGET_USD=50 ('0' = tắt guard ngân sách).
 
 import { budgetState, countMonthSuccess, type BudgetState } from './usage';
 
 export interface LlmLimits {
-  match15m: number;
   roadmap15m: number;
   tailorMonth: number;
   budgetUsd: number;
@@ -24,7 +23,6 @@ function floatVar(value: string | undefined, fallback: number): number {
 
 export function llmLimits(env: CloudflareEnv): LlmLimits {
   return {
-    match15m: intVar(env.LLM_MATCH_15M_LIMIT, 3),
     roadmap15m: intVar(env.LLM_ROADMAP_15M_LIMIT, 5),
     tailorMonth: intVar(env.LLM_TAILOR_MONTHLY_LIMIT, 5),
     budgetUsd: floatVar(env.LLM_MONTHLY_BUDGET_USD, 50), // USD cho phép thập phân; '0' = tắt

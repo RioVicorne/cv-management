@@ -1,36 +1,67 @@
 ---
+// Quản lý CV đã lưu — Modern Minimal SaaS (ADR-253, thay thế folio legacy)
+// Bố cục Quản lý Phiên bản Hồ sơ:
+// - Header & Command bar + Lối tắt tới Ví hồ sơ & Quét việc làm
+// - Metric Strip 4 ô tóm tắt: Tổng số CV, CV chính hiện hành, Lượt đối chiếu, Nguồn dữ liệu
+// - Thẻ CV chính (Active Profile Hero): Nổi bật trang nhã với viền tím subtle, badge kích hoạt,
+//   thống kê việc đã match + điểm fit cao nhất, danh sách kỹ năng, nút chỉnh sửa trong ví & quét việc
+// - Danh sách các bản CV khác (Secondary Profiles): Lưới thẻ sạch sẽ, nút 1-click "Đặt làm CV chính"
+// - Trạng thái trống (Chưa có CV): Hướng dẫn súc tích kèm CTA tạo trong Ví
+// 100% SSR + D1 data thật; precompute toàn bộ logic ở frontmatter — template thuần (HC#13).
+// Layout dùng rộng viewport (HC#12b), mobile canvas flush phẳng không bọc card (HC#12).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { parseCVProfile } from '@/lib/schemas/profile';
+import { formatSkillLabel } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
 import {
   ArrowRightIcon,
   BriefcaseIcon,
+  CalendarDaysIcon,
   CheckCircle2Icon,
   CheckIcon,
   ClockIcon,
+  ExternalLinkIcon,
   FileTextIcon,
+  FolderOpenIcon,
+  GraduationCapIcon,
+  LayersIcon,
   PencilIcon,
   PlusIcon,
-  PuzzleIcon,
+  SparklesIcon,
+  TargetIcon,
   Trash2Icon,
+  UserRoundIcon,
 } from 'lucide-react';
 
 const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 
+interface ProfileDbRow {
+  id: string;
+  file_name: string | null;
+  structured_json: string;
+  created_at: string;
+  updated_at: string;
+  active: number;
+  match_count: number;
+  max_score: number | null;
+}
+
 const { results } = await env.DB.prepare(
-  `SELECT p.id, p.file_name, p.structured_json, p.created_at,
-          (u.active_profile_id = p.id) AS active
-   FROM profiles p JOIN users u ON u.id = p.user_id
-   WHERE p.user_id = ? ORDER BY p.created_at DESC`
+  `SELECT p.id, p.file_name, p.structured_json, p.created_at, p.updated_at,
+          (u.active_profile_id = p.id) AS active,
+          (SELECT COUNT(*) FROM matches m WHERE m.profile_id = p.id) AS match_count,
+          (SELECT MAX(m.score) FROM matches m WHERE m.profile_id = p.id) AS max_score
+   FROM profiles p
+   JOIN users u ON u.id = p.user_id
+   WHERE p.user_id = ?
+   ORDER BY (u.active_profile_id = p.id) DESC, p.created_at DESC`
 )
   .bind(user.id)
-  .all<{ id: string; file_name: string | null; structured_json: string; created_at: string; active: number }>();
+  .all<ProfileDbRow>();
 
-// D1 CURRENT_TIMESTAMP là UTC dạng "YYYY-MM-DD HH:MM:SS" — đổi sang dd/mm/yyyy cho gọn
 function formatDate(value: string): string {
   const date = new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
   return Number.isNaN(date.getTime())
@@ -38,344 +69,442 @@ function formatDate(value: string): string {
     : date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-const pad2 = (n: number) => String(n).padStart(2, '0');
+interface ProfileItemView {
+  id: string;
+  fileName: string;
+  isFromWallet: boolean;
+  fullName: string;
+  headline: string;
+  targetRole: string;
+  skills: string[];
+  skillsTotal: number;
+  skillsMoreCount: number;
+  experiencesCount: number;
+  educationCount: number;
+  projectsCount: number;
+  createdAtText: string;
+  matchCount: number;
+  maxScore: number | null;
+  maxScoreText: string;
+  maxScoreBadgeClass: string;
+  active: boolean;
+  rankText: string;
+}
 
-const profiles = results.map((r) => {
-  const profile = parseCVProfile(r.structured_json);
+const profilesList: ProfileItemView[] = results.map((r, idx) => {
+  const parsed = parseCVProfile(r.structured_json);
+  const rawSkills = parsed?.skills ?? [];
+  const skillsSlice = rawSkills.slice(0, 6).map(formatSkillLabel);
+  const skillsMore = Math.max(0, rawSkills.length - 6);
+  const isWallet = !r.file_name || r.file_name.startsWith('Hồ sơ cá nhân');
+  const maxScore = r.max_score;
+  const maxScoreText = maxScore !== null ? `${maxScore}đ` : 'Chưa đối chiếu';
+  const maxScoreBadgeClass =
+    maxScore !== null && maxScore >= 70
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      : maxScore !== null && maxScore >= 50
+        ? 'bg-primary/10 text-primary border-primary/20'
+        : 'bg-muted text-muted-foreground border-border';
+
   return {
     id: r.id,
-    fileName: r.file_name,
-    fullName: profile?.fullName || '(Chưa có tên)',
-    headline: profile?.headline ?? '',
-    skills: profile?.skills.slice(0, 6) ?? [],
-    skillsTotal: profile?.skills.length ?? 0,
-    experiences: profile?.experiences.length ?? 0,
-    createdAt: formatDate(r.created_at),
-    active: !!r.active,
+    fileName: r.file_name ?? 'Hồ sơ nhập từ Ví',
+    isFromWallet: isWallet,
+    fullName: parsed?.fullName || '(Chưa đặt tên)',
+    headline: parsed?.headline ?? '',
+    targetRole: parsed?.targetRole || parsed?.headline || 'Chuyên viên',
+    skills: skillsSlice,
+    skillsTotal: rawSkills.length,
+    skillsMoreCount: skillsMore,
+    experiencesCount: parsed?.experiences.length ?? 0,
+    educationCount: parsed?.education.length ?? 0,
+    projectsCount: parsed?.projects.length ?? 0,
+    createdAtText: formatDate(r.created_at),
+    matchCount: r.match_count,
+    maxScore,
+    maxScoreText,
+    maxScoreBadgeClass,
+    active: Boolean(r.active),
+    rankText: `#0${idx + 1}`,
   };
 });
 
-const activeProfile = profiles.find((p) => p.active) ?? null;
+const activeProfile = profilesList.find((p) => p.active) ?? null;
+const otherProfiles = profilesList.filter((p) => !p.active);
 
-const STEPS = [
-  {
-    title: 'Tạo hồ sơ',
-    desc: 'Điền form thông tin cá nhân, kỹ năng và kinh nghiệm — không cần có sẵn file CV.',
-  },
-  {
-    title: 'Đối chiếu việc làm',
-    desc: 'AI chấm điểm mức phù hợp 0–100 giữa hồ sơ của bạn và từng việc làm freelance lẫn full-time.',
-  },
-  {
-    title: 'Tôi luyện CV',
-    desc: 'Tạo CV riêng cho mỗi vị trí, bù các kỹ năng còn thiếu và xuất PDF chuẩn A4.',
-  },
-];
+const totalProfilesCount = profilesList.length;
+const totalMatchesAcrossProfiles = profilesList.reduce((sum, p) => sum + p.matchCount, 0);
+const highestScoreAcrossProfiles = profilesList.reduce(
+  (max, p) => (p.maxScore !== null && p.maxScore > max ? p.maxScore : max),
+  0
+);
 ---
 
-<Base title="Quản lý CV & Hồ sơ — Việc Nhanh AI">
-  <div class="space-y-10 sm:space-y-12">
-    <!-- Hero -->
-    <section class="folio-panel overflow-hidden p-6 sm:p-8">
-      <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
-        <div class="max-w-2xl">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="folio-stamp stamp-neutral">Ví hồ sơ / Tài liệu đã lưu</span>
-            <span class="text-[11px] text-muted-foreground">Index: {pad2(profiles.length)}</span>
-          </div>
-          <h1 class="mt-3 text-[26px] font-semibold leading-8 tracking-[-0.025em] sm:text-[32px] sm:leading-10 lg:text-[32px]">CV đã lưu</h1>
-          <p class="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-            Đây là các bản CV được lưu riêng. Quản lý thông tin nền trong Ví hồ sơ; thay đổi ở đó sẽ đồng bộ vào CV chính.
-          </p>
-          {
-            profiles.length > 0 && (
-              <div class="mt-5 flex flex-wrap items-center gap-2 text-xs">
-                <span class="inline-flex items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-1.5 text-muted-foreground">
-                  <FileTextIcon className="size-3.5" />
-                  <span>
-                    <strong class="font-semibold text-foreground">{profiles.length}</strong> hồ sơ đã lưu
-                  </span>
-                </span>
-                {activeProfile && (
-                  <span class="inline-flex items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-1.5 text-muted-foreground">
-                    <CheckCircle2Icon className="size-3.5" />
-                    <span>
-                      CV chính: <strong class="max-w-40 truncate font-semibold text-foreground">{activeProfile.fullName}</strong>
-                      <span class="text-muted-foreground/70">· tự động đồng bộ từ Ví hồ sơ</span>
-                    </span>
-                  </span>
-                )}
-              </div>
-            )
-          }
+<Base title="CV đã lưu — Việc Nhanh AI">
+  <div class="mx-auto flex w-full max-w-[1360px] flex-col gap-6 pt-2 pb-14 sm:gap-8 sm:pt-4">
+
+    <!-- 1. HEADER & COMMAND BAR -->
+    <header class="flex flex-col justify-between gap-5 border-b border-border pb-6 lg:flex-row lg:items-end">
+      <div class="flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-2 text-[12px] font-medium text-muted-foreground">
+          <span class="inline-flex items-center gap-1.5 font-semibold text-primary uppercase tracking-wider">
+            <span class="size-2 rounded-full bg-primary" aria-hidden="true"></span>
+            Hồ sơ nghề nghiệp
+          </span>
+          <span class="text-border">|</span>
+          <span class="font-mono">{totalProfilesCount} bản CV đã lưu</span>
         </div>
-        <div class="flex flex-col items-stretch gap-3 lg:items-end">
-          {
-            profiles.length > 0 && (
-              <Button href="/wallet" className="h-11 gap-2 px-5 font-semibold lg:min-w-48">
-                <PlusIcon className="size-4" />
-                <span>Bổ sung vào Ví hồ sơ</span>
-              </Button>
-            )
-          }
-          <p class="text-[11px] uppercase tracking-[0.16em] text-muted-foreground lg:text-right">
-            Tài liệu — {pad2(profiles.length)}
-          </p>
-        </div>
+
+        <h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+          CV đã lưu
+        </h1>
+        <p class="max-w-[75ch] text-[14px] leading-relaxed text-muted-foreground sm:text-[15px]">
+          Quản lý các bản CV đã tải lên hoặc đồng bộ từ Ví hồ sơ. Bản CV chính sẽ được hệ thống ưu tiên sử dụng khi đối chiếu với danh sách việc làm và tôi luyện CV riêng.
+        </p>
       </div>
-    </section>
 
-    <!-- Empty state: giới thiệu nhanh cách bắt đầu và mở Ví hồ sơ -->
-    {
-      profiles.length === 0 ? (
-        <div class="folio-panel overflow-hidden">
-          <div class="relative grid gap-10 p-6 sm:p-10 lg:grid-cols-2 lg:gap-12 lg:p-12">
-            <div class="flex flex-col items-start lg:pr-4">
-              <div class="flex size-12 items-center justify-center rounded-lg bg-foreground text-background">
-                <FileTextIcon className="size-5" />
-              </div>
-              <h2 class="mt-6 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Bắt đầu bằng hồ sơ đầu tiên
-              </h2>
-              <p class="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Hồ sơ là bản tóm tắt kỹ năng và kinh nghiệm của bạn — nền tảng để AI chấm điểm mức phù hợp với từng
-                việc làm và tôi luyện CV riêng cho mỗi vị trí.
-              </p>
-              <div class="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-                <Button href="/wallet" className="h-11 gap-2 px-6 font-semibold">
-                  <PlusIcon className="size-4" />
-                  <span>Mở Ví hồ sơ</span>
-                </Button>
-              </div>
-              <p class="mt-5 text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-                Ước lượng 2 phút · không cần file CV
-              </p>
-            </div>
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0 pt-1">
+        <Button href="/wallet" class="h-10 rounded-xl px-4 text-[13px] font-semibold shadow-xs">
+          <FolderOpenIcon className="size-4 shrink-0" aria-hidden="true" />
+          Bổ sung vào Ví hồ sơ
+        </Button>
+        <Button href="/dashboard" variant="outline" class="h-10 rounded-xl px-3.5 text-[13px]">
+          <SparklesIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          Quét việc làm phù hợp
+        </Button>
+      </div>
+    </header>
 
-            <div class="lg:border-l lg:border-border lg:pl-12">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                Cách hoạt động
-              </p>
-              <ol class="mt-6">
-                {STEPS.map((step, i) => (
-                  <li class={cn('relative flex gap-4', i < STEPS.length - 1 && 'pb-8')}>
-                    {i < STEPS.length - 1 && (
-                      <span class="absolute left-5 top-10 bottom-0 w-px bg-border" aria-hidden="true"></span>
-                    )}
-                    <span class="z-10 flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background font-mono text-xs font-bold text-foreground">
-                      {pad2(i + 1)}
-                    </span>
-                    <div class="min-w-0 pt-1.5">
-                      <h3 class="text-sm font-semibold text-foreground">{step.title}</h3>
-                      <p class="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">{step.desc}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
+    <!-- KHI CHƯA CÓ HỒ SƠ NÀO ĐƯỢC LƯU -->
+    {totalProfilesCount === 0 && (
+      <section class="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center sm:p-14" aria-label="Chưa có hồ sơ">
+        <span class="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+          <FileTextIcon className="size-6" aria-hidden="true" />
+        </span>
+        <div class="max-w-md">
+          <h2 class="text-lg font-bold text-foreground sm:text-xl">Chưa có bản CV nào được lưu</h2>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">
+            Bắt đầu bằng cách nạp giấy tờ vào Ví hồ sơ hoặc tải lên file CV có sẵn để hệ thống phân tích và kích hoạt tính năng đối chiếu việc làm.
+          </p>
         </div>
-      ) : (
-        <section class="space-y-4">
-          <div class="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 class="flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.06em] text-foreground">
-                <span class="h-3.5 w-1.5 rounded-full bg-foreground" aria-hidden="true"></span>
-                Hồ sơ đã lưu
-              </h2>
-              <p class="mt-1 text-sm text-muted-foreground">
-                Chọn một hồ sơ làm CV chính — hệ thống sẽ dùng nội dung đã đồng bộ từ Ví hồ sơ để đối chiếu và tạo CV riêng.
-              </p>
+        <div class="pt-2">
+          <Button href="/wallet" class="h-11 rounded-xl px-6 text-[14px] font-semibold shadow-sm">
+            <PlusIcon className="size-4 shrink-0" aria-hidden="true" />
+            Mở Ví hồ sơ ngay (~2 phút)
+          </Button>
+        </div>
+      </section>
+    )}
+
+    <!-- KHI ĐÃ CÓ HỒ SƠ -->
+    {totalProfilesCount > 0 && (
+      <Fragment>
+        <!-- 2. DẢI METRIC TỔNG QUAN -->
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Thống kê hồ sơ">
+          <div class="flex flex-col justify-between gap-2 rounded-2xl border border-border bg-card p-4">
+            <span class="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Tổng số hồ sơ</span>
+            <div class="flex items-baseline gap-2">
+              <span class="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">{totalProfilesCount}</span>
+              <span class="text-[12px] text-muted-foreground">phiên bản</span>
             </div>
-            <span class="folio-stamp stamp-neutral">
-              {String(profiles.length).padStart(2, '0')} mục
-            </span>
+            <p class="text-[12px] text-muted-foreground">Lưu trữ các phiên bản CV khác nhau</p>
           </div>
 
-          <ul class="flex flex-col gap-4">
-            {profiles.map((p, i) => (
-              <li>
-                <article
-                  data-inverted={p.active ? '' : undefined}
-                  class={cn(
-                    'group relative overflow-hidden rounded-2xl border transition-colors duration-200',
-                    p.active
-                      ? 'border-foreground bg-foreground text-background'
-                      : 'border-border bg-card hover:border-foreground/40'
-                  )}
-                >
-                  <div class="grid min-w-0 gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8">
-                    <div class="flex min-w-0 items-start gap-4 sm:gap-5">
-                      <span
-                        class={cn(
-                          'mt-1.5 hidden font-mono text-xs font-bold tabular-nums sm:block',
-                          p.active ? 'text-background/40' : 'text-muted-foreground/50'
-                        )}
-                        aria-hidden="true"
-                      >
-                        {pad2(i + 1)}
+          <div class="flex flex-col justify-between gap-2 rounded-2xl border border-border bg-card p-4">
+            <span class="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">CV chính kích hoạt</span>
+            <div class="flex items-center gap-2">
+              <span class="size-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true"></span>
+              <span class="truncate font-semibold text-foreground text-[14px]">
+                {activeProfile ? activeProfile.fullName : 'Chưa chọn'}
+              </span>
+            </div>
+            <p class="text-[12px] text-muted-foreground truncate">
+              {activeProfile ? activeProfile.targetRole : 'Hãy chọn một CV làm mặc định'}
+            </p>
+          </div>
+
+          <div class="flex flex-col justify-between gap-2 rounded-2xl border border-border bg-card p-4">
+            <span class="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Lượt đối chiếu việc</span>
+            <div class="flex items-baseline gap-2">
+              <span class="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">{totalMatchesAcrossProfiles}</span>
+              <span class="text-[12px] text-muted-foreground">việc đã khớp</span>
+            </div>
+            <p class="text-[12px] text-muted-foreground">
+              {highestScoreAcrossProfiles > 0 ? `Điểm cao nhất: ${highestScoreAcrossProfiles}đ` : 'Chưa có đối chiếu'}
+            </p>
+          </div>
+
+          <div class="flex flex-col justify-between gap-2 rounded-2xl border border-border bg-card p-4">
+            <span class="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Nguồn sự thật</span>
+            <div class="flex items-center gap-1.5 text-primary font-semibold text-[14px]">
+              <FolderOpenIcon className="size-4 shrink-0" aria-hidden="true" />
+              <span>Ví hồ sơ nghề nghiệp</span>
+            </div>
+            <a href="/wallet" class="text-[12px] text-primary hover:underline flex items-center justify-between">
+              <span>Đồng bộ 7 nhóm giấy tờ</span>
+              <ArrowRightIcon className="size-3" aria-hidden="true" />
+            </a>
+          </div>
+        </section>
+
+        <!-- 3. KHU VỰC CV CHÍNH (ACTIVE PROFILE HERO) -->
+        {activeProfile && (
+          <section class="flex flex-col gap-3" aria-label="CV chính hiện hành">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="grid size-6 place-items-center rounded-md bg-emerald-50 text-emerald-600">
+                  <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
+                </span>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-foreground">CV chính đang kích hoạt</h2>
+              </div>
+              <span class="text-[12px] text-muted-foreground font-mono">Dùng cho AI Matching</span>
+            </div>
+
+            <article class="flex flex-col gap-5 rounded-2xl border-2 border-primary/40 bg-gradient-to-b from-primary/[0.03] to-card p-5 sm:p-7 shadow-xs">
+              <!-- Hàng thông tin chính -->
+              <div class="flex flex-wrap items-start justify-between gap-4">
+                <div class="flex min-w-0 flex-1 items-start gap-4">
+                  <div class="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary font-mono text-xl font-bold">
+                    {activeProfile.fullName.charAt(0).toUpperCase()}
+                  </div>
+
+                  <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h3 class="text-xl font-bold text-foreground sm:text-2xl leading-snug">
+                        {activeProfile.fullName}
+                      </h3>
+                      <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
+                        CV chính mặc định
                       </span>
-
-                      <div
-                        class={cn(
-                          'flex size-12 shrink-0 items-center justify-center rounded-lg font-mono text-base font-bold',
-                          p.active ? 'bg-background text-foreground' : 'bg-muted text-muted-foreground'
-                        )}
-                      >
-                        {p.fullName.charAt(0).toUpperCase()}
-                      </div>
-
-                      <div class="min-w-0 flex-1 space-y-3">
-                        <div>
-                          <div class="flex flex-wrap items-center gap-2">
-                            <h3
-                              class={cn(
-                                'break-words text-lg font-semibold tracking-tight sm:text-xl',
-                                p.active ? 'text-background' : 'text-foreground'
-                              )}
-                            >
-                              {p.fullName}
-                            </h3>
-                            {p.active && (
-                              <span class="folio-stamp gap-1 bg-background px-2 py-0.5 text-foreground">
-                                <CheckCircle2Icon className="size-3" aria-hidden="true" />
-                                CV chính
-                              </span>
-                            )}
-                          </div>
-                          {p.headline && (
-                            <p class={cn('mt-1 text-sm', p.active ? 'text-background/70' : 'text-muted-foreground')}>
-                              {p.headline}
-                            </p>
-                          )}
-                        </div>
-
-                        <div
-                          class={cn(
-                            'flex flex-wrap items-center gap-x-3 gap-y-2 text-xs',
-                            p.active ? 'text-background/60' : 'text-muted-foreground'
-                          )}
-                        >
-                          <span
-                            class={cn(
-                              'max-w-full truncate rounded-md border px-2.5 py-1 text-[11px] sm:max-w-64',
-                              p.active ? 'border-background/25 bg-background/10 text-background' : 'border-border bg-muted text-foreground'
-                            )}
-                          >
-                            {p.fileName ?? 'Hồ sơ nhập trực tiếp'}
-                          </span>
-                          <span class="inline-flex items-center gap-1.5"><ClockIcon className="size-3.5" />{p.createdAt}</span>
-                          <span class="inline-flex items-center gap-1.5"><BriefcaseIcon className="size-3.5" />{p.experiences} kinh nghiệm</span>
-                          <span class="inline-flex items-center gap-1.5"><PuzzleIcon className="size-3.5" />{p.skillsTotal} kỹ năng</span>
-                        </div>
-
-                        {p.skills.length > 0 && (
-                          <div class="flex flex-wrap items-center gap-1.5">
-                            {p.skills.map((skill) => (
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  'text-[11px] font-normal',
-                                  p.active
-                                    ? 'border-background/25 bg-background/10 text-background hover:bg-background/10'
-                                    : 'border-border bg-muted/40 text-foreground'
-                                )}
-                              >
-                                {skill}
-                              </Badge>
-                            ))}
-                            {p.skillsTotal > p.skills.length && (
-                              <span
-                                class={cn(
-                                  'px-1 text-[11px]',
-                                  p.active ? 'text-background/50' : 'text-muted-foreground'
-                                )}
-                              >
-                                +{p.skillsTotal - p.skills.length} nữa
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
                     </div>
 
-                    <div
-                      class={cn(
-                        'flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-end lg:border-t-0 lg:pt-0',
-                        p.active ? 'border-background/20' : 'border-border'
-                      )}
-                    >
-                      {p.active ? (
-                        <Button
-                          href="/profile"
-                          variant="outline"
-                          className="h-10 w-full gap-2 border-background/30 bg-transparent px-4 text-background hover:bg-background/10 hover:text-background sm:w-auto"
-                        >
-                          <PencilIcon className="size-4" />
-                          <span>Xem & chỉnh sửa</span>
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="default"
-                          className="set-active h-10 w-full gap-2 sm:w-auto"
-                          data-id={p.id}
-                        >
-                          <CheckIcon className="size-4" />
-                          <span>Đặt làm CV chính</span>
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="default"
-                        className={cn(
-                          'delete-profile h-10 w-full gap-2 px-3 sm:w-auto',
-                          p.active
-                            ? 'text-background/60 hover:bg-background/10 hover:text-background'
-                            : 'text-muted-foreground hover:text-destructive'
-                        )}
-                        data-id={p.id}
-                        data-inverted={p.active ? '' : undefined}
-                      >
-                        <Trash2Icon className="size-4" />
-                        <span>Xóa</span>
-                      </Button>
+                    {activeProfile.headline && (
+                      <p class="text-[14px] font-medium text-foreground/80 leading-relaxed">
+                        {activeProfile.headline}
+                      </p>
+                    )}
+
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[12px] text-muted-foreground">
+                      <span class="inline-flex items-center gap-1 font-mono rounded bg-muted px-2 py-0.5 text-[11px] text-foreground">
+                        <FileTextIcon className="size-3 text-muted-foreground" aria-hidden="true" />
+                        {activeProfile.fileName}
+                      </span>
+                      <span>·</span>
+                      <span class="inline-flex items-center gap-1">
+                        <ClockIcon className="size-3" aria-hidden="true" />
+                        Tạo ngày {activeProfile.createdAtText}
+                      </span>
                     </div>
                   </div>
+                </div>
+
+                <!-- Thống kê match điểm cao nhất -->
+                <div class="flex shrink-0 flex-col items-end gap-1">
+                  <span class:list={['inline-flex items-center rounded-xl border px-3 py-1 font-mono text-sm font-bold', activeProfile.maxScoreBadgeClass]}>
+                    {activeProfile.maxScore !== null ? `Fit cao nhất: ${activeProfile.maxScore}đ` : 'Chưa đối chiếu'}
+                  </span>
+                  <span class="text-[11px] font-mono text-muted-foreground">
+                    {activeProfile.matchCount} cơ hội đã chấm
+                  </span>
+                </div>
+              </div>
+
+              <!-- Thước đo thông số hồ sơ -->
+              <div class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-background/80 p-3.5 sm:grid-cols-4 text-[13px]">
+                <div class="flex items-center gap-2.5">
+                  <span class="grid size-8 place-items-center rounded-lg bg-muted text-muted-foreground shrink-0">
+                    <BriefcaseIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <div class="flex flex-col">
+                    <span class="font-mono font-bold text-foreground text-sm">{activeProfile.experiencesCount}</span>
+                    <span class="text-[11px] text-muted-foreground">Kinh nghiệm</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                  <span class="grid size-8 place-items-center rounded-lg bg-muted text-muted-foreground shrink-0">
+                    <LayersIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <div class="flex flex-col">
+                    <span class="font-mono font-bold text-foreground text-sm">{activeProfile.skillsTotal}</span>
+                    <span class="text-[11px] text-muted-foreground">Kỹ năng nghề</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                  <span class="grid size-8 place-items-center rounded-lg bg-muted text-muted-foreground shrink-0">
+                    <GraduationCapIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <div class="flex flex-col">
+                    <span class="font-mono font-bold text-foreground text-sm">{activeProfile.educationCount}</span>
+                    <span class="text-[11px] text-muted-foreground">Học vấn</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                  <span class="grid size-8 place-items-center rounded-lg bg-muted text-muted-foreground shrink-0">
+                    <TargetIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <div class="flex flex-col">
+                    <span class="font-mono font-bold text-foreground text-sm">{activeProfile.matchCount}</span>
+                    <span class="text-[11px] text-muted-foreground">Việc phù hợp</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Kỹ năng tiêu biểu -->
+              {activeProfile.skills.length > 0 && (
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[12px] font-medium text-muted-foreground mr-1">Kỹ năng chính:</span>
+                  {activeProfile.skills.map((skill) => (
+                    <span class="inline-flex items-center rounded-md border border-border bg-muted/50 px-2 py-0.5 text-[11.5px] font-medium text-foreground">
+                      {skill}
+                    </span>
+                  ))}
+                  {activeProfile.skillsMoreCount > 0 && (
+                    <span class="text-[11px] font-mono text-muted-foreground">+{activeProfile.skillsMoreCount} nữa</span>
+                  )}
+                </div>
+              )}
+
+              <!-- Thanh hành động -->
+              <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <Button href="/wallet" class="h-9 rounded-xl px-4 text-[13px] font-semibold">
+                    <FolderOpenIcon className="size-3.5" aria-hidden="true" />
+                    Chỉnh sửa trong Ví hồ sơ
+                  </Button>
+                  <Button href="/dashboard" variant="outline" class="h-9 rounded-xl px-3.5 text-[13px]">
+                    <SparklesIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    Xem các việc làm phù hợp
+                  </Button>
+                </div>
+
+                <Button
+                  variant="ghost"
+                  class="delete-profile h-9 rounded-xl px-3 text-[12.5px] text-muted-foreground hover:text-destructive"
+                  data-id={activeProfile.id}
+                >
+                  <Trash2Icon className="size-3.5" aria-hidden="true" />
+                  <span>Xóa hồ sơ</span>
+                </Button>
+              </div>
+            </article>
+          </section>
+        )}
+
+        <!-- 4. DANH SÁCH CÁC BẢN CV KHÁC (SECONDARY PROFILES) -->
+        {otherProfiles.length > 0 && (
+          <section class="flex flex-col gap-4 pt-2" aria-label="Các bản CV khác">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                  Các bản CV đã lưu khác ({otherProfiles.length})
+                </h2>
+                <p class="mt-0.5 text-[13px] text-muted-foreground">
+                  Bấm "Đặt làm CV chính" để chuyển sang sử dụng bản CV này khi đối chiếu việc làm.
+                </p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {otherProfiles.map((p) => (
+                <article class="group flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/40 hover:shadow-xs">
+                  <div class="flex flex-col gap-3">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="flex min-w-0 items-start gap-3">
+                        <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted font-mono text-[12px] font-bold text-muted-foreground">
+                          {p.rankText}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                          <h3 class="truncate text-base font-bold text-foreground group-hover:text-primary transition-colors">
+                            {p.fullName}
+                          </h3>
+                          {p.headline && (
+                            <p class="truncate text-[12.5px] text-muted-foreground">{p.headline}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <span class:list={['inline-flex items-center rounded-lg border px-2 py-0.5 font-mono text-[11px] font-semibold', p.maxScoreBadgeClass]}>
+                        {p.maxScore !== null ? `${p.maxScore}đ` : 'Chưa match'}
+                      </span>
+                    </div>
+
+                    <!-- Metadata -->
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
+                      <span class="truncate max-w-[200px] rounded bg-muted/60 px-1.5 py-0.5 font-mono text-foreground">{p.fileName}</span>
+                      <span>·</span>
+                      <span>{p.experiencesCount} kinh nghiệm</span>
+                      <span>·</span>
+                      <span>{p.skillsTotal} kỹ năng</span>
+                      <span>·</span>
+                      <span>{p.createdAtText}</span>
+                    </div>
+
+                    <!-- Skills preview -->
+                    {p.skills.length > 0 && (
+                      <div class="flex flex-wrap items-center gap-1 pt-1">
+                        {p.skills.slice(0, 4).map((sk) => (
+                          <span class="rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+                            {sk}
+                          </span>
+                        ))}
+                        {p.skillsTotal > 4 && (
+                          <span class="text-[10px] font-mono text-muted-foreground">+{p.skillsTotal - 4}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <!-- Actions footer -->
+                  <div class="flex items-center justify-between gap-2 border-t border-border pt-3.5">
+                    <Button
+                      variant="outline"
+                      class="set-active h-8 rounded-lg px-3 text-[12px] font-medium"
+                      data-id={p.id}
+                    >
+                      <CheckIcon className="size-3.5" aria-hidden="true" />
+                      <span>Đặt làm CV chính</span>
+                    </Button>
+
+                    <Button
+                      variant="ghost"
+                      class="delete-profile h-8 rounded-lg px-2.5 text-[12px] text-muted-foreground hover:text-destructive"
+                      data-id={p.id}
+                    >
+                      <Trash2Icon className="size-3.5" aria-hidden="true" />
+                      <span>Xóa</span>
+                    </Button>
+                  </div>
                 </article>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )
-    }
+              ))}
+            </div>
+          </section>
+        )}
+      </Fragment>
+    )}
+
   </div>
 
   <style is:global>
-    /* Xóa 2 bước: lần 1 chuyển nút sang trạng thái "Xác nhận xóa?" màu destructive */
+    /* Xóa 2 bước an toàn: lần 1 vũ khí hóa nút sang trạng thái xác nhận */
     .delete-profile[data-armed] {
-      background-color: color-mix(in oklab, var(--destructive) 12%, transparent);
+      background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
       color: var(--destructive);
-      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--destructive) 40%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--destructive) 30%, transparent);
     }
     .delete-profile[data-armed]:hover {
-      background-color: color-mix(in oklab, var(--destructive) 22%, transparent);
+      background-color: color-mix(in oklab, var(--destructive) 20%, transparent);
       color: var(--destructive);
-    }
-    /* Trên card đảo màu (CV chính) dùng tông đỏ pha sáng để giữ tương phản */
-    [data-inverted].delete-profile[data-armed] {
-      background-color: color-mix(in oklab, var(--destructive) 30%, transparent);
-      color: color-mix(in oklab, var(--destructive) 45%, white);
-      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--destructive) 60%, white);
-    }
-    [data-inverted].delete-profile[data-armed]:hover {
-      background-color: color-mix(in oklab, var(--destructive) 45%, transparent);
     }
   </style>
 
   <script>
     import { toast } from 'sonner';
 
+    // Đặt làm CV chính
     document.querySelectorAll<HTMLButtonElement>('.set-active').forEach((btn) => {
       btn.addEventListener('click', async () => {
         btn.disabled = true;
@@ -391,17 +520,17 @@ const STEPS = [
             const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
             throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
           }
-          toast.success('Đã chọn CV chính. Hồ sơ này sẽ được dùng khi đối chiếu.');
-          setTimeout(() => location.reload(), 400);
+          toast.success('Đã chọn làm CV chính thành công.');
+          setTimeout(() => location.reload(), 350);
         } catch (err) {
-          toast.error(`Không đặt được CV chính: ${(err as Error).message}`);
+          toast.error(`Không thể đặt CV chính: ${(err as Error).message}`);
           btn.disabled = false;
           btn.innerHTML = originalHtml;
         }
       });
     });
 
-    // Xóa xác nhận 2 bước ngay trên nút — lần 1 "vũ khí hóa" nút, lần 2 mới gọi API
+    // Xóa xác nhận 2 bước an toàn
     document.querySelectorAll<HTMLButtonElement>('.delete-profile').forEach((btn) => {
       const idleHtml = btn.innerHTML;
       let armed = false;
@@ -417,7 +546,7 @@ const STEPS = [
         if (!armed) {
           armed = true;
           btn.setAttribute('data-armed', '');
-          btn.innerHTML = '<span>Xác nhận xóa?</span>';
+          btn.innerHTML = '<span class="font-semibold text-destructive">Xác nhận xóa?</span>';
           timer = setTimeout(disarm, 4000);
           return;
         }
@@ -430,10 +559,10 @@ const STEPS = [
             const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
             throw new Error(body.message ?? body.error ?? `Lỗi ${res.status}`);
           }
-          toast.success('Đã xóa hồ sơ.');
-          setTimeout(() => location.reload(), 400);
+          toast.success('Đã xóa hồ sơ thành công.');
+          setTimeout(() => location.reload(), 350);
         } catch (err) {
-          toast.error(`Không xóa được hồ sơ: ${(err as Error).message}`);
+          toast.error(`Không thể xóa hồ sơ: ${(err as Error).message}`);
           btn.disabled = false;
           disarm();
         }

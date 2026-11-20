@@ -11,9 +11,8 @@ import { getOwnedParsedProfile } from '@/lib/profiles';
 import { filterRecentlyMatched, upsertMatches } from '@/lib/matches';
 import { selectCandidateJobs } from '@/lib/matching/prefilter';
 import { matchProfileToJobs, type CareerPromptContext } from '@/lib/llm/match-jobs';
-import { allowUserAction } from '@/lib/auth/rate-limit';
 import { recordUsage } from '@/lib/llm/usage';
-import { guardLlmBudget, llmLimits } from '@/lib/llm/quota';
+import { guardLlmBudget } from '@/lib/llm/quota';
 import { getFeatureFlags } from '@/lib/flags';
 import { getOccupationSkillNames, getPrimaryContext } from '@/lib/careers';
 import { getWalletBundle } from '@/lib/wallet';
@@ -32,11 +31,6 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   const env = getEnv(locals);
   const startedAt = Date.now();
 
-  // Audit LLM: burst theo user (mọi lối vào — kể cả gọi API trực tiếp/MCP dùng
-  // bucket chung 'llm-match'); auto-run dashboard cũng ăn quota này.
-  if (!(await allowUserAction(env.DB, 'llm-match', user.id, llmLimits(env).match15m))) {
-    return apiError(429, 'rate_limited', 'Bạn đã chạy đối chiếu quá nhiều lần trong 15 phút — vui lòng thử lại sau ít phút.');
-  }
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
 

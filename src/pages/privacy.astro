@@ -191,8 +191,8 @@ const contactNote = 'Mọi yêu cầu về dữ liệu cá nhân của bạn (xe
       <!-- Căn cứ: Điều 9 khoản 2 điểm a, khoản 4 điểm a Luật 91/2025 — biết rõ loại dữ liệu, mục đích; đồng ý theo từng mục đích. -->
       <section class="mt-10">
         <h2 class="text-[18px] font-semibold tracking-[-.01em]">2. Dữ liệu chúng tôi thu thập và mục đích</h2>
-        <div class="mt-4 overflow-x-auto">
-          <table class="w-full min-w-[560px] border-collapse text-left text-[13.5px]">
+        <div class="mt-4">
+          <table aria-label="Dữ liệu chúng tôi thu thập và mục đích" class="responsive-data-table w-full border-collapse text-left text-[13.5px]">
             <thead>
               <tr class="border-b border-border text-[12px] uppercase tracking-[.06em] text-muted-foreground">
                 <th class="py-2.5 pr-4 font-medium">Dữ liệu</th>
@@ -203,9 +203,9 @@ const contactNote = 'Mọi yêu cầu về dữ liệu cá nhân của bạn (xe
             <tbody>
               {dataRows.map((row) => (
                 <tr class="border-b border-border/60 align-top">
-                  <td class="py-3 pr-4 font-medium">{row.data}</td>
-                  <td class="py-3 pr-4 text-muted-foreground">{row.when}</td>
-                  <td class="py-3 text-muted-foreground">{row.purpose}</td>
+                  <td data-label="Dữ liệu" class="py-3 pr-4 font-medium">{row.data}</td>
+                  <td data-label="Khi nào thu" class="py-3 pr-4 text-muted-foreground">{row.when}</td>
+                  <td data-label="Dùng để làm gì" class="py-3 text-muted-foreground">{row.purpose}</td>
                 </tr>
               ))}
             </tbody>
@@ -255,8 +255,8 @@ const contactNote = 'Mọi yêu cầu về dữ liệu cá nhân của bạn (xe
       <!-- Căn cứ: Điều 7 khoản 6 Luật 91/2025 cấm mua bán dữ liệu cá nhân. -->
       <section class="mt-10">
         <h2 class="text-[18px] font-semibold tracking-[-.01em]">5. Bên thứ ba nhận dữ liệu</h2>
-        <div class="mt-4 overflow-x-auto">
-          <table class="w-full min-w-[560px] border-collapse text-left text-[13.5px]">
+        <div class="mt-4">
+          <table aria-label="Bên thứ ba nhận dữ liệu" class="responsive-data-table w-full border-collapse text-left text-[13.5px]">
             <thead>
               <tr class="border-b border-border text-[12px] uppercase tracking-[.06em] text-muted-foreground">
                 <th class="py-2.5 pr-4 font-medium">Bên nhận</th>
@@ -267,9 +267,9 @@ const contactNote = 'Mọi yêu cầu về dữ liệu cá nhân của bạn (xe
             <tbody>
               {thirdParties.map((row) => (
                 <tr class="border-b border-border/60 align-top">
-                  <td class="py-3 pr-4 font-medium">{row.party}</td>
-                  <td class="py-3 pr-4 text-muted-foreground">{row.data}</td>
-                  <td class="py-3 text-muted-foreground">{row.reason}</td>
+                  <td data-label="Bên nhận" class="py-3 pr-4 font-medium">{row.party}</td>
+                  <td data-label="Dữ liệu" class="py-3 pr-4 text-muted-foreground">{row.data}</td>
+                  <td data-label="Lý do" class="py-3 text-muted-foreground">{row.reason}</td>
                 </tr>
               ))}
             </tbody>
@@ -373,8 +373,8 @@ const contactNote = 'Mọi yêu cầu về dữ liệu cá nhân của bạn (xe
           dùng nút "Xoá tài khoản" trong Cài đặt → Tài khoản (hiệu lực ngay). Yêu cầu khác (cung cấp bản dữ liệu,
           xóa dữ liệu riêng lẻ, rút đồng ý): gửi yêu cầu tới email tiếp nhận nêu ở mục 1.
         </p>
-        <div class="mt-4 overflow-x-auto">
-          <table class="w-full min-w-[480px] border-collapse text-left text-[13.5px]">
+        <div class="mt-4">
+          <table aria-label="Thời hạn xử lý yêu cầu" class="responsive-data-table w-full border-collapse text-left text-[13.5px]">
             <thead>
               <tr class="border-b border-border text-[12px] uppercase tracking-[.06em] text-muted-foreground">
                 <th class="py-2.5 pr-4 font-medium">Yêu cầu</th>
@@ -384,8 +384,8 @@ const contactNote = 'Mọi yêu cầu về dữ liệu cá nhân của bạn (xe
             <tbody>
               {rightsTimeline.map((row) => (
                 <tr class="border-b border-border/60 align-top">
-                  <td class="py-3 pr-4 font-medium">{row.action}</td>
-                  <td class="py-3 text-muted-foreground">{row.days}</td>
+                  <td data-label="Yêu cầu" class="py-3 pr-4 font-medium">{row.action}</td>
+                  <td data-label="Thời hạn xử lý" class="py-3 text-muted-foreground">{row.days}</td>
                 </tr>
               ))}
             </tbody>

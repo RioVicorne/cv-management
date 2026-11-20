@@ -86,7 +86,6 @@
         "MARKET_ENABLED": "false",
         "COMPENSATION_ENABLED": "false",
         // Audit LLM 2026-10-31 — quota/budget backend (đổi số tại đây không cần code)
-        "LLM_MATCH_15M_LIMIT": "3",
         "LLM_ROADMAP_15M_LIMIT": "5",
         "LLM_TAILOR_MONTHLY_LIMIT": "5",
         "LLM_MONTHLY_BUDGET_USD": "50",
@@ -161,7 +160,6 @@
         "MARKET_ENABLED": "false",
         "COMPENSATION_ENABLED": "false",
         // Audit LLM 2026-10-31 — quota/budget backend (đổi số tại đây không cần code)
-        "LLM_MATCH_15M_LIMIT": "3",
         "LLM_ROADMAP_15M_LIMIT": "5",
         "LLM_TAILOR_MONTHLY_LIMIT": "5",
         "LLM_MONTHLY_BUDGET_USD": "50",

@@ -6,16 +6,10 @@
    Be Vietnam Pro là font DUY NHẤT toàn project — kể cả mã/số (font-mono) và
    headline (font-serif) đều map về Be Vietnam Pro; class font-mono/font-serif
    được giữ tên cho tương thích markup nhưng không còn render font khác.
-   Self-host qua fontsource (CSP-safe), thêm 800 + italic cho landing. */
-@import "@fontsource/be-vietnam-pro/400.css";
-@import "@fontsource/be-vietnam-pro/500.css";
-@import "@fontsource/be-vietnam-pro/600.css";
-@import "@fontsource/be-vietnam-pro/700.css";
-@import "@fontsource/be-vietnam-pro/800.css";
-@import "@fontsource/be-vietnam-pro/400-italic.css";
-@import "@fontsource/be-vietnam-pro/600-italic.css";
-@import "@fontsource/be-vietnam-pro/700-italic.css";
-@import "@fontsource/be-vietnam-pro/800-italic.css";
+   Self-host woff2-only (PERF-04, audit run-4: bỏ 27 file .woff legacy ~299KB
+   của @fontsource, giữ nguyên unicode-range; sinh lại bằng
+   scripts/gen-fonts.py), thêm 800 + italic cho landing. */
+@import "./fonts-bvp.css";
 
 /* ADR-223: vô hiệu vĩnh viễn biến thể dark — KHÔNG xóa dòng này. Xóa trắng thì
    Tailwind rơi về biến thể mặc định theo MÀU HỆ ĐIỀU HÀNH (media query); docs/,
@@ -114,12 +108,12 @@
   --secondary: #eef2ff;
   --secondary-foreground: #4338ca;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted-foreground: #5f6b79;
   --accent: #f1f5f9;
   --accent-foreground: #0f172a;
   --destructive: #ba1a1a;
   --border: #e2e8f0;
-  --input: #cbd5e1;
+  --input: #64748B; /* W-05 (audit run-4): viền control ≥3:1 — #cbd5e1 chỉ 1.48:1; #64748B = 4.76:1 trên trắng / 4.44:1 trên nền app (WCAG 1.4.11) */
   --ring: #4f46e5;
   --chart-1: #4f46e5;
   --chart-2: #006c49;
@@ -179,12 +173,112 @@
     color: #0f0069;
   }
   :focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--ring) !important;
     outline-offset: 2px;
   }
   /* Be Vietnam Pro: tracking âm nhẹ cho heading (optical tracking DESIGN.md) */
   h1, h2, h3, h4 {
     @apply font-semibold tracking-[-0.015em];
+  }
+}
+
+@media (max-width: 1023px) {
+  button,
+  a[data-slot='button'],
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea,
+  .nav-link {
+    min-height: 44px;
+  }
+
+  button[data-size^='icon'],
+  a[data-size^='icon'],
+  button[aria-label] {
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .responsive-data-table,
+  .responsive-data-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .responsive-data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .responsive-data-table tbody {
+    display: grid;
+    gap: 12px;
+  }
+
+  .responsive-data-table tr {
+    display: grid;
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+  }
+
+  .responsive-data-table td {
+    display: grid;
+    grid-template-columns: minmax(7rem, 0.7fr) minmax(0, 1.3fr);
+    gap: 12px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .responsive-data-table td:last-child {
+    border-bottom: 0;
+  }
+
+  .responsive-data-table td::before {
+    content: attr(data-label);
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .admin-responsive-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    padding: 0;
+  }
+
+  .admin-responsive-row > [data-label] {
+    display: grid;
+    grid-template-columns: minmax(7rem, 0.7fr) minmax(0, 1.3fr);
+    gap: 12px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+
+  .admin-responsive-row > [data-label]:last-child {
+    border-bottom: 0;
+  }
+
+  .admin-responsive-row > [data-label]::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    font-size: 11px;
+    font-weight: 600;
   }
 }
 
@@ -197,6 +291,15 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+
+[class*='text-muted-foreground/'] {
+  color: var(--muted-foreground);
 }
 
 /* Thành phần dùng chung cho server-rendered Astro và React islands.
@@ -426,5 +529,61 @@
   }
   78% {
     transform: translateX(2px);
+  }
+}
+
+/* Dialog xác nhận "Tìm việc mới" (ADR-280): mở dialog + chuyển động scene minh họa.
+   - match-pop / match-fade: vào của dialog và nền mờ (chạy 1 lần khi showModal).
+   - match-dash: nét nối nét đứt "chạy" (stroke-dashoffset, chu kỳ = 2× dasharray).
+   - match-float: thẻ CV/việc nổi nhẹ, lệch pha bằng delay inline khác nhau.
+   - match-pulse: cụm sparkle phồng nhẹ. Orbit dùng keyframe spin sẵn có.
+   Scene dùng qua `motion-safe:animate-[match-..._...]`; pop/fade gắn trực tiếp
+   vào #match-confirm và có guard prefers-reduced-motion riêng. */
+#match-confirm[open] {
+  animation: match-pop 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+#match-confirm::backdrop {
+  animation: match-fade 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  #match-confirm[open],
+  #match-confirm::backdrop {
+    animation: none;
+  }
+}
+@keyframes match-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@keyframes match-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes match-dash {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@keyframes match-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3.5px);
+  }
+}
+@keyframes match-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.07);
   }
 }

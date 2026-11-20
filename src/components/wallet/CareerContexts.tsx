@@ -38,6 +38,7 @@ export default function CareerContexts({ contexts: initialContexts, tracks }: Ca
   const [contexts, setContexts] = useState(initialContexts);
   const [occupations, setOccupations] = useState<OccupationOption[]>([]);
   const [busy, setBusy] = useState(false);
+  const [touched, setTouched] = useState({ occupation: false, track: false });
   const [error, setError] = useState<string | null>(null);
 
   const [occupationId, setOccupationId] = useState('');
@@ -183,14 +184,17 @@ export default function CareerContexts({ contexts: initialContexts, tracks }: Ca
         </ul>
       )}
 
-      <form onSubmit={addContext} className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5 sm:col-span-2">
+      <form onSubmit={addContext} aria-busy={busy} className="mt-4 grid grid-cols-1 gap-2.5">
+        <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-foreground">Nghề nghiệp</span>
           <select
             value={occupationId}
             onChange={(e) => setOccupationId(e.target.value)}
+            onBlur={() => setTouched((previous) => ({ ...previous, occupation: true }))}
             className={selectClass}
             aria-label="Chọn nghề nghiệp"
+            aria-invalid={touched.occupation && !occupationId}
+            aria-describedby={touched.occupation && !occupationId ? 'career-occupation-error' : undefined}
           >
             <option value="">— Chọn nghề —</option>
             {occupations.map((o) => (
@@ -199,6 +203,7 @@ export default function CareerContexts({ contexts: initialContexts, tracks }: Ca
               </option>
             ))}
           </select>
+          {touched.occupation && !occupationId && <span id="career-occupation-error" className="text-xs text-destructive">Chọn nghề nghiệp để tiếp tục.</span>}
         </label>
         {specializations.length > 0 && (
           <label className="flex flex-col gap-1.5">
@@ -220,7 +225,15 @@ export default function CareerContexts({ contexts: initialContexts, tracks }: Ca
         )}
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-foreground">Hướng phát triển</span>
-          <select value={trackId} onChange={(e) => setTrackId(e.target.value)} className={selectClass} aria-label="Chọn hướng phát triển">
+          <select
+            value={trackId}
+            onChange={(e) => setTrackId(e.target.value)}
+            onBlur={() => setTouched((previous) => ({ ...previous, track: true }))}
+            className={selectClass}
+            aria-label="Chọn hướng phát triển"
+            aria-invalid={touched.track && !trackId}
+            aria-describedby={touched.track && !trackId ? 'career-track-error' : undefined}
+          >
             <option value="">— Chọn hướng —</option>
             {tracks.map((t) => (
               <option key={t.id} value={t.id}>
@@ -228,6 +241,7 @@ export default function CareerContexts({ contexts: initialContexts, tracks }: Ca
               </option>
             ))}
           </select>
+          {touched.track && !trackId && <span id="career-track-error" className="text-xs text-destructive">Chọn hướng phát triển để tiếp tục.</span>}
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-foreground">Mục tiêu hiện tại</span>
@@ -244,7 +258,7 @@ export default function CareerContexts({ contexts: initialContexts, tracks }: Ca
             ))}
           </select>
         </label>
-        <div className="flex items-end justify-between gap-3 sm:col-span-2">
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-end sm:justify-between">
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
@@ -254,11 +268,12 @@ export default function CareerContexts({ contexts: initialContexts, tracks }: Ca
             />
             Đặt làm ngữ cảnh chính
           </label>
-          <Button type="submit" size="sm" disabled={!canSubmit || busy} className="h-9 gap-1.5 text-xs">
+          <Button type="submit" size="sm" disabled={!canSubmit || busy} className="h-11 gap-1.5 text-xs">
             {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" /> : <PlusIcon className="size-3.5" aria-hidden="true" />}
             Thêm ngữ cảnh
           </Button>
         </div>
+        {!canSubmit && <p className="text-xs text-muted-foreground">Chọn nghề nghiệp và hướng phát triển để bật nút thêm.</p>}
       </form>
       {error && (
         <p role="alert" className="mt-2 text-xs text-destructive">
