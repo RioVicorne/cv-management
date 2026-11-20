@@ -63,9 +63,9 @@ const secNum = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2
   <div class="no-print sticky top-14 z-30 -mx-4 mb-2 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:rounded-lg lg:border lg:bg-card lg:px-4 lg:shadow-sm xl:-mx-8 xl:px-8">
     <div class="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <Button variant="outline" size="sm" href="/wallet" className="h-8 gap-1.5 text-xs">
+        <Button id="cv-back-btn" variant="outline" size="sm" href="/wallet" className="h-8 gap-1.5 text-xs">
           <ArrowLeftIcon className="size-3.5" />
-          <span>Ví hồ sơ</span>
+          <span>Quay lại</span>
         </Button>
         <div class="hidden h-4 w-px bg-border sm:block" aria-hidden="true"></div>
         <div class="hidden items-center gap-2 sm:flex">
@@ -459,6 +459,17 @@ const secNum = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2
   <script>
     // US-11: export PDF bằng print dialog của trình duyệt (ADR-005 — không dùng thư viện PDF)
     document.getElementById('print-btn')?.addEventListener('click', () => window.print());
+
+    // Back thông minh: vào trang này từ trong app (vd "Tạo CV riêng" trên trang
+    // Lộ trình ứng tuyển) → lùi đúng 1 bước lịch sử; mở trực tiếp/tab mới (không
+    // referrer same-origin) → giữ href fallback /wallet.
+    document.getElementById('cv-back-btn')?.addEventListener('click', (e) => {
+      const referrer = document.referrer;
+      if (history.length > 1 && referrer && new URL(referrer, location.href).origin === location.origin) {
+        e.preventDefault();
+        history.back();
+      }
+    });
 
     // ADR-180: zoom bản xem trước (CSS zoom reflow layout — canvas tự mở rộng,
     // scroll tự nhiên; print reset 100% qua @media print ở style block).
