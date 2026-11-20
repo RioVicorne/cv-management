@@ -4,11 +4,12 @@
 // cache (TTL reuse) hoặc hỏng hết thì không trừ. Áp dụng cho CẢ web (/api/match)
 // và MCP (run_match) — cùng một pool mỗi user.
 //
-// Follow-up credit "việc" (ADR-197, pricing.md P1 §2): mỗi account nhận
-// FOLLOWUP_CREDITS_DEFAULT việc miễn phí. Trừ 1 việc khi user LẦN ĐẦU bật
-// "Tạo CV tối ưu" cho một việc → sinh vé followup_tickets gắn (user_id, job_id),
-// hiệu lực 30 ngày, trọn bộ 5 hạng mục (tailor/roadmap/plan/coach/rescore);
-// mỗi hạng mục sinh mới tối đa 3 lần (1 gốc + 2 tạo lại), cache reuse không tính.
+// Follow-up credit "việc" (ADR-197, cập nhật ADR-269): mỗi account nhận
+// FOLLOWUP_CREDITS_DEFAULT việc miễn phí. Trừ 1 việc khi user LẦN ĐẦU dùng
+// BẤT KỲ hạng mục nào trong bộ 5 (tailor/roadmap/plan/coach/rescore) cho một
+// việc → sinh vé followup_tickets gắn (user_id, job_id), hiệu lực 30 ngày.
+// CV riêng là bước CUỐI của hành trình (ADR-269) — không còn là chìa khoá xé vé.
+// Mỗi hạng mục sinh mới tối đa 3 lần (1 gốc + 2 tạo lại), cache reuse không tính.
 
 /** Số lượt mặc định mỗi tài khoản (đặt ở migration 0021 — giữ hai chỗ đồng bộ). */
 export const MATCH_CREDITS_DEFAULT = 20;
@@ -70,9 +71,6 @@ export const FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE =
   `Bạn đã dùng hết ${FOLLOWUP_CREDITS_DEFAULT} việc miễn phí của tài khoản. ` +
   'Nạp thêm gói việc để tiếp tục tạo CV riêng cho từng vị trí — xem trang Giá cả (/pricing).';
 
-export const FOLLOWUP_TICKET_REQUIRED_MESSAGE =
-  'Tính năng này nằm trong gói theo từng việc. Tạo CV tối ưu cho việc này trước để mở trọn bộ: ' +
-  'lộ trình học, kế hoạch + chiến lược phỏng vấn, chấm lại điểm phù hợp.';
 
 export const TICKET_GENS_EXHAUSTED_MESSAGE =
   'Việc này đã tạo mới đủ số lần cho hạng mục này (1 lần gốc + tối đa 2 lần tạo lại). ' +

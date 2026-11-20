@@ -20,8 +20,8 @@ import { getOwnedMatch } from '@/lib/matches';
 import { getFreshRoadmap, getOwnedLatestRoadmap, saveRoadmap } from '@/lib/roadmaps';
 import {
   bumpTicketGen,
-  FOLLOWUP_TICKET_REQUIRED_MESSAGE,
-  getActiveTicket,
+  ensureTicket,
+  FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE,
   TICKET_GENS_EXHAUSTED_MESSAGE,
   ticketAllowsGen,
 } from '@/lib/credits';
@@ -52,10 +52,11 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
     return Response.json({ id: cached.id, roadmap: cached.roadmap, provider: 'cache' });
   }
 
-  // ADR-197: lộ trình nằm trong vé "việc" — việc này phải có vé còn hạn (xé khi
-  // lần đầu tạo CV tối ưu cho việc đó).
-  const ticket = await getActiveTicket(env.DB, user.id, match.jobId);
-  if (!ticket) return apiError(429, 'followup_ticket_required', FOLLOWUP_TICKET_REQUIRED_MESSAGE);
+  // ADR-269: bấm công cụ nào trước thì công cụ đó xé vé — chưa có vé cho việc
+  // này thì xé ngay (trừ 1 credit việc); hết credit mới chặn kèm CTA nạp.
+  const ensure = await ensureTicket(env.DB, user.id, match.jobId);
+  if (!ensure.ok) return apiError(429, 'followup_credits_exhausted', FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE);
+  const ticket = ensure.ticket;
   if (!(await ticketAllowsGen(env.DB, ticket.id, 'roadmap'))) {
     return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
   }

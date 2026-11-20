@@ -13,6 +13,7 @@ import {
 import { getMatchByJob } from '@/lib/matches';
 import { getTailoredCvByJob } from '@/lib/tailored';
 import { getCoachByApplication } from '@/lib/coach';
+import { getActiveTicket } from '@/lib/credits';
 import { moveApplicationSchema } from '@/lib/schemas/application';
 
 // Apply-brief (ADR-080 khối Tiến độ): mở thẻ kanban → mọi thứ cần để ứng tuyển
@@ -28,7 +29,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
   const app = await getApplication(env.DB, user.id, params.id!);
   if (!app) return apiError(404, 'application_not_found', 'Không tìm thấy vị trí trên bảng.');
 
-  const [match, tailoredCv, steps, events, coach, columns] = await Promise.all([
+  const [match, tailoredCv, steps, events, coach, columns, ticket] = await Promise.all([
     getMatchByJob(env.DB, user.id, app.jobId),
     getTailoredCvByJob(env.DB, user.id, app.jobId),
     listSteps(env.DB, user.id, app.id),
@@ -37,6 +38,9 @@ export const GET: APIRoute = async ({ params, locals }) => {
     // ADR-180: chips chuyển cột trên trang chi tiết (mobile không kéo thẻ được —
     // HTML5 DnD chết trên touch, nút ⇄ đã gỡ ADR-165).
     getBoardColumns(env.DB, user.id),
+    // ADR-269: client cần biết việc đã có vé chưa — quyết định auto-sinh coach
+    // (có vé) hay hiện CTA chờ user bấm (chưa vé, tránh đốt vé ngầm khi mở trang).
+    getActiveTicket(env.DB, user.id, app.jobId),
   ]);
 
   return Response.json({
@@ -56,6 +60,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
     steps,
     events,
     coach: coach ? { id: coach.id, prep: coach.prep, provider: coach.provider, createdAt: coach.createdAt } : null,
+    hasTicket: ticket !== null,
   });
 };
 

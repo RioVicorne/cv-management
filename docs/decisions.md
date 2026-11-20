@@ -3208,3 +3208,11 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** Người dùng từ Kho việc làm ứng tuyển được việc bất kỳ không cần chạy match trước. Không đổi API, không đổi ADR-180 contract (toast + redirect `?new` highlight giữ nguyên).
 
 **Kiểm chứng:** tsc PASS; playwright: việc chưa match có 2 nút shortlist + sticky bar ở y=788 khi cuộn sâu 3000px; bấm ứng tuyển việc chưa match → `/dashboard/board` với thẻ mới xuất hiện.
+
+## ADR-272 — 2026-11-20 — accepted — Xé vé khi dùng công cụ đầu tiên của việc; CV riêng là bước cuối, không còn là chìa khoá
+
+**Bối cảnh:** Luật xé vé của ADR-197 chỉ cho xé vé qua "Tạo CV tối ưu" (`/api/tailor` là nơi duy nhất gọi `ensureTicket`); plan/coach/roadmap/rescore chỉ đọc vé qua `getActiveTicket` nên trả 429 `followup_ticket_required` khi chưa có CV riêng — bấm vào chiến lược phỏng vấn không bao giờ chạy. Chủ project xác nhận intent ban đầu: bấm công cụ nào là chạy ngay; CV riêng là bước CUỐI của hành trình (làm xong lộ trình/chuẩn bị mới xuất CV), không phải điều kiện mở đầu.
+
+**Quyết định:** 4 route `plan`/`coach`/`roadmap`/`rescore` đổi từ `getActiveTicket` sang `ensureTicket` — lần đầu dùng **bất kỳ** hạng mục nào trong bộ 5 cho một việc thì tự xé vé (trừ 1 followup credit, TTL 30 ngày, giữ nguyên cap 3 lần sinh/hạng mục và tier cache trả trước gate). Xoá mã lỗi `followup_ticket_required` + `FOLLOWUP_TICKET_REQUIRED_MESSAGE`; hết credit giờ là lỗi duy nhất: 429 `followup_credits_exhausted` (CTA nạp `/upgrade` theo ADR-225). `GET /api/applications/:id` thêm `hasTicket`; `ApplyBriefPage` chỉ auto-sinh coach (ADR-163) khi **đã có vé** — chưa có vé thì panel chính hiện CTA "Tạo chiến lược phỏng vấn" (kèm dòng chi phí 1 vé/30 ngày) để việc xé vé là hành động chủ đích, không đốt credit ngầm chỉ vì mở trang. Nút "Tạo CV riêng" trên header luôn hiển thị lại (bước cuối, dùng chung vé đã xé). Supersedes: phần "xé vé khi lần đầu tạo CV tối ưu" của ADR-197; trạng thái lỗi gate + CTA "Tạo CV riêng" của ADR-268; phần minh họa thiếu vé + ẩn CTA CV trên header của ADR-270 (giữ minh họa, đổi CTA sang tạo chiến lược phỏng vấn).
+
+**Hệ quả:** Không đổi schema hay bảng `followup_tickets`; `ensureTicket`/`bumpTicketGen` giữ nguyên; rescore vẫn không trừ match credit (ADR-189). Nhánh unmerged `feat/tear-ticket-on-shortlist` (ADR-252) nếu merge sau thì giải conflict theo hướng này.

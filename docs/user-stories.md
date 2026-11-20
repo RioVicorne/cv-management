@@ -587,16 +587,16 @@ AC:
 - [ ] ID cấu hình qua wrangler.jsonc vars (đủ local/staging/production), không bị deploy xoá (không dùng dashboard vars).
 
 
-## US-49 — Vé "việc": 3 việc miễn phí, xé 1 việc cho trọn bộ theo đuổi 1 tin tuyển dụng (ADR-197)
+## US-49 — Vé "việc": 3 việc miễn phí, xé 1 việc cho trọn bộ theo đuổi 1 tin tuyển dụng (ADR-197, cập nhật ADR-272)
 
-Là người tìm việc, tôi muốn mỗi lần quyết tâm theo đuổi một việc chỉ tốn đúng 1 "việc" và mở trọn bộ (CV riêng + lộ trình + kế hoạch/phỏng vấn + chấm lại điểm) trong 30 ngày, để đầu tư xứng đáng cho từng cơ hội thật sự đáng; là chủ sản phẩm, tôi muốn chi phí AI bị trần theo từng việc.
+Là người tìm việc, tôi muốn mỗi lần quyết tâm theo đuổi một việc chỉ tốn đúng 1 "việc" và mở trọn bộ (chiến lược phỏng vấn + lộ trình + kế hoạch + chấm lại điểm + CV riêng) trong 30 ngày, để đầu tư xứng đáng cho từng cơ hội thật sự đáng; là chủ sản phẩm, tôi muốn chi phí AI bị trần theo từng việc.
 
 AC:
 - [ ] Tài khoản mới có 3 việc miễn phí; dashboard hiện "x/20 lượt AI · N việc".
-- [ ] Bấm "Tạo CV tối ưu" lần đầu cho 1 việc → xé 1 việc (atomic, không xé đúp kể cả request song song); việc đã xé còn vé → mọi tính năng trong vé dùng tiếp không tốn thêm.
-- [ ] Roadmap / kế hoạch ứng tuyển / chiến lược phỏng vấn yêu cầu vé còn hạn của việc đó (chưa xé → thông báo dẫn tạo CV trước); re-score 1 việc (POST /api/jobs/:id/rescore) không trừ lượt AI match.
+- [ ] (ADR-272) Lần đầu dùng BẤT KỲ công cụ nào trong bộ 5 cho 1 việc (chiến lược phỏng vấn / lộ trình / kế hoạch / CV riêng / chấm lại điểm) → tự xé 1 việc (atomic, không xé đúp kể cả request song song); việc đã xé còn vé → mọi tính năng trong vé dùng tiếp không tốn thêm.
+- [ ] (ADR-272) Bấm vào công cụ là chạy ngay — KHÔNG còn gate "tạo CV riêng trước": chưa có vé thì route tự xé; brief page chưa có vé hiện CTA "Tạo chiến lược phỏng vấn" (auto-sinh coach chỉ khi đã có vé, không đốt credit ngầm khi mở trang); re-score 1 việc (POST /api/jobs/:id/rescore) không trừ lượt AI match.
 - [ ] Mỗi hạng mục tạo mới tối đa 3 lần/vé (1 gốc + 2 lại); cache reuse 24h/7 ngày và lỗi LLM KHÔNG tính.
-- [ ] Hết 3 việc: 429 followup_credits_exhausted kèm thông báo tiếng Việt chỉ tới /pricing; đơn đã thanh toán cộng đúng số việc (E2E local: webhook → +N).
+- [ ] Hết 3 việc: 429 followup_credits_exhausted kèm thông báo tiếng Việt + CTA nạp /upgrade; đơn đã thanh toán cộng đúng số việc (E2E local: webhook → +N).
 - [ ] Quota tháng tailor 5 lượt được gỡ (gộp vào vé); rate limit + guard ngân sách vẫn chạy song song.
 
 ## US-50 — Mua gói việc bằng chuyển khoản QR, tự động xác nhận trong ~1 phút (ADR-198)

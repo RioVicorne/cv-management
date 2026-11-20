@@ -15,8 +15,8 @@ import { coachInputHash, getFreshCoachPrep, saveCoachPrep } from '@/lib/coach';
 import { LlmError } from '@/lib/llm/client';
 import {
   bumpTicketGen,
-  FOLLOWUP_TICKET_REQUIRED_MESSAGE,
-  getActiveTicket,
+  ensureTicket,
+  FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE,
   TICKET_GENS_EXHAUSTED_MESSAGE,
   ticketAllowsGen,
 } from '@/lib/credits';
@@ -89,9 +89,11 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     }
   }
 
-  // ADR-197: chiến lược phỏng vấn nằm trong vé "việc" — cần vé còn hạn cho việc này
-  const ticket = await getActiveTicket(env.DB, user.id, app.jobId);
-  if (!ticket) return apiError(429, 'followup_ticket_required', FOLLOWUP_TICKET_REQUIRED_MESSAGE);
+  // ADR-269: bấm công cụ nào trước thì công cụ đó xé vé — chưa có vé cho việc
+  // này thì xé ngay (trừ 1 credit việc); hết credit mới chặn kèm CTA nạp.
+  const ensure = await ensureTicket(env.DB, user.id, app.jobId);
+  if (!ensure.ok) return apiError(429, 'followup_credits_exhausted', FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE);
+  const ticket = ensure.ticket;
   if (!(await ticketAllowsGen(env.DB, ticket.id, 'coach'))) {
     return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
   }

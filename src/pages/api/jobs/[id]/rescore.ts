@@ -1,25 +1,24 @@
 // POST /api/jobs/:id/rescore — chấm lại độ phù hợp cho 1 việc (ADR-197, P1 §2).
-// Thuộc vé "việc": yêu cầu vé còn hạn cho (user, job), KHÔNG trừ match credit
-// (ADR-189 giữ nguyên cho batch quét việc). Tái dùng pipeline chấm của batch
+// Thuộc vé "việc" (ADR-269: chưa có vé thì lần gọi này tự xé vé), KHÔNG trừ
+// match credit (ADR-189 giữ nguyên cho batch quét việc). Tái dùng pipeline chấm của batch
 // (matchProfileToJobs với 1 job) + upsertMatches — chủ đích bỏ qua TTL 7 ngày
-// để trả điểm MỚI sau khi user cập nhật CV/kỹ năng. Bucket rate limit dùng chung
-// 'llm-match' với batch; mỗi lần chấm thành công đếm gen_rescore của vé.
+// để trả điểm MỚI sau khi user cập nhật CV/kỹ năng. Mỗi lần chấm thành công
+// đếm gen_rescore của vé.
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
 import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
-import { allowUserAction } from '@/lib/auth/rate-limit';
 import { getOwnedParsedProfile } from '@/lib/profiles';
 import { parseStringArray } from '@/lib/json';
 import { matchProfileToJobs } from '@/lib/llm/match-jobs';
 import { upsertMatches } from '@/lib/matches';
 import { recordUsage } from '@/lib/llm/usage';
-import { guardLlmBudget, llmLimits } from '@/lib/llm/quota';
+import { guardLlmBudget } from '@/lib/llm/quota';
 import {
   bumpTicketGen,
-  FOLLOWUP_TICKET_REQUIRED_MESSAGE,
-  getActiveTicket,
+  ensureTicket,
+  FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE,
   TICKET_GENS_EXHAUSTED_MESSAGE,
   ticketAllowsGen,
 } from '@/lib/credits';
@@ -31,15 +30,14 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
   const env = getEnv(locals);
   const jobId = params.id!;
 
-  // Bucket chung với batch /api/match — chống spam cùng một chỗ
-  if (!(await allowUserAction(env.DB, 'llm-match', user.id, llmLimits(env).match15m))) {
-    return apiError(429, 'rate_limited', 'Bạn đã chấm lại quá nhiều lần trong 15 phút — thử lại sau ít phút.');
-  }
   const budget = await guardLlmBudget(env.DB, env);
   if (!budget.ok) return apiError(429, budget.code, budget.message);
 
-  const ticket = await getActiveTicket(env.DB, user.id, jobId);
-  if (!ticket) return apiError(429, 'followup_ticket_required', FOLLOWUP_TICKET_REQUIRED_MESSAGE);
+  // ADR-269: bấm công cụ nào trước thì công cụ đó xé vé — chưa có vé cho việc
+  // này thì xé ngay (trừ 1 credit việc); hết credit mới chặn kèm CTA nạp.
+  const ensure = await ensureTicket(env.DB, user.id, jobId);
+  if (!ensure.ok) return apiError(429, 'followup_credits_exhausted', FOLLOWUP_CREDITS_EXHAUSTED_MESSAGE);
+  const ticket = ensure.ticket;
   if (!(await ticketAllowsGen(env.DB, ticket.id, 'rescore'))) {
     return apiError(429, 'ticket_gens_exhausted', TICKET_GENS_EXHAUSTED_MESSAGE);
   }
