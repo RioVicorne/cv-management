@@ -51,7 +51,7 @@
     "SEPAY_PACK_25_VND": "199000",
     // ADR-299 — email nhận alert tiền-vào-chưa-đối-soát (rỗng = tắt email,
     // chỉ console.warn). Owner điền email vận hành ở staging/production.
-    "ADMIN_ALERT_EMAIL": ""
+    "ADMIN_ALERT_EMAIL": "khoatran.payment@gmail.com"
   },
   "d1_databases": [
     {
@@ -121,7 +121,7 @@
         "SEPAY_PACK_10_VND": "99000",
         "SEPAY_PACK_25_VND": "199000",
         // ADR-299 — email alert tiền-vào-chưa-đối-soát (rỗng = chỉ console.warn)
-        "ADMIN_ALERT_EMAIL": ""
+        "ADMIN_ALERT_EMAIL": "khoatran.payment@gmail.com"
       },
       "d1_databases": [
         {
@@ -201,7 +201,7 @@
         "SEPAY_PACK_10_VND": "99000",
         "SEPAY_PACK_25_VND": "199000",
         // ADR-299 — email alert tiền-vào-chưa-đối-soát (rỗng = chỉ console.warn)
-        "ADMIN_ALERT_EMAIL": ""
+        "ADMIN_ALERT_EMAIL": "khoatran.payment@gmail.com"
       },
       "d1_databases": [
         {
