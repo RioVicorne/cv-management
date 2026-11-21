@@ -14,6 +14,7 @@ import type {
   StepState,
   UpdateEventInput,
 } from '@/lib/schemas/application';
+import { abandonRunningJobsForApplication } from '@/lib/llm-jobs';
 import { parseStringArray } from '@/lib/json';
 
 export type ApplicationMutationResult =
@@ -384,6 +385,9 @@ export async function deleteApplication(
     .bind(applicationId, userId)
     .first<{ id: string }>();
   if (!app) return { ok: false, status: 404, code: 'application_not_found', message: 'Không tìm thấy vị trí trên bảng.' };
+  // ADR-308: có job sinh AI đang chạy cho vị trí này thì chốt + hoàn credit
+  // TRƯỚC khi xoá — không để credit đã trừ bốc hơi cùng job row (FK cascade).
+  await abandonRunningJobsForApplication(db, applicationId);
   await db.prepare('DELETE FROM job_applications WHERE id = ? AND user_id = ?').bind(applicationId, userId).run();
   return { ok: true, id: applicationId };
 }

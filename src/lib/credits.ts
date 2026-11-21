@@ -162,3 +162,47 @@ export async function refundCredit(db: D1Database, userId: string, ctx?: RefundC
       .bind(crypto.randomUUID(), ctx?.task ?? null, ctx?.relatedTxId ?? null, userId),
   ]);
 }
+
+/**
+ * ADR-308: tiêu 1 credit cho MỘT job sinh AI (llm_jobs) — trừ credit + gắn
+ * debit vào job + ghi sổ cái trong MỘT batch tương quan, đóng khe hở crash
+ * giữa "đã trừ" và "đã ghi" của consumeCredit (statement rời) đối với đường
+ * có job. Không trừ khi hết credit HOẶC job không còn running (bị chốt chết
+ * ngay trước đó) — caller đọc lại job để phân biệt hai trường hợp. txId đồng
+ * thời là id dòng debit để releaseJob liên kết hoàn sau này.
+ */
+export async function consumeCreditForJob(
+  db: D1Database,
+  userId: string,
+  jobId: string,
+  task?: string
+): Promise<CreditSpend> {
+  const txId = crypto.randomUUID();
+  const results = await db.batch([
+    // (1) gắn debit vào job — chỉ khi job đang chạy, chưa trả tiền, user còn credit
+    db
+      .prepare(
+        `UPDATE llm_jobs SET credit_tx_id = ?
+         WHERE id = ? AND status = 'running' AND credit_tx_id IS NULL
+           AND (SELECT match_credits FROM users WHERE id = ?) > 0`
+      )
+      .bind(txId, jobId, userId),
+    // (2) trừ credit — chỉ khi (1) đã ghi debit này (cùng transaction)
+    db
+      .prepare(
+        `UPDATE users SET match_credits = match_credits - 1
+         WHERE id = ? AND EXISTS (SELECT 1 FROM llm_jobs WHERE id = ? AND credit_tx_id = ?)`
+      )
+      .bind(userId, jobId, txId),
+    // (3) sổ cái — cùng điều kiện, balance_after đọc sau (2)
+    db
+      .prepare(
+        `INSERT INTO credit_transactions (id, user_id, delta, reason, task, balance_after)
+         SELECT ?, ?, -1, 'usage', ?, u.match_credits FROM users u
+         WHERE u.id = ? AND EXISTS (SELECT 1 FROM llm_jobs WHERE id = ? AND credit_tx_id = ?)`
+      )
+      .bind(txId, userId, task ?? null, userId, jobId, txId),
+  ]);
+  const charged = (results[1].meta.changes ?? 0) === 1;
+  return { ok: charged, txId: charged ? txId : null };
+}

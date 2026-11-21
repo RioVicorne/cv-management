@@ -501,6 +501,8 @@ AC:
 - [ ] Minh bạch: ghi chú "số liệu trong mẫu STAR là minh họa — thay số thật"; không URL, không ngày tuyệt đối ở timeline, không tên người/link bịa (validator).
 - [ ] Lỗi thiếu vé theo từng việc nêu rõ cần tạo CV riêng và có CTA tạo CV ngay trong panel; lỗi không lặp ở khu tóm tắt khi chưa có vòng ứng tuyển để xem (ADR-268).
 - [ ] Mobile có tab "Phỏng vấn" riêng; desktop nằm trên lộ trình; bản in CV không bị dính playbook.
+- [ ] (ADR-308) Tải lại trang giữa chừng KHÔNG mất lần tạo: mở lại thấy tiếp màn "Đang tạo…" (job sinh được ghi ở server kèm tim đập) rồi playbook tự hiện khi xong; dòng trấn an "không trừ credit lần hai" ngay dưới trạng thái đang tạo.
+- [ ] (ADR-308) Không bao giờ trừ credit 2 lần cho một lần tạo dang dở: POST khi job còn sống → 202 pending (không charge, không gọi LLM thêm); job chết (server bị huỷ sau khi trang rời) → báo "bị gián đoạn — credit được hoàn lại" + nút Thử lại (lần chết được hoàn, thử lại ăn cache nếu còn mới thì free).
 
 ## US-41 — Kết nối trợ lý AI bằng một nút, tự biết khi kết nối thành công (FDD 3.8, ADR-164)
 **Là** người dùng muốn đưa trợ lý AI (Claude, ChatGPT, Cursor, Gemini CLI, Claude Code) vào dùng dữ liệu VIECNHANHAI, **tôi muốn** bấm một nút Kết nối trên trang /mcp là nền tảng đích mở ra với cấu hình VIECNHANHAI đã điền sẵn (hoặc gần nhất mà nền tảng đó hỗ trợ), **để** không phải tự tìm trang cài đặt, copy-dán URL theo hướng dẫn dài.
@@ -612,6 +614,7 @@ AC:
 - [ ] Hết credit: 429 credits_exhausted (mã thống nhất toàn app) kèm CTA "Nạp credit" → /upgrade; đơn đã thanh toán cộng đúng số credit vào cùng pool (E2E local: webhook → +N).
 - [ ] Mở trang Lộ trình ứng tuyển KHÔNG tự tốn credit — hero CTA + dialog "1 credit/lần tạo" xác nhận trước khi sinh.
 - [ ] Migration 0026: user cũ được cộng dồn số dư vé việc cũ vào credit; bảng followup_tickets bị drop; không còn code nào đọc followup_credits.
+- [ ] (ADR-308) Bất biến "một lần sinh hoặc cho kết quả hoặc được hoàn credit": lần sinh dang dở (tải lại trang/xoá vị trí giữa chừng/Lỗi ngoài LLM) đều được hoàn đúng MỘT lần (liên kết debit gốc qua related_tx_id, dấu refunded_at chống hoàn lặp); trừ credit + ghi sổ cái của đường có job nằm trong cùng một transaction.
 
 ## US-50 — Mua gói việc bằng chuyển khoản QR, tự động xác nhận trong ~1 phút (ADR-198)
 

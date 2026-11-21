@@ -171,6 +171,11 @@ export function CoachLoadingState({ fetching = false }: { fetching?: boolean }) 
           ? 'Đang tải thông tin vị trí, tiến độ và nội dung chuẩn bị.'
           : 'Đang ghép yêu cầu trong JD với kinh nghiệm và kỹ năng của bạn.'}
       </p>
+      {!fetching && (
+        <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-foreground/55">
+          Tải lại trang không mất lần tạo này — lần tạo được ghi lại ở server, mở lại sẽ tiếp tục theo dõi, không trừ credit lần hai.
+        </p>
+      )}
       <div className="mt-6 h-1 w-full max-w-sm overflow-hidden rounded-full bg-muted" aria-hidden="true">
         <div className="h-full w-1/3 rounded-full bg-primary motion-safe:animate-[coach-loading-line_1.4s_ease-in-out_infinite]" />
       </div>

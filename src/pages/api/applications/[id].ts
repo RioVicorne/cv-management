@@ -13,6 +13,7 @@ import {
 import { getMatchByJob } from '@/lib/matches';
 import { getTailoredCvByJob } from '@/lib/tailored';
 import { getCoachByApplication } from '@/lib/coach';
+import { getRunningJob } from '@/lib/llm-jobs';
 import { moveApplicationSchema } from '@/lib/schemas/application';
 
 // Apply-brief (ADR-080 khối Tiến độ): mở thẻ kanban → mọi thứ cần để ứng tuyển
@@ -28,12 +29,15 @@ export const GET: APIRoute = async ({ params, locals }) => {
   const app = await getApplication(env.DB, user.id, params.id!);
   if (!app) return apiError(404, 'application_not_found', 'Không tìm thấy vị trí trên bảng.');
 
-  const [match, tailoredCv, steps, events, coach, columns] = await Promise.all([
+  const [match, tailoredCv, steps, events, coach, coachJob, columns] = await Promise.all([
     getMatchByJob(env.DB, user.id, app.jobId),
     getTailoredCvByJob(env.DB, user.id, app.jobId),
     listSteps(env.DB, user.id, app.id),
     listEventsForApplication(env.DB, user.id, app.id),
     getCoachByApplication(env.DB, app.id),
+    // ADR-308: lần sinh chiến lược đang chạy (tim đập ở server) — client thấy
+    // cái này thì hiện tiếp màn "Đang tạo…" và poll GET /coach thay vì sinh mới.
+    getRunningJob(env.DB, app.id, 'coach'),
     // ADR-180: chips chuyển cột trên trang chi tiết (mobile không kéo thẻ được —
     // HTML5 DnD chết trên touch, nút ⇄ đã gỡ ADR-165).
     getBoardColumns(env.DB, user.id),
@@ -56,6 +60,9 @@ export const GET: APIRoute = async ({ params, locals }) => {
     steps,
     events,
     coach: coach ? { id: coach.id, prep: coach.prep, provider: coach.provider, createdAt: coach.createdAt } : null,
+    coachJob: coachJob
+      ? { id: coachJob.id, status: coachJob.status, alive: coachJob.alive, startedAt: coachJob.startedAt }
+      : null,
   });
 };
 

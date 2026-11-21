@@ -7,6 +7,7 @@
 import { syncAll } from '../src/ingest/sync';
 import type { SyncResult } from '../src/ingest/sync';
 import { purgeExpiredAuthData, purgeSepayLedger, purgeUnverifiedUsers } from '../src/lib/auth/cleanup';
+import { abandonDeadJobs } from '../src/lib/llm-jobs';
 
 interface Env {
   DB: D1Database;
@@ -47,6 +48,15 @@ export default {
           );
         } catch (error) {
           console.error('[ingest] auth cleanup failed:', error);
+        }
+        // ADR-308: chốt + hoàn credit cho job sinh AI đã chết (client tải lại
+        // trang giữa chừng rồi không quay lại) — an toàn vì idempotent, ai đã
+        // được hoàn rồi sẽ không hoàn lần nữa (refunded_at).
+        try {
+          const reclaimed = await abandonDeadJobs(env.DB);
+          if (reclaimed > 0) console.log(`[cron] llm_jobs chết đã chốt + hoàn credit: ${reclaimed}`);
+        } catch (error) {
+          console.error('[ingest] llm_jobs cleanup failed:', error);
         }
       })()
     );

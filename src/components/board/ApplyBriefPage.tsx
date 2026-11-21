@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
+import RegenPlanConfirmDialog from './RegenPlanConfirmDialog';
 import {
   Dialog,
   DialogContent,
@@ -115,6 +116,17 @@ interface ApplyBrief {
     provider: string | null;
     createdAt: string;
   } | null;
+  /** Lần sinh chiến lược đang chạy ở server (ADR-308) — null khi không có. */
+  coachJob: CoachJobView | null;
+}
+
+/** Trạng thái một lần sinh AI (llm_jobs) — GET /api/applications/:id/coach. */
+interface CoachJobView {
+  id: string;
+  status: 'running' | 'done' | 'failed';
+  alive: boolean;
+  startedAt: string;
+  error: string | null;
 }
 
 export interface ApplyBriefFallback {
@@ -127,6 +139,23 @@ export interface ApplyBriefFallback {
 interface ApplyBriefPageProps {
   applicationId: string;
   fallback: ApplyBriefFallback;
+}
+
+// ADR-308: theo dõi lần sinh đang chạy ở server sau khi bấm tạo HAY sau khi
+// tải lại trang giữa chừng — poll nhẹ GET /coach 2.5s/lần tới khi xong/lỗi.
+const COACH_POLL_MS = 2500;
+// Trần chờ: dài hơn worst-case một lần sinh (5 provider × timeout 120s).
+const COACH_WAIT_MAX_MS = 12 * 60_000;
+// Poll hỏng nhiều lần liên tiếp (mạng đứt) → dừng chờ, dừng báo "đang tạo".
+const COACH_MAX_FAILED_POLLS = 8;
+
+const COACH_INTERRUPTED_MESSAGE =
+  'Lần tạo trước bị gián đoạn — có thể bạn đã tải lại trang trong lúc AI đang viết. Credit của lần đó được hoàn lại; bấm Thử lại để tạo mới.';
+const COACH_LLM_FAILED_MESSAGE = 'AI provider gặp lỗi lúc tạo chiến lược — credit đã hoàn lại. Vui lòng thử lại.';
+const COACH_INTERNAL_ERROR_MESSAGE = 'Lỗi hệ thống lúc tạo chiến lược — credit đã hoàn lại. Vui lòng thử lại.';
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function scorePillClass(score: number | null): string {
@@ -215,6 +244,10 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const [error, setError] = useState<string | null>(null);
   const [tailoring, setTailoring] = useState(false);
   const [planning, setPlanning] = useState(false);
+  // ADR-309: dialog xác nhận trước khi regen lộ trình (bộc lộ 1 credit) — nút
+  // regen cũ bấm im lặng → trừ credit bất ngờ. creditsLeft=null = đang tải.
+  const [planConfirmOpen, setPlanConfirmOpen] = useState(false);
+  const [creditsLeft, setCreditsLeft] = useState<number | null>(null);
   const [coaching, setCoaching] = useState(false);
   const [coachError, setCoachError] = useState<string | null>(null);
   const [coachErrorCode, setCoachErrorCode] = useState<string | null>(null);
@@ -238,6 +271,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const [scheduleTitle, setScheduleTitle] = useState('');
   const [scheduleAt, setScheduleAt] = useState('');
   const [savingEvent, setSavingEvent] = useState(false);
+  // ADR-308: "phiên" của vòng theo dõi lần sinh ở server — bump để hủy mọi vòng
+  // poll đang treo (bấm tạo mới / đổi applicationId / rời trang).
+  const coachWaitSeq = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -251,7 +287,11 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         return data;
       })
       .then((data) => {
-        if (!cancelled) setBrief(data);
+        if (cancelled) return;
+        setBrief(data);
+        // ADR-308: mở lại trang giữa chừng có lần sinh đang chạy → hiện tiếp
+        // màn "Đang tạo…" và theo dõi job cũ — KHÔNG sinh mới, không trừ credit lần 2.
+        if (!data.coach && data.coachJob?.status === 'running') resumeCoachJobFromBrief();
       })
       .catch((err: unknown) => {
         if (!cancelled) setError((err as Error).message);
@@ -261,8 +301,20 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       });
     return () => {
       cancelled = true;
+      coachWaitSeq.current += 1;
     };
   }, [applicationId]);
+
+  /** Mở dialog xác nhận regen (ADR-309) + kéo số credit còn lại cho label. */
+  function openPlanConfirm(): void {
+    setPlanConfirmOpen(true);
+    fetch('/api/credits/overview')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { balances?: { credits?: number } } | null) => {
+        if (typeof d?.balances?.credits === 'number') setCreditsLeft(d.balances.credits);
+      })
+      .catch(() => undefined);
+  }
 
   async function refetchBrief(): Promise<void> {
     try {
@@ -295,29 +347,140 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
     }
   }
 
+  /** Hỏi server trạng thái lần sinh mới nhất (null = lỗi mạng / không có job). */
+  async function fetchCoachJob(): Promise<CoachJobView | null> {
+    try {
+      const res = await fetch(`/api/applications/${applicationId}/coach`);
+      if (!res.ok) return null;
+      const data = (await res.json().catch(() => ({}))) as { job?: CoachJobView | null };
+      return data.job ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Job failed → copy + mã lỗi đúng loại (đủ điều kiện hiện panel nạp credit). */
+  function failFromJob(job: CoachJobView): void {
+    if (job.error === 'credits_exhausted') {
+      setCoachErrorCode(TOPUP_EXHAUSTED_CODE);
+      setCoachError('Bạn đã dùng hết credit AI của tài khoản này — nạp thêm để tạo chiến lược phỏng vấn.');
+      return;
+    }
+    setCoachErrorCode(null);
+    setCoachError(
+      job.error === 'llm_failed'
+        ? COACH_LLM_FAILED_MESSAGE
+        : job.error === 'abandoned'
+          ? COACH_INTERRUPTED_MESSAGE
+          : COACH_INTERNAL_ERROR_MESSAGE
+    );
+  }
+
+  /** Yêu cầu server chốt + hoàn credit job chết (tim ngưng) — không sinh mới. */
+  async function releaseDeadCoachJob(): Promise<void> {
+    await fetch(`/api/applications/${applicationId}/coach`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ release: true }),
+    }).catch(() => undefined);
+  }
+
+  /**
+   * Theo dõi lần sinh đang chạy ở server: poll GET /coach tới khi done (nạp
+   * brief — playbook ghép vào UI), failed (báo lỗi — credit đã hoàn), hoặc tim
+   * ngưng (job chết → chốt + hoàn NGAY rồi báo gián đoạn). seq hủy được vòng
+   * khi user bấm tạo mới / đổi trang giữa chừng.
+   */
+  async function waitForCoachJob(seq: number): Promise<void> {
+    const deadline = Date.now() + COACH_WAIT_MAX_MS;
+    let failedPolls = 0;
+    try {
+      while (seq === coachWaitSeq.current) {
+        await sleep(COACH_POLL_MS);
+        if (seq !== coachWaitSeq.current) return;
+        const job = await fetchCoachJob();
+        if (!job) {
+          failedPolls += 1;
+          if (failedPolls >= COACH_MAX_FAILED_POLLS) {
+            // Mạng đứt kéo dài — dừng "đang tạo", nạp lại brief cho chắc.
+            await refetchBrief();
+            return;
+          }
+        } else if (job.status === 'done') {
+          await refetchBrief();
+          return;
+        } else if (job.status === 'failed') {
+          failFromJob(job);
+          return;
+        } else if (!job.alive) {
+          // Tim ngưng = worker đã bị huỷ (thường do trang đã tải lại giữa chừng
+          // lần trước) — chốt + hoàn credit ngay rồi báo gián đoạn, không tự sinh lại.
+          await releaseDeadCoachJob();
+          setCoachErrorCode(null);
+          setCoachError(COACH_INTERRUPTED_MESSAGE);
+          return;
+        }
+        if (Date.now() > deadline) {
+          await refetchBrief();
+          return;
+        }
+      }
+    } finally {
+      if (seq === coachWaitSeq.current) setCoaching(false);
+    }
+  }
+
+  /** Mở trang thấy job đang chạy (sau reload) — hiện tiếp màn chờ, theo dõi. */
+  function resumeCoachJobFromBrief(): void {
+    setCoaching(true);
+    setCoachError(null);
+    setCoachErrorCode(null);
+    const seq = ++coachWaitSeq.current;
+    void waitForCoachJob(seq);
+  }
+
   async function generateCoach(): Promise<void> {
     if (coaching) return;
     setCoaching(true);
     setCoachError(null);
     setCoachErrorCode(null);
+    const seq = ++coachWaitSeq.current;
     try {
-      const res = await fetch(`/api/applications/${applicationId}/coach`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      });
-      const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-      if (!res.ok) {
-        const failure = new Error(data.message ?? data.error ?? `Lỗi ${res.status}`) as Error & { code?: string };
-        failure.code = data.error;
-        throw failure;
+      let pending = false;
+      try {
+        const res = await fetch(`/api/applications/${applicationId}/coach`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string; pending?: boolean };
+        if (!res.ok) {
+          const failure = new Error(data.message ?? data.error ?? `Lỗi ${res.status}`) as Error & { code?: string };
+          failure.code = data.error;
+          throw failure;
+        }
+        // 202 = server đã có job đang chạy (tải lại trang / tab thứ hai) —
+        // theo dõi tiếp, KHÔNG trừ credit lần 2.
+        pending = data.pending === true;
+      } catch (err) {
+        // POST gãy (mạng đứt/tải lại) KHÔNG có nghĩa là server đã dừng — hỏi
+        // trạng thái job trước khi báo lỗi, để không ai phải bấm lại và bị trừ tiếp.
+        const job = await fetchCoachJob();
+        if (!job || job.status !== 'running') throw err;
+        pending = true;
+      }
+      if (seq !== coachWaitSeq.current) return;
+      if (pending) {
+        await waitForCoachJob(seq);
+        return;
       }
       await refetchBrief();
     } catch (err) {
+      if (seq !== coachWaitSeq.current) return;
       setCoachError((err as Error).message);
       setCoachErrorCode((err as Error & { code?: string }).code ?? null);
     } finally {
-      setCoaching(false);
+      if (seq === coachWaitSeq.current) setCoaching(false);
     }
   }
 
@@ -1271,7 +1434,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                     variant="ghost"
                     size="sm"
                     className="h-7 gap-1 px-2 text-[11px] text-muted-foreground"
-                    onClick={() => void generatePlan(true)}
+                    onClick={openPlanConfirm}
                     disabled={planning}
                   >
                     {planning ? <Loader2Icon className="size-3 animate-spin" /> : <RotateCwIcon className="size-3" />}
@@ -1449,6 +1612,19 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ADR-309: xác nhận chi phí trước khi tạo lại lộ trình (family ADR-280). */}
+      <RegenPlanConfirmDialog
+        open={planConfirmOpen}
+        jobTitle={app.jobTitle}
+        creditsLeft={creditsLeft}
+        busy={planning}
+        onCancel={() => setPlanConfirmOpen(false)}
+        onConfirm={() => {
+          setPlanConfirmOpen(false);
+          void generatePlan(true);
+        }}
+      />
     </div>
   );
 }

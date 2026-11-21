@@ -5,8 +5,13 @@ import {
   getCoachByApplication,
   getFreshCoachPrep,
   parseCoachPrep,
+  runCoachJob,
   saveCoachPrep,
+  type CoachGenerationInput,
 } from './coach';
+import { abandonDeadJobs, claimJob, getJobById } from '@/lib/llm-jobs';
+import { consumeCreditForJob } from '@/lib/credits';
+import { LlmError } from '@/lib/llm/client';
 import type { InterviewCoachPrep } from '@/lib/schemas/application';
 
 // CODE-003 (audit run-4): service interview_coach — cache TTL 7 ngày theo
@@ -121,5 +126,186 @@ describe('coach service', () => {
     expect(parseCoachPrep('not-json')).toBeNull();
     expect(parseCoachPrep(JSON.stringify({ processOverview: 'thiếu field' }))).toBeNull();
     expect(parseCoachPrep(JSON.stringify(PREP))).not.toBeNull();
+  });
+});
+
+// ADR-308: runCoachJob — chạy trọn lần sinh trong job llm_jobs: mọi lối ra đều
+// chốt job (done kèm kết quả / failed + hoàn credit đúng một lần), kết quả bị
+// bỏ khi job đã chết giữa chừng (superseded — không có đường vừa hoàn vừa có).
+
+const GEN_INPUT: CoachGenerationInput = {
+  jobTitle: 'React dev',
+  company: 'Acme',
+  jobSkills: ['React'],
+  jdExcerpt: 'React + Node',
+  matchedSkills: ['React'],
+  missingSkills: ['Go'],
+  score: 80,
+  profileHeadline: 'FE dev',
+  profileSkills: ['React'],
+  existingStepLabels: [],
+};
+
+async function creditsOf(db: D1Database): Promise<number> {
+  const row = await db.prepare('SELECT match_credits AS c FROM users WHERE id = ?').bind(USER).first<{ c: number }>();
+  return row?.c ?? -1;
+}
+
+/** Job đã claim + đã trả credit — như route làm trước khi gọi runCoachJob. */
+async function claimedChargedJob(db: D1Database, appId: string): Promise<string> {
+  const claim = await claimJob(db, { applicationId: appId, userId: USER, task: 'coach', inputHash: 'hash-t' });
+  expect(claim.claimed).toBe(true);
+  const spend = await consumeCreditForJob(db, USER, claim.job!.id, 'coach');
+  expect(spend.ok).toBe(true);
+  return claim.job!.id;
+}
+
+function fakeGenerate(
+  impl: (env: CloudflareEnv, input: { userId?: string }) => Promise<{ prep: InterviewCoachPrep; provider: string; usage: [] }>
+) {
+  return impl;
+}
+
+describe('runCoachJob (ADR-308)', () => {
+  it('thành công: lưu playbook + chốt done + seed steps khi chưa có lộ trình', async () => {
+    const db = createAuthDb();
+    const appId = await seed(db);
+    const jobId = await claimedChargedJob(db, appId);
+    expect(await creditsOf(db)).toBe(19);
+
+    const outcome = await runCoachJob({
+      db,
+      env: {} as CloudflareEnv,
+      jobId,
+      applicationId: appId,
+      userId: USER,
+      inputHash: 'hash-t',
+      input: GEN_INPUT,
+      hadSteps: false,
+      generate: fakeGenerate(async () => ({ prep: PREP, provider: 'gemini', usage: [] })),
+      heartbeatMs: 60_000, // không đập tim trong test
+    });
+
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) {
+      expect(outcome.provider).toBe('gemini');
+      expect(outcome.stepsSeeded).toBe(true);
+    }
+    const job = await getJobById(db, jobId);
+    expect(job!.status).toBe('done');
+    expect(job!.resultId).toBe(outcome.ok ? outcome.id : null);
+    const saved = await getCoachByApplication(db, appId);
+    expect(saved!.prep.processOverview).toContain('3 vòng');
+    // stages (1 vòng) + "Kết quả cuối"
+    expect((await db.prepare('SELECT COUNT(*) AS n FROM application_steps').first<{ n: number }>())!.n).toBe(2);
+    expect(await creditsOf(db)).toBe(19); // thành công → giữ nguyên
+  });
+
+  it('hadSteps: không seed đè lộ trình user đã có', async () => {
+    const db = createAuthDb();
+    const appId = await seed(db);
+    await db
+      .prepare("INSERT INTO application_steps (id, application_id, label, position) VALUES ('st-1', ?, 'Sơ duyệt', 0)")
+      .bind(appId)
+      .run();
+    const jobId = await claimedChargedJob(db, appId);
+
+    const outcome = await runCoachJob({
+      db,
+      env: {} as CloudflareEnv,
+      jobId,
+      applicationId: appId,
+      userId: USER,
+      inputHash: 'hash-t',
+      input: GEN_INPUT,
+      hadSteps: true,
+      generate: fakeGenerate(async () => ({ prep: PREP, provider: 'gemini', usage: [] })),
+    });
+
+    expect(outcome.ok && outcome.stepsSeeded).toBe(false);
+    expect((await db.prepare('SELECT COUNT(*) AS n FROM application_steps').first<{ n: number }>())!.n).toBe(1);
+  });
+
+  it('LlmError: chốt failed/llm_failed + hoàn credit + ghi llm_usage attempts', async () => {
+    const db = createAuthDb();
+    const appId = await seed(db);
+    const jobId = await claimedChargedJob(db, appId);
+
+    const outcome = await runCoachJob({
+      db,
+      env: {} as CloudflareEnv,
+      jobId,
+      applicationId: appId,
+      userId: USER,
+      inputHash: 'hash-t',
+      input: GEN_INPUT,
+      hadSteps: false,
+      generate: fakeGenerate(async () => {
+        throw new LlmError('Tất cả LLM provider đều thất bại', [
+          { providerId: 'gemini', model: 'gemini-2.5-flash', status: 'http_error', tokensIn: null, tokensOut: null, estimated: 0, durationMs: 12 },
+        ]);
+      }),
+    });
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'llm_failed' });
+    const job = await getJobById(db, jobId);
+    expect(job!.status).toBe('failed');
+    expect(job!.error).toBe('llm_failed');
+    expect(job!.refundedAt).not.toBeNull();
+    expect(await creditsOf(db)).toBe(20);
+    expect((await db.prepare("SELECT COUNT(*) AS n FROM llm_usage WHERE status = 'http_error'").first<{ n: number }>())!.n).toBe(1);
+    expect(await getCoachByApplication(db, appId)).toBeNull();
+  });
+
+  it('exception ngoài LLM (vd. D1): chốt failed/internal_error + hoàn credit, không throw', async () => {
+    const db = createAuthDb();
+    const appId = await seed(db);
+    const jobId = await claimedChargedJob(db, appId);
+
+    const outcome = await runCoachJob({
+      db,
+      env: {} as CloudflareEnv,
+      jobId,
+      applicationId: appId,
+      userId: USER,
+      inputHash: 'hash-t',
+      input: GEN_INPUT,
+      hadSteps: false,
+      generate: fakeGenerate(async () => {
+        throw new Error('boom ngoài LLM');
+      }),
+    });
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'internal_error' });
+    const job = await getJobById(db, jobId);
+    expect(job!.error).toBe('internal_error');
+    expect(await creditsOf(db)).toBe(20);
+  });
+
+  it('job chết giữa chừng (reload): kết quả bị bỏ (superseded) — không lưu, không đụng credit đã hoàn', async () => {
+    const db = createAuthDb();
+    const appId = await seed(db);
+    const jobId = await claimedChargedJob(db, appId);
+    // Giả lập worker bị huỷ sau khi client rời: tim ngưng → bị chốt + hoàn.
+    await db.prepare("UPDATE llm_jobs SET heartbeat_at = datetime('now', '-60 seconds') WHERE id = ?").bind(jobId).run();
+    await abandonDeadJobs(db, { applicationId: appId, task: 'coach' });
+    expect(await creditsOf(db)).toBe(20);
+
+    const outcome = await runCoachJob({
+      db,
+      env: {} as CloudflareEnv,
+      jobId,
+      applicationId: appId,
+      userId: USER,
+      inputHash: 'hash-t',
+      input: GEN_INPUT,
+      hadSteps: false,
+      generate: fakeGenerate(async () => ({ prep: PREP, provider: 'gemini', usage: [] })),
+    });
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'superseded' });
+    expect(await getCoachByApplication(db, appId)).toBeNull();
+    expect((await db.prepare('SELECT COUNT(*) AS n FROM llm_jobs WHERE status = \'failed\'').first<{ n: number }>())!.n).toBe(1);
+    expect(await creditsOf(db)).toBe(20); // hoàn đúng một lần, không đụng thêm
   });
 });

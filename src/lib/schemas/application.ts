@@ -170,6 +170,9 @@ export type InterviewCoachPrep = z.infer<typeof interviewCoachSchema>;
 
 export const generateCoachSchema = z.object({
   force: z.boolean().optional(),
+  // ADR-308: client thấy job chết (tim ngưng) → chốt + hoàn credit NGAY,
+  // không sinh mới, không tốn thêm gì.
+  release: z.boolean().optional(),
 });
 
 export const addStepSchema = z.object({
