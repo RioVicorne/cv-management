@@ -3508,3 +3508,11 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Gỡ toàn bộ focus indicator khỏi mọi control, ở nguồn class chứ không che bằng CSS: (1) xoá các utility `focus:`/`focus-visible:` ring-\*/outline-\*/border-ring trong ~40 file .tsx/.astro (Input, Textarea, Select, Checkbox, Button, Tabs, dialog close, nav link, trang admin...); (2) xoá rule fallback `:focus-visible { outline: 2px solid var(--ring) !important }` trong global.css. GIỮ NGUYÊN: `outline-none`, hover/bg-highlight states, viền đỏ lỗi `aria-invalid`, skip-link, `focus:bg-*` của menu. Điều chỉnh ADR-289: câu hệ quả "focus ring vẫn hiện khi user Tab bằng bàn phím (giữ accessibility)" không còn đúng.
 
 **Hệ quả:** Không còn khung/ring quanh control ở bất kỳ trạng thái focus nào, toàn app, mọi môi trường. Input text vẫn cho thấy vị trí qua caret nháy. Tradeoff accessibility (owner chấp nhận rõ ràng): người dùng bàn phím mất chỉ báo focus khi Tab (WCAG 2.4.7 không đạt) — nếu cần phục hồi, revert commit này là đủ vì mọi thay đổi là xoá class thuần. Lưu ý vận hành song song: thay đổi này viết cùng lúc session khác đang làm ADR-290 (gỡ password) trong working tree — commit này chỉ chứa các file UI, không cuộm hunks của session đó.
+
+## ADR-294 — 2026-11-21 — accepted — Sidebar đổi thứ tự nhóm: ỨNG TUYỂN lên trước HỒ SƠ NGHỀ NGHIỆP
+
+**Bối cảnh:** Owner yêu cầu đưa nhóm ỨNG TUYỂN (Việc làm / Theo dõi / Lịch) lên trên nhóm HỒ SƠ NGHỀ NGHIỆP (Ví hồ sơ / CV đã lưu) — việc làm là tác vụ hằng ngày, hồ sơ chỉ ghé thỉnh thoảng. ADR-257 đang đặt Hồ sơ trước Ứng tuyển.
+
+**Quyết định:** Đổi thứ tự trong NAV_SECTIONS ở CẢ HAI nơi định nghĩa (duplicate có chủ đích, ADR-257: desktop `Base.astro` + drawer mobile `MobileNav.tsx`): Tổng quan → **ỨNG TUYỂN** → HỒ SƠ NGHỀ NGHIỆP → GÓI & THANH TOÁN. Thành phần từng nhóm không đổi.
+
+**Hệ quả:** Cấu trúc 4 nhãn của ADR-257 giữ nguyên, chỉ đổi thứ tự 2 nhóm đầu — chuỗi thứ tự ghi trong ADR-257 được thay bởi ADR này. Breadcrumb topbar derive theo href (không phụ thuộc thứ tự mảng) nên không đổi hành vi. Vận hành song song: hunk `Base.astro` của thay đổi này bị commit focus-ring `1fc2271` cuộm (session khác commit khi working tree đang chứa edit này); `MobileNav.tsx` + docs nằm trong commit riêng của ADR này.

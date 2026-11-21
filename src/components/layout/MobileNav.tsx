@@ -55,18 +55,19 @@ type MobileNavItem = {
 const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
   { items: [{ href: '/overview', label: 'Tổng quan', icon: LayoutDashboardIcon }] },
   {
-    label: 'HỒ SƠ NGHỀ NGHIỆP',
-    items: [
-      { href: '/wallet', label: 'Ví hồ sơ', icon: FolderOpenIcon },
-      { href: '/wallet/cv', label: 'CV đã lưu', icon: FileTextIcon },
-    ],
-  },
-  {
+    // 2026-11-21 (owner): ỨNG TUYỂN trước HỒ SƠ NGHỀ NGHIỆP — đồng bộ Base.astro
     label: 'ỨNG TUYỂN',
     items: [
       { href: '/dashboard', label: 'Việc làm', icon: BriefcaseIcon },
       { href: '/dashboard/board', label: 'Theo dõi', icon: ListChecksIcon },
       { href: '/dashboard/calendar', label: 'Lịch', icon: CalendarDaysIcon },
+    ],
+  },
+  {
+    label: 'HỒ SƠ NGHỀ NGHIỆP',
+    items: [
+      { href: '/wallet', label: 'Ví hồ sơ', icon: FolderOpenIcon },
+      { href: '/wallet/cv', label: 'CV đã lưu', icon: FileTextIcon },
     ],
   },
   {
