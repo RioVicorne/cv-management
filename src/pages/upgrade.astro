@@ -38,14 +38,17 @@ const packs = listPacks(env);
 // tính động từ packs (đổi giá tự cập nhật).
 const vndFmt = new Intl.NumberFormat('vi-VN');
 const priciestPerCredit = Math.max(...packs.map((p) => p.amountVnd / p.credits));
+// Copy tông sản phẩm chuyên nghiệp (ADR-314): bỏ khẩu ngữ "săn việc/chủ lực/
+// hành trình dài"; hai headline CẤU TRÚC SONG SONG "Dành cho…" như ChatGPT
+// ("For focused…/For multi…"), subtitle tả cụ thể giá trị — không chữ marketing.
 const PACK_HEADLINES: Record<string, { headline: string; subtitle: string }> = {
   pack_10: {
-    headline: 'Đúng cho đợt săn việc chủ lực',
-    subtitle: 'Đủ credit cho quét việc + bộ công cụ chuẩn bị.',
+    headline: 'Dành cho đợt ứng tuyển tập trung',
+    subtitle: 'Đủ cho quét việc, CV riêng và chiến lược phỏng vấn của 1–2 vị trí.',
   },
   pack_25: {
-    headline: 'Tiết kiệm hơn cho hành trình dài',
-    subtitle: 'Săn nhiều việc cùng lúc, không phải nạp giữa chừng.',
+    headline: 'Dành cho ứng tuyển đa vị trí',
+    subtitle: 'Theo đuổi nhiều vị trí song song, không cần nạp lại giữa chừng.',
   },
 };
 // Danh sách lợi ích KHÁC NHAU mỗi gói (owner: 2 list giống hệt thì user không

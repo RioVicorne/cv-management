@@ -3720,3 +3720,12 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Header /upgrade chỉ còn h1 + chip số dư (link /credits). Bỏ cả dòng lẫn link "Xem Credits" thừa; phần giải thích "mỗi lần chạy AI tốn 1 credit" chuyển vào `title` của chip (tooltip) và đã có sẵn ở dòng đầu checklist gói base. Nhánh không có số liệu giờ không hiển thị gì thêm (login là luôn có số).
 
 **Hệ quả:** Header gọn một hàng; một nguồn duy nhất cho số dư ngay tại trang mua. Supersedes mệnh đề "dòng ngữ cảnh" của ADR-258 (phần còn lại của ADR-258 giữ nguyên).
+
+
+## ADR-314 — 2026-11-21 — accepted — Copy /upgrade bỏ khẩu ngữ marketing, tông sản phẩm chuyên nghiệp: hai headline song song "Dành cho…" (điều chỉnh ADR-311)
+
+**Bối cảnh:** Owner chê 4 dòng card /upgrade là slop: "Đúng cho đợt săn việc chủ lực / Đủ credit cho quét việc + bộ công cụ chuẩn bị" và "Tiết kiệm hơn cho hành trình dài / Săn nhiều việc cùng lúc…" — yêu cầu "bớt slop, đổi tên cho nghe enterprise hơn".
+
+**Quyết định:** Headline CẤU TRÚC SONG SONG như ChatGPT ("For focused… / For multi…"): pack_10 "Dành cho đợt ứng tuyển tập trung", pack_25 "Dành cho ứng tuyển đa vị trí". Subtitle tả giá trị cụ thể, không chữ marketing: "Đủ cho quét việc, CV riêng và chiến lược phỏng vấn của 1–2 vị trí." / "Theo đuổi nhiều vị trí song song, không cần nạp lại giữa chừng." Quy tắc copy rút ra cho /upgrade (và tham chiếu trang bán hàng khác): tránh "săn việc / chủ lực / hành trình dài / đúng cho…"; dùng danh ngữ tĩnh mô tả trường hợp dùng; hai gói giữ cú pháp đối xứng.
+
+**Hệ quả:** /pricing vẫn còn tagline cũ cùng tông ("hành trình săn việc", "đợt săn việc nghiêm túc", "săn việc dài hạn") — chưa đụng theo phạm vi yêu cầu; khi owner muốn đồng bộ thì áp cùng quy tắc này.
