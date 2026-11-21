@@ -170,9 +170,12 @@ export interface MatchRun {
 }
 
 /**
- * Chấm lần lượt mọi job ứng viên. Chạy theo chunk nhỏ (4 call song song) để
- * 25 job kịp xong trong giới hạn ~100s trước response đầu tiên của Cloudflare
- * (tránh 524), đồng thời không dồn 429 lên free tier (ADR-007).
+ * Chấm lần lượt mọi job ứng viên. Toàn bộ job chạy MỘT lượt song song — trước đây
+ * chunk 4 call/lượt sinh ra 3 lượt nối tiếp × ~25-35s (đo thật prod llm_usage
+ * 2026-11-21: 22.9s avg/call) khiến nút "Tìm việc mới" chờ 75-105s. Chunk 4 là
+ * di sản thời 25 job/run trên free tier (sợ 429 + trần ~100s response của CF);
+ * giờ cap 10 job/run + gateway tự host có cooldown rotate nên 10 call đồng loạt
+ * an toàn (10 subrequest << trần 50) và tổng thời gian = call chậm nhất.
  */
 export async function matchProfileToJobs(
   env: LlmEnv,
@@ -183,7 +186,9 @@ export async function matchProfileToJobs(
 ): Promise<MatchRun> {
   const results: JobMatch[] = [];
   const usage: UsageAttempt[] = [];
-  const CHUNK = 4;
+  // = MAX_JOBS_PER_RUN của route match — mọi job 1 lượt; nếu ngày nào đó nâng
+  // cap > 10 thì đặt lại chunk nhỏ để không dồn subrequest/429.
+  const CHUNK = 10;
   for (let i = 0; i < jobs.length; i += CHUNK) {
     const chunk = jobs.slice(i, i + CHUNK);
     const matched = await Promise.all(chunk.map((job) => matchOneJob(env, profile, job, careerContext, userId)));
