@@ -1,7 +1,7 @@
-// POST /api/admin/login/otp/request (ADR-300) — bước 1 form 2 bước không JS:
-// nhận email → nếu khớp secret ADMIN_EMAIL thì gửi mã OTP (bảng admin_otp_tokens,
-// tách khỏi users). LUÔN redirect về bước nhập mã kể cả email không khớp —
-// không lộ email nào là email quản trị (anti-enumeration).
+// POST /api/admin/login/otp/request (ADR-300, sửa bởi ADR-304) — bước 1 form 2 bước
+// không JS: chỉ email khớp secret ADMIN_EMAIL mới được gửi mã OTP (bảng
+// admin_otp_tokens, tách khỏi users) và sang bước nhập mã; email khác bị chặn NGAY
+// bước 1 với lỗi not_admin (owner chọn lộ rõ thay vì anti-enumeration của ADR-300).
 
 import type { APIRoute } from 'astro';
 import { getEnv } from '@/lib/env';
@@ -35,9 +35,10 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   const result = await requestAdminOtp(env, request, email);
   switch (result) {
     case 'sent':
-    case 'wrong_email':
-      // Giống hệt nhau từ ngoài nhìn vào: sang bước nhập mã
       return loginRedirect(base, { step: 'otp', email, next });
+    case 'wrong_email':
+      // ADR-304: chặn tại bước 1 — chỉ email quản trị mới thấy màn nhập mã
+      return loginRedirect(base, { error: 'not_admin', next });
     case 'rate_limited':
       return loginRedirect(base, { step: 'otp', email, next, error: 'rate' });
     case 'send_failed':

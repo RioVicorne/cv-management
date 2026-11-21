@@ -149,7 +149,7 @@ CV-Match
     ├── 7.3 /admin/jobs — kho việc làm: badge màu + icon theo nguồn, trạng thái còn/hết hạn, chip kỹ năng (ADR-051) + ngân sách + remote, lượt match, ngày đăng/cào; lọc nguồn + trạng thái hạn + remote + đã/chưa match + employment_type + category (ADR-181) + tìm kiếm (US-18)
     ├── 7.4 /admin/matches — lượt đối chiếu toàn hệ thống: điểm, provider, người dùng (US-18)
     ├── 7.5 /admin/sync — lịch sử sync_runs: trạng thái, job mới/cào, thời lượng (US-18)
-    ├── 7.6 Đăng nhập quản trị /admin/login — email OTP 2 bước (chỉ secret ADMIN_EMAIL nhận mã, bảng admin_otp_tokens tách users; ADR-300), cookie cvm_admin HMAC TTL 8h ký tách miền khỏi OAuth state (ADR-204), rate-limit gửi/nhập 5/15p/IP + fail-lock email (US-18, ADR-300, ADR-204)
+    ├── 7.6 Đăng nhập quản trị /admin/login — email OTP 2 bước (chỉ secret ADMIN_EMAIL nhận mã, email lạ chặn bước 1 — ADR-304; bảng admin_otp_tokens tách users; ADR-300), cookie cvm_admin HMAC TTL 8h ký tách miền khỏi OAuth state (ADR-204), rate-limit gửi/nhập 5/15p/IP + fail-lock email (US-18, ADR-300, ADR-204)
     ├── 7.7 /admin/sources — sức khỏe nguồn việc làm: tỷ trọng kho, mới 24h/7 ngày, còn hạn, TB kỹ năng/job, sync cuối (US-18, ADR-050)
     ├── 7.8 /admin/jobs/[id] — chi tiết việc làm + gợi ý ứng viên heuristic (overlap kỹ năng, không LLM) + matches AI sẵn có (US-18, ADR-050)
     ├── 7.9 /admin/ai-usage — AI & Chi phí: aggregates từ llm_usage (theo ngày/task/model/trạng thái, token thật vs estimated, top users, lỗi gần đây), ngân sách tháng + giới hạn quota read-only; mọi con số tiền nhãn "ước tính theo bảng giá nội bộ" (US-39, ADR-153)

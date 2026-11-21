@@ -69,7 +69,7 @@ describe('requestAdminOtp — gửi mã (ADR-300)', () => {
     expect(row?.token_hash).not.toBe(await hmacHex(AUTH_SECRET, `otp.v1:${ADMIN_EMAIL}:${code}`)); // không đụng công thức user
   });
 
-  it('email KHÔNG khớp → im lặng hoàn toàn: không email, không ghi DB (anti-enumeration)', async () => {
+  it('email KHÔNG khớp → im lặng hoàn toàn ở tầng lib: không email, không ghi DB (ADR-304: route chặn bước 1)', async () => {
     const db = createAuthDb();
     await expect(requestCode(db, 'attacker@example.com')).resolves.toBe('wrong_email');
     expect(fetchMock).not.toHaveBeenCalled();

@@ -3634,3 +3634,11 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Gỡ link phụ, CTA row chỉ còn MỘT nút (authed → "Về bảng điều khiển", anon → "Về trang chủ"). Người dùng vẫn tới được /jobs qua nút đó → dashboard/trang chủ có entry việc làm.
 
 **Hệ quả:** Câu chữ "một dòng + một nút" của ADR-301 giờ đúng nghĩa đen. Không đụng gì khác.
+
+## ADR-304 — 2026-11-21 — accepted — Admin OTP chặn email lạ NGAY bước 1 (bỏ anti-enumeration của ADR-300)
+
+**Bối cảnh:** Owner thử nhập email khác `khoatran.payment@gmail.com` tại /admin/login và thấy trang claim "Mã 6 số đã được gửi tới a***@gmail.com" (anti-enumeration của ADR-300: mọi email hợp lệ được redirect như nhau để không lộ email admin). Owner hiểu nhầm là "vẫn cho vào" và ra lệnh rõ: email lạ phải bị chặn ngay từ bước nhập email; chỉ email admin mới được thấy màn nhập mã.
+
+**Quyết định:** `POST /api/admin/login/otp/request` với email không khớp `ADMIN_EMAIL` → redirect về bước 1 kèm `error=not_admin` ("Email này không phải email quản trị — chỉ email quản trị mới nhận được mã."), KHÔNG sang bước nhập mã. Tầng lib (`admin-otp.ts`) giữ nguyên trả `wrong_email` im lặng (không gửi, không ghi DB) — chỉ route đổi mapping.
+
+**Hệ quả:** Nhánh anti-enumeration của ADR-300 bị thay thế. Email quản trị giờ có thể bị dò ra qua thông báo lỗi — tradeoff owner chấp nhận: biết email không cho quyền gì (mã chỉ về inbox ADMIN_EMAIL, verify email lạ vẫn fail-closed, rate-limit giữ nguyên). Người dùng thật gõ nhầm email sai thấy lỗi ngay thay vì chờ mã không bao giờ đến (UX tốt hơn cho case 1 người vận hành). Bảo mật không giảm về mặt khả năng đăng nhập: attacker vẫn cần mã trong inbox admin.

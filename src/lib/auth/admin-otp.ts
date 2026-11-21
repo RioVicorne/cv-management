@@ -73,14 +73,14 @@ function adminEmailDelivery(env: AdminOtpEnv, request: Request): EmailDelivery {
 
 export type AdminOtpRequestResult =
   | 'sent' // đã gửi mã (hoặc in console dev)
-  | 'wrong_email' // email hợp lệ nhưng không phải ADMIN_EMAIL — KHÔNG gửi, caller phản ứng giống 'sent' (anti-enumeration)
+  | 'wrong_email' // email hợp lệ nhưng không phải ADMIN_EMAIL — KHÔNG gửi mã; ADR-304: route chặn ngay bước 1 (error=not_admin)
   | 'rate_limited' // quá giới hạn IP hoặc cap gửi theo email
   | 'send_failed' // Resend lỗi — row vừa chèn đã được dọn
   | 'not_configured'; // thiếu ADMIN_EMAIL/AUTH_SECRET (console tắt)
 
 /**
  * Bước 1: xin mã OTP quản trị. Chỉ email khớp secret ADMIN_EMAIL mới được gửi mã;
- * email khác im lặng hoàn toàn (route vẫn redirect như thường để không lộ email nào là admin).
+ * email khác không gửi gì (ADR-304: route hiển thị lỗi và giữ người dùng ở bước 1).
  */
 export async function requestAdminOtp(env: AdminOtpEnv, request: Request, email: string | null): Promise<AdminOtpRequestResult> {
   if (!env.ADMIN_EMAIL || !env.AUTH_SECRET || !email || email !== env.ADMIN_EMAIL.trim().toLowerCase()) {

@@ -27,6 +27,7 @@ const maskedEmail = step === 'otp' && emailParam ? maskEmail(emailParam) : null;
 const step2Href = `/admin/login?next=${encodeURIComponent(next)}`;
 
 const ERROR_MESSAGES: Record<string, string> = {
+  not_admin: 'Email này không phải email quản trị — chỉ email quản trị mới nhận được mã.',
   otp_invalid: 'Mã không đúng hoặc đã hết hạn.',
   invalid_email: 'Địa chỉ email không hợp lệ — hãy kiểm tra lại.',
   rate: 'Thử lại sau — bạn đã thực hiện quá 5 lần trong 15 phút.',
