@@ -16,11 +16,7 @@ export const GET: APIRoute = async ({ locals, cookies }) => {
 
   const passkeys = await listPasskeys(env.DB, user.id);
 
-  // ADR-034: chỉ tài khoản email có mật khẩu; Google/GitHub do nhà cung cấp quản lý.
-  const passwordRow = await env.DB
-    .prepare('SELECT password_hash IS NOT NULL AS has_password FROM users WHERE id = ?')
-    .bind(user.id)
-    .first<{ has_password: number }>();
+  // ADR-293: bỏ hasPassword — không còn mật khẩu người dùng.
 
   const identityRows = await env.DB
     .prepare('SELECT provider FROM auth_identities WHERE user_id = ? ORDER BY provider')
@@ -40,7 +36,6 @@ export const GET: APIRoute = async ({ locals, cookies }) => {
 
   const body: SecurityOverview = {
     passkeys,
-    hasPassword: !!passwordRow?.has_password,
     oauthProviders: identityRows.results.map((r) => r.provider),
     sessions: sessionRows.results.map((s) => ({
       id: s.id,

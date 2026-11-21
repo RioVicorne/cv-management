@@ -31,52 +31,37 @@ describe('resolveOAuthUser (account linking ADR-016/017)', () => {
 
   it('email provider đã xác minh trùng user khác → link identity vào user đó (ADR-016 AC4)', async () => {
     const db = createAuthDb();
-    const passwordUserId = crypto.randomUUID();
+    const emailUserId = crypto.randomUUID();
     await db.batch([
-      db.prepare("INSERT INTO users (id, primary_auth_key, email, name, password_hash, onboarded) VALUES (?, 'email:shared@example.com', 'shared@example.com', 'Password User', 'pbkdf2-sha256$1$a$b', 1)").bind(passwordUserId),
-      db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES ('shared@example.com', ?, datetime('now'))").bind(passwordUserId),
+      db.prepare("INSERT INTO users (id, primary_auth_key, email, name, onboarded) VALUES (?, 'email:shared@example.com', 'shared@example.com', 'Email User', 1)").bind(emailUserId),
+      db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES ('shared@example.com', ?, datetime('now'))").bind(emailUserId),
     ]);
 
     const row = await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42' });
-    expect(row?.id).toBe(passwordUserId);
+    expect(row?.id).toBe(emailUserId);
     expect(row?.onboarded).toBe(1);
 
     const identity = await db.prepare("SELECT user_id FROM auth_identities WHERE provider = 'github' AND subject = 'gh-42'").first<{ user_id: string }>();
-    expect(identity?.user_id).toBe(passwordUserId);
+    expect(identity?.user_id).toBe(emailUserId);
   });
 
-  // F02 (audit run-2): pre-hijack — kẻ gian /register trước bằng email nạn nhân (unverified),
-  // chờ nạn nhân đăng nhập OAuth lần đầu thì session rơi vào tài khoản của kẻ gian.
-  it('email CHƯA verify (đăng ký trước) → link đúng chủ nhưng password của kẻ đăng ký bị xóa', async () => {
+  // F02 (audit run-2) đã vô nghĩa từ ADR-293 (không còn mật khẩu): email chưa
+  // verify do ai đó đăng ký trước — chủ mailbox thật luôn tự lấy lại được qua
+  // đăng nhập OTP; OAuth link chỉ cần verify email và gắn identity đúng chủ.
+  it('email CHƯA verify (đăng ký trước) → link identity + verify email cho chủ thật', async () => {
     const db = createAuthDb();
-    const attackerId = crypto.randomUUID();
+    const preRegId = crypto.randomUUID();
     await db.batch([
-      db.prepare("INSERT INTO users (id, primary_auth_key, email, name, password_hash, onboarded) VALUES (?, 'email:shared@example.com', 'shared@example.com', 'Attacker', 'pbkdf2-sha256$1$a$b', 1)").bind(attackerId),
+      db.prepare("INSERT INTO users (id, primary_auth_key, email, name, onboarded) VALUES (?, 'email:shared@example.com', 'shared@example.com', 'Pre-registered', 1)").bind(preRegId),
       // verified_at NULL — đúng như /register tạo cho email bất kỳ
-      db.prepare("INSERT INTO user_emails (email, user_id) VALUES ('shared@example.com', ?)").bind(attackerId),
+      db.prepare("INSERT INTO user_emails (email, user_id) VALUES ('shared@example.com', ?)").bind(preRegId),
     ]);
 
     const row = await resolveOAuthUser(db, GOOGLE);
-    expect(row?.id).toBe(attackerId); // link vào đúng tài khoản của email — chủ thật giờ là người dùng OAuth
+    expect(row?.id).toBe(preRegId); // link vào đúng tài khoản của email — chủ thật giờ là người dùng OAuth
 
-    const user = await db.prepare('SELECT password_hash FROM users WHERE id = ?').bind(attackerId).first<{ password_hash: string | null }>();
-    expect(user?.password_hash).toBeNull(); // password kẻ gian đã chết
     const email = await db.prepare('SELECT verified_at FROM user_emails WHERE email = ?').bind('shared@example.com').first<{ verified_at: string | null }>();
     expect(email?.verified_at).not.toBeNull();
-  });
-
-  it('email ĐÃ verify (chủ thật từng qua OTP) → link nhưng GIỮ NGUYÊN password', async () => {
-    const db = createAuthDb();
-    const userId = crypto.randomUUID();
-    await db.batch([
-      db.prepare("INSERT INTO users (id, primary_auth_key, email, name, password_hash, onboarded) VALUES (?, 'email:shared@example.com', 'shared@example.com', 'Real User', 'pbkdf2-sha256$1$a$b', 1)").bind(userId),
-      db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES ('shared@example.com', ?, datetime('now'))").bind(userId),
-    ]);
-
-    await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-43' });
-
-    const user = await db.prepare('SELECT password_hash FROM users WHERE id = ?').bind(userId).first<{ password_hash: string | null }>();
-    expect(user?.password_hash).toBe('pbkdf2-sha256$1$a$b');
   });
 
   it('email trùng users.email nhưng không có user_emails (legacy) → từ chối, không nhận hộ', async () => {

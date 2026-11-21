@@ -3,7 +3,9 @@ import { getEnv } from '@/lib/env';
 import { apiError, assertSameOrigin } from '@/lib/api';
 import { handleEmailAction, type EmailAction } from '@/lib/auth/email-flow';
 
-const ACTIONS = new Set<EmailAction>(['register', 'verify-otp', 'check-otp', 'login', 'forgot', 'reset']);
+// ADR-290: bỏ check-otp/forgot/reset cùng mật khẩu — chỉ còn đăng ký, đăng nhập
+// (đều gửi mã OTP) và verify-otp (tiêu thụ mã → session).
+const ACTIONS = new Set<EmailAction>(['register', 'verify-otp', 'login']);
 
 export const POST: APIRoute = async ({ params, request, locals, cookies, url }) => {
   const action = params.action as EmailAction;

@@ -81,8 +81,9 @@ export async function deleteSession(db: D1Database, sessionId: string | undefine
   await db.prepare('DELETE FROM sessions WHERE id = ?').bind(await sha256Hex(sessionId)).run();
 }
 
-/** Statement xóa mọi session khác của user, GIỮ session raw id truyền vào (ADR-034:
- *  đổi mật khẩu giữ phiên hiện tại). Dùng trong db.batch để atom với thay đổi khác. */
+/** Statement xóa mọi session khác của user, GIỮ session raw id truyền vào.
+ *  ADR-034 từng dùng cho đổi mật khẩu; ADR-293 giữ lại cho POST /api/auth/logout-others
+ *  (nút "Đăng xuất mọi thiết bị khác" — năng lực thay thế khi không còn mật khẩu). */
 export async function deleteOtherSessionsStmt(
   db: D1Database,
   userId: string,
@@ -93,19 +94,8 @@ export async function deleteOtherSessionsStmt(
     .bind(userId, await sha256Hex(keepRawSessionId ?? ''));
 }
 
-/**
- * Statements thu hồi toàn bộ credential lập trình (MCP PAT + OAuth refresh chain)
- * của user — F04 (audit run-2): đổi/reset mật khẩu và admin revoke-sessions phải
- *_invalid được cả lớp token này, không chỉ sessions (PAT thủ công không bao giờ
- * hết hạn; refresh chain tự gia hạn 30 ngày mỗi lần dùng). Trả mảng để spread
- * vào db.batch của sự kiện gọi.
- */
-export function revokeProgrammaticTokensStmts(db: D1Database, userId: string): D1PreparedStatement[] {
-  return [
-    db.prepare("UPDATE mcp_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL").bind(userId),
-    db.prepare("UPDATE oauth_refresh_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL").bind(userId),
-  ];
-}
+// ADR-293: revokeProgrammaticTokensStmts đã xóa — caller duy nhất là đổi/reset
+// mật khẩu (ADR-034/209), bị bỏ cùng mật khẩu; MCP PAT có UI thu hồi riêng.
 
 export function sessionCookieOptions(env: CloudflareEnv) {
   return {

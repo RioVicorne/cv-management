@@ -3,11 +3,8 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import {
   ArrowLeftIcon,
   CheckIcon,
-  EyeIcon,
-  EyeOffIcon,
   KeyRoundIcon,
   Loader2Icon,
-  LockIcon,
   MailIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
@@ -15,16 +12,17 @@ import { Button } from '@/components/ui/button';
 import { LogoMarkIcon } from '@/components/LogoMarkIcon';
 import OtpCodeInput, { OTP_LENGTH } from '@/components/auth/OtpCodeInput';
 
-// 'otp' = bước nhập mã sau khi bấm đăng ký (ADR-186) — chỉ vào được từ form, không qua URL
-type Mode = 'login' | 'register' | 'otp' | 'forgot' | 'reset';
-const URL_MODES: Mode[] = ['login', 'register', 'forgot', 'reset'];
-// Chờ giữa 2 lần "Gửi lại mã" — server còn chặn 4 lần/15 phút mỗi IP
+// ADR-290: passwordless — 'otp' là bước nhập mã sau khi bấm Đăng nhập/Đăng ký
+// (chỉ vào được từ form, không qua URL); mật khẩu đã bỏ hoàn toàn.
+type Mode = 'login' | 'register' | 'otp';
+const URL_MODES: Mode[] = ['login', 'register'];
+// Chờ giữa 2 lần "Gửi lại mã" — server còn chặn theo IP (register 4, login 10 lần/15 phút)
 const RESEND_COOLDOWN_SECONDS = 60;
 // ADR-202: thời gian chờ sóng glow xác nhận mã đúng (5×55ms delay + 360ms keyframes)
 // trước khi chuyển tiếp/navigate
 const OTP_SUCCESS_DELAY_MS = 900;
 
-// Che giữa email khi nhắc lại trên màn OTP/reset (owner yêu cầu 09-11): giữ tối đa
+// Che giữa email khi nhắc lại trên màn OTP (owner yêu cầu 09-11): giữ tối đa
 // 3 ký tự đầu của local part + "***" — đủ nhận ra là tài khoản mình mà không lộ
 // nguyên văn trên màn hình. Local part quá ngắn thì che gần hết.
 function maskEmail(email: string): string {
@@ -100,22 +98,15 @@ function Field({
 }
 
 export default function AuthScreen({ redirectTo, initialMode, token, authError }: Props) {
-  // Link đặt lại mật khẩu kiểu cũ (?mode=reset&token=…) đã ngừng dùng (ADR-186) —
-  // đưa về bước nhập email để nhận mã mới.
-  const staleResetLink = initialMode === 'reset' && token !== '';
-  const validMode = staleResetLink
-    ? 'forgot'
-    : (URL_MODES as string[]).includes(initialMode) ? initialMode as Mode : 'login';
+  // ?mode= cũ (forgot/reset — luồng mật khẩu đã bỏ hẳn ở ADR-290) đưa về Đăng nhập.
+  const validMode = (URL_MODES as string[]).includes(initialMode) ? (initialMode as Mode) : 'login';
   const [mode, setMode] = useState<Mode>(validMode);
-  // Bước OTP đang phục vụ luồng nào: đăng ký (verify-otp → vào app) hay quên mật
-  // khẩu (check-otp → sang màn đặt mật khẩu mới) — ADR-186
-  const [otpFlow, setOtpFlow] = useState<'register' | 'forgot'>('register');
+  // Bước OTP đang phục vụ luồng nào — quyết định nút "Gửi lại mã" gọi action nào
+  const [otpSource, setOtpSource] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string }>({});
   const [code, setCode] = useState('');
   const [resendIn, setResendIn] = useState(0);
-  const [showPass, setShowPass] = useState(false);
   // Consent đăng ký (ADR-201): opt-in chủ động — KHÔNG tick sẵn (Điều 5 NĐ 13),
   // chưa tick thì khóa nút "Đăng ký tài khoản"
   const [consented, setConsented] = useState(false);
@@ -125,6 +116,8 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   // tiếp/navigate; mỗi lần sai tăng nonce để OtpCodeInput retrigger rung
   const [otpOk, setOtpOk] = useState(false);
   const [otpErrorNonce, setOtpErrorNonce] = useState(0);
+  // Gợi ý chuyển tab khi email chưa có / đã có tài khoản (ADR-290) — kẻo đường chết
+  const [suggest, setSuggest] = useState<'register' | 'login' | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   // Optimistic mặc định TRUE để SSR render nút passkey (window chưa có lúc SSR);
   // effect ẩn nút nếu trình duyệt thật sự không hỗ trợ WebAuthn.
@@ -132,12 +125,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
   useEffect(() => {
     if (!window.PublicKeyCredential) setPasskeySupported(false);
   }, []);
-  const [error, setError] = useState(
-    staleResetLink
-      ? 'Liên kết đặt lại mật khẩu cũ không còn hiệu lực. Nhập email để nhận mã khôi phục mới.'
-      : ERROR_MESSAGES[authError] ?? (authError ? 'Không thể đăng nhập. Hãy thử lại.' : ''),
-  );
-  const [notice, setNotice] = useState(authError === 'password_reset' ? 'Mật khẩu đã được cập nhật. Bạn có thể đăng nhập.' : '');
+  const [error, setError] = useState(ERROR_MESSAGES[authError] ?? (authError ? 'Không thể đăng nhập. Hãy thử lại.' : ''));
 
   // Đếm ngược "Gửi lại mã"
   useEffect(() => {
@@ -146,7 +134,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     return () => window.clearTimeout(timer);
   }, [resendIn]);
 
-  // Bước xác minh đăng ký: nhập đủ 6 số là tự gửi (sửa 1 số sau khi sai cũng tự gửi lại)
+  // Bước nhập mã: nhập đủ 6 số là tự gửi (sửa 1 số sau khi sai cũng tự gửi lại)
   useEffect(() => {
     if (mode === 'otp' && code.length === OTP_LENGTH) formRef.current?.requestSubmit();
   }, [code, mode]);
@@ -184,8 +172,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     setMode(next);
     setFieldErrors({});
     setError('');
-    setNotice('');
-    setPassword('');
+    setSuggest(null);
     setCode('');
     setOtpOk(false);
   };
@@ -199,85 +186,47 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
     if (busy) return;
     setBusy(true);
     setError('');
-    setNotice('');
+    setSuggest(null);
     try {
-      if (mode === 'login') {
-        const result = await postEmailAction('login', { email, password, redirect: redirectTo });
-        if (result.redirect) {
-          window.location.assign(result.redirect);
-          return;
-        }
-      } else if (mode === 'otp') {
-        if (otpFlow === 'register') {
-          // verify-otp gửi kèm mật khẩu vừa đặt: mật khẩu chốt theo người nhập đúng mã (ADR-186)
-          const result = await postEmailAction('verify-otp', { email, code, password, redirect: redirectTo });
-          if (result.redirect) {
-            setOtpOk(true);
-            await otpSuccessPause();
-            window.location.assign(result.redirect);
-            return;
-          }
-        } else {
-          // Quên mật khẩu: mã phải hợp lệ (server kiểm, KHÔNG tiêu thụ) mới sang
-          // màn đặt mật khẩu mới — owner yêu cầu tách bước (ADR-186 bổ sung)
-          await postEmailAction('check-otp', { email, code });
-          setOtpOk(true);
-          await otpSuccessPause();
-          setOtpOk(false);
-          setMode('reset');
-        }
-      } else if (mode === 'register' || mode === 'forgot') {
-        await postEmailAction(mode, mode === 'register' ? { email, password } : { email });
-        // Đã gửi mã → sang MÀN CHỈ CÓ Ô OTP (cả 2 luồng); reset chỉ nhập mật khẩu sau này
-        setOtpFlow(mode);
+      if (mode === 'login' || mode === 'register') {
+        // Passwordless (ADR-290): chỉ cần email — server gửi mã OTP đến hộp thư
+        await postEmailAction(mode, { email });
+        setOtpSource(mode);
         setCode('');
         setResendIn(RESEND_COOLDOWN_SECONDS);
-        if (mode === 'forgot') setPassword('');
         setMode('otp');
       } else {
-        try {
-          const result = await postEmailAction('reset', { email, code, password });
-          setNotice(result.message ?? 'Đã cập nhật mật khẩu.');
-          setMode('login');
-          setPassword('');
-          setCode('');
-          setOtpOk(false);
-          window.history.replaceState(null, '', '/login');
-        } catch (caught) {
-          // Mã hết hạn/dùng rồi sau khi đã qua cửa kiểm → quay về màn mã để gửi lại
-          if (caught instanceof Error && (caught as Error & { code?: string }).code === 'invalid_code') {
-            setOtpOk(false);
-            setMode('otp');
-            setCode('');
-            setPassword('');
-            setError('Mã đã hết hạn hoặc đã dùng. Hãy gửi lại mã.');
-            setOtpErrorNonce((nonce) => nonce + 1);
-            return;
-          }
-          throw caught;
+        // verify-otp: mã đúng = chứng minh sở hữu mailbox → session (login lẫn đăng ký)
+        const result = await postEmailAction('verify-otp', { email, code, redirect: redirectTo });
+        if (result.redirect) {
+          setOtpOk(true);
+          await otpSuccessPause();
+          window.location.assign(result.redirect);
+          return;
         }
       }
     } catch (caught) {
       // ADR-202: đang ở màn OTP mà sai mã → rung dãy ô
       if (mode === 'otp') setOtpErrorNonce((nonce) => nonce + 1);
+      const code = (caught instanceof Error && (caught as Error & { code?: string }).code) || '';
+      // ADR-290: không để user tới đường chết — gợi ý chuyển tab kèm email đã nhập
+      if (mode === 'login' && code === 'email_not_found') setSuggest('register');
+      if (mode === 'register' && code === 'email_exists') setSuggest('login');
       setError(caught instanceof Error ? caught.message : 'Không thể kết nối. Hãy thử lại.');
     } finally {
       setBusy(false);
     }
   };
 
-  // Gửi lại mã: đăng ký gọi lại register (server gửi mã mới cho tài khoản chưa xác minh),
-  // quên mật khẩu gọi lại forgot — mã cũ mất hiệu lực ngay.
+  // Gửi lại mã: gọi lại action đã gửi (server xoá mã cũ, mã mới thay thế)
   const resendCode = async () => {
     if (busy || resendIn > 0) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
-      await postEmailAction(otpFlow === 'register' ? 'register' : 'forgot', otpFlow === 'register' ? { email, password } : { email });
+      await postEmailAction(otpSource, { email });
       setCode('');
       setResendIn(RESEND_COOLDOWN_SECONDS);
-      setNotice('Đã gửi mã mới — mã trước đó không còn dùng được.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Không thể kết nối. Hãy thử lại.');
     } finally {
@@ -287,18 +236,15 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
   const oauthQuery = `?redirect=${encodeURIComponent(redirectTo)}`;
   const needsCode = mode === 'otp';
-  // Màn OTP và màn mật khẩu mới đều KHÔNG hiện ô email — email chỉ nhập ở bước đầu
-  const showEmail = mode === 'login' || mode === 'register' || mode === 'forgot';
-  const showPassword = mode === 'login' || mode === 'register' || mode === 'reset';
+  // Màn OTP KHÔNG hiện ô email — email chỉ nhập ở bước đầu
+  const showEmail = mode === 'login' || mode === 'register';
   const formTitle = {
     login: 'Chào mừng trở lại',
     register: 'Tạo tài khoản',
     otp: 'Nhập mã xác minh',
-    forgot: 'Khôi phục mật khẩu',
-    reset: 'Đặt mật khẩu mới',
   }[mode];
   const formDesc = {
-    // Login + Register không còn dòng mô tả (owner gỡ 09-11) — các màn khác giữ
+    // Login + Register không có dòng mô tả (owner gỡ 09-11) — màn OTP giữ
     login: '',
     register: '',
     otp: (
@@ -306,23 +252,16 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         Nhập mã 6 số vừa gửi đến <strong className="font-semibold text-foreground">{maskEmail(email)}</strong>.
       </>
     ),
-    forgot: 'Nhập email đã đăng ký, chúng tôi sẽ gửi mã khôi phục 6 số.',
-    reset: (
-      <>
-        Mã đã được xác nhận. Đặt mật khẩu mới cho <strong className="font-semibold text-foreground">{maskEmail(email)}</strong>.
-      </>
-    ),
   }[mode];
   const submitLabel = {
-    login: 'Đăng nhập',
+    login: 'Tiếp tục',
     register: 'Đăng ký tài khoản',
     otp: 'Xác minh & tiếp tục',
-    forgot: 'Gửi mã khôi phục',
-    reset: 'Cập nhật mật khẩu',
   }[mode];
   const resendLabel = resendIn > 0 ? `Gửi lại mã sau ${resendIn}s` : 'Gửi lại mã';
+  // ADR-291: không còn focus ring/outline trên control — bỏ hẳn focus-within utilities
   const inputShell =
-    'flex items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-3 transition-all focus-within:border-indigo-400 focus-within:bg-card focus-within:ring-2 focus-within:ring-indigo-500/25';
+    'flex items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-3 transition-all';
   const inputCore =
     'w-full min-w-0 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60';
 
@@ -341,41 +280,14 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
         </span>
       </a>
 
-      {mode === 'forgot' && (
-        <button
-          type="button"
-          onClick={() => switchMode('login')}
-          className="mb-5 inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-          Quay lại đăng nhập
-        </button>
-      )}
       {mode === 'otp' && (
         <button
           type="button"
-          onClick={() => switchMode(otpFlow === 'register' ? 'register' : 'forgot')}
+          onClick={() => switchMode(otpSource)}
           className="mb-5 inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
           Dùng email khác
-        </button>
-      )}
-      {mode === 'reset' && (
-        <button
-          type="button"
-          onClick={() => {
-            // Quay lại màn mã (đổi mã / gửi lại); email giữ nguyên
-            setMode('otp');
-            setError('');
-            setNotice('');
-            setPassword('');
-            setCode('');
-          }}
-          className="mb-5 inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-          Nhập lại mã
         </button>
       )}
 
@@ -470,76 +382,23 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
           </Field>
         )}
 
-        {showPassword && (
-          <Field
-            id="auth-password"
-            label={mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'}
-
-            hint={
-              mode === 'login' ? (
-                <button
-                  type="button"
-                  onClick={() => switchMode('forgot')}
-                  className="-my-3 inline-flex items-center py-3 text-[13px] font-medium text-indigo-600 transition-colors hover:text-indigo-500 md:my-0 md:py-0"
-                >
-                  Quên mật khẩu?
-                </button>
-              ) : undefined
-            }
-          >
-            <div className={inputShell}>
-              <LockIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <input
-                id="auth-password"
-                type={showPass ? 'text' : 'password'}
-                name="password"
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                required
-                minLength={mode === 'login' ? 1 : 8}
-                maxLength={128}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                onBlur={(event) => setFieldErrors((current) => ({
-                  ...current,
-                  password: !event.target.value
-                    ? 'Nhập mật khẩu để tiếp tục.'
-                    : event.target.value.length < 8 && mode !== 'login'
-                      ? 'Dùng ít nhất 8 ký tự cho mật khẩu.'
-                      : undefined,
-                }))}
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={fieldErrors.password ? 'auth-password-error' : (mode === 'register' || mode === 'reset') ? 'auth-password-hint' : undefined}
-                disabled={busy}
-                className={`${inputCore} tracking-widest`}
-                placeholder={mode === 'login' ? '••••••••••••' : 'Ít nhất 8 ký tự'}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass((v) => !v)}
-                aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground md:min-h-9 md:min-w-9"
-              >
-                {showPass ? <EyeOffIcon className="size-4" aria-hidden="true" /> : <EyeIcon className="size-4" aria-hidden="true" />}
-              </button>
-            </div>
-            {(mode === 'register' || mode === 'reset') && (
-              <p id="auth-password-hint" className="text-[12px] leading-5 text-muted-foreground">Tối thiểu 8 ký tự — dùng cụm dài dễ nhớ an toàn hơn ký tự ngẫu nhiên.</p>
-            )}
-            {fieldErrors.password ? <p id="auth-password-error" className="text-[12px] leading-5 text-destructive">{fieldErrors.password}</p> : null}
-          </Field>
-        )}
-
         {error && (
           <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-[13px] leading-5 text-destructive">
             <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             {error}
           </p>
         )}
-        {notice && (
-          <p role="status" className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-[13px] leading-5 text-emerald-900">
-            <CheckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            {notice}
-          </p>
+        {suggest && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-3 text-[13px] leading-5 text-indigo-900">
+            <span>{suggest === 'register' ? 'Email này chưa có tài khoản.' : 'Email này đã có tài khoản.'}</span>
+            <button
+              type="button"
+              onClick={() => switchMode(suggest)}
+              className="font-semibold text-indigo-600 underline underline-offset-2 transition-colors hover:text-indigo-500"
+            >
+              {suggest === 'register' ? 'Tạo tài khoản với email này' : 'Đăng nhập với email này'}
+            </button>
+          </div>
         )}
 
         <Button
@@ -554,7 +413,7 @@ export default function AuthScreen({ redirectTo, initialMode, token, authError }
 
       {/* Consent đăng ký (ADR-201): dòng đồng ý kiểu inline thay dialog/link rời
           form — checkbox tròn + link /privacy mở tab mới để không mất state form.
-          Các mode còn lại KHÔNG hiển thị dòng chính sách (owner yêu cầu gỡ). */}
+          Mode còn lại KHÔNG hiển thị dòng chính sách (owner yêu cầu gỡ). */}
       {mode === 'register' && (
         <label className="mt-4 flex cursor-pointer items-start gap-2.5 py-0.5">
           <span className="relative mt-px grid shrink-0 place-items-center">

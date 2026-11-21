@@ -4,7 +4,6 @@ import { apiError, apiUnauthorized, assertSameOrigin, parseJsonBody } from '@/li
 import { requireUser, SESSION_COOKIE } from '@/lib/auth/session';
 import { userHasPasskey } from '@/lib/auth/passkey';
 import { verifyStepUp } from '@/lib/auth/stepup';
-import { verifyPassword } from '@/lib/auth/password';
 import { allowUserAction } from '@/lib/auth/rate-limit';
 import { deleteAllUserFiles } from '@/lib/r2';
 
@@ -23,24 +22,16 @@ export const DELETE: APIRoute = async ({ cookies, locals, request, url }) => {
   // Run-3 / ADR-220 (supersede phần "chỉ session" của ADR-206): xoá tài khoản là
   // hành động HỦY DIỆT credential vĩnh viễn — mạnh hơn xoá 1 passkey (ADR-211 vẫn
   // cần step-up) nên phải có yếu tố xác nhận: có passkey → step-up WebAuthn;
-  // tài khoản mật khẩu → nhập lại mật khẩu; OAuth-only (không còn factor nào
-  // khác) → session + same-origin là tất cả những gì user có.
+  // không có passkey (ADR-293: không còn nhánh mật khẩu) → session + same-origin
+  // là tất cả những gì user có.
   if (!(await allowUserAction(env.DB, 'account-delete', user.id, 5))) {
     return apiError(429, 'rate_limited', 'Bạn thử quá nhiều lần — vui lòng đợi 15 phút.');
   }
-  const parsed = await parseJsonBody<{ stepup?: unknown; password?: unknown }>(request);
+  const parsed = await parseJsonBody<{ stepup?: unknown }>(request);
   const proof = parsed.ok ? parsed.body : {};
   if (await userHasPasskey(env.DB, user.id)) {
     if (!(await verifyStepUp(env.DB, request, url, user.id, proof.stepup))) {
       return apiError(403, 'confirmation_required', 'Xoá tài khoản cần xác minh bằng passkey của bạn.', { method: 'passkey' });
-    }
-  } else {
-    const row = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first<{ password_hash: string | null }>();
-    if (row?.password_hash) {
-      const pw = typeof proof.password === 'string' ? proof.password : '';
-      if (!pw || !(await verifyPassword(pw, row.password_hash))) {
-        return apiError(403, 'confirmation_required', 'Nhập lại mật khẩu hiện tại để xoá tài khoản.', { method: 'password' });
-      }
     }
   }
 

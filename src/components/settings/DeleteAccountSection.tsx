@@ -1,6 +1,8 @@
 // Xoá tài khoản tự phục vụ (ADR-206 — finding ĐỎ #2 audit vn-law-check 10/11;
 // xác nhận bắt buộc theo ADR-220). Render ở 2 nơi: /settings mobile (island
 // client:load) và SettingsDialog desktop. Row style khớp AccountPanel (ADR-129).
+// ADR-293: không còn phương thức xác nhận bằng mật khẩu — passkey step-up nếu
+// user có passkey, không thì session + same-origin là tất cả.
 
 import { useState } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
@@ -16,16 +18,13 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Loader2Icon, Trash2Icon } from 'lucide-react';
 
-type ProofMethod = 'passkey' | 'password';
-
 export default function DeleteAccountSection() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // ADR-220: server trả 403 confirmation_required kèm method — client thu thập
-  // bằng chứng (passkey ceremony hoặc mật khẩu) rồi gửi lại.
-  const [proofMethod, setProofMethod] = useState<ProofMethod | null>(null);
-  const [password, setPassword] = useState('');
+  // bằng chứng passkey rồi gửi lại.
+  const [proofMethod, setProofMethod] = useState<'passkey' | null>(null);
 
   const doDelete = async (body: Record<string, unknown>) => {
     const res = await fetch('/api/account', {
@@ -42,20 +41,15 @@ export default function DeleteAccountSection() {
     try {
       // Đã biết method (lần gọi sau) → gắn bằng chứng luôn; lần đầu gọi trần
       let body: Record<string, unknown> = {};
-      if (proofMethod === 'password') body = { password };
-      else if (proofMethod === 'passkey') body = await passkeyProof();
+      if (proofMethod === 'passkey') body = await passkeyProof();
       let res = await doDelete(body);
 
       // Lần đầu chưa kèm bằng chứng → server chỉ định method cần thu thập
       if (res.status === 403 && proofMethod === null) {
-        const b = (await res.json().catch(() => null)) as { error?: string; method?: ProofMethod } | null;
+        const b = (await res.json().catch(() => null)) as { error?: string; method?: 'passkey' } | null;
         if (b?.error === 'confirmation_required' && b.method === 'passkey') {
           setProofMethod('passkey');
           res = await doDelete(await passkeyProof()); // ceremony ngay trong lần này
-        } else if (b?.error === 'confirmation_required' && b.method === 'password') {
-          setProofMethod('password');
-          setError('Nhập mật khẩu hiện tại rồi bấm Xoá vĩnh viễn.');
-          return;
         }
       }
       if (!res.ok) {
@@ -90,7 +84,6 @@ export default function DeleteAccountSection() {
         onClick={() => {
           setError(null);
           setProofMethod(null);
-          setPassword('');
           setOpen(true);
         }}
         className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
@@ -121,19 +114,7 @@ export default function DeleteAccountSection() {
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {proofMethod === 'password' ? (
-            <label className="flex flex-col gap-1.5 text-left">
-              <span className="text-[13px] font-medium">Mật khẩu hiện tại</span>
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-[14px] outline-none"
-                placeholder="Nhập mật khẩu để xác nhận xoá"
-              />
-            </label>
-          ) : proofMethod === 'passkey' ? (
+          {proofMethod === 'passkey' ? (
             <p className="rounded-lg bg-muted px-3 py-2 text-center text-[13px] text-muted-foreground">
               Trình duyệt sẽ yêu cầu xác minh bằng passkey của bạn khi bấm Xoá vĩnh viễn.
             </p>
@@ -150,7 +131,7 @@ export default function DeleteAccountSection() {
                 event.preventDefault(); // giữ dialog mở đến khi fetch xong
                 void handleDelete();
               }}
-              disabled={busy || (proofMethod === 'password' && !password)}
+              disabled={busy}
               className="w-full gap-2 bg-destructive text-white shadow-none hover:bg-destructive/90"
             >
               {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}

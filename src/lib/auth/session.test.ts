@@ -67,7 +67,7 @@ describe('session D1 (ADR-006/008)', () => {
     expect(row?.id).not.toBe(sessionId);
   });
 
-  it('deleteOtherSessionsStmt giữ session hiện tại, xóa nốt mọi session khác (ADR-034)', async () => {
+  it('deleteOtherSessionsStmt giữ session hiện tại, xóa nốt mọi session khác (ADR-034; ADR-293 dùng cho /api/auth/logout-others)', async () => {
     const db = createAuthDb();
     await seedUser(db);
     const keep = (await createSession(db, USER_ID))!;

@@ -2,16 +2,16 @@
 // Bảo mật (ADR-062 tách trang riêng; panels dùng chung ADR-115). ADR-130:
 // redesign minimal — 1 header duy nhất MỌI viewport (SettingsSubpageShell
 // everyViewport: back + Bảo mật + pill n phương thức, không lặp tiêu đề),
-// segmented tabs thay 3 tile card, nội dung flush nền trang không card lớn
+// segmented tabs thay tile card, nội dung flush nền trang không card lớn
 // (desktop max-w-3xl), dòng note mảnh thay header panel (panels truyền
 // showHeader=false — modal Cài đặt giữ header riêng). Deep-link ?tab= giữ.
+// ADR-293: bỏ tab Mật khẩu — không còn mật khẩu người dùng, còn Passkey + Phiên.
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { listPasskeys } from '@/lib/auth/passkey';
 import { SESSION_COOKIE } from '@/lib/auth/session';
 import { sha256Hex } from '@/lib/auth/codec';
 import PasskeyPanel from '@/components/security/PasskeyPanel';
-import PasswordPanel from '@/components/security/PasswordPanel';
 import SessionsPanel from '@/components/security/SessionsPanel';
 import SettingsSubpageShell from '@/components/settings/SettingsSubpageShell.astro';
 import DesktopPopupRedirect from '@/components/settings/DesktopPopupRedirect.astro';
@@ -20,13 +20,6 @@ const user = Astro.locals.user!;
 const env = getEnv(Astro.locals);
 
 const passkeys = await listPasskeys(env.DB, user.id);
-
-// ADR-034: chỉ tài khoản email có mật khẩu; Google/GitHub do nhà cung cấp quản lý.
-const passwordRow = await env.DB
-  .prepare('SELECT password_hash IS NOT NULL AS has_password FROM users WHERE id = ?')
-  .bind(user.id)
-  .first<{ has_password: number }>();
-const hasPassword = !!passwordRow?.has_password;
 
 // Nhà cung cấp OAuth đã liên kết (google/github trong auth_identities)
 const identityRows = await env.DB
@@ -50,21 +43,20 @@ const sessionItems = sessionRows.results.map((s) => ({
   current: s.id === currentSessionId,
 }));
 
-type SecTab = 'passkey' | 'password' | 'sessions';
+type SecTab = 'passkey' | 'sessions';
 const tabParam = Astro.url.searchParams.get('tab');
-const tab: SecTab = tabParam === 'password' || tabParam === 'sessions' ? tabParam : 'passkey';
+// ?tab=password cũ (ADR-293) đưa về passkey
+const tab: SecTab = tabParam === 'sessions' ? 'sessions' : 'passkey';
 
-const methodCount = oauthProviders.length + (hasPassword ? 1 : 0) + (passkeys.length > 0 ? 1 : 0);
+const methodCount = oauthProviders.length + (passkeys.length > 0 ? 1 : 0);
 
 // Precompute mọi biến hiển thị (Hard constraint #13 — template thuần)
 const TABS: Array<{ id: SecTab; href: string; label: string }> = [
   { id: 'passkey', href: '/security', label: 'Passkey' },
-  { id: 'password', href: '/security?tab=password', label: 'Mật khẩu' },
   { id: 'sessions', href: '/security?tab=sessions', label: 'Phiên đăng nhập' },
 ];
 const TAB_NOTE: Record<SecTab, string> = {
   passkey: passkeys.length > 0 ? `${passkeys.length} khóa đang dùng` : 'Đăng nhập bằng vân tay / khuôn mặt thay cho mật khẩu',
-  password: hasPassword ? 'Đăng nhập bằng email & mật khẩu (PBKDF2-SHA256)' : `Đăng nhập bằng OAuth — mật khẩu do ${oauthProviders.map((p) => (p === 'github' ? 'GitHub' : 'Google')).join(', ') || 'nhà cung cấp'} quản lý`,
   sessions: `${sessionItems.length} phiên đang hoạt động — tự hết hạn sau 30 ngày`,
 };
 const tabNote = TAB_NOTE[tab];
@@ -81,8 +73,8 @@ const tabNote = TAB_NOTE[tab];
       pill={`${methodCount} phương thức`}
     />
 
-    <!-- Segmented tabs — thay 3 tile card, không cắt chữ trên mobile -->
-    <div role="tablist" aria-label="Chọn khu vực Bảo mật" class="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+    <!-- Segmented tabs — thay tile card, không cắt chữ trên mobile -->
+    <div role="tablist" aria-label="Chọn khu vực Bảo mật" class="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
       {TABS.map((t) => {
         const active = t.id === tab;
         return (
@@ -104,8 +96,7 @@ const tabNote = TAB_NOTE[tab];
 
     <div class="mt-5">
       {tab === 'passkey' && <PasskeyPanel client:visible passkeys={passkeys} showHeader={false} />}
-      {tab === 'password' && <PasswordPanel client:visible hasPassword={hasPassword} oauthProviders={oauthProviders} showHeader={false} />}
-      {tab === 'sessions' && <SessionsPanel client:visible sessions={sessionItems} hasPassword={hasPassword} showHeader={false} />}
+      {tab === 'sessions' && <SessionsPanel client:visible sessions={sessionItems} showHeader={false} />}
     </div>
   </div>
 </Base>

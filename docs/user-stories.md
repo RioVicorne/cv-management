@@ -109,20 +109,20 @@ AC:
 - [ ] MVP: nút In/Lưu PDF dùng print dialog của trình duyệt (layout không vỡ khi in).
 - [ ] Tiếng Việt hiển thị đúng dấu; không bị cắt trang.
 
-## US-12 — Đăng nhập Google, GitHub hoặc email (FDD 6.5, ADR-016/017/030; UI redesign ADR-154 — layout chia đôi aside giá trị + form, tab pill đen, focus ring indigo; OTP email — ADR-186)
-**Là** người dùng, **tôi muốn** chọn Google, GitHub hoặc email/password để đăng nhập, **để** truy cập hồ sơ và giữ dữ liệu giữa các phiên.
+## US-12 — Đăng nhập Google, GitHub hoặc email (FDD 6.5, ADR-016/017; passwordless email OTP — ADR-293 supersedes ADR-030/034/200/208 + phần forgot/reset ADR-186; UI redesign ADR-154)
+**Là** người dùng, **tôi muốn** chọn Google, GitHub hoặc email (mã OTP) để đăng nhập, **để** truy cập hồ sơ và giữ dữ liệu giữa các phiên.
 
 AC:
-- [ ] `/login` mở thẳng form email/password; bên dưới có nút icon Google và GitHub. Callback OAuth kiểm tra state, lưu identity, tạo session D1 và cookie httpOnly. Trên mobile view: ẩn banner tiếp thị, không bọc trong card, chỉ hiển thị form đăng nhập gọn gàng.
-- [ ] Email/password được hash bằng PBKDF2-HMAC-SHA256; tài khoản phải xác minh email trước đăng nhập.
-- [ ] (ADR-186) Đăng ký và quên mật khẩu xác minh bằng **mã OTP 6 số**, mỗi bước một màn riêng (không gộp form, không còn link email): mã hết hạn 10 phút, một lần, D1 chỉ lưu `sha256(userId:mã)`; dev local in mã ra console. **Đăng ký**: điền email + mật khẩu → màn CHỈ có ô OTP → mã đúng là tự xác minh + đăng nhập luôn. **Quên mật khẩu** 3 màn: nhập email → màn CHỈ có ô OTP → mã hợp lệ (server kiểm qua `check-otp`, không tiêu thụ) mới sang màn CHỈ có ô mật khẩu mới. "Gửi lại mã" cooldown 60s; sai 5 lần khóa email 15 phút (ADR-058 mở rộng); link email cũ trả trang "đã ngừng sử dụng" (410). Email gửi qua Resend.
-- [ ] Provider chỉ tự liên kết với user có cùng email đã xác minh; không cho đăng nhập email chưa xác minh.
-- [ ] (ADR-201) Form đăng ký có dòng consent inline: checkbox tròn (không tick sẵn) + "Tôi đồng ý với Chính sách bảo vệ dữ liệu cá nhân của Việc Nhanh AI" (link `/privacy` mở tab mới) ngay dưới nút submit; chưa tick thì nút "Đăng ký tài khoản" bị khóa. Các màn khác (login/OTP/quên mật khẩu) không hiển thị dòng chính sách nào (dòng link tĩnh cũ đã gỡ theo owner).
+- [ ] `/login` mở thẳng form email; bên dưới có nút Google, GitHub và Passkey. Callback OAuth kiểm tra state, lưu identity, tạo session D1 và cookie httpOnly. Trên mobile view: ẩn banner tiếp thị, không bọc trong card, chỉ hiển thị form đăng nhập gọn gàng.
+- [ ] (ADR-293) **Không còn mật khẩu người dùng**: Đăng ký = email (+ consent) → nhận mã OTP 6 số → mã đúng là tạo tài khoản đã xác minh + đăng nhập luôn. Đăng nhập = email → nhận mã → mã đúng là vào app. Email chưa có tài khoản → 404 `email_not_found` + gợi ý chuyển tab Đăng ký (kèm email đã nhập); email đã có tài khoản khi đăng ký → 409 `email_exists` + gợi ý chuyển tab Đăng nhập. OTP hết hạn 10 phút, dùng một lần, mỗi lần gửi mã mới thì mã cũ mất hiệu lực; D1 chỉ lưu HMAC-SHA256 keyed `AUTH_SECRET` (ADR-210); dev local in mã ra console; email gửi qua Resend. Migration 0027 DROP `users.password_hash`.
+- [ ] (ADR-202) Màn OTP: 6 ô, nhập đủ tự gửi, mã đúng chạy sóng glow xanh rồi mới chuyển tiếp, sai thì đỏ + rung; "Gửi lại mã" cooldown 60s; sai 5 lần khóa email 15 phút (ADR-058).
+- [ ] Provider chỉ tự liên kết với user có cùng email; OAuth email đã verify sẽ verify luôn `user_emails` (ADR-293: pre-hijack F02 vô nghĩa — không còn mật khẩu để chiếm).
+- [ ] (ADR-201) Form đăng ký có dòng consent inline: checkbox tròn (không tick sẵn) + "Tôi đồng ý với Chính sách bảo vệ dữ liệu cá nhân của Việc Nhanh AI" (link `/privacy` mở tab mới) ngay dưới nút submit; chưa tick thì nút "Đăng ký tài khoản" bị khóa. Các màn khác (login/OTP) không hiển thị dòng chính sách nào.
 - [ ] Route private (dashboard, cv, profile, profiles) redirect về login nếu chưa đăng nhập; logout xóa session.
 - [ ] Google và GitHub redirect URI cấu hình riêng cho staging và production.
-- [ ] Người dùng có mật khẩu đổi được mật khẩu tại `/profile` (mục Bảo mật): bắt buộc mật khẩu hiện tại, mật khẩu mới 8–128 ký tự (ADR-200) và khác mật khẩu cũ; thành công thì mọi session khác bị thu hồi, session hiện tại giữ nguyên (ADR-034). Tài khoản Google/GitHub không có mật khẩu không thấy form.
-- [ ] (ADR-058) Rate limit auth: mọi luồng đăng nhập/đăng ký email + admin + đổi mật khẩu limit theo IP (4–10 lần/15 phút tùy action); login mật khẩu thêm khóa theo EMAIL sau 5 lần sai liên tiếp (429, bất kể IP, tự mở khi đăng nhập đúng); 4 route OAuth (Google/GitHub start + callback) limit 20 lần/15 phút theo IP, vượt thì redirect `/login?error=rate_limited` với thông báo tiếng Việt.
-- [ ] (ADR-059) Passkey: đã đăng nhập thì thêm/xóa passkey ở phần Bảo mật `/wallet#bao-mat` (nhãn tùy chọn, danh sách kèm lần dùng cuối, xóa có popup xác nhận); đăng nhập passkey không cần gõ email (usernameless) bằng nút vân tay cạnh Google/GitHub ở `/login`; passkey gắn từng môi trường (localhost/staging/production riêng); trình duyệt không hỗ trợ thì ẩn nút và hiện ghi chú thay thế.
+- [ ] (ADR-293) Panel Phiên đăng nhập có nút "Đăng xuất mọi thiết bị khác" (POST /api/auth/logout-others — thế năng lực thu hồi phiên của đổi mật khẩu cũ); xoá tài khoản xác nhận bằng passkey step-up nếu có passkey, không thì session + same-origin.
+- [ ] (ADR-058) Rate limit auth: login/verify-otp 10, register 4 lần/15 phút theo IP; sai mã OTP khóa theo EMAIL sau 5 lần (429, bất kể IP, mở khi nhập đúng); 4 route OAuth (Google/GitHub start + callback) limit 20 lần/15 phút theo IP, vượt thì redirect `/login?error=rate_limited` với thông báo tiếng Việt.
+- [ ] (ADR-059) Passkey: đã đăng nhập thì thêm/xóa passkey ở trang Bảo mật; đăng nhập passkey không cần gõ email (usernameless) bằng nút cạnh Google/GitHub ở `/login`; passkey gắn từng môi trường (localhost/staging/production riêng); trình duyệt không hỗ trợ thì ẩn nút.
 
 ## US-13 — Deploy CI/CD (FDD 6.4)
 **Là** maintainer, **tôi muốn** CI/CD tự build + test trên PR, deploy staging khi merge main và production khi được duyệt tay, **để** phát hành an toàn.
@@ -287,6 +287,7 @@ AC:
 - [ ] Không thêm tính năng bịa từ mockup (LATENCY/HASH, 2FA TOTP, session ledger, category kỹ năng, share/bookmark); mọi stamp bind dữ liệu thật.
 
 ## US-27 — Bảo mật tách trang riêng /security (FDD 6.8, ADR-062; vỏ minimal 1-header + segmented tabs mọi viewport — ADR-130, menu user không còn mục Bảo mật — ADR-125)
+> **Cập nhật 21/11/2026 (ADR-293):** tab Mật khẩu đã bỏ (còn Passkey + Phiên); "hướng dẫn thu hồi phiên = đổi mật khẩu" thay bằng nút "Đăng xuất mọi thiết bị khác" (`POST /api/auth/logout-others`). Các AC nhắc mật khẩu dưới đây giữ làm lịch sử.
 **Là** người dùng, **tôi muốn** cài đặt bảo mật tài khoản (passkey, mật khẩu, phiên đăng nhập) nằm ở trang riêng theo layout "Danh mục xác thực + panel chi tiết", **để** /wallet giữ đúng chủ đề "Ví hồ sơ nghề nghiệp" và tôi quản lý tài khoản ở một nơi rõ ràng.
 
 AC:
@@ -317,7 +318,7 @@ AC:
 - [ ] `/settings` riêng tư (middleware), không ép onboarding; nav danh mục pill trái (desktop) / dải chip cuộn ngang (mobile), panel phải đổi theo `?tab=account|appearance|security|integrations` (SSR, mặc định account).
 - [ ] Tab Tài khoản: avatar + tên + email + stamp Đã xác thực + mã tài khoản; lối tắt "Hồ sơ & ví giấy tờ" → /wallet.
 - [ ] Tab Giao diện: droplist Thanh bên mặc định (Mở rộng/Thu gọn — áp dụng luôn phiên hiện tại). (ADR-223: droplist Chủ đề màu Sáng/Tối/Theo hệ thống đã gỡ — app chỉ có light.)
-- [ ] Tab Bảo mật: 3 hàng lối tắt Passkey/Mật khẩu/Phiên → /security?tab=…; Tab Kết nối AI: hàng → /mcp.
+- [ ] Tab Bảo mật: 3 hàng lối tắt Passkey/Mật khẩu/Phiên → /security?tab=…; Tab Kết nối AI: hàng → /mcp. (ADR-293: còn 2 hàng Passkey/Phiên — bỏ Mật khẩu.)
 - [ ] Sidebar: nhóm "Hồ sơ nghề nghiệp" và "Ứng tuyển" gập/mở được; thanh Tìm nhanh lọc mục theo tên (kể cả tên nhóm), `/` focus, Esc xóa; Ctrl/Cmd+B thu gọn/mở rộng; thu gọn thành rail icon 64px có tooltip.
 - [ ] Sidebar dùng nền trắng, icon outline Lucide đồng nhất, active tint lavender, label section uppercase nhẹ và item spacing thoáng; giữ route/nav state desktop + drawer mobile (ADR-241).
 - [ ] Thẻ user đáy sidebar: bấm vào mở /settings; hàng Đăng xuất full-width; mobile drawer menu trượt từ trái, nút hamburger không viền bên trái header.
@@ -417,6 +418,7 @@ AC:
 - AI **không thể tự phong trạng thái tin cậy**: skill AI thêm luôn là `extracted` (chờ tôi bấm Xác nhận trong app), nội dung mục cap 8KB; AI không có tool nào sửa/xoá dữ liệu, tạo/thu hồi token, hay chạm dữ liệu người khác.
 
 ## US-37 — Toàn bộ thao tác Bảo mật nằm trong modal Cài đặt (FDD 6.8/6.9, ADR-115)
+> **Cập nhật 21/11/2026 (ADR-293):** mục Mật khẩu đã bỏ khỏi danh sách Bảo mật (còn Passkey + Phiên); link "Thu hồi mọi phiên khác" thay bằng nút "Đăng xuất mọi thiết bị khác" ngay trong màn Phiên.
 **Là** người dùng đang mở popup Cài đặt, **tôi muốn** bấm Passkey/Mật khẩu/Phiên đăng nhập và thấy màn chi tiết NGAY TRONG panel phải của popup (kèm nút quay lại), **để** tôi không bị nhảy ra trang `/security` layout khác hẳn rồi phải tìm đường về — ngữ cảnh cài đặt không bao giờ bị ngắt.
 
 AC:

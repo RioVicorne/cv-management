@@ -17,6 +17,5 @@ export interface SessionItem {
 export interface SecurityOverview {
   passkeys: PasskeyItem[];
   sessions: SessionItem[];
-  hasPassword: boolean;
   oauthProviders: string[];
 }

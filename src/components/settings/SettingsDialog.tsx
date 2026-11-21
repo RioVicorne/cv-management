@@ -62,7 +62,6 @@ const AccountPanel = lazy(() => import('@/components/settings/AccountPanel'));
 const DeleteAccountSection = lazy(() => import('@/components/settings/DeleteAccountSection'));
 const AppearanceSettings = lazy(() => import('@/components/settings/AppearanceSettings'));
 const PasskeyPanel = lazy(() => import('@/components/security/PasskeyPanel'));
-const PasswordPanel = lazy(() => import('@/components/security/PasswordPanel'));
 const SessionsPanel = lazy(() => import('@/components/security/SessionsPanel'));
 
 // Chunk fail → reload tài liệu với deep-link ?popup=<mục đang mở> để popup tự
@@ -92,7 +91,6 @@ import {
   ChevronRightIcon,
   KeyRoundIcon,
   LaptopIcon,
-  LockIcon,
   PaletteIcon,
   PlugZapIcon,
   SearchIcon,
@@ -106,7 +104,8 @@ import {
 type Icon = React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
 export type SectionId = 'account' | 'appearance' | 'security' | 'integrations';
 // ADR-115: điều hướng cấp 2 trong mục Bảo mật — mọi thao tác giữ ngữ cảnh modal.
-type SecurityView = 'list' | 'passkey' | 'password' | 'sessions';
+// ADR-293: bỏ view 'password' — không còn mật khẩu người dùng.
+type SecurityView = 'list' | 'passkey' | 'sessions';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -149,13 +148,12 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: 
 const SECTIONS: Record<SectionId, { title: string; desc: string }> = {
   account: { title: 'Tài khoản', desc: 'Thông tin đăng nhập và danh tính của bạn.' },
   appearance: { title: 'Giao diện', desc: 'Trạng thái thanh bên.' },
-  security: { title: 'Bảo mật', desc: 'Passkey, mật khẩu và phiên đăng nhập.' },
+  security: { title: 'Bảo mật', desc: 'Passkey và phiên đăng nhập.' },
   integrations: { title: 'Kết nối AI', desc: 'Kết nối AI agent với dữ liệu của bạn.' },
 };
 
 const SECURITY_ITEMS: { view: Exclude<SecurityView, 'list'>; label: string; desc: string; icon: Icon }[] = [
   { view: 'passkey', label: 'Passkey', desc: 'Khóa đăng nhập sinh trắc học / thiết bị', icon: KeyRoundIcon },
-  { view: 'password', label: 'Mật khẩu', desc: 'Đổi mật khẩu đăng nhập email', icon: LockIcon },
   { view: 'sessions', label: 'Phiên đăng nhập', desc: 'Xem và thu hồi các phiên đang hoạt động', icon: LaptopIcon },
 ];
 
@@ -518,19 +516,8 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
                     {secData && !secError && securityView === 'passkey' && (
                       <PasskeyPanel passkeys={secData.passkeys} onChange={loadSecurity} />
                     )}
-                    {secData && !secError && securityView === 'password' && (
-                      <PasswordPanel
-                        hasPassword={secData.hasPassword}
-                        oauthProviders={secData.oauthProviders}
-                        onSuccess={loadSecurity}
-                      />
-                    )}
                     {secData && !secError && securityView === 'sessions' && (
-                      <SessionsPanel
-                        sessions={secData.sessions}
-                        hasPassword={secData.hasPassword}
-                        onManagePassword={() => setSecurityView('password')}
-                      />
+                      <SessionsPanel sessions={secData.sessions} />
                     )}
                   </div>
                 )}

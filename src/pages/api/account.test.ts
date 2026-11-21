@@ -1,11 +1,11 @@
 import type { AstroCookies } from 'astro';
 import { describe, expect, it } from 'vitest';
 import { createAuthDb, testEnv, AUTH_SECRET } from '@/testing/d1';
-import { hashPassword } from '@/lib/auth/password';
 import { DELETE as deleteAccount } from './account';
 
 // ADR-220 (run-3): xoá tài khoản cần yếu tố xác nhận — passkey step-up khi có
-// passkey, mật khẩu khi tài khoản mật khẩu, OAuth-only thì session+same-origin.
+// passkey; không có passkey thì session + same-origin là tất cả những gì user
+// có (ADR-293: bỏ luôn nhánh mật khẩu).
 
 const BASE = 'https://app.example.com';
 
@@ -35,35 +35,18 @@ function req(body?: unknown): Request {
   });
 }
 
-async function seed(db: D1Database, userId: string, passwordHash: string | null): Promise<void> {
+async function seed(db: D1Database, userId: string): Promise<void> {
   await db
-    .prepare('INSERT INTO users (id, primary_auth_key, email, name, password_hash, onboarded) VALUES (?, ?, ?, ?, ?, 1)')
-    .bind(userId, `email:${userId}@x`, `${userId}@x`, 'A', passwordHash)
+    .prepare('INSERT INTO users (id, primary_auth_key, email, name, onboarded) VALUES (?, ?, ?, ?, 1)')
+    .bind(userId, `email:${userId}@x`, `${userId}@x`, 'A')
     .run();
   await db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES (?, ?, datetime('now'))").bind(`${userId}@x`, userId).run();
 }
 
-describe('DELETE /api/account — cổng xác nhận (ADR-220)', () => {
-  it('tài khoản mật khẩu: thiếu/sai mật khẩu → 403 confirmation_required (method=password); đúng mật khẩu → xoá', async () => {
-    const db = createAuthDb();
-    await seed(db, 'u-pw', await hashPassword('mat-khau-manh'));
-
-    const no = await deleteAccount({ locals: locals(db, 'u-pw'), request: req(), url: new URL(`${BASE}/api/account`), cookies: cookieJar() } as unknown as Parameters<typeof deleteAccount>[0]);
-    expect(no.status).toBe(403);
-    await expect(no.json()).resolves.toMatchObject({ error: 'confirmation_required', method: 'password' });
-
-    const wrong = await deleteAccount({ locals: locals(db, 'u-pw'), request: req({ password: 'sai-roi' }), url: new URL(`${BASE}/api/account`), cookies: cookieJar() } as unknown as Parameters<typeof deleteAccount>[0]);
-    expect(wrong.status).toBe(403);
-
-    const ok = await deleteAccount({ locals: locals(db, 'u-pw'), request: req({ password: 'mat-khau-manh' }), url: new URL(`${BASE}/api/account`), cookies: cookieJar() } as unknown as Parameters<typeof deleteAccount>[0]);
-    expect(ok.status).toBe(200);
-    const left = await db.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
-    expect(left?.n).toBe(0); // FK cascade dọn user_emails
-  });
-
+describe('DELETE /api/account — cổng xác nhận (ADR-220, ADR-293)', () => {
   it('tài khoản có passkey: thiếu step-up → 403 method=passkey; assertion rác → vẫn 403, KHÔNG xoá', async () => {
     const db = createAuthDb();
-    await seed(db, 'u-pk', null);
+    await seed(db, 'u-pk');
     await db.prepare("INSERT INTO passkey_credentials (id, user_id, public_key, counter, device_type, backed_up) VALUES ('pk-1', 'u-pk', 'AAAA', 0, 'singleDevice', 0)").run();
 
     for (const body of [undefined, { stepup: { id: 'pk-1', rác: true } }]) {
@@ -75,11 +58,13 @@ describe('DELETE /api/account — cổng xác nhận (ADR-220)', () => {
     expect(left?.n).toBe(1);
   });
 
-  it('tài khoản OAuth-only (không passkey, không mật khẩu): session + same-origin đủ → xoá', async () => {
+  it('không có passkey (ADR-293: không còn nhánh mật khẩu): session + same-origin đủ → xoá', async () => {
     const db = createAuthDb();
-    await seed(db, 'u-oauth', null);
-    const res = await deleteAccount({ locals: locals(db, 'u-oauth'), request: req(), url: new URL(`${BASE}/api/account`), cookies: cookieJar() } as unknown as Parameters<typeof deleteAccount>[0]);
+    await seed(db, 'u-plain');
+    const res = await deleteAccount({ locals: locals(db, 'u-plain'), request: req(), url: new URL(`${BASE}/api/account`), cookies: cookieJar() } as unknown as Parameters<typeof deleteAccount>[0]);
     expect(res.status).toBe(200);
+    const left = await db.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
+    expect(left?.n).toBe(0); // FK cascade dọn user_emails
   });
 });
 

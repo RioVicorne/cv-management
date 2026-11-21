@@ -23,7 +23,7 @@ const asidePoints = [
 ];
 ---
 
-<AuthLayout title={(mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Khôi phục mật khẩu' : mode === 'reset' ? 'Đặt mật khẩu mới' : 'Đăng nhập') + ' · Việc Nhanh AI'}>
+<AuthLayout title={(mode === 'register' ? 'Tạo tài khoản' : 'Đăng nhập') + ' · Việc Nhanh AI'}>
   <main class="relative flex min-h-svh w-full flex-col overflow-hidden lg:flex-row">
     <!-- Nền mobile: halo pastel mờ phía trên, giản lược (ADR-154) -->
     <div class="pointer-events-none absolute inset-x-0 top-0 h-[420px] lg:hidden" aria-hidden="true">
