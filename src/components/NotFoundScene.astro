@@ -1,0 +1,493 @@
+---
+// Scene minh hoạ 404 "Trang này đã nghỉ việc" (ADR-298) — dùng chung bởi
+// nhánh in-app (Base shell) và nhánh public standalone của src/pages/404.astro.
+// Minh hoạ HƯ CẤU dựng THUẦN HTML/CSS/SVG (không ảnh AI, nguyên tắc ADR-183);
+// mọi kích thước co giãn bằng container query cqw (pattern landing) nên không
+// vỡ ở mobile. Container aria-hidden — caller đặt trong ngữ cảnh trang.
+---
+
+<div class="ed-stage relative mx-auto w-full max-w-[560px]" aria-hidden="true">
+  <span class="ed-corner-label">404 / Hồ sơ đã rời đi</span>
+  <span class="ed-vert-rule"></span>
+  <span class="ed-crop ed-crop-tl"></span>
+  <span class="ed-crop ed-crop-br"></span>
+
+  <!-- Blob màu mềm sau scene -->
+  <span class="blob blob-violet"></span>
+  <span class="blob blob-sky"></span>
+
+  <!-- Đường bay dashed: từ mép CV tới đuôi giấy bay -->
+  <svg class="trail" viewBox="0 0 560 448" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+    <path d="M302 125 C 350 108, 400 96, 437 76" stroke="#4318E0" stroke-opacity=".35" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round" />
+  </svg>
+
+  <!-- Tờ CV chính: đóng dấu ĐÃ NGHỈ VIỆC -->
+  <div class="cv-paper f1">
+    <div class="cv-head">
+      <span class="cv-avatar">CV</span>
+      <span class="cv-id">
+        <span class="cv-name">Hồ sơ nghề nghiệp</span>
+        <span class="cv-role">Frontend Developer · 4 năm KN</span>
+      </span>
+    </div>
+    <div class="cv-line w-[86%]"></div>
+    <div class="cv-line w-[70%]"></div>
+    <div class="cv-line w-[78%]"></div>
+    <div class="cv-chips">
+      <span class="cv-chip">React ✓</span>
+      <span class="cv-chip">TypeScript ✓</span>
+      <span class="cv-chip">Next.js ✓</span>
+    </div>
+    <div class="cv-foot">VIECNHANHAI.COM/CV</div>
+    <span class="cv-stamp">
+      <span>Đã nghỉ việc</span>
+      <small>Trang không tồn tại</small>
+    </span>
+  </div>
+
+  <!-- Giấy bay ở cuối đường dashed -->
+  <svg class="plane f2" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M2 26 L62 2 L40 48 L28 32 Z" fill="#4318E0" />
+    <path d="M28 32 L62 2 L26 28 Z" fill="#F4F1EC" fill-opacity=".28" />
+  </svg>
+
+  <!-- Sticky note hẹn gặp ở trang Việc làm -->
+  <div class="sticky-note f3">
+    <span class="note-pin"></span>
+    <p>Hẹn gặp ở trang<br /><span class="note-href">Việc làm</span> nhé!</p>
+  </div>
+
+  <!-- Job card mini 1: fit 87 -->
+  <div class="job-card jc-1 f2">
+    <div class="jc-top">
+      <span class="jc-tag">Freelance</span>
+      <span class="jc-fit fit-emerald">87<small>/100</small></span>
+    </div>
+    <p class="jc-title">Landing page React</p>
+    <p class="jc-meta">$1.2k–2k · Remote</p>
+  </div>
+
+  <!-- Job card mini 2: fit 92 -->
+  <div class="job-card jc-2 f1">
+    <div class="jc-top">
+      <span class="jc-tag">Full-time</span>
+      <span class="jc-fit fit-sky">92<small>/100</small></span>
+    </div>
+    <p class="jc-title">Junior Frontend</p>
+    <p class="jc-meta">HCMC · Hybrid</p>
+  </div>
+
+  <!-- Trang trí rải rác -->
+  <span class="deco-plus">+</span>
+  <svg class="deco-sparkle" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M12 1 C 13 8, 16 11, 23 12 C 16 13, 13 16, 12 23 C 11 16, 8 13, 1 12 C 8 11, 11 8, 12 1 Z" fill="#006C49" fill-opacity=".75" />
+  </svg>
+  <span class="deco-ring"></span>
+  <span class="deco-sq"></span>
+  <span class="deco-dots"></span>
+</div>
+
+<style>
+  /* ---- Khung editorial quanh scene (copy pattern landing). Aspect-ratio
+       đặt ở đây thay vì utility Tailwind: arbitrary aspect chưa được sinh
+       ra trong file mới (verify computed = auto) — scoped CSS chắc chắn. ---- */
+  .ed-stage {
+    position: relative;
+    container-type: inline-size;
+    aspect-ratio: 5 / 4;
+    padding: 8% 6%;
+  }
+  .ed-corner-label {
+    position: absolute;
+    top: 0;
+    right: 6%;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: rgb(26 24 21 / 0.5);
+  }
+  .ed-vert-rule {
+    position: absolute;
+    top: 8%;
+    right: -14px;
+    height: 60%;
+    width: 1px;
+    background: rgb(26 24 21 / 0.16);
+  }
+  .ed-crop {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-color: rgb(26 24 21 / 0.35);
+  }
+  .ed-crop-tl {
+    top: 5%;
+    left: -18px;
+    border-left: 1px solid;
+    border-top: 1px solid;
+  }
+  .ed-crop-br {
+    bottom: 3%;
+    right: -18px;
+    border-right: 1px solid;
+    border-bottom: 1px solid;
+  }
+
+  /* ---- Blob màu mềm ---- */
+  .blob {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(48px);
+    pointer-events: none;
+  }
+  .blob-violet {
+    top: -6%;
+    right: -8%;
+    width: 58%;
+    aspect-ratio: 1;
+    background: rgb(67 24 224 / 0.07);
+  }
+  .blob-sky {
+    bottom: -10%;
+    left: -6%;
+    width: 52%;
+    aspect-ratio: 1;
+    background: rgb(14 165 233 / 0.07);
+  }
+
+  /* ---- Trail dashed ---- */
+  .trail {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .trail path {
+    stroke-dashoffset: 0;
+    animation: trail-march 1.6s linear infinite;
+  }
+  @keyframes trail-march {
+    to {
+      stroke-dashoffset: -20;
+    }
+  }
+
+  /* ---- Tờ CV: kích thước chữ co giãn theo cqw (560px = 100cqw) ---- */
+  .cv-paper {
+    position: absolute;
+    top: 16%;
+    left: 7%;
+    width: 47%;
+    border: 1px solid rgb(26 24 21 / 0.12);
+    background: #fff;
+    border-radius: 1.8cqw;
+    padding: 9% 8% 12%;
+    box-shadow:
+      0 1px 0 rgb(26 24 21 / 0.04),
+      18px 28px -18px rgb(26 24 21 / 0.28);
+    transform: rotate(-4deg);
+  }
+  .cv-head {
+    display: flex;
+    align-items: center;
+    gap: 4%;
+    margin-bottom: 9%;
+  }
+  .cv-avatar {
+    display: grid;
+    place-items: center;
+    width: 17%;
+    aspect-ratio: 1;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: rgb(67 24 224 / 0.1);
+    color: #4318e0;
+    font-family: var(--font-mono);
+    font-size: 1.8cqw;
+    font-weight: 700;
+  }
+  .cv-id {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.5cqw;
+  }
+  .cv-name {
+    font-family: var(--font-mono);
+    font-size: 1.6cqw;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgb(26 24 21 / 0.75);
+  }
+  .cv-role {
+    font-size: 1.9cqw;
+    font-weight: 600;
+    color: rgb(26 24 21 / 0.5);
+  }
+  .cv-line {
+    height: 0.7cqw;
+    border-radius: 9999px;
+    background: rgb(26 24 21 / 0.08);
+    margin-bottom: 6%;
+  }
+  .cv-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7cqw;
+    margin-top: 10%;
+  }
+  .cv-chip {
+    border: 1px solid rgb(26 24 21 / 0.14);
+    border-radius: 9999px;
+    padding: 0.35cqw 1.25cqw;
+    font-family: var(--font-mono);
+    font-size: 1.5cqw;
+    color: rgb(26 24 21 / 0.6);
+  }
+  .cv-foot {
+    margin-top: 12%;
+    font-family: var(--font-mono);
+    font-size: 1.35cqw;
+    letter-spacing: 0.14em;
+    color: rgb(26 24 21 / 0.35);
+  }
+  /* Tem đè LÊN góc dưới-phải tờ CV (bottom dương) — không thả hẳn ra ngoài
+     để tránh đụng job card jc-2 ở góc dưới phải scene. */
+  .cv-stamp {
+    position: absolute;
+    right: 4%;
+    bottom: 2%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35cqw;
+    border: 0.45cqw solid #4318e0;
+    border-radius: 1.4cqw;
+    padding: 1cqw 2.15cqw;
+    color: #4318e0;
+    background: rgb(244 241 236 / 0.85);
+    transform: rotate(-10deg);
+    box-shadow: 0 0 0 3px rgb(244 241 236 / 0.85);
+  }
+  .cv-stamp span {
+    font-size: 2.15cqw;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .cv-stamp small {
+    font-family: var(--font-mono);
+    font-size: 1.15cqw;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  /* ---- Giấy bay: ở cuối trail, dưới corner label ---- */
+  .plane {
+    position: absolute;
+    top: 13%;
+    right: 10%;
+    width: 13%;
+    filter: drop-shadow(4px 6px 6px rgb(26 24 21 / 0.18));
+    transform: rotate(14deg);
+  }
+
+  /* ---- Sticky note ---- */
+  /* Sticky note thả nửa ngoài góc dưới-trái stage (kiểu sticker rơi khỏi
+     bàn) — tách hẳn theo trục X với tem ở dưới-phải CV, không thể chạm
+     nhau kể cả khi float ±9px lệch pha. */
+  .sticky-note {
+    position: absolute;
+    bottom: -3%;
+    left: -4%;
+    width: 31%;
+    background: rgb(245 158 11 / 0.16);
+    border: 1px solid rgb(245 158 11 / 0.4);
+    border-radius: 0.7cqw;
+    padding: 9% 8% 7%;
+    transform: rotate(5deg);
+    box-shadow: 6px 10px -8px rgb(26 24 21 / 0.22);
+  }
+  .note-pin {
+    position: absolute;
+    top: -2.15cqw;
+    left: 50%;
+    width: 2.15cqw;
+    height: 2.15cqw;
+    border-radius: 9999px;
+    background: #f59e0b;
+    border: 2px solid rgb(26 24 21 / 0.15);
+    transform: translateX(-50%);
+  }
+  .sticky-note p {
+    font-size: 2cqw;
+    font-weight: 600;
+    line-height: 1.5;
+    color: rgb(26 24 21 / 0.78);
+  }
+  .note-href {
+    color: #4318e0;
+    text-decoration: underline;
+    text-decoration-color: rgb(67 24 224 / 0.35);
+    text-underline-offset: 3px;
+  }
+
+  /* ---- Job card mini ---- */
+  .job-card {
+    position: absolute;
+    width: 37%;
+    border: 1px solid rgb(26 24 21 / 0.12);
+    background: #fff;
+    border-radius: 1.8cqw;
+    padding: 7% 7% 6%;
+    box-shadow: 12px 18px -14px rgb(26 24 21 / 0.24);
+  }
+  .jc-1 {
+    top: 36%;
+    right: 3%;
+    transform: rotate(3deg);
+  }
+  .jc-2 {
+    bottom: 2%;
+    right: 11%;
+    width: 33%;
+    transform: rotate(-2deg);
+  }
+  .jc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6%;
+  }
+  .jc-tag {
+    font-family: var(--font-mono);
+    font-size: 1.35cqw;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(26 24 21 / 0.5);
+  }
+  .jc-fit {
+    font-size: 2.7cqw;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .jc-fit small {
+    font-size: 1.4cqw;
+    font-weight: 600;
+    opacity: 0.6;
+  }
+  .fit-emerald {
+    color: #006c49;
+  }
+  .fit-sky {
+    color: #0284c7;
+  }
+  .jc-title {
+    font-size: 2.15cqw;
+    font-weight: 700;
+    line-height: 1.3;
+    color: rgb(26 24 21 / 0.85);
+  }
+  .jc-meta {
+    margin-top: 4%;
+    font-family: var(--font-mono);
+    font-size: 1.5cqw;
+    color: rgb(26 24 21 / 0.45);
+  }
+
+  /* ---- Trang trí rải rác ---- */
+  .deco-plus {
+    position: absolute;
+    top: 4%;
+    left: 30%;
+    font-family: var(--font-mono);
+    font-size: 3.6cqw;
+    font-weight: 600;
+    color: rgb(67 24 224 / 0.5);
+  }
+  .deco-sparkle {
+    position: absolute;
+    top: 24%;
+    right: 27%;
+    width: 4.5%;
+  }
+  .deco-ring {
+    position: absolute;
+    bottom: 24%;
+    right: -3%;
+    width: 4.6cqw;
+    height: 4.6cqw;
+    border: 2px solid rgb(26 24 21 / 0.18);
+    border-radius: 9999px;
+  }
+  .deco-sq {
+    position: absolute;
+    top: 48%;
+    left: -3%;
+    width: 12px;
+    height: 12px;
+    background: rgb(245 158 11 / 0.55);
+    border-radius: 3px;
+    transform: rotate(24deg);
+  }
+  .deco-dots {
+    position: absolute;
+    bottom: -2%;
+    left: 38%;
+    width: 44px;
+    height: 30px;
+    background-image: radial-gradient(rgb(26 24 21 / 0.22) 1.2px, transparent 1.2px);
+    background-size: 10px 10px;
+  }
+
+  /* ---- Float nhẹ, khác pha (translate độc lập với transform rotate) ---- */
+  .f1,
+  .f2,
+  .f3 {
+    animation: float-y 6s ease-in-out infinite alternate;
+  }
+  .f2 {
+    animation-duration: 7.5s;
+    animation-delay: -2.5s;
+  }
+  .f3 {
+    animation-duration: 5s;
+    animation-delay: -1.2s;
+  }
+  @keyframes float-y {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: 0 -9px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .f1,
+    .f2,
+    .f3 {
+      animation: none;
+    }
+    .trail path {
+      animation: none;
+    }
+  }
+
+  /* Stage hẹp (mobile): dải đáy quá chật cho note + tem + jc-2 cùng lúc —
+     chuyển note lên góc trên-trái (dải trên chỉ có plane bên phải), kéo vào
+     trong mép để viewport không cắt, ẩn dấu + tránh đụng note. */
+  @container (max-width: 420px) {
+    .sticky-note {
+      left: 1%;
+      bottom: auto;
+      top: 1%;
+    }
+    .deco-plus {
+      display: none;
+    }
+  }
+</style>
