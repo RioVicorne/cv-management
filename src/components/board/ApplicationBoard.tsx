@@ -633,22 +633,22 @@ export default function ApplicationBoard({ columns, applications, className }: A
 
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col gap-3', className)}>
-      {/* UX-04 (audit run-4): mobile xếp cột dọc (ADR-254) và không có DnD —
-          thêm MỘT dòng hướng dẫn ngay đầu bảng (mobile-only) thay vì để cơ chế
-          chuyển cột chỉ được nhắc trong empty-state từng cột. Không đặt nút
-          chuyển cột trên thân thẻ (ADR-165 giữ nguyên) — chạm thẻ mở trang
+      {/* ADR-310 (supersedes phần mobile-dọc của ADR-254): board là kanban
+          NGANG ở MỌI viewport — mobile vuốt ngang giữa các cột, cột 280px hở
+          peek cột kế. Dòng hướng dẫn mobile-only nói rõ cơ chế vuốt; không đặt
+          nút chuyển cột trên thân thẻ (ADR-165 giữ nguyên) — chạm thẻ mở trang
           chi tiết /dashboard/board/[id] nơi có chip "Chuyển cột" (ADR-159). */}
       <p className="text-center text-[11.5px] leading-relaxed text-[#6E6E73] md:hidden">
-        Chạm thẻ để mở chi tiết — chuyển cột, thêm lịch, xem lộ trình.
+        Vuốt ngang để đổi cột — chạm thẻ để mở chi tiết, chuyển cột, thêm lịch.
       </p>
       <div
         ref={railRef}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden pb-2 md:flex-row md:touch-pan-x md:touch-pan-y md:overflow-x-auto"
+        className="flex min-h-0 flex-1 flex-row gap-3 overflow-x-auto pb-2 touch-pan-x touch-pan-y"
         role="list"
         aria-label="Bảng tiến độ ứng tuyển"
       >
         {/* Wrapper riêng nhận zoom — rail giữ nguyên khung + overflow để cuộn. */}
-        <div data-board-scale className="flex min-h-0 flex-col gap-3 md:flex-row" style={{ zoom }}>
+        <div data-board-scale className="flex min-h-0 flex-row gap-3" style={{ zoom }}>
         {columnState.map((column, columnIndex) => {
           const cards = cardsByColumn.get(column.id) ?? [];
           const isDropTarget = drag?.type === 'card' && dragOverColumnId === column.id;
@@ -662,9 +662,10 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 // ADR-092: cột co theo nội dung (self-start, không stretch full
                 // khung) nhưng vẫn cap bằng chiều cao hàng cột (max-h-full) để
                 // cột dài cuộn ngầm bên trong — đúng kiểu Trello thật.
+                // ADR-310: cột 280px ở MỌI viewport (mobile kanban ngang).
                 // ADR-095: cột LUÔN trắng (cả dark mode) đồng bộ với thẻ —
                 // trước cột theo theme nên ở dark trùng nền, không phân tầng.
-                'flex max-h-none w-full flex-col self-stretch rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors md:max-h-full md:w-[280px] md:shrink-0 md:self-start',
+                'flex max-h-full w-[280px] shrink-0 flex-col self-start rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors',
                 isDropTarget ? 'ring-2 ring-[#0071E3]' : undefined
               )}
               onDragOver={(e) => {
