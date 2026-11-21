@@ -5,6 +5,7 @@ import {
   cancelPendingOrder,
   createOrder,
   decideReconciliation,
+  expectedReceivingAccounts,
   expireStaleOrders,
   generateOrderCode,
   getLedgerStats,
@@ -180,6 +181,75 @@ describe('decideReconciliation — 3 điều kiện đối soát', () => {
     expect(
       decideReconciliation({ txnId: '92704', accountNumber: '8886612856', transferType: 'in', code: 'VNHZZZZZ', transferAmount: 99_000 }, null)
     ).toEqual({ kind: 'unmatched' });
+  });
+});
+
+// ADR-297: prod nhận CẢ giao dịch thật (webhook Live) LẪN giả lập SePay Test
+// mode (webhook testmode thứ hai cùng key) — allowlist STK thay check 1-STK.
+describe('expectedReceivingAccounts — allowlist STK nhận đối soát (ADR-297)', () => {
+  it('SEPAY_WEBHOOK_ACCOUNTS: nhiều STK phẩy/khoảng trắng, dedupe, bỏ ô rỗng', () => {
+    expect(expectedReceivingAccounts({ SEPAY_WEBHOOK_ACCOUNTS: '8886612856, 0000000001' })).toEqual(['8886612856', '0000000001']);
+    expect(expectedReceivingAccounts({ SEPAY_WEBHOOK_ACCOUNTS: '8886612856  0000000001,, 8886612856 ' })).toEqual(['8886612856', '0000000001']);
+    expect(expectedReceivingAccounts({ SEPAY_WEBHOOK_ACCOUNTS: ' , ' })).toEqual([]);
+  });
+
+  it('rỗng → fallback ADR-234 (SEPAY_WEBHOOK_ACCOUNT) → SEPAY_BANK_ACCOUNT → []', () => {
+    expect(expectedReceivingAccounts({ SEPAY_WEBHOOK_ACCOUNT: '0000000001', SEPAY_BANK_ACCOUNT: '8886612856' })).toEqual(['0000000001']);
+    expect(expectedReceivingAccounts({ SEPAY_BANK_ACCOUNT: '8886612856' })).toEqual(['8886612856']);
+    // whitespace-only rơi xuống fallback như hành vi `||` cũ của ADR-234
+    expect(expectedReceivingAccounts({ SEPAY_WEBHOOK_ACCOUNT: '   ', SEPAY_BANK_ACCOUNT: '8886612856' })).toEqual(['8886612856']);
+    expect(expectedReceivingAccounts({})).toEqual([]); // caller fail-closed F21
+  });
+});
+
+describe('allowlist STK — sandbox testmode thanh toán được, STK lạ thì không (ADR-297)', () => {
+  const ENV = { SEPAY_WEBHOOK_ACCOUNTS: '8886612856,0000000001' };
+  const rec = (over: Partial<SepayTxnRecord> = {}): SepayTxnRecord => ({
+    txnId: 'sb1',
+    gateway: 'VPBank',
+    accountNumber: '0000000001',
+    subAccount: null,
+    transferType: 'in',
+    amountVnd: 99_000,
+    code: null,
+    content: null,
+    description: null,
+    referenceCode: 'SB1A2B3C4D5E',
+    transactionDate: '2026-11-21 12:00:00',
+    accumulatedVnd: null,
+    ...over,
+  });
+
+  it('txn từ STK sandbox (webhook testmode) + đúng mã + đúng tiền → pay + cộng credit', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    const order = created.order;
+
+    expect(await recordSepayTransaction(db, rec({ code: order.code }), '{}')).toBe(true);
+    // filter đầu tiên của webhook (ADR-297): STK sandbox nằm trong allowlist
+    expect(expectedReceivingAccounts(ENV)).toContain('0000000001');
+    const decision = decideReconciliation(
+      { txnId: 'sb1', accountNumber: '0000000001', transferType: 'in', code: order.code, transferAmount: 99_000 },
+      await getOrderByCode(db, order.code)
+    );
+    expect(decision.kind).toBe('pay');
+    if (decision.kind !== 'pay') return;
+    expect(await markPaid(db, decision.order, 'sb1', 99_000, '{}')).toBe(true);
+    await markTxnMatched(db, 'sb1', order.id);
+    await expect(creditsOf(db, USER)).resolves.toBe(20 + 10);
+  });
+
+  it('txn từ STK NGOÀI allowlist → chỉ ghi sổ, KHÔNG pay dù đúng mã + đúng tiền', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+
+    expect(await recordSepayTransaction(db, rec({ txnId: 'stranger', accountNumber: '9999999999', code: created.order.code }), '{}')).toBe(true);
+    // filter webhook chặn trước khi tới decideReconciliation — đơn nguyên vẹn
+    expect(expectedReceivingAccounts(ENV)).not.toContain('9999999999');
+    expect((await getOrderByCode(db, created.order.code))?.status).toBe('pending');
+    await expect(creditsOf(db, USER)).resolves.toBe(20);
   });
 });
 

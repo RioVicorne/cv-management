@@ -188,6 +188,11 @@
         "SEPAY_BANK_NAME": "BIDV",
         "SEPAY_BANK_ACCOUNT": "8886612856",
         "SEPAY_ACCOUNT_NAME": "TRAN DINH KHOA",
+        // ADR-297 — prod nhận CẢ giao dịch thật (BIDV 8886612856, webhook Live)
+        // LẪN giả lập SePay Test mode (STK sandbox VPBank 0000000001, webhook
+        // testmode thứ hai cùng key SEPAY_WEBHOOK_APIKEY). Giao dịch từ STK
+        // sandbox hiển thị chip "Giả lập (test)" ở /admin/payments.
+        "SEPAY_WEBHOOK_ACCOUNTS": "8886612856,0000000001",
         "SEPAY_PACK_10_VND": "99000",
         "SEPAY_PACK_25_VND": "199000"
       },

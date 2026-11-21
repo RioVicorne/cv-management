@@ -625,6 +625,7 @@ AC:
 - [ ] (ADR-212) Đối soát tiền cứng hóa: webhook hết hạn đơn trước khớp memo + fail-closed tài khoản nhận + cap payload; sai số tiền KHÔNG khóa auto-pay (bỏ markMismatch); admin duyệt được cả đơn expired; manualConfirm atomic; bumpTicketGen cap SQL; credit match tiêu-trước + hoàn khi rỗng; giá var strict chữ số (audit run-2 F05/F06/F17–F22).
 - [ ] Sai số tiền → đơn chuyển "chờ kiểm tra" (mismatch), KHÔNG cộng việc; admin duyệt tay mới cộng.
 - [ ] Webhook trùng (SePay retry) không cộng đôi; giao dịch không khớp đơn nào vẫn được ghi lại cho admin đối soát.
+- [ ] (ADR-297) Owner test được luồng mua trên prod bằng SePay Test mode: webhook testmode thứ hai (cùng key, chỉ tài khoản sandbox) + allowlist STK nhận `SEPAY_WEBHOOK_ACCOUNTS` (BIDV thật + VPBank 0000000001) — giao dịch giả lập tự đối soát + cộng credit như thật, hiện chip "Giả lập (test)" ở /admin/payments; người ngoài không có key 48-hex nên không thể fake.
 - [ ] Chưa đăng nhập: /checkout → /login?redirect=...; đơn của user khác → về /pricing (không lộ).
 
 ## US-52 — Mua gói việc ngay trong app, mọi lối vào đều có nút nạp 1-click (ADR-225)

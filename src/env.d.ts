@@ -90,6 +90,10 @@ interface CloudflareEnv {
   // hiển thị trên QR (SEPAY_BANK_ACCOUNT). Test mode SePay có tài khoản riêng
   // nên đặt var này = STK test; live bỏ trống → fallback STK thật.
   SEPAY_WEBHOOK_ACCOUNT?: string;
+  // ADR-297 — allowlist NHIỀU STK nhận đối soát (phẩy/khoảng trắng): prod chạy
+  // song song STK thật (webhook Live) + STK sandbox testmode (webhook thứ hai
+  // cùng key). Ưu tiên hơn SEPAY_WEBHOOK_ACCOUNT khi đặt.
+  SEPAY_WEBHOOK_ACCOUNTS?: string;
   SEPAY_ACCOUNT_NAME?: string;
   SEPAY_PACK_10_VND?: string;
   SEPAY_PACK_25_VND?: string;

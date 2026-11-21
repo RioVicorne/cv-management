@@ -5,7 +5,7 @@ import AdminLayout from '@/layouts/AdminLayout.astro';
 import { getEnv } from '@/lib/env';
 import { hasAdminAccess } from '@/lib/admin/index';
 import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
-import { getLedgerStats, listOrdersForAdmin, listTransactionsForAdmin, type OrderStatus } from '@/lib/billing/orders';
+import { expectedReceivingAccounts, getLedgerStats, listOrdersForAdmin, listTransactionsForAdmin, type OrderStatus } from '@/lib/billing/orders';
 import { getPack } from '@/lib/billing/packs';
 import { Button } from '@/components/ui/button';
 import ConfirmOrderButton from '@/components/admin/ConfirmOrderButton';
@@ -111,7 +111,13 @@ const STATUS_LABEL: Record<string, string> = {
   expired: 'Hết hạn',
 };
 
-const expectedReceivingAccount = env.SEPAY_WEBHOOK_ACCOUNT?.trim() || env.SEPAY_BANK_ACCOUNT?.trim() || '';
+// ADR-297: allowlist STK nhận đối soát (thật + sandbox testmode) — tên chủ TK
+// chỉ hiện cho STK thật; STK trong allowlist nhưng ≠ STK thật = giả lập → chip riêng.
+const receivingAccounts = expectedReceivingAccounts(env);
+const primaryBankAccount = env.SEPAY_BANK_ACCOUNT?.trim() ?? '';
+function isSimulatedAccount(accountNumber: string | null): boolean {
+  return Boolean(accountNumber && accountNumber !== primaryBankAccount && receivingAccounts.includes(accountNumber));
+}
 
 interface PaymentRowView {
   kind: 'transaction' | 'order';
@@ -121,6 +127,7 @@ interface PaymentRowView {
   accountNumber: string | null;
   subAccount: string | null;
   receiverName: string | null;
+  simulated: boolean;
   code: string | null;
   content: string | null;
   description: string | null;
@@ -172,7 +179,8 @@ const transactionRows: PaymentRowView[] = txns.map((t) => {
     gateway: t.gateway,
     accountNumber: t.accountNumber,
     subAccount: t.subAccount,
-    receiverName: t.accountNumber === expectedReceivingAccount ? env.SEPAY_ACCOUNT_NAME ?? null : null,
+    receiverName: t.accountNumber === primaryBankAccount ? env.SEPAY_ACCOUNT_NAME ?? null : null,
+    simulated: isSimulatedAccount(t.accountNumber),
     code: t.code,
     content: t.content,
     description: t.description,
@@ -213,6 +221,7 @@ const orderRows: PaymentRowView[] = orders.map((o) => ({
   accountNumber: null,
   subAccount: null,
   receiverName: null,
+  simulated: false,
   code: o.code,
   content: null,
   description: null,
@@ -315,7 +324,7 @@ const paymentRows = [...visibleTransactionRows, ...orderOnlyRows].sort((a, b) =>
                 <summary class="cursor-pointer list-none px-4 py-3 transition-colors hover:bg-muted/25 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                   <div class="grid gap-3 xl:grid-cols-[minmax(12rem,1.5fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_7rem_minmax(9rem,1fr)_7rem] xl:items-center">
                     <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Mô tả người chuyển / nội dung</p><p class="truncate text-sm font-semibold text-foreground">{row.description || row.recordLabel}</p><p class="truncate font-mono text-[11px] text-muted-foreground">{row.transactionSummary}{row.txnId ? ` · txn ${row.txnId}` : ''}</p></div>
-                    <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Nhận vào tài khoản</p><p class="truncate text-xs font-medium">{row.accountNumber || 'Chưa nhận tiền'}</p><p class="truncate text-[11px] text-muted-foreground">{row.gateway || row.packTitle || '—'}{row.subAccount ? ` · VA ${row.subAccount}` : ''}</p></div>
+                    <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Nhận vào tài khoản</p><p class="truncate text-xs font-medium">{row.accountNumber || 'Chưa nhận tiền'}</p>{row.simulated && <span class="mt-0.5 inline-flex w-fit items-center rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">Giả lập (test)</span>}<p class="truncate text-[11px] text-muted-foreground">{row.gateway || row.packTitle || '—'}{row.subAccount ? ` · VA ${row.subAccount}` : ''}</p></div>
                     <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Người mua trên Việc Nhanh</p><p class="truncate text-xs font-medium">{row.userName || row.userEmail || 'Chưa xác định người mua'}</p><p class="truncate text-[11px] text-muted-foreground">{row.userName && row.userEmail ? row.userEmail : row.userSourceLabel}</p></div>
                     <div class="lg:text-right"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Số tiền</p><p class={`font-mono text-sm font-semibold tabular-nums ${row.amountClass}`}>{row.amountText}</p>{row.expectedAmount && <p class="text-[10px] text-muted-foreground">Đơn giá: {row.expectedAmount}</p>}</div>
                     <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Đơn / đối soát</p><p class="truncate font-mono text-xs font-semibold">{row.orderCode || 'Chưa khớp đơn'}</p><p class="truncate text-[11px] text-muted-foreground">{row.associationLabel}{row.orderStatus ? ` · ${STATUS_LABEL[row.orderStatus] ?? row.orderStatus}` : ''}</p></div>
@@ -334,7 +343,7 @@ const paymentRows = [...visibleTransactionRows, ...orderOnlyRows].sort((a, b) =>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mô tả ngân hàng gửi</p><p class="break-words text-xs">{row.description || 'Không có mô tả'}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Nội dung / mã trích</p><p class="break-words font-mono text-xs">{row.content || '—'}{row.code ? ` / ${row.code}` : ''}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Mã tham chiếu</p><p class="break-all font-mono text-xs">{row.referenceCode || '—'}</p></div>
-                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Ngân hàng / tài khoản nhận</p><p class="break-all font-mono text-xs">{row.gateway || '—'} / {row.accountNumber || '—'}</p></div>
+                    <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Ngân hàng / tài khoản nhận</p><p class="break-all font-mono text-xs">{row.gateway || '—'} / {row.accountNumber || '—'}</p>{row.simulated && <span class="mt-1 inline-flex w-fit items-center rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">Giả lập (test)</span>}</div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Chủ tài khoản nhận</p><p class="text-xs">{row.receiverName || '—'}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Giờ ngân hàng</p><p class="font-mono text-xs tabular-nums">{row.transactionDate || '—'}</p></div>
                     <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Webhook nhận lúc</p><p class="font-mono text-xs tabular-nums">{row.receivedDay} {row.receivedTime}</p></div>

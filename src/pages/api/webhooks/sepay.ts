@@ -16,6 +16,7 @@ import { timingSafeEqualString } from '@/lib/auth/codec';
 import { sepayWebhookSchema } from '@/lib/schemas/sepay';
 import {
   decideReconciliation,
+  expectedReceivingAccounts,
   expireStaleOrders,
   getOrderByCode,
   markPaid,
@@ -87,14 +88,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!isNew) return ok();
 
   // ---- Xử lý: chỉ tiền VÀO đúng tài khoản nhận (tiền ra chỉ ghi sổ) ----
-  // ADR-234: SePay Test Mode có tài khoản nhận RIÊNG (tách khỏi Live) —
-  // var SEPAY_WEBHOOK_ACCOUNT cho phép đối soát theo STK test mà không đổi
-  // STK hiển thị trên QR (SEPAY_BANK_ACCOUNT). Bỏ trống → fallback STK thật.
-  const expectAccount = env.SEPAY_WEBHOOK_ACCOUNT?.trim() || env.SEPAY_BANK_ACCOUNT?.trim();
+  // ADR-297: allowlist SEPAY_WEBHOOK_ACCOUNTS cho phép prod đối soát CẢ STK
+  // thật (BIDV, webhook Live) LẪN STK sandbox của SePay Test mode (webhook
+  // testmode thứ hai cùng key) — thay check 1-STK của ADR-234. Bỏ trống →
+  // fallback chuỗi cũ (ADR-234/198).
+  const expectAccounts = expectedReceivingAccounts(env);
   if (txn.transferType !== 'in') return ok();
   // F21 (ADR-212): fail-closed — thiếu cấu hình tài khoản nhận thì KHÔNG đối soát gì,
   // đối xứng với check Apikey ở trên (trước đây thiếu var = chấp nhận mọi tài khoản)
-  if (!expectAccount || txn.accountNumber !== expectAccount) return ok();
+  if (!expectAccounts.length || !expectAccounts.includes(txn.accountNumber)) return ok();
 
   // F05 (ADR-212): đơn quá TTL (5p — ADR-230) phải hết hạn TRƯỚC khi khớp memo — hết hạn lazy
   // trước đây khiến việc muộn tự động pay tùy việc user có mở trang checkout hay không

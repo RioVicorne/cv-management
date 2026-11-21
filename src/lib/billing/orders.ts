@@ -174,6 +174,35 @@ export async function listPendingOrdersForUser(db: D1Database, userId: string, l
 
 // ===== Đối soát SePay (ADR-198) =====
 
++/** Env subset để đọc cấu hình STK nhận đối soát (webhook + /admin/payments). */
++export interface SepayAccountEnv {
++  SEPAY_WEBHOOK_ACCOUNTS?: string;
++  SEPAY_WEBHOOK_ACCOUNT?: string;
++  SEPAY_BANK_ACCOUNT?: string;
++}
++
++/**
++ * Danh sách STK nhận được đối soát (ADR-297): SEPAY_WEBHOOK_ACCOUNTS cho phép
++ * NHIỀU tài khoản — prod chạy song song giao dịch thật (BIDV 8886612856 qua
++ * webhook Live) và giao dịch GIẢ LẬP SePay Test mode (STK sandbox riêng qua
++ * webhook testmode thứ hai cùng key — thay check 1-STK của ADR-234). Phân tách
++ * bằng phẩy/khoảng trắng, bỏ ô rỗng, dedupe. Rỗng → fallback chuỗi cũ:
++ * SEPAY_WEBHOOK_ACCOUNT (ADR-234) → SEPAY_BANK_ACCOUNT (QR khách thấy).
++ * Trả [] khi không cấu hình gì — caller phải fail-closed (F21, ADR-212).
++ */
++export function expectedReceivingAccounts(env: SepayAccountEnv): string[] {
++  const parse = (raw: string | undefined): string[] =>
++    (raw ?? '')
++      .split(/[\s,]+/)
++      .map((s) => s.trim())
++      .filter(Boolean);
++  const fromList = parse(env.SEPAY_WEBHOOK_ACCOUNTS);
++  if (fromList.length > 0) return [...new Set(fromList)];
++  const single = parse(env.SEPAY_WEBHOOK_ACCOUNT);
++  if (single.length > 0) return single;
++  return parse(env.SEPAY_BANK_ACCOUNT);
++}
++
 export interface SepayTxnInfo {
   txnId: string;
   accountNumber: string;
