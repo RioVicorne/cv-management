@@ -108,6 +108,15 @@ Notes:
 - Agents never type the owner's passwords/2FA for ad consoles — the owner logs in, the agent drives (AD-007).
 - **Versioned goals before campaigns (owner rule 2026-11-07, AD-015):** NO campaign / ad set / ad may be created or changed until an `approved` goal version exists in `docs/ads-goals.md`. Every ad-parameter change (budget, bid, audience, creative, placement, landing) is a planned iteration `G<n>.I<m>` — hypothesis, ONE parameter group, metric, pre-set keep/kill/scale thresholds, evaluation window — written BEFORE launch and concluded after. Redefining success = new goal version (`G<n+1>`), never edit old versions. Unknown inputs are written `MISSING`, never estimated.
 
+## Task backlog (mandatory, owner rule 2026-11-21)
+
+- EVERY task that emerges while working — new feature, bug fix, pending owner decision, follow-up, audit finding worth fixing — MUST be recorded as a card in the GitHub Projects backlog **at the moment it is identified** (same discipline as the Ads decisions log). No task may live only in conversation or memory.
+- Backlog: user project #3 **"CV-Match"** — https://github.com/users/RioVicorne/projects/3 (projectV2 ID `PVT_kwHOBsAQ584BslJx`). The `gh` token needs the `project` scope: `gh auth refresh -h github.com -s read:project,project` (device flow; `-h github.com` is required when non-interactive).
+- Create cards via GraphQL mutation `addProjectV2DraftIssue` (NOT `addProjectV2DraftItem` — it doesn't exist), then set `Status: Backlog` + `Priority` (P0/P1/P2) with `updateProjectV2ItemFieldValue`. A draft issue lives only in the project; convert to a real repo issue ("Convert to issue") when work actually starts.
+- Card title prefixes: `[Decide]` (owner yes/no decision) / `[Do]` (implementation) / `[Deploy]` / `[Verify]`. Body: context, what exactly is pending, source pointer (`docs/decisions.md`, audit report path, memory).
+- While working a task, move its card `Backlog → In progress → Done` in the same session — never leave stale columns.
+- The board is the owner's: adding cards is always allowed; deleting or editing owner-created cards requires asking first.
+
 ## Self-evolve protocol (mandatory)
 
 This repo is maintained by AI agents that must **keep their own knowledge current**:
@@ -130,6 +139,7 @@ This repo is maintained by AI agents that must **keep their own knowledge curren
 
 - [ ] Code implemented, `npm run build` and `npx vitest` pass.
 - [ ] Docs updated (FDD leaf nodes, user stories, ADR if decisions changed).
+- [ ] Every follow-up/pending task spawned by this feature is a backlog card (see "Task backlog" section).
 - [ ] Committed as its own commit with a conventional message.
 
 <!-- vn-law-check:start -->
