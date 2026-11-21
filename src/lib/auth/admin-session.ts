@@ -9,7 +9,21 @@
 import { timingSafeEqualString, toBase64Url, fromBase64Url } from './codec';
 
 export const ADMIN_SESSION_COOKIE = 'cvm_admin';
-export const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 giờ — phiên vận hành ngắn
+// ADR-305: phiên 30 NGÀY + tự gia hạn trượt (middleware mint lại cookie mỗi lần
+// vào /admin) — owner chỉ nhập OTP khi lần đầu / sau 30 ngày không dùng / logout,
+// thay vì mỗi ngày một mã như hồi TTL 8h (tốn email Resend).
+export const ADMIN_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Tùy chọn cookie phiên quản trị — dùng chung login route + middleware (ADR-305). */
+export function adminCookieOptions() {
+  return {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: true, // localhost được trình duyệt coi là trustworthy nên dev vẫn chạy
+    maxAge: Math.floor(ADMIN_SESSION_TTL_MS / 1000),
+  } as const;
+}
 // Đổi version = vô hiệu hóa mọi phiên quản trị đang sống (đăng nhập lại)
 const ADMIN_SESSION_DOMAIN = 'cvm-admin-session.v1:';
 

@@ -3642,3 +3642,11 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** `POST /api/admin/login/otp/request` với email không khớp `ADMIN_EMAIL` → redirect về bước 1 kèm `error=not_admin` ("Email này không phải email quản trị — chỉ email quản trị mới nhận được mã."), KHÔNG sang bước nhập mã. Tầng lib (`admin-otp.ts`) giữ nguyên trả `wrong_email` im lặng (không gửi, không ghi DB) — chỉ route đổi mapping.
 
 **Hệ quả:** Nhánh anti-enumeration của ADR-300 bị thay thế. Email quản trị giờ có thể bị dò ra qua thông báo lỗi — tradeoff owner chấp nhận: biết email không cho quyền gì (mã chỉ về inbox ADMIN_EMAIL, verify email lạ vẫn fail-closed, rate-limit giữ nguyên). Người dùng thật gõ nhầm email sai thấy lỗi ngay thay vì chờ mã không bao giờ đến (UX tốt hơn cho case 1 người vận hành). Bảo mật không giảm về mặt khả năng đăng nhập: attacker vẫn cần mã trong inbox admin.
+
+## ADR-305 — 2026-11-21 — accepted — Phiên quản trị 30 ngày + gia hạn trượt: giảm tần suất nhập OTP về ~1 lần/tháng
+
+**Bối cảnh:** ADR-300 giữ TTL phiên 8h như thời password — owner login mỗi ngày là mỗi ngày một mã OTP/email Resend ("giới hạn trong 1 tháng" quota), trong khi console chỉ có 1 người vận hành.
+
+**Quyết định:** `ADMIN_SESSION_TTL_MS` 8h → 30 ngày; middleware `/admin*` mint lại cookie mỗi lần truy cập thành công (gia hạn trượt — stateless, mint token HMAC mới, không DB; tùy chọn cookie gom về `adminCookieOptions()` dùng chung login route + middleware). Owner chỉ nhập OTP khi: lần đầu, sau 30 ngày KHÔNG vào /admin, hoặc chủ động logout (cookie persistent, sống qua restart trình duyệt).
+
+**Hệ quả:** Tần suất email OTP rơi từ ~30/tháng xuống ~1/tháng trở xuống khi dùng đều. Tradeoff: cookie bị đánh cắp sống tới 30 ngày (trước là 8h) — chấp nhận cho console 1 người: cookie HttpOnly/Secure/SameSite=Lax, đường vô hiệu hóa khẩn cấp = bump version trong `ADMIN_SESSION_DOMAIN` (đăng xuất toàn bộ ngay lập tức), logout chủ động vẫn xóa cookie. OTP 10 phút + rate-limit giữ nguyên.

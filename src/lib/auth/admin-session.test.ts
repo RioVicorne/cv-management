@@ -32,9 +32,13 @@ describe('admin session token', () => {
     await expect(verifyAdminSession(SECRET, token)).resolves.toBe(true);
   });
 
-  it('token hết hạn bị từ chối', async () => {
-    const token = await createAdminSession(SECRET, Date.now() - 9 * 60 * 60 * 1000);
-    await expect(verifyAdminSession(SECRET, token)).resolves.toBe(false);
+  it('token hết hạn bị từ chối (ADR-305: TTL 30 ngày — quá 31 ngày là chết)', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const stale = await createAdminSession(SECRET, Date.now() - 31 * DAY);
+    await expect(verifyAdminSession(SECRET, stale)).resolves.toBe(false);
+    // Còn trong cửa sổ 30 ngày (29 ngày) thì vẫn sống — hôm sau vào lại KHÔNG cần OTP mới
+    const freshEnough = await createAdminSession(SECRET, Date.now() - 29 * DAY);
+    await expect(verifyAdminSession(SECRET, freshEnough)).resolves.toBe(true);
   });
 
   it('chữ ký bị sửa / sai secret / token dị dạng → từ chối', async () => {

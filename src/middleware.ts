@@ -1,7 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { getEnv } from '@/lib/env';
 import { getSessionUser, SESSION_COOKIE } from '@/lib/auth/session';
-import { ADMIN_SESSION_COOKIE, verifyAdminSession } from '@/lib/auth/admin-session';
+import { ADMIN_SESSION_COOKIE, adminCookieOptions, createAdminSession, verifyAdminSession } from '@/lib/auth/admin-session';
 
 // ADR-048: bộ security headers cho MỌI response động. Chỉ gắn khi build production
 // (import.meta.env.DEV true dưới npm run dev) — dev toolbar + Vite HMR cần inline
@@ -93,6 +93,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const adminCookie = context.cookies.get(ADMIN_SESSION_COOKIE)?.value;
     if (adminCookie && (await verifyAdminSession(env.AUTH_SECRET ?? '', adminCookie))) {
       context.locals.adminAuthed = true;
+      // ADR-305: gia hạn trượt — mỗi lần vào /admin mint lại cookie hết hạn mới
+      // (stateless, không DB): dùng đều thì không bao giờ phải nhập lại OTP.
+      const fresh = await createAdminSession(env.AUTH_SECRET ?? '');
+      if (fresh && fresh !== adminCookie) {
+        context.cookies.set(ADMIN_SESSION_COOKIE, fresh, adminCookieOptions());
+      }
       return withSecurityHeaders(await next());
     }
     return withSecurityHeaders(context.redirect('/admin/login'));

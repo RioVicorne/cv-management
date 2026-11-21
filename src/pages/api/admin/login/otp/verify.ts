@@ -8,7 +8,7 @@ import { assertSameOrigin, effectiveOrigin } from '@/lib/api';
 import { normalizedAdminEmail, verifyAdminOtp } from '@/lib/auth/admin-otp';
 import {
   ADMIN_SESSION_COOKIE,
-  ADMIN_SESSION_TTL_MS,
+  adminCookieOptions,
   createAdminSession,
 } from '@/lib/auth/admin-session';
 import { writeAdminAudit } from '@/lib/admin/audit';
@@ -44,13 +44,7 @@ export const POST: APIRoute = async ({ request, url, cookies, locals }) => {
 
   const token = await createAdminSession(env.AUTH_SECRET);
   if (!token) return loginRedirect(base, { next, error: 'otp_invalid' });
-  cookies.set(ADMIN_SESSION_COOKIE, token, {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: true, // localhost được trình duyệt coi là trustworthy nên dev vẫn chạy
-    maxAge: Math.floor(ADMIN_SESSION_TTL_MS / 1000),
-  });
+  cookies.set(ADMIN_SESSION_COOKIE, token, adminCookieOptions());
   // ADR-153/300: audit đăng nhập quản trị thành công — best-effort, không chặn login
   await writeAdminAudit(env.DB, {
     actor: email ?? 'admin',
