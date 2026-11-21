@@ -3618,3 +3618,10 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Copy 404 phải trực tiếp: h1 "Không tìm thấy <em>trang này.</em>" (giữ nhấn tím italic), dòng phụ giữ nguyên; tem trên tờ CV (chữ số 0) đổi "ĐÃ NGHỈ VIỆC" → "KHÔNG TÌM THẤY" (small "404 · Không tồn tại" giữ) cho nhất quán thông điệp. Bố cục poster ADR-301 không đổi.
 
 **Hệ quả:** Nguyên tắc copy rút ra: KHÔNG dùng chơi chữ/ẩn dụ phải giải thích trên trang lỗi — người dùng cần biết chuyện gì xảy ra trong 1 giây. Verify DOM: h1 + tem render đúng, tem không đụng chữ số, không overflow.
+## ADR-303 — 2026-11-21 — accepted — 404 bỏ nốt link phụ "Xem việc đang tuyển" — chỉ đúng MỘT nút đường về
+
+**Bối cảnh:** ADR-301 để 1 nút + 1 link chữ; owner chọn link "/jobs" trên trang rồi bảo "xóa" — poster càng tối giản càng đúng ý "chỉ cái cơ bản".
+
+**Quyết định:** Gỡ link phụ, CTA row chỉ còn MỘT nút (authed → "Về bảng điều khiển", anon → "Về trang chủ"). Người dùng vẫn tới được /jobs qua nút đó → dashboard/trang chủ có entry việc làm.
+
+**Hệ quả:** Câu chữ "một dòng + một nút" của ADR-301 giờ đúng nghĩa đen. Không đụng gì khác.
