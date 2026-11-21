@@ -3548,3 +3548,17 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Đồng bộ hai panel trong ScheduleCalendar: (1) tách minh họa empty-state mini-lịch 3D thành biến `emptyCalendarArt` dùng chung cho cả rail "Sự kiện sắp tới" và panel "Chi tiết ngày đã chọn" (cùng bố cục grid minh-họa-trái/chữ-phải); (2) panel chi tiết ngày thêm `self-start` để khít nội dung như rail thay vì stretch toàn cột. Hành vi thay nhau khi chọn/đóng ngày theo ADR-280 không đổi (verify playwright: rail biến mất khi mở chi tiết, quay lại khi đóng).
 
 **Hệ quả:** Hai panel thay nhau trong cùng vị trí mà thị giác liền mạch; panel chi tiết ngày rút từ 674px xuống 264px ở empty state, hết vùng trắng; sửa minh họa sau này chỉ đụng một chỗ (biến chung). Áp cho cả view tháng lẫn tuần vì dùng chung `renderDayDetails`.
+
+## ADR-296 — 2026-11-21 — accepted — /credits redesign phong cách business dashboard: số dư "X/20" + bar phần còn (bỏ ring gauge + card tint), usage bảng bar dày theo tính năng, lịch sử giao dịch bảng luôn hiển thị (bỏ disclosure) — supersede phần trình bày của ADR-227/236/243, data layer giữ nguyên
+
+**Bối cảnh:** owner yêu cầu redesign `/credits` "theo phong cách business" (họ tham chiếu Stripe dashboard/Linear/OpenRouter — cùng dòng tham chiếu HC#12b). Trình bày cũ mang tính consumer: hero card tint lavender + ring gauge conic-gradient "%" (ADR-227/236), usage dạng list 3 cột lỏng lẻo không có cấu trúc bảng, lịch sử giao dịch ẩn trong `<details>` disclosure.
+
+**Quyết định:** Giữ nguyên data layer `getCreditsOverview`/`monthUsageByTask` (ADR-224) và API — thuần trình bày `credits.astro`:
+
+- **Ngôn ngữ bảng business**: card trắng bề mặt trung tính (`bg-card`, không tint), micro-label uppercase 11px cho mọi section header, số `tabular-nums`, hàng bảng dày divider hairline + `hover:bg-muted/30`, màu chỉ dành cho data (bar fill, badge trạng thái) và cảnh báo amber.
+- **Số dư**: "N credit còn lại" (46–56px tabular) + bar phần CÒN so với mức miễn phí 20 (fill = % còn, cap 100% khi nạp vượt — giữ ngữ nghĩa trung thực của ADR-227, KHÔNG đổi sang "đã dùng" vì balance ≠ consumption theo lịch sử), caption "Còn X/20 · Y%", note "Đã nạp thêm N credit ngoài mức miễn phí" khi vượt 20, badge amber "Sắp hết" khi ≤3. BỎ ring gauge. Ba chỉ số phụ (đã dùng tháng này / giao dịch / đơn chờ thanh toán) thành metric strip hairline trong cùng card.
+- **"Cách tính credit"**: card phụ cột phải (5/12) gọn — 3 dòng check icon, bỏ icon badge trang trí.
+- **Usage**: bảng bar ngang theo tính năng (label | bar tỷ lệ max | lượt | % tổng), header strip có chip tháng + tổng lượt; footer disclaimer giữ nguyên nghĩa vụ "tổng hợp, không phải debit log" (ADR-243).
+- **Lịch sử giao dịch**: bảng LUÔN hiển thị, cột phẳng Mã đơn (mono) / Gói · +N credit / Số tiền (phải, tabular semibold) / Trạng thái badge ngữ nghĩa / Thời gian; đơn pending giữ link "Tiếp tục" → /upgrade?code=; footer "Hiển thị n/20 giao dịch gần nhất" (số động thay label tĩnh). Mobile mỗi đơn xếp 3 dòng bằng `sm:contents` — không duplicate DOM.
+
+**Hệ quả:** ADR-227 giữ nghĩa vụ quota "X% còn" nhưng bỏ ring gauge; ADR-236 (hai balance card lớn) và phần disclosure của ADR-243 bị supersede về trình bày. Verify playwright 4 trạng thái (thường / low ≤3 amber / pending+paid+cancelled badge / empty + vượt 20): không overflow ngang (docScrollWidth == clientWidth), cột align header. US-55/FDD 8.5 cập nhật cùng commit. Không đụng DB/migration/API.
