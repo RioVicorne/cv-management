@@ -49,6 +49,11 @@ export interface TopupPackCard {
   credits: number;
   /** Giá dạng số đã format KHÔNG unit ("99.000") — vẽ "đ" nhỏ hơn kiểu ChatGPT. */
   priceNumber: string;
+  /** Giá "mua lẻ tương đương" (credits × đơn giá gói base) — gạch ngang làm
+   *  neo giảm giá CHO FEATURED; số thật, không bịa giá gốc (ADR-312). */
+  strikePriceNumber?: string;
+  /** % giảm làm tròn cho chip "−20%" cạnh giá (ADR-312). */
+  discountPct?: number;
   /** Đơn giá "9.900đ/credit" cho dòng đơn vị. */
   perJobLabel: string;
   /** Badge phải tên gói; tone solid chỉ cho gói featured. */
@@ -149,16 +154,34 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
               </button>
 
               {/* Giá — số to tabular + "đ" nhỏ + dòng đơn vị (ChatGPT style,
-                  cộng thêm minh bạch VN: một lần, đã gồm VAT, đơn giá credit). */}
-              <div className="mt-5 flex flex-wrap items-end gap-x-2">
+                  cộng thêm minh bạch VN: một lần, đã gồm VAT, đơn giá credit).
+                  ADR-312: featured kèm NEO GIẢM GIÁ — giá mua-lẻ tương đương
+                  gạch ngang + chip −N% đỏ cạnh giá (số mua lẻ THẬT, không bịa
+                  "giá gốc" — title giải thích phép so sánh). */}
+              <div className="mt-5 flex flex-wrap items-end gap-x-2.5">
                 <p className="text-[38px] leading-none font-bold tracking-[-0.02em] tabular-nums text-foreground">
                   {p.priceNumber}
                   <span className="text-[22px] leading-none">đ</span>
                 </p>
-                <p className="pb-0.5 text-[13px] text-muted-foreground">một lần · đã gồm VAT</p>
+                {p.strikePriceNumber && typeof p.discountPct === 'number' ? (
+                  <span
+                    className="mb-0.5 flex items-center gap-2"
+                    title={`So với mua ${p.credits} credit theo đơn giá gói mua lẻ (${p.strikePriceNumber}đ)`}
+                  >
+                    <span className="text-[14.5px] leading-none text-muted-foreground line-through decoration-foreground/35 tabular-nums">
+                      {p.strikePriceNumber}đ
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-red-600 px-2 py-[3px] text-[11px] leading-none font-bold text-white tabular-nums">
+                      −{p.discountPct}%
+                    </span>
+                  </span>
+                ) : (
+                  <p className="pb-0.5 text-[13px] text-muted-foreground">một lần · đã gồm VAT</p>
+                )}
               </div>
               <p className="mt-1.5 text-[12.5px] tabular-nums text-muted-foreground">
                 +{p.credits} credit · {p.perJobLabel}
+                {p.strikePriceNumber ? ' · một lần · đã gồm VAT' : ''}
               </p>
 
               {/* Lợi ích — PER-FEATURE ICON màu primary (ADR-311 supersedes

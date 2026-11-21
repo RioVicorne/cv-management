@@ -616,7 +616,7 @@ AC:
 - [ ] Migration 0026: user cũ được cộng dồn số dư vé việc cũ vào credit; bảng followup_tickets bị drop; không còn code nào đọc followup_credits.
 - [ ] (ADR-308) Bất biến "một lần sinh hoặc cho kết quả hoặc được hoàn credit": lần sinh dang dở (tải lại trang/xoá vị trí giữa chừng/Lỗi ngoài LLM) đều được hoàn đúng MỘT lần (liên kết debit gốc qua related_tx_id, dấu refunded_at chống hoàn lặp); trừ credit + ghi sổ cái của đường có job nằm trong cùng một transaction.
 
-- [ ] (ADR-311) Trang /upgrade dạng card action-first theo pricing ChatGPT và đẹp hơn: CTA nằm TRÊN giá, giá số to kèm "một lần · đã gồm VAT" + đơn giá/credit, lợi ích per-feature icon màu tím, badge "TIẾT KIỆM X%" là số thật, chip "Số dư: N credit" ở header; nhấn Mua vẫn tạo đơn → /checkout/:code như cũ.
+- [ ] (ADR-311) Trang /upgrade dạng card action-first theo pricing ChatGPT và đẹp hơn: CTA nằm TRÊN giá, giá số to kèm "một lần · đã gồm VAT" + đơn giá/credit, lợi ích per-feature icon màu tím, badge "TIẾT KIỆM X%" là số thật, chip "Số dư: N credit" ở header; nhấn Mua vẫn tạo đơn → /checkout/:code như cũ; gói tiết kiệm cho CẢM GIÁC deal quanh giá: giá mua-lẻ tương đương gạch ngang + chip −N% đỏ + badge tổng tiền tiết kiệm (ADR-312 — neo là số mua lẻ thật, không bịa giá gốc).
 
 ## US-50 — Mua gói việc bằng chuyển khoản QR, tự động xác nhận trong ~1 phút (ADR-198)
 
