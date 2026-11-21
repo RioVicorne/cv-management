@@ -485,8 +485,10 @@ const dismissedViews = dismissedApps.map((a) => ({
             class="m-auto max-h-[calc(100dvh-2.5rem)] w-[calc(100%-2rem)] max-w-[29rem] overflow-y-auto rounded-2xl border border-border bg-card p-0 text-left shadow-2xl backdrop:bg-foreground/30 backdrop:backdrop-blur-[2px]"
             aria-labelledby="match-confirm-title"
           >
-            <!-- Hero minh họa: hồ sơ → AI → thẻ việc kèm điểm, nền gradient + blob màu -->
-            <div class="relative overflow-hidden rounded-t-2xl bg-gradient-to-br from-indigo-50 via-sky-50 to-amber-50 px-5 pt-5 sm:px-6">
+            <!-- Hero minh họa: hồ sơ → AI → thẻ việc kèm điểm, nền gradient + blob màu.
+                 tabindex=-1 + autofocus (ADR-289): showModal() focus div này thay vì
+                 nút "Để sau" đầu tiên — focus ring không hiện sẵn trên nút khi mở. -->
+            <div tabindex="-1" autofocus class="relative outline-none overflow-hidden rounded-t-2xl bg-gradient-to-br from-indigo-50 via-sky-50 to-amber-50 px-5 pt-5 sm:px-6">
               <span class="pointer-events-none absolute -left-8 -top-10 size-28 rounded-full bg-primary/15 blur-2xl" aria-hidden="true"></span>
               <span class="pointer-events-none absolute -top-6 right-10 size-20 rounded-full bg-amber-200/50 blur-xl" aria-hidden="true"></span>
               <span class="pointer-events-none absolute -bottom-10 right-24 size-24 rounded-full bg-emerald-200/50 blur-xl" aria-hidden="true"></span>

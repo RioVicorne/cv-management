@@ -46,17 +46,36 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const contentRef = React.useRef<HTMLDivElement>(null)
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
+        ref={contentRef}
         data-slot="dialog-content"
+        tabIndex={-1}
+        // ADR-289: Radix focuses the first focusable element on open — when that
+        // is a button the focus-visible ring sits permanently on it. Focus the
+        // first form field instead (keeps type-immediately UX), else the dialog
+        // itself. Caller may override via onOpenAutoFocus (preventDefault from
+        // the caller also skips this handler).
+        onOpenAutoFocus={(event) => {
+          onOpenAutoFocus?.(event)
+          if (!event.defaultPrevented) {
+            event.preventDefault()
+            const field = contentRef.current?.querySelector<HTMLElement>(
+              "input:not([type=hidden]), textarea, select"
+            )
+            ;(field ?? contentRef.current)?.focus()
+          }
+        }}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border border-border bg-card p-6 shadow-[0_12px_24px_-4px_rgba(15,23,42,0.08),0_4px_8px_-2px_rgba(15,23,42,0.03)] duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 sm:max-w-lg",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border border-border bg-card p-6 outline-none shadow-[0_12px_24px_-4px_rgba(15,23,42,0.08),0_4px_8px_-2px_rgba(15,23,42,0.03)] duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 sm:max-w-lg",
           className
         )}
         {...props}
