@@ -628,8 +628,34 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
 
   const dayInterview = dayEvents.find((event) => event.kind === 'interview' && event.applicationId);
   const upcomingInterview = upcomingEvents.find((event) => event.kind === 'interview' && event.applicationId);
+  // Minh họa empty-state mini lịch 3D — dùng chung rail "Sự kiện sắp tới" và panel
+  // "Chi tiết ngày" để hai panel thay nhau (ADR-280) mà vẫn cùng một ngôn ngữ thị giác.
+  const emptyCalendarArt = (
+    <div className="relative mx-auto grid size-[5.5rem] shrink-0 place-items-center rounded-[1.35rem] bg-gradient-to-br from-violet-100 via-sky-50 to-amber-100/80 ring-1 ring-inset ring-violet-200/70 sm:size-24" aria-hidden="true">
+      <div className="absolute inset-3 -rotate-6 rounded-xl bg-violet-200/80" />
+      <div className="absolute inset-2 rotate-3 rounded-xl border border-white bg-white p-2 shadow-md">
+        <div className="grid h-6 place-items-center rounded-md bg-gradient-to-r from-violet-600 via-indigo-500 to-sky-500 text-white">
+          <CalendarDaysIcon className="size-4" />
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-1.5 px-1">
+          <span className="size-1.5 rounded-full bg-violet-400" />
+          <span className="size-1.5 rounded-full bg-sky-400" />
+          <span className="size-1.5 rounded-full bg-amber-400" />
+          <span className="size-1.5 rounded-full bg-slate-200" />
+          <span className="size-1.5 rounded-full bg-violet-300" />
+          <span className="size-1.5 rounded-full bg-slate-200" />
+        </div>
+      </div>
+      <span className="absolute -right-1 top-3 grid size-7 place-items-center rounded-xl bg-amber-100 text-amber-600 shadow-sm ring-2 ring-white">
+        <SparklesIcon className="size-4" />
+      </span>
+      <span className="absolute -bottom-1 left-1 grid size-6 place-items-center rounded-full bg-emerald-500 text-white shadow-sm ring-2 ring-white">
+        <CheckIcon className="size-3.5" />
+      </span>
+    </div>
+  );
   const renderDayDetails = (onClose: () => void) => (
-    <aside className="folio-panel flex min-w-0 flex-col overflow-hidden" aria-label="Chi tiết ngày đã chọn">
+    <aside className="folio-panel flex min-w-0 flex-col self-start overflow-hidden" aria-label="Chi tiết ngày đã chọn">
       <div className="flex items-start gap-3 border-b border-border px-4 py-4 sm:px-5">
         <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <CalendarIcon className="size-5" aria-hidden="true" />
@@ -693,13 +719,15 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             )}
           </>
         ) : (
-          <div className="flex flex-col items-start gap-2 py-7">
-            <CalendarDaysIcon className="size-8 text-muted-foreground/60" aria-hidden="true" />
-            <h3 className="text-sm font-semibold text-foreground">Chưa có lịch trình nào</h3>
-            <p className="text-xs text-muted-foreground">Bạn chưa có sự kiện nào trong ngày này.</p>
-            <Button size="sm" className="mt-2" onClick={() => openFormAt(`${selectedDay}T09:00`)}>
-              <CalendarPlusIcon className="size-3.5" aria-hidden="true" /> Thêm sự kiện
-            </Button>
+          <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-5 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4 sm:py-6">
+            {emptyCalendarArt}
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold leading-5 text-foreground">Chưa có lịch trình nào</h3>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Bạn chưa có sự kiện nào trong ngày này.</p>
+              <Button size="sm" className="mt-3" onClick={() => openFormAt(`${selectedDay}T09:00`)}>
+                <CalendarPlusIcon className="size-3.5" aria-hidden="true" /> Thêm sự kiện
+              </Button>
+            </div>
           </div>
         )}
       </div>
@@ -989,28 +1017,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
               </div>
             ) : (
               <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-5 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4 sm:py-6">
-                <div className="relative mx-auto grid size-[5.5rem] shrink-0 place-items-center rounded-[1.35rem] bg-gradient-to-br from-violet-100 via-sky-50 to-amber-100/80 ring-1 ring-inset ring-violet-200/70 sm:size-24" aria-hidden="true">
-                  <div className="absolute inset-3 -rotate-6 rounded-xl bg-violet-200/80" />
-                  <div className="absolute inset-2 rotate-3 rounded-xl border border-white bg-white p-2 shadow-md">
-                    <div className="grid h-6 place-items-center rounded-md bg-gradient-to-r from-violet-600 via-indigo-500 to-sky-500 text-white">
-                      <CalendarDaysIcon className="size-4" />
-                    </div>
-                    <div className="mt-2 grid grid-cols-3 gap-1.5 px-1">
-                      <span className="size-1.5 rounded-full bg-violet-400" />
-                      <span className="size-1.5 rounded-full bg-sky-400" />
-                      <span className="size-1.5 rounded-full bg-amber-400" />
-                      <span className="size-1.5 rounded-full bg-slate-200" />
-                      <span className="size-1.5 rounded-full bg-violet-300" />
-                      <span className="size-1.5 rounded-full bg-slate-200" />
-                    </div>
-                  </div>
-                  <span className="absolute -right-1 top-3 grid size-7 place-items-center rounded-xl bg-amber-100 text-amber-600 shadow-sm ring-2 ring-white">
-                    <SparklesIcon className="size-4" />
-                  </span>
-                  <span className="absolute -bottom-1 left-1 grid size-6 place-items-center rounded-full bg-emerald-500 text-white shadow-sm ring-2 ring-white">
-                    <CheckIcon className="size-3.5" />
-                  </span>
-                </div>
+                {emptyCalendarArt}
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold leading-5 text-foreground">Chưa có sự kiện sắp tới</h3>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Thêm lịch phỏng vấn hoặc hạn ứng tuyển để dễ theo dõi.</p>
