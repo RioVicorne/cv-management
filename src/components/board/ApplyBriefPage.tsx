@@ -310,8 +310,9 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
     setPlanConfirmOpen(true);
     fetch('/api/credits/overview')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { balances?: { credits?: number } } | null) => {
-        if (typeof d?.balances?.credits === 'number') setCreditsLeft(d.balances.credits);
+      .then((d) => {
+        const data = d as { balances?: { credits?: number } } | null; // r.json() → unknown
+        if (typeof data?.balances?.credits === 'number') setCreditsLeft(data.balances.credits);
       })
       .catch(() => undefined);
   }

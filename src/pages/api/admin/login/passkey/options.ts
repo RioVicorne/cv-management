@@ -7,7 +7,7 @@ import { generateAuthenticationOptions } from '@simplewebauthn/server';
 import { apiError, assertSameOrigin } from '@/lib/api';
 import { getEnv } from '@/lib/env';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
-import { passkeyChallengeInput } from '@/lib/auth/passkey';
+import { passkeyChallengeInput, passkeyRp } from '@/lib/auth/passkey';
 import { createAdminPasskeyChallenge, listAdminCredentialIds } from '@/lib/auth/admin-passkey';
 
 export const POST: APIRoute = async ({ locals, request, url }) => {
@@ -23,6 +23,7 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
   }
   const challenge = await createAdminPasskeyChallenge(env.DB, 'admin-auth');
   const options = await generateAuthenticationOptions({
+    rpID: passkeyRp(request, url).rpID,
     challenge: passkeyChallengeInput(challenge),
     allowCredentials: credentials,
     userVerification: 'preferred',

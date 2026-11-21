@@ -18,7 +18,6 @@ import { EMPLOYMENT_TYPES } from '@/ingest/types';
 import { ensureWalletSeededFromProfile, getWalletBundle, saveWalletItem } from '@/lib/wallet';
 import {
   CREDITS_EXHAUSTED_MESSAGE,
-  consumeMatchCredit,
   consumeMatchCreditOrFirstRun,
   getMatchCredits,
   refundMatchCredit,

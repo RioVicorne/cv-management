@@ -1,12 +1,13 @@
 type SendAuthEmailOptions = {
-  env: CloudflareEnv;
+  env: Pick<CloudflareEnv, 'RESEND_API_KEY' | 'AUTH_EMAIL_FROM'>; // ADR-300: admin-otp truyền env hẹp AdminOtpEnv — email chỉ cần 2 biến này
   to: string;
   subject: string;
   title: string;
   message: string;
+  warning?: string; // ghi đè cảnh báo mặc định (ADR-300 — email quản trị nặng chữ hơn)
 } & (
   | { actionLabel: string; actionUrl: string; code?: undefined } // email có nút link
-  | { code: string; actionLabel?: undefined; actionUrl?: undefined; warning?: string } // email có mã OTP (ADR-186); warning ghi đè cảnh báo mặc định (ADR-300 — email quản trị)
+  | { code: string; actionLabel?: undefined; actionUrl?: undefined } // email có mã OTP (ADR-186)
 );
 
 export async function sendAuthEmail(options: SendAuthEmailOptions): Promise<void> {
