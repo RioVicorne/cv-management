@@ -619,7 +619,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
             <a
               href={`/jobs/${app.jobId}`}
               aria-label={`Xem chi tiết việc làm: ${app.jobTitle}`}
-              className="group min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="group min-w-0 rounded-sm"
             >
               {jobHeading}
             </a>
@@ -693,7 +693,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       aria-selected={i === idx}
                       onClick={() => selectRound(i)}
                       className={cn(
-                        'flex min-h-full min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-lg px-2 py-2 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                        'flex min-h-full min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-lg px-2 py-2 text-start transition-colors',
                         // Vòng đang chọn = thumb đen cả nút (ADR-171 "đang chọn
                         // = đen"); các vòng khác chỉ hover nhẹ trên bar muted.
                         state === 'active'
@@ -953,7 +953,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                           if (e.key === 'Enter' && round.step) saveStepLabel(round.step, editLabel);
                           if (e.key === 'Escape') setEditingStepId(null);
                         }}
-                        className="h-8 min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-[15px] font-bold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                        className="h-8 min-w-0 max-w-full rounded-md border border-input bg-card px-2 text-[15px] font-bold text-foreground outline-none"
                         aria-label={`Đổi tên bước ${round.label}`}
                       />
                     ) : (
@@ -1244,7 +1244,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       }}
                       placeholder="Ví dụ: Phỏng vấn với CTO"
                       maxLength={60}
-                      className="h-9 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                      className="h-9 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
                       aria-label="Tên bước mới"
                     />
                     <div className="flex items-center gap-2">
@@ -1421,7 +1421,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 value={scheduleTitle}
                 onChange={(e) => setScheduleTitle(e.target.value)}
                 maxLength={120}
-                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none"
                 placeholder="Ví dụ: Phỏng vấn kỹ thuật vòng 1"
               />
             </div>
@@ -1434,7 +1434,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 type="datetime-local"
                 value={scheduleAt}
                 onChange={(e) => setScheduleAt(e.target.value)}
-                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none"
               />
             </div>
           </div>

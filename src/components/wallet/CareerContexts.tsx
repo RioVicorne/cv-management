@@ -32,7 +32,7 @@ export interface CareerContextsProps {
 }
 
 const selectClass =
-  'h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:opacity-50';
+  'h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors disabled:opacity-50';
 
 export default function CareerContexts({ contexts: initialContexts, tracks }: CareerContextsProps) {
   const [contexts, setContexts] = useState(initialContexts);

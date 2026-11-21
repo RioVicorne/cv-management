@@ -616,7 +616,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
         }}
         placeholder="Tên cột mới"
         maxLength={40}
-        className="h-9 w-full min-w-0 rounded-lg border border-[#091E4233] bg-white px-3 text-sm text-[#1D1D1F] outline-none placeholder:text-[#8C98A8] focus-visible:border-[#0071E3] focus-visible:ring-2 focus-visible:ring-[#0071E333]"
+        className="h-9 w-full min-w-0 rounded-lg border border-[#091E4233] bg-white px-3 text-sm text-[#1D1D1F] outline-none placeholder:text-[#8C98A8]"
         aria-label="Tên cột mới"
       />
       <div className="flex items-center gap-2">
@@ -721,7 +721,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                       if (e.key === 'Enter') renameColumn(column.id, editingLabel);
                       if (e.key === 'Escape') setEditingColumnId(null);
                     }}
-                    className="h-7 min-w-0 flex-1 rounded-md border border-[#091E4233] bg-[#FFFFFFCC] px-2 text-[13px] font-semibold text-[#1D1D1F] outline-none focus-visible:ring-2 focus-visible:ring-[#091E4233]"
+                    className="h-7 min-w-0 flex-1 rounded-md border border-[#091E4233] bg-[#FFFFFFCC] px-2 text-[13px] font-semibold text-[#1D1D1F] outline-none"
                     aria-label={`Đổi tên cột ${column.label}`}
                   />
                 ) : (
@@ -990,7 +990,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 value={deadlineTitle}
                 onChange={(e) => setDeadlineTitle(e.target.value)}
                 maxLength={120}
-                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none"
                 placeholder="Ví dụ: Hạn nộp hồ sơ vòng 1"
               />
             </div>
@@ -1003,7 +1003,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 type="datetime-local"
                 value={deadlineAt}
                 onChange={(e) => setDeadlineAt(e.target.value)}
-                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none"
               />
             </div>
           </div>
@@ -1034,7 +1034,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
             rows={4}
             maxLength={2000}
             placeholder="Ví dụ: nhấn mạnh kinh nghiệm Kafka khi nộp vị trí này"
-            className="w-full resize-none rounded-lg border border-input bg-card p-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+            className="w-full resize-none rounded-lg border border-input bg-card p-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
             aria-label="Nội dung ghi chú"
           />
           <DialogFooter>

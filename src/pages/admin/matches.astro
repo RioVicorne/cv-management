@@ -79,7 +79,7 @@ function scoreDot(score: number): string {
     <form method="get" class="flex gap-2">
       <div class="relative flex-1 sm:max-w-80">
         <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <input type="search" name="q" value={q} placeholder="Tìm theo tiêu đề việc làm…" aria-label="Tìm lượt đối chiếu" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" />
+        <input type="search" name="q" value={q} placeholder="Tìm theo tiêu đề việc làm…" aria-label="Tìm lượt đối chiếu" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground" />
       </div>
       <Button type="submit" variant="outline" size="default" className="h-9 px-4 text-[13px]">Tìm</Button>
       {q && <Button variant="ghost" size="default" href="/admin/matches" className="h-9 px-3 text-[13px] text-muted-foreground hover:text-foreground">Xóa</Button>}

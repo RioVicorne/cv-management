@@ -209,7 +209,7 @@ function RowButton({
       type="button"
       onClick={onClick}
       ref={buttonRef}
-      className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-b border-border/70 py-3 text-left transition-colors last:border-b-0 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-b border-border/70 py-3 text-left transition-colors last:border-b-0 hover:text-foreground"
     >
       <span className="flex items-start gap-3">
         <Icon className="mt-0.5 size-4 text-muted-foreground/70" aria-hidden="true" />
@@ -353,7 +353,7 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
                 ref={backRefMobile}
                 type="button"
                 onClick={() => backToSecurityList(securityView)}
-                className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
               >
                 <ChevronLeftIcon className="size-5" aria-hidden="true" />
                 Bảo mật
@@ -361,14 +361,14 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
             )}
             <DialogTitle className="truncate pl-2 text-[16px] font-semibold md:sr-only">Cài đặt</DialogTitle>
           </div>
-          <DialogClose className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <DialogClose className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
             <XIcon className="size-5" aria-hidden="true" />
             <span className="sr-only">Đóng</span>
           </DialogClose>
         </header>
 
         {/* Đóng desktop — góc trên phải của modal như trước (ADR-071) */}
-        <DialogClose className="absolute top-4 right-4 z-10 hidden cursor-pointer rounded-lg p-1.5 text-muted-foreground opacity-80 transition-all hover:bg-muted hover:text-foreground hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:grid">
+        <DialogClose className="absolute top-4 right-4 z-10 hidden cursor-pointer rounded-lg p-1.5 text-muted-foreground opacity-80 transition-all hover:bg-muted hover:text-foreground hover:opacity-100 md:grid">
           <XIcon className="size-4" aria-hidden="true" />
           <span className="sr-only">Đóng</span>
         </DialogClose>
@@ -389,7 +389,7 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm mục cài đặt…"
-              className="h-9 w-full rounded-lg border border-border/70 bg-background pr-2.5 pl-8 text-[13px] outline-none placeholder:text-muted-foreground/60 focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="h-9 w-full rounded-lg border border-border/70 bg-background pr-2.5 pl-8 text-[13px] outline-none placeholder:text-muted-foreground/60 focus-visible:border-input"
             />
           </div>
           <nav
@@ -448,7 +448,7 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
                 ref={backRef}
                 type="button"
                 onClick={() => backToSecurityList(securityView)}
-                className="-ml-2 inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="-ml-2 inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
                 <ChevronLeftIcon className="size-4" aria-hidden="true" />
                 Bảo mật

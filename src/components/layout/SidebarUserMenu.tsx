@@ -103,7 +103,7 @@ export default function SidebarUserMenu({ user, mobile = false }: SidebarUserMen
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
-          className="group flex min-h-14 w-full cursor-pointer items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 data-open:bg-muted/60 data-[state=open]:bg-muted/60"
+          className="group flex min-h-14 w-full cursor-pointer items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none data-open:bg-muted/60 data-[state=open]:bg-muted/60"
           aria-label={`Tài khoản ${user.email}`}
           title={`${name} · ${user.email}`}
         >

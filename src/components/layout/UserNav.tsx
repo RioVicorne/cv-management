@@ -37,7 +37,7 @@ export default function UserNav({ user }: UserNavProps) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="cursor-pointer rounded-full outline-none"
           aria-label={`Tài khoản ${user.email}`}
         >
           <Avatar className="size-8.5 ring-1 ring-border transition-shadow hover:ring-primary/50">

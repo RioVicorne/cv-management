@@ -409,7 +409,7 @@ export default function OnboardingBoard({ defaults, next }: OnboardingBoardProps
                   onChange={() => setJobInterest(option.value)}
                   className="peer sr-only"
                 />
-                <span className="inline-flex h-11 items-center rounded-full border border-border bg-background px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground peer-checked:border-primary/20 peer-checked:bg-primary/10 peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
+                <span className="inline-flex h-11 items-center rounded-full border border-border bg-background px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground peer-checked:border-primary/20 peer-checked:bg-primary/10 peer-checked:text-primary peer- peer- peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
                   {option.label}
                 </span>
               </label>

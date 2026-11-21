@@ -50,7 +50,7 @@ export default function NavUser({ user }: NavUserProps) {
         <button
           type="button"
           aria-label={`Menu tài khoản ${user.email}`}
-          className="group mt-4 flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-sidebar-accent/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring data-[state=open]:bg-sidebar-accent/70"
+          className="group mt-4 flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-sidebar-accent/70 data-[state=open]:bg-sidebar-accent/70"
         >
           <Avatar className="size-9 shrink-0 ring-1 ring-sidebar-border">
             {user.avatarUrl && (

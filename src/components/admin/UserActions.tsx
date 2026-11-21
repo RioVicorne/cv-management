@@ -118,7 +118,7 @@ export default function UserActions({ userId, accountLabel, status, sessionCount
                   onChange={(e) => setReason(e.target.value)}
                   maxLength={280}
                   placeholder="Ví dụ: vi phạm điều khoản, yêu cầu xóa dữ liệu…"
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground"
                 />
               </label>
               <AlertDialogFooter className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:justify-stretch">
@@ -151,7 +151,7 @@ export default function UserActions({ userId, accountLabel, status, sessionCount
                   onChange={(e) => setReason(e.target.value)}
                   maxLength={280}
                   placeholder="Ví dụ: đã xác minh lại với chủ tài khoản…"
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground"
                 />
               </label>
               <AlertDialogFooter className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:justify-stretch">

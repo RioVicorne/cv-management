@@ -79,7 +79,7 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
     <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <p class="text-xs text-muted-foreground">
-          <a href="/admin" class="inline-flex min-h-6 items-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:text-foreground">Quản trị</a>
+          <a href="/admin" class="inline-flex min-h-6 items-center rounded transition-colors hover:text-foreground">Quản trị</a>
           <span class="mx-1.5 text-border" aria-hidden="true">/</span>
           <span class="font-medium text-foreground">Người dùng</span>
         </p>
@@ -96,7 +96,7 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
       {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
       <div class="relative flex-1 sm:max-w-80">
         <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <input type="search" name="q" value={q} placeholder="Tìm email hoặc tên…" aria-label="Tìm người dùng" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" />
+        <input type="search" name="q" value={q} placeholder="Tìm email hoặc tên…" aria-label="Tìm người dùng" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground" />
       </div>
       <Button type="submit" variant="outline" size="default" className="h-9 px-4 text-[13px]">Tìm</Button>
       {q && <Button variant="ghost" size="default" href={filterUrl(statusFilter ?? '')} className="h-9 px-3 text-[13px] text-muted-foreground hover:text-foreground">Xóa</Button>}
@@ -110,7 +110,7 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
             href={filterUrl(f.value)}
             aria-current={active ? 'true' : undefined}
             class:list={[
-              'inline-flex min-h-6 items-center rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              'inline-flex min-h-6 items-center rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors',
               active
                 ? 'border-transparent bg-foreground text-background'
                 : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground',
@@ -135,7 +135,7 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
           {users.map((u) => (
             <li class="admin-responsive-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 text-xs transition-colors hover:bg-muted/25 md:grid-cols-[minmax(0,2fr)_7rem_5rem_5.5rem_6rem] md:px-4">
               <div data-label="Tài khoản" class="min-w-0">
-                <a href={`/admin/users/${u.id}`} class="inline-flex min-h-6 items-center rounded text-sm font-medium text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:underline">
+                <a href={`/admin/users/${u.id}`} class="inline-flex min-h-6 items-center rounded text-sm font-medium text-foreground transition-colors hover:underline">
                   {u.name || '(Chưa có tên)'}
                 </a>
                 <p class="mt-0.5 truncate font-mono text-muted-foreground">{u.email}</p>
@@ -164,8 +164,8 @@ const filterUrl = (value: string): string => pageUrl('/admin/users', { q, status
           <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
             <span class="font-mono tabular-nums">Trang {pager.page}/{pager.totalPages}</span>
             <span class="flex gap-2">
-              {pager.page > 1 && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page - 1)} class="inline-flex min-h-6 items-center rounded font-medium text-foreground underline decoration-border underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:decoration-foreground">Trang trước</a>}
-              {pager.page < pager.totalPages && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page + 1)} class="inline-flex min-h-6 items-center rounded font-medium text-foreground underline decoration-border underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:decoration-foreground">Trang sau</a>}
+              {pager.page > 1 && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page - 1)} class="inline-flex min-h-6 items-center rounded font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang trước</a>}
+              {pager.page < pager.totalPages && <a href={pageUrl('/admin/users', { q, status: statusFilter ?? undefined }, pager.page + 1)} class="inline-flex min-h-6 items-center rounded font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Trang sau</a>}
             </span>
           </div>
         )}

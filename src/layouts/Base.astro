@@ -93,16 +93,10 @@ const requiresAuth = (href: string): boolean => !user && PRIVATE_HREFS.has(href)
 // ADR-257: Credits rời nhóm Hồ sơ nghề nghiệp (sai bản chất — credit là dung
 // lượng dịch vụ, không phải hồ sơ) sang nhóm GÓI & THANH TOÁN đứng cuối,
 // cùng Nâng cấp /upgrade — gom toàn bộ điều hướng thương mại về một label.
+// 2026-11-21 (owner): ỨNG TUYỂN đẩy lên trước HỒ SƠ NGHỀ NGHIỆP — việc làm là
+// tác vụ hằng ngày, hồ sơ chỉ ghé thỉnh thoảng.
 const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
   { id: 'home', items: [{ href: '/overview', label: 'Tổng quan', icon: LayoutDashboardIcon }] },
-  {
-    id: 'wallet',
-    label: 'HỒ SƠ NGHỀ NGHIỆP',
-    items: [
-      { href: '/wallet', label: 'Ví hồ sơ', icon: FolderOpenIcon },
-      { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
-    ],
-  },
   {
     id: 'match',
     label: 'ỨNG TUYỂN',
@@ -110,6 +104,14 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
       { href: '/dashboard', label: 'Việc làm', mobileLabel: 'Ứng tuyển', icon: BriefcaseIcon, badge: pendingBadge, badgeClass: 'stamp-warning' },
       { href: '/dashboard/board', label: 'Theo dõi', icon: ListChecksIcon },
       { href: '/dashboard/calendar', label: 'Lịch', icon: CalendarDaysIcon, badge: upcomingBadge, badgeClass: 'stamp-warning' },
+    ],
+  },
+  {
+    id: 'wallet',
+    label: 'HỒ SƠ NGHỀ NGHIỆP',
+    items: [
+      { href: '/wallet', label: 'Ví hồ sơ', icon: FolderOpenIcon },
+      { href: '/profiles', label: 'CV đã lưu', icon: FileTextIcon },
     ],
   },
   {
@@ -204,7 +206,7 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
         <!-- Hàng đầu sidebar: brand + nút thu gọn (expanded: nút bên phải;
              collapsed: chuyển cột — logo căn giữa, nút nằm ngay dưới logo) -->
         <div class="sidebar-header flex h-14 shrink-0 items-center gap-1 border-b border-border/50 px-3">
-          <a href="/" class="sidebar-brand flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" title="Việc Nhanh AI — Trang chủ">
+          <a href="/" class="sidebar-brand flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1" title="Việc Nhanh AI — Trang chủ">
             <LogoMark class="brand-logo size-7 shrink-0" />
             <span class="sidebar-hide flex min-w-0 flex-col gap-0.5 leading-tight">
               <span class="truncate text-[15px] font-semibold tracking-[-.02em]">Việc Nhanh<span class="ml-[0.12em] text-[1.15em] font-bold leading-none text-primary">AI</span></span>
@@ -215,7 +217,7 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
             type="button"
             aria-expanded="true"
             title="Thu gọn thanh bên (Ctrl+B)"
-            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none"
           >
             <PanelLeftCloseIcon className="icon-collapse size-[18px]" aria-hidden="true" />
             <PanelLeftOpenIcon className="icon-expand size-[18px]" aria-hidden="true" />
@@ -233,7 +235,7 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
               placeholder="Tìm nhanh…"
               autocomplete="off"
               spellcheck="false"
-              class="h-9 w-full rounded-lg border border-transparent bg-muted/45 pl-9 pr-9 text-[13px] text-foreground transition-colors placeholder:text-muted-foreground/70 focus:border-primary/20 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden"
+              class="h-9 w-full rounded-lg border border-transparent bg-muted/45 pl-9 pr-9 text-[13px] text-foreground transition-colors placeholder:text-muted-foreground/70 focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
             <kbd class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border/70 bg-white px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground/70">/</kbd>
           </div>
@@ -259,7 +261,7 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
                   const Icon = item.icon;
                   const active = isActive(item.href);
                   return (
-                  <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} title={item.label} class:list={['nav-link relative flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25', active ? 'bg-primary/[0.085] text-primary' : 'text-muted-foreground hover:bg-muted/65 hover:text-foreground']}>
+                  <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} title={item.label} class:list={['nav-link relative flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none', active ? 'bg-primary/[0.085] text-primary' : 'text-muted-foreground hover:bg-muted/65 hover:text-foreground']}>
                     <Icon className="nav-ico size-[17px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
                     <span class="sidebar-hide truncate">{item.label}</span>
                     {item.badge && (

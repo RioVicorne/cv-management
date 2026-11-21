@@ -152,7 +152,7 @@ async function api(path: string, method: string, body?: unknown): Promise<Record
 }
 
 const FIELD_CLASS =
-  'h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30';
+  'h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground';
 
 export default function ScheduleCalendar({ events, applications, className }: ScheduleCalendarProps) {
   const today = useMemo(() => new Date(), []);
@@ -651,7 +651,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             <button
               type="button"
               onClick={() => openEvent(dayEvents[0])}
-              className={cn('rounded-xl border-l-[3px] border-l-current p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', kindStyle(dayEvents[0].kind).tint)}
+              className={cn('rounded-xl border-l-[3px] border-l-current p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none', kindStyle(dayEvents[0].kind).tint)}
             >
               <span className="block text-[11px] font-semibold uppercase tracking-wide opacity-80">{kindLabel(dayEvents[0].kind)}</span>
               <span className="mt-2 block text-[15px] font-bold leading-snug text-foreground">{dayEvents[0].title}</span>
@@ -668,7 +668,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 <h3 className="mb-2 text-[13px] font-semibold text-foreground">Các sự kiện khác trong ngày</h3>
                 <div className="divide-y divide-border">
                   {dayEvents.slice(1).map((event) => (
-                    <button key={event.id} type="button" onClick={() => openEvent(event)} className="flex w-full items-start gap-3 py-3 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <button key={event.id} type="button" onClick={() => openEvent(event)} className="flex w-full items-start gap-3 py-3 text-left hover:bg-muted/30 focus-visible:outline-none">
                       <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', kindStyle(event.kind).dot)} aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-foreground">{event.title}</span>
@@ -688,7 +688,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 </div>
                 <p className="mt-2 text-sm font-semibold text-foreground">Chuẩn bị cho buổi phỏng vấn</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Mở lộ trình ứng tuyển và phần chuẩn bị cho vị trí này.</p>
-                <a href={`/dashboard/board/${encodeURIComponent(dayInterview.applicationId)}`} className="mt-3 inline-flex min-h-10 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">Mở lộ trình <ChevronRightIcon className="size-3.5" aria-hidden="true" /></a>
+                <a href={`/dashboard/board/${encodeURIComponent(dayInterview.applicationId)}`} className="mt-3 inline-flex min-h-10 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none">Mở lộ trình <ChevronRightIcon className="size-3.5" aria-hidden="true" /></a>
               </section>
             )}
           </>
@@ -737,7 +737,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 onClick={() => setView(mode)}
                 aria-pressed={view === mode}
                 className={cn(
-                  'h-9 min-w-12 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'h-9 min-w-12 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none',
                   view === mode ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -973,7 +973,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             {upcomingEvents.length ? (
               <div className="divide-y divide-border">
                 {upcomingEvents.map((event) => (
-                  <button key={event.id} type="button" onClick={() => openEvent(event)} className="flex w-full items-start gap-3 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <button key={event.id} type="button" onClick={() => openEvent(event)} className="flex w-full items-start gap-3 py-3.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none">
                     <span className={cn('grid size-9 shrink-0 place-items-center rounded-xl', kindStyle(event.kind).tint)}>
                       {event.kind === 'interview' ? <CalendarDaysIcon className="size-4" aria-hidden="true" /> : event.kind === 'deadline' ? <ClockIcon className="size-4" aria-hidden="true" /> : <CalendarIcon className="size-4" aria-hidden="true" />}
                     </span>
@@ -1027,7 +1027,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                   <h3 className="text-[13px] font-bold">Chuẩn bị cho buổi phỏng vấn sắp tới</h3>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">Mở lộ trình ứng tuyển cho {upcomingInterview.jobTitle ?? 'vị trí này'}.</p>
-                <a href={`/dashboard/board/${encodeURIComponent(upcomingInterview.applicationId)}`} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">Mở lộ trình <ChevronRightIcon className="size-3.5" aria-hidden="true" /></a>
+                <a href={`/dashboard/board/${encodeURIComponent(upcomingInterview.applicationId)}`} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none">Mở lộ trình <ChevronRightIcon className="size-3.5" aria-hidden="true" /></a>
               </section>
             )}
           </aside>
@@ -1098,7 +1098,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                       {weekBlocks.filter((block) => block.dayIndex === dayIndex).map((block) => (
                         <button key={block.event.id} type="button" onClick={() => openEvent(block.event)}
                           aria-label={`${block.event.title}, ${block.event.startsAt.slice(11, 16)}, ${kindLabel(block.event.kind)}`}
-                          className={cn('absolute z-[2] flex min-w-0 flex-col overflow-hidden rounded px-1.5 py-1 text-left text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', kindStyle(block.event.kind).solid, block.event.done && 'opacity-60')}
+                          className={cn('absolute z-[2] flex min-w-0 flex-col overflow-hidden rounded px-1.5 py-1 text-left text-white focus-visible:outline-none', kindStyle(block.event.kind).solid, block.event.done && 'opacity-60')}
                           style={{ top: block.top, height: HOUR_H - 4, left: `${(block.col / block.cols) * 100}%`, width: `calc(${100 / block.cols}% - 4px)` }}>
                           <span className="w-full truncate text-[11px] font-medium">{block.event.title}</span>
                           <span className="w-full truncate text-[10px] opacity-85">{block.event.startsAt.slice(11, 16)}</span>
@@ -1113,7 +1113,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           </div>
           <div className="divide-y divide-border md:hidden">
             {dayEvents.length ? dayEvents.map((event) => (
-              <button key={event.id} type="button" onClick={() => { setConfirmDelete(false); setDetailEvent(event); }} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <button key={event.id} type="button" onClick={() => { setConfirmDelete(false); setDetailEvent(event); }} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-none">
                 <span className={cn('h-9 w-1 shrink-0 rounded-full', kindStyle(event.kind).dot)} aria-hidden="true" />
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-foreground">{event.title}</span><span className="mt-1 block text-xs text-muted-foreground">{event.startsAt.slice(11, 16)} · {kindLabel(event.kind)}</span></span>
               </button>
@@ -1301,7 +1301,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                         touchAction: isDragging ? 'none' : undefined,
                       }}
                       className={cn(
-                        'absolute z-[1] flex cursor-grab flex-col justify-center gap-0.5 overflow-hidden rounded-md px-2 py-1 text-left shadow-sm outline-none transition-[filter] hover:z-[2] hover:brightness-105 focus-visible:z-[2] focus-visible:ring-2 focus-visible:ring-ring/50',
+                        'absolute z-[1] flex cursor-grab flex-col justify-center gap-0.5 overflow-hidden rounded-md px-2 py-1 text-left shadow-sm outline-none transition-[filter] hover:z-[2] hover:brightness-105 focus-visible:z-[2]',
                         kindStyle(block.event.kind).solid,
                         block.event.done && 'opacity-60',
                         isDragging &&
@@ -1483,7 +1483,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 value={draft.notes}
                 onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
                 placeholder="Link họp, người gặp, việc cần chuẩn bị…"
-                className="w-full resize-none rounded-lg border border-input bg-card px-3 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                className="w-full resize-none rounded-lg border border-input bg-card px-3 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground"
               />
             </div>
           </div>

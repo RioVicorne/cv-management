@@ -291,7 +291,7 @@ const paymentRows = [...visibleTransactionRows, ...orderOnlyRows].sort((a, b) =>
         <form method="get" class="flex min-w-0 flex-1 gap-2">
           <input type="hidden" name="txn" value={txnFilter} />
           {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-          <div class="relative min-w-0 flex-1 sm:max-w-96"><SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><input type="search" name="q" value={q} placeholder="Tìm mã đơn, người mua, nội dung, mã giao dịch…" aria-label="Tìm giao dịch hoặc đơn mua" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" /></div>
+          <div class="relative min-w-0 flex-1 sm:max-w-96"><SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><input type="search" name="q" value={q} placeholder="Tìm mã đơn, người mua, nội dung, mã giao dịch…" aria-label="Tìm giao dịch hoặc đơn mua" class="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground outline-none placeholder:text-muted-foreground" /></div>
           <Button type="submit" variant="outline" size="default" className="h-9 px-4 text-[13px]">Tìm</Button>
           {q && <Button variant="ghost" size="default" href={filterUrl({ q: '' })} className="h-9 px-3 text-[13px] text-muted-foreground">Xóa</Button>}
         </form>
@@ -312,7 +312,7 @@ const paymentRows = [...visibleTransactionRows, ...orderOnlyRows].sort((a, b) =>
           {paymentRows.map((row) => (
             <li>
               <details class="group/payment">
-                <summary class="cursor-pointer list-none px-4 py-3 transition-colors hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <summary class="cursor-pointer list-none px-4 py-3 transition-colors hover:bg-muted/25 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                   <div class="grid gap-3 xl:grid-cols-[minmax(12rem,1.5fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_7rem_minmax(9rem,1fr)_7rem] xl:items-center">
                     <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Mô tả người chuyển / nội dung</p><p class="truncate text-sm font-semibold text-foreground">{row.description || row.recordLabel}</p><p class="truncate font-mono text-[11px] text-muted-foreground">{row.transactionSummary}{row.txnId ? ` · txn ${row.txnId}` : ''}</p></div>
                     <div class="min-w-0"><p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">Nhận vào tài khoản</p><p class="truncate text-xs font-medium">{row.accountNumber || 'Chưa nhận tiền'}</p><p class="truncate text-[11px] text-muted-foreground">{row.gateway || row.packTitle || '—'}{row.subAccount ? ` · VA ${row.subAccount}` : ''}</p></div>

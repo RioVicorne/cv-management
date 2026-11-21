@@ -73,7 +73,7 @@ interface Props {
 const inputClass = 'h-10 bg-background px-3';
 const labelClass = 'text-xs font-semibold text-foreground';
 const iconBtnClass =
-  'flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50';
+  'flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground disabled:opacity-50';
 const addBtnClass =
   'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50';
 
@@ -1072,7 +1072,7 @@ function SkillEditor({ items, hideHeader = false }: { items: WalletItemProp[]; h
                     value={editing.draft.level}
                     onChange={(e) => setDraftValue('level', e.target.value)}
                     disabled={busy}
-                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground outline-none"
                   >
                     <option value="">-- Chưa chỉ định --</option>
                     <option value="beginner">Cơ bản (Beginner - Nắm khái niệm)</option>

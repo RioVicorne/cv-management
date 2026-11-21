@@ -129,7 +129,7 @@ export default function DeleteAccountSection() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-[14px] outline-none focus:border-ring"
+                className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-[14px] outline-none"
                 placeholder="Nhập mật khẩu để xác nhận xoá"
               />
             </label>

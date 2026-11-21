@@ -74,7 +74,7 @@ const errorMessage = error ? ERROR_MESSAGES[error] ?? 'Đăng nhập thất bạ
               autocomplete="username"
               autocapitalize="none"
               spellcheck="false"
-              class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+              class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground"
               placeholder="admin"
             />
           </div>
@@ -86,13 +86,13 @@ const errorMessage = error ? ERROR_MESSAGES[error] ?? 'Đăng nhập thất bạ
               type="password"
               required
               autocomplete="current-password"
-              class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+              class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground"
               placeholder="••••••••••"
             />
           </div>
           <button
             type="submit"
-            class="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-primary text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50"
+            class="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-primary text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
           >
             <LogInIcon className="size-4" />
             Đăng nhập

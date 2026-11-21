@@ -450,7 +450,7 @@ export default function ConnectPanel({
                     onClick={() => setOpenId(client.id)}
                     aria-label={`Hướng dẫn kết nối ${client.name}`}
                     title={`Hướng dẫn kết nối ${client.name}`}
-                    className="shrink-0 cursor-pointer rounded-full text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="shrink-0 cursor-pointer rounded-full text-muted-foreground/60 transition-colors hover:text-foreground"
                   >
                     <CircleHelpIcon className="size-3.5" aria-hidden="true" />
                   </button>

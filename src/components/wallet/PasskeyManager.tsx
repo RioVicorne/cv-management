@@ -202,7 +202,7 @@ export default function PasskeyManager({ passkeys, onChange }: PasskeyManagerPro
           placeholder="Tên thiết bị (không bắt buộc) — vd: MacBook"
           maxLength={60}
           aria-label="Tên passkey"
-          className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 sm:flex-1"
+          className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/70 sm:flex-1"
         />
         <Button
           type="button"

@@ -172,10 +172,7 @@
     background-color: #e2dfff;
     color: #0f0069;
   }
-  :focus-visible {
-    outline: 2px solid var(--ring) !important;
-    outline-offset: 2px;
-  }
+  /* ADR-290: bỏ hẳn outline focus-visible toàn cục (owner: không hiện ring khi focus). */
   /* Be Vietnam Pro: tracking âm nhẹ cho heading (optical tracking DESIGN.md) */
   h1, h2, h3, h4 {
     @apply font-semibold tracking-[-0.015em];
