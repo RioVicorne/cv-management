@@ -85,9 +85,8 @@ const packViews: TopupPackCard[] = packs.map((p) => {
   const featured = savingsPct >= 5;
   const meta = PACK_HEADLINES[p.id] ?? { headline: p.tagline, subtitle: '' };
   // ADR-312: neo giảm giá cho gói featured — giá MUA LẺ tương đương (credits ×
-  // đơn giá gói base) + tổng tiền tiết kiệm được; số thật, không bịa giá gốc.
+  // đơn giá gói base); số thật, không bịa giá gốc.
   const strikeVnd = featured ? p.credits * perCreditOf(basePack.id) : null;
-  const savingsVnd = strikeVnd !== null ? strikeVnd - p.amountVnd : null;
   return {
     id: p.id,
     title: p.title,
@@ -98,7 +97,9 @@ const packViews: TopupPackCard[] = packs.map((p) => {
     strikePriceNumber: strikeVnd !== null ? vndFmt.format(strikeVnd) : undefined,
     discountPct: featured ? savingsPct : undefined,
     perJobLabel: `${vndFmt.format(perCreditVnd(p))}đ/credit`,
-    badge: featured && savingsVnd !== null ? `Tiết kiệm ${vndFmt.format(savingsVnd)}đ` : 'Mua lẻ',
+    // ADR-315: badge chỉ còn chữ "Tiết kiệm" (bỏ số tiền — owner); con số
+    // giảm giá đã có đủ ở strike + chip −20% cạnh giá.
+    badge: featured ? 'Tiết kiệm' : 'Mua lẻ',
     featured,
     features: packFeaturesOf(p.id),
   };

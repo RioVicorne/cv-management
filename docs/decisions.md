@@ -3729,3 +3729,12 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Headline CẤU TRÚC SONG SONG như ChatGPT ("For focused… / For multi…"): pack_10 "Dành cho đợt ứng tuyển tập trung", pack_25 "Dành cho ứng tuyển đa vị trí". Subtitle tả giá trị cụ thể, không chữ marketing: "Đủ cho quét việc, CV riêng và chiến lược phỏng vấn của 1–2 vị trí." / "Theo đuổi nhiều vị trí song song, không cần nạp lại giữa chừng." Quy tắc copy rút ra cho /upgrade (và tham chiếu trang bán hàng khác): tránh "săn việc / chủ lực / hành trình dài / đúng cho…"; dùng danh ngữ tĩnh mô tả trường hợp dùng; hai gói giữ cú pháp đối xứng.
 
 **Hệ quả:** /pricing vẫn còn tagline cũ cùng tông ("hành trình săn việc", "đợt săn việc nghiêm túc", "săn việc dài hạn") — chưa đụng theo phạm vi yêu cầu; khi owner muốn đồng bộ thì áp cùng quy tắc này.
+
+
+## ADR-315 — 2026-11-21 — accepted — Badge gói featured /upgrade rút còn "TIẾT KIỆM" — bỏ số tiền (điều chỉnh ADR-312)
+
+**Bối cảnh:** Owner sau khi thấy badge "TIẾT KIỆM 48.500Đ": "Bỏ số tiền đi chỉ để tiết kiệm là được."
+
+**Quyết định:** Badge chỉ còn chữ "TIẾT KIỆM" (solid tím). Số liệu giảm giá không mất — đã có đủ quanh giá: neo gạch ngang 247.500đ + chip −20% (ADR-312) + dòng "tiết kiệm 1.940đ mỗi credit" trong checklist.
+
+**Hệ quả:** Badge ngắn gọn hơn, không lặp số thứ ba lần trên cùng card.
