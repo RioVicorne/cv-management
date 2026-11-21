@@ -3501,6 +3501,14 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Hệ quả:** Ring không còn hiện khi mở dialog; Tab/Shift+Tab/Esc/Enter giữ nguyên (focus ring vẫn hiện khi user THẬT SỰ Tab bằng bàn phím — giữ accessibility theo WCAG 2.4.7, cố ý không bỏ focus-visible khỏi Button base). Enter trên AlertDialog giờ không còn "may mắn" trúng nút Cancel (focus đang ở container) — bấm Enter không làm gì, phải chọn rõ; an toàn hơn cho action phá vỡ. Không đổi gì với dropdown-menu (menu là pattern riêng).
 
+## ADR-290 — 2026-11-21 — accepted — Focus indicator toàn app đổi sang mực trung tính (--ring = --foreground), bỏ khung indigo quanh input khi focus
+
+**Bối cảnh:** Sau ADR-289 (bỏ focus ring sẵn trên nút khi mở dialog) owner tiếp tục chỉ ra form login: input password đang focus có khung chữ nhật màu xanh. Mọi focus indicator của app (border-ring/outline-ring/ring-ring trên Input/Textarea/Select/Checkbox/Button + fallback `:focus-visible` toàn cục global.css) đều lấy màu từ một token `--ring: #4f46e5` (indigo) — nên bất kể chỗ nào đang focus cũng ló khung xanh, kể cả field đang gõ.
+
+**Quyết định:** Đổi MỘT token trong `src/styles/global.css`: `--ring: var(--foreground)` (mực #0f172a) thay vì indigo đặc. Không đụng bất kỳ component nào — toàn bộ 25+ chỗ dùng `border-ring`/`outline-ring`/`ring-ring/*` và fallback `:focus-visible !important` tự đổi theo.
+
+**Hệ quả:** Field/control đang focus giờ đổi viền sang đen mực thay vì xanh indigo — vẫn thấy rõ đang ở đâu (contrast ~17:1, tốt hơn cả W-05 viền control thường #64748B; WCAG 2.4.7/1.4.11 giữ nguyên). Điểm khác nút-trong-dialog (ADR-289): input text luôn match `:focus-visible` khi focus theo spec (kể cả click chuột) — đây là trạng thái "đang gõ", indicator có chức năng nên giữ hue trung tính thay vì bỏ hẳn. Brand indigo (`--primary`) không đổi — chỉ indicator focus đổi màu. Có thể revert bằng 1 dòng nếu owner muốn màu khác.
+
 ## ADR-291 — 2026-11-21 — accepted — Bỏ hẳn focus ring/outline toàn app theo owner, không chỉ đổi màu
 
 **Bối cảnh:** Sau ADR-289 (bỏ ring sẵn trên nút khi mở dialog) owner tiếp tục chỉ ra form login: input đang focus có khung chữ nhật màu xanh. Đề xuất đổi hue indigo → mực trung tính bị owner từ chối thẳng: "không phải đổi màu mà bỏ cái đó luôn, tôi không muốn hiện cái ring đó nữa".
@@ -3508,6 +3516,14 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Gỡ toàn bộ focus indicator khỏi mọi control, ở nguồn class chứ không che bằng CSS: (1) xoá các utility `focus:`/`focus-visible:` ring-\*/outline-\*/border-ring trong ~40 file .tsx/.astro (Input, Textarea, Select, Checkbox, Button, Tabs, dialog close, nav link, trang admin...); (2) xoá rule fallback `:focus-visible { outline: 2px solid var(--ring) !important }` trong global.css. GIỮ NGUYÊN: `outline-none`, hover/bg-highlight states, viền đỏ lỗi `aria-invalid`, skip-link, `focus:bg-*` của menu. Điều chỉnh ADR-289: câu hệ quả "focus ring vẫn hiện khi user Tab bằng bàn phím (giữ accessibility)" không còn đúng.
 
 **Hệ quả:** Không còn khung/ring quanh control ở bất kỳ trạng thái focus nào, toàn app, mọi môi trường. Input text vẫn cho thấy vị trí qua caret nháy. Tradeoff accessibility (owner chấp nhận rõ ràng): người dùng bàn phím mất chỉ báo focus khi Tab (WCAG 2.4.7 không đạt) — nếu cần phục hồi, revert commit này là đủ vì mọi thay đổi là xoá class thuần. Lưu ý vận hành song song: thay đổi này viết cùng lúc session khác đang làm ADR-290 (gỡ password) trong working tree — commit này chỉ chứa các file UI, không cuộm hunks của session đó.
+
+## ADR-292 — 2026-11-21 — accepted — Dialog xác nhận đăng xuất redesign theo ngôn ngữ hero minh họa của ADR-281
+
+**Bối cảnh:** Popup xác nhận đăng xuất (LogoutConfirmDialog, thay window.confirm từ 2026-10-23, dùng chung NavUser/MobileNav/AdminLogoutRow) chỉ có tiêu đề căn giữa + hai nút, trơ và lệch tông so với dialog "Tìm việc mới" (ADR-281) cùng hệ thống.
+
+**Quyết định:** Redesign LogoutConfirmDialog theo đúng ngôn ngữ ADR-281: hero minh họa nhiều màu trên nền gradient rose→amber→indigo + blob mờ (khung "phiên" chứa thẻ avatar với chấm online xanh nhấp nháy, cánh cửa hé mở, mũi tên đứt nét chạy ra, avatar tròn indigo bước ra ngoài kèm sparkle amber — tái dùng keyframes match-dash/float/pulse, đều motion-safe); eyebrow chip đỏ nhạt "PHIÊN ĐĂNG NHẬP" + tiêu đề "Đăng xuất khỏi Việc Nhanh AI?" + mô tả căn trái editorial; dòng meta an toàn (ShieldCheck emerald) xác nhận tài khoản/credit/dữ liệu được giữ nguyên và có thể đăng nhập lại; footer "Hủy" + "Đăng xuất" (destructive mềm như cũ), mobile stack full-width flex-col-reverse. Nội dung AlertDialogContent đổi sang p-0 overflow-hidden để hero full-bleed; chỉ override trong LogoutConfirmDialog, không đụng alert-dialog.tsx dùng chung. Hành động confirm (POST logout qua form ẩn) và focus mở dialog (ADR-289) không đổi.
+
+**Hệ quả:** Một ngôn ngữ confirmation thống nhất toàn app (Tìm việc mới + đăng xuất); popup đăng xuất có thêm thông điệp trấn an giảm lo mất dữ liệu/credit khi đăng xuất. Admin console cũng nhận diện mạo mới vì dùng chung component (tiêu đề vẫn "Việc Nhanh AI", chấp nhận cho cả hai bối cảnh).
 
 ## ADR-294 — 2026-11-21 — accepted — Sidebar đổi thứ tự nhóm: ỨNG TUYỂN lên trước HỒ SƠ NGHỀ NGHIỆP
 
