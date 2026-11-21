@@ -3711,3 +3711,12 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Bộ 3 tín hiệu giảm giá quanh GIÁ (nơi quyết định): (1) NEO GẠCH NGANG "247.500đ" — đúng phép tính mua lẻ tương đương (25 credit × 9.900đ đơn giá Gói 10), KHÔNG bịa "giá gốc" chưa từng tồn tại (title attr giải thích phép so sánh); (2) chip đỏ solid "−20%" (red-600, tròn, tabular) ngay cạnh số giá to — quy ước e-commerce VN; (3) badge đỉnh card đổi từ "TIẾT KIỆM 20%" sang TỔNG TIỀN "TIẾT KIỆM 48.500Đ" (tiền cụ thể đánh mạnh hơn %). Dòng đơn vị gộp thêm "một lần · đã gồm VAT" về dưới. Gói base giữ nguyên (không gạch ngang — không có gì để giảm). Số tính động từ packs (đổi giá tự cập nhật), chỉ featured (savingsPct ≥ 5) nhận treatment.
 
 **Hệ quả:** Trung thực giá: neo là so-sánh-mua-lẻ thật, % làm tròn từ phép chia thật; nếu ngày nào giá gói base đổi, cả strike/−%/tổng tiết kiệm tự đổi. Chip đỏ là màu "sale" duy nhất trên trang — không lạm dụng chỗ khác.
+
+
+## ADR-313 — 2026-11-21 — accepted — Bỏ "dòng ngữ cảnh số dư" dưới h1 /upgrade — chip "Số dư: N credit" đã nói cùng điều (supersedes phần đó của ADR-258)
+
+**Bối cảnh:** Owner: "đã có số dư rồi còn cái dòng text đó có ý nghĩa gì" — chip số dư (ADR-311) và dòng "Bạn đang có 12 credit AI (mỗi lần chạy AI tốn 1 credit). Xem Credits" (ADR-258) trùng lặp hoàn toàn trên cùng một header.
+
+**Quyết định:** Header /upgrade chỉ còn h1 + chip số dư (link /credits). Bỏ cả dòng lẫn link "Xem Credits" thừa; phần giải thích "mỗi lần chạy AI tốn 1 credit" chuyển vào `title` của chip (tooltip) và đã có sẵn ở dòng đầu checklist gói base. Nhánh không có số liệu giờ không hiển thị gì thêm (login là luôn có số).
+
+**Hệ quả:** Header gọn một hàng; một nguồn duy nhất cho số dư ngay tại trang mua. Supersedes mệnh đề "dòng ngữ cảnh" của ADR-258 (phần còn lại của ADR-258 giữ nguyên).

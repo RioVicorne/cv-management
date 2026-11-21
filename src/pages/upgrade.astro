@@ -105,8 +105,8 @@ const packViews: TopupPackCard[] = packs.map((p) => {
 const packParam = Astro.url.searchParams.get('pack');
 const preselectPackId = packs.some((p) => p.id === packParam) ? packParam : null;
 
-// Dòng ngữ cảnh "bạn đang có gì" (ADR-258, ADR-285 pool credit chung): số
-// credit còn lại từ chính session user. Precompute đủ nhánh (HC#13).
+// Số dư credit (ADR-285 pool chung) từ session user — hiển thị bằng chip ở
+// header; ADR-313 bỏ "dòng ngữ cảnh" (chip + dòng trùng nhau, owner chê).
 const ctxUser = Astro.locals.user;
 const ctxCredits = typeof ctxUser?.matchCredits === 'number' ? ctxUser.matchCredits : null;
 const ctxHasStats = ctxCredits !== null;
@@ -124,30 +124,18 @@ const TRUST_ITEMS = [
   <div class="mx-auto flex w-full max-w-6xl flex-col gap-7 pt-4 pb-12 sm:gap-8 sm:pt-6">
     <!-- Header tối giản kiểu "Upgrade plan" (owner 13-11) + dòng ngữ cảnh số
          dư hiện tại (ADR-258) — user biết mình còn bao nhiêu trước khi chọn gói. -->
-    <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div>
-        <h1 class="text-[32px] leading-[1.12] font-bold tracking-[-0.02em] text-foreground">Nâng cấp gói</h1>
-        <p class="mt-2 text-[13.5px] leading-6 text-muted-foreground">
-          {ctxHasStats ? (
-            <Fragment>
-              Bạn đang có{' '}
-              <strong class="font-semibold text-foreground">
-                {ctxCredits} credit AI
-              </strong>{' '}
-              (mỗi lần chạy AI tốn 1 credit).
-            </Fragment>
-          ) : (
-            <Fragment>Xem số credit AI còn lại của bạn.</Fragment>
-          )}
-          <a href="/credits" class="ml-1.5 font-medium text-primary underline-offset-2 hover:underline">Xem Credits</a>
-        </p>
-      </div>
+    <header class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <h1 class="text-[32px] leading-[1.12] font-bold tracking-[-0.02em] text-foreground">Nâng cấp gói</h1>
       {
         /* Chip số dư kiểu "Your current plan" của ChatGPT — nhưng là số thật
-           (SSR từ session), click sang /credits. */
+           (SSR từ session), click sang /credits. ADR-313: THAY hàm "dòng ngữ
+           cảnh" của ADR-258 (chip + dòng nói cùng một điều — bỏ dòng); giải
+           thích "1 credit = 1 lần chạy AI" sống trong title chip + dòng đầu
+           checklist gói base. */
         ctxHasStats && (
           <a
             href="/credits"
+            title={`Mỗi lần chạy AI tốn 1 credit — bạn còn ${ctxCredits} credit. Bấm xem lịch sử credit.`}
             class="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2 text-[13px] font-semibold text-foreground transition-colors hover:border-foreground/20"
           >
             <TicketIcon size={15} strokeWidth={1.9} class="size-4 text-primary" aria-hidden="true" />
