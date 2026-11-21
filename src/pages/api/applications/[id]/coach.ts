@@ -88,7 +88,8 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
 
   // ADR-285: mỗi lần sinh mới trừ 1 credit (atomic) — đặt SAU cache check
   // (cache còn mới là free) và mọi validation rẻ; LLM hỏng thì hoàn ở catch.
-  if (!(await consumeCredit(env.DB, user.id))) {
+  const spend = await consumeCredit(env.DB, user.id, 'coach');
+  if (!spend.ok) {
     return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
   }
 
@@ -111,7 +112,7 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     if (err instanceof LlmError) {
       console.error('[coach] LLM thất bại:', err.attempts);
       await recordUsage(env.DB, user.id, toUsageAttempts('coach', err.attempts));
-      await refundCredit(env.DB, user.id); // ADR-285: sinh không thành công → hoàn credit
+      await refundCredit(env.DB, user.id, { task: 'coach', relatedTxId: spend.txId }); // ADR-285: sinh không thành công → hoàn credit
       return apiError(502, 'llm_failed', 'Không tạo được chiến lược phỏng vấn lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
         detail: err.message,
       });

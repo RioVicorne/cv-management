@@ -16,6 +16,7 @@ import {
   markPaid,
   markTxnMatched,
   recordSepayTransaction,
+  refundOrder,
   type OrderRow,
   type SepayTxnRecord,
 } from './orders';
@@ -540,5 +541,135 @@ describe('manualConfirm — chống double-credit khi confirm chồng nhau (run-
       ).bind(25, USER, created.order.id, loserMeta),
     ]);
     await expect(creditsOf(db, USER)).resolves.toBe(20 + 25); // KHÔNG cộng đôi
+  });
+});
+
+// ===== ADR-299: credit ledger + hoàn tiền đơn (refundOrder) =====
+
+async function ledgerOf(db: D1Database, userId: string): Promise<Array<{ delta: number; reason: string; reference_id: string | null; balance_after: number }>> {
+  const { results } = await db
+    .prepare('SELECT delta, reason, reference_id, balance_after FROM credit_transactions WHERE user_id = ? ORDER BY rowid')
+    .bind(userId)
+    .all<{ delta: number; reason: string; reference_id: string | null; balance_after: number }>();
+  return results;
+}
+
+describe('ADR-299 — markPaid/manualConfirm ghi dòng ledger topup', () => {
+  it('markPaid: +10 credit kèm 1 dòng topup, balance_after đúng', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    const txn: SepayTxnRecord = {
+      txnId: '991', gateway: 'BIDV', accountNumber: '8886612856', subAccount: null,
+      transferType: 'in', amountVnd: 99_000, code: created.order.code, content: null,
+      description: null, referenceCode: null, transactionDate: null, accumulatedVnd: null,
+    };
+    await recordSepayTransaction(db, txn, '{}');
+    await markPaid(db, created.order, txn.txnId, 99_000, '{}');
+    await expect(creditsOf(db, USER)).resolves.toBe(30);
+    expect(await ledgerOf(db, USER)).toEqual([
+      { delta: 10, reason: 'topup', reference_id: created.order.id, balance_after: 30 },
+    ]);
+  });
+
+  it('markPaid thua cuộc (đơn không còn pending) → KHÔNG ghi ledger', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    await cancelPendingOrder(db, USER, created.order.code);
+    const paid = await markPaid(db, created.order, '992', 99_000, '{}');
+    expect(paid).toBe(false);
+    expect(await ledgerOf(db, USER)).toEqual([]);
+  });
+
+  it('manualConfirm: +25 credit kèm 1 dòng topup_manual', async () => {
+    const db = await setup();
+    const created = await createOrder(db, USER, PACK_25);
+    if (!created.ok) throw new Error('seed fail');
+    const res = await manualConfirm(db, created.order.id, 'admin');
+    expect(res?.credited).toBe(true);
+    await expect(creditsOf(db, USER)).resolves.toBe(45);
+    expect(await ledgerOf(db, USER)).toEqual([
+      { delta: 25, reason: 'topup_manual', reference_id: created.order.id, balance_after: 45 },
+    ]);
+  });
+});
+
+describe('ADR-299 — refundOrder hoàn tiền đơn đã paid', () => {
+  async function paidOrder(db: D1Database): Promise<OrderRow> {
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    const res = await manualConfirm(db, created.order.id, 'admin');
+    if (!res?.credited) throw new Error('confirm fail');
+    return res.order;
+  }
+
+  it('hoàn đủ: đơn refunded + trừ đúng credit + 1 dòng refund, hoàn 2 lần bị chặn', async () => {
+    const db = await setup();
+    const order = await paidOrder(db);
+    const first = await refundOrder(db, order.id, 'admin', 'người mua yêu cầu hoàn', false);
+    expect(first.ok).toBe(true);
+    if (first.ok) {
+      expect(first.order.status).toBe('refunded');
+      expect(first.deducted).toBe(10);
+    }
+    await expect(creditsOf(db, USER)).resolves.toBe(20);
+    expect(await ledgerOf(db, USER)).toEqual([
+      { delta: 10, reason: 'topup_manual', reference_id: order.id, balance_after: 30 },
+      { delta: -10, reason: 'refund', reference_id: order.id, balance_after: 20 },
+    ]);
+
+    // Hoàn lần 2 → not_refundable, không trừ thêm
+    const second = await refundOrder(db, order.id, 'admin', 'thử lại', false);
+    expect(second.ok).toBe(false);
+    if (!second.ok && second.code === 'not_refundable') expect(second.order.status).toBe('refunded');
+    await expect(creditsOf(db, USER)).resolves.toBe(20);
+    expect((await ledgerOf(db, USER)).length).toBe(2);
+  });
+
+  it('hết credit → chặn (không âm số dư); force → trừ tối đa phần còn lại', async () => {
+    const db = await setup();
+    const order = await paidOrder(db); // balance 30 (20 + 10)
+    await db.prepare('UPDATE users SET match_credits = 4 WHERE id = ?').bind(USER).run();
+
+    const blocked = await refundOrder(db, order.id, 'admin', 'thử hoàn khi thiếu credit', false);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok && blocked.code === 'insufficient_credits') expect(blocked.available).toBe(4);
+    await expect(creditsOf(db, USER)).resolves.toBe(4);
+    expect((await ledgerOf(db, USER)).length).toBe(1); // chưa có dòng refund
+
+    const forced = await refundOrder(db, order.id, 'admin', 'ngoại lệ: trừ phần còn lại', true);
+    expect(forced.ok).toBe(true);
+    if (forced.ok) {
+      expect(forced.order.status).toBe('refunded');
+      expect(forced.deducted).toBe(4);
+      expect(forced.requested).toBe(10);
+    }
+    await expect(creditsOf(db, USER)).resolves.toBe(0);
+    const rows = await ledgerOf(db, USER);
+    expect(rows.at(-1)).toMatchObject({ delta: -4, reason: 'refund', balance_after: 0 });
+  });
+
+  it('force khi balance 0 → chỉ flip status, không ghi ledger (CHECK delta <> 0)', async () => {
+    const db = await setup();
+    const order = await paidOrder(db);
+    await db.prepare('UPDATE users SET match_credits = 0 WHERE id = ?').bind(USER).run();
+    const res = await refundOrder(db, order.id, 'admin', 'user đã dùng hết credit', true);
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.deducted).toBe(0);
+    await expect(creditsOf(db, USER)).resolves.toBe(0);
+    expect((await ledgerOf(db, USER)).length).toBe(1); // chỉ dòng topup_manual
+  });
+
+  it('đơn không tồn tại / chưa paid → từ chối', async () => {
+    const db = await setup();
+    const missing = await refundOrder(db, 'nope', 'admin', 'dò', false);
+    expect(missing).toEqual({ ok: false, code: 'not_found' });
+
+    const created = await createOrder(db, USER, PACK_10);
+    if (!created.ok) throw new Error('seed fail');
+    const pending = await refundOrder(db, created.order.id, 'admin', 'hoàn đơn pending', false);
+    expect(pending.ok).toBe(false);
+    if (!pending.ok && pending.code === 'not_refundable') expect(pending.order.status).toBe('pending');
   });
 });

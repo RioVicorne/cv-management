@@ -58,3 +58,8 @@ ADMIN_PASSWORD_HASH=
 # dashboard SePay (webhook > Chứng thực API Key). Sinh key: openssl rand -hex 24.
 # Các var không nhạy cảm (STK nhận, giá pack, BILLING_ENABLED) nằm trong wrangler.jsonc.
 SEPAY_WEBHOOK_APIKEY=
+
+# ADR-299 — email nhận alert "tiền vào STK thật nhưng chưa đối soát tự động"
+# (webhook SePay mismatch/unmatched). Rỗng = chỉ console.warn. Var không nhạy
+# cảm cũng đặt được ở wrangler.jsonc; gửi được cần RESEND_API_KEY + AUTH_EMAIL_FROM.
+ADMIN_ALERT_EMAIL=

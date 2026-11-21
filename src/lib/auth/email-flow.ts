@@ -1,5 +1,6 @@
 import type { AstroCookies } from 'astro';
 import { sendAuthEmail } from '@/lib/auth/email';
+import { signupGrantLedgerStmt } from '@/lib/billing/ledger';
 import { newOtpCode } from '@/lib/auth/tokens';
 import { hmacHex } from '@/lib/auth/codec';
 import { allowAuthAttempt, clearAuthBucket, isAuthBlocked, recordAuthFailure } from '@/lib/auth/rate-limit';
@@ -204,6 +205,8 @@ export async function handleEmailAction(options: {
         .bind(email, id),
       env.DB.prepare('INSERT INTO user_emails (email, user_id) VALUES (?, ?)')
         .bind(email, id),
+      // ADR-299: dòng ledger grant_signup (+mức miễn phí 20) — cùng transaction
+      signupGrantLedgerStmt(env.DB, id),
     ]);
     await sendOtpEmail({ db: env.DB, env, delivery, email, userId: id, verified: false });
     return { status: 202, body: { message: `Đã gửi mã xác minh đến hộp thư. Nhập mã để hoàn tất đăng ký (mã hết hạn sau ${OTP_TTL_MINUTES} phút).` } };

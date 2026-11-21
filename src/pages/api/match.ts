@@ -131,7 +131,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   // thật nhưng run không chấm được việc mới nào (toàn cache — TTL reuse, hoặc
   // LLM hỏng hết) — giữ nguyên semantics cũ "không chấm việc thì không tốn".
   if (entitlement.usedCredit && !(toMatch.length > 0 && matches.length > 0)) {
-    await refundMatchCredit(env.DB, user.id);
+    await refundMatchCredit(env.DB, user.id, { relatedTxId: entitlement.txId });
   }
   const creditsLeft = await getMatchCredits(env.DB, user.id);
 
@@ -148,7 +148,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   });
   } catch (err) {
     if (entitlement.usedCredit) {
-      await refundMatchCredit(env.DB, user.id).catch(() => {});
+      await refundMatchCredit(env.DB, user.id, { relatedTxId: entitlement.txId }).catch(() => {});
     }
     console.error('[match] run failed after credit consumed:', err);
     return apiError(503, 'internal', 'Không chạy được lần đối chiếu này — lượt AI tìm việc đã được hoàn lại. Vui lòng thử lại.');

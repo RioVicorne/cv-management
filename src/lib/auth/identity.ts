@@ -1,3 +1,5 @@
+import { signupGrantLedgerStmt } from '@/lib/billing/ledger';
+
 export type OAuthProvider = 'google' | 'github';
 
 export interface OAuthIdentity {
@@ -73,6 +75,8 @@ export async function resolveOAuthUser(
       .bind(identity.provider, identity.subject, id, identity.profileJson ?? null),
     db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES (?, ?, datetime('now'))")
       .bind(email, id),
+    // ADR-299: dòng ledger grant_signup (+mức miễn phí 20) — cùng transaction
+    signupGrantLedgerStmt(db, id),
   ]);
   return { id, onboarded: 0 };
 }

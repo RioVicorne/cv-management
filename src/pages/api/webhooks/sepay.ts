@@ -23,6 +23,7 @@ import {
   markTxnMatched,
   recordSepayTransaction,
 } from '@/lib/billing/orders';
+import { sendPaymentAlert, shouldAlertPayment } from '@/lib/billing/alerts';
 
 const APIKEY_PREFIX = 'Apikey ';
 // F06 (ADR-212): chặn thân tin lớn — key holder không nhồi D1 bằng payload_json khổng lồ
@@ -87,6 +88,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
   );
   if (!isNew) return ok();
 
+  // ADR-299: SePay chỉ coi status = 1 (completed) là thành công — payload có
+  // trường status mà != 1 (pending/rejected) thì chỉ ghi sổ, KHÔNG đối soát,
+  // KHÔNG cộng credit (owner rule: mọi trạng thái khác completed không cộng).
+  if (txn.status !== undefined && Number(txn.status) !== 1) {
+    console.warn(`[sepay] txn ${txnId} status=${String(txn.status)} (không phải completed) — ghi sổ, không xử lý.`);
+    return ok();
+  }
+
   // ---- Xử lý: chỉ tiền VÀO đúng tài khoản nhận (tiền ra chỉ ghi sổ) ----
   // ADR-297: allowlist SEPAY_WEBHOOK_ACCOUNTS cho phép prod đối soát CẢ STK
   // thật (BIDV, webhook Live) LẪN STK sandbox của SePay Test mode (webhook
@@ -126,6 +135,22 @@ export const POST: APIRoute = async ({ request, locals }) => {
     await markTxnMatched(env.DB, txnId, order.id);
   }
   // 'unmatched': đã ghi sổ, matched_order_id NULL — admin xem ở /admin/payments
+
+  // ADR-299: tiền vào STK thật mà KHÔNG auto-pay → alert admin (hệ thống
+  // không được im lặng khi tiền đã vào — admin duyệt tay/hoàn tiền). Giao dịch
+  // trên STK sandbox test mode bỏ qua (tránh nhiễu). Best-effort, không throw.
+  if (decision.kind !== 'pay' && shouldAlertPayment(env, txn.accountNumber)) {
+    await sendPaymentAlert(env, {
+      txnId,
+      accountNumber: txn.accountNumber,
+      amountVnd: txn.transferAmount,
+      code: code || null,
+      content: txn.content || null,
+      reason: decision.kind === 'mismatch' ? 'mismatch' : 'unmatched',
+      orderCode: order?.code ?? null,
+      orderStatus: order?.status ?? null,
+    });
+  }
 
   return ok();
 };

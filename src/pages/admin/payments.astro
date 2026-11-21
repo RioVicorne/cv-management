@@ -9,6 +9,7 @@ import { expectedReceivingAccounts, getLedgerStats, listOrdersForAdmin, listTran
 import { getPack } from '@/lib/billing/packs';
 import { Button } from '@/components/ui/button';
 import ConfirmOrderButton from '@/components/admin/ConfirmOrderButton';
+import RefundOrderButton from '@/components/admin/RefundOrderButton';
 import { ReceiptTextIcon, SearchIcon } from 'lucide-react';
 
 const env = getEnv(Astro.locals);
@@ -23,7 +24,7 @@ const txnParam = Astro.url.searchParams.get('txn') ?? 'all';
 const txnFilter = ['all', 'unmatched', 'in', 'out'].includes(txnParam) ? txnParam : 'all';
 const q = (Astro.url.searchParams.get('q') ?? '').trim();
 const statusParam = Astro.url.searchParams.get('status') ?? '';
-const VALID: OrderStatus[] = ['pending', 'paid', 'mismatch', 'cancelled', 'expired'];
+const VALID: OrderStatus[] = ['pending', 'paid', 'mismatch', 'cancelled', 'expired', 'refunded'];
 const statusFilter = (VALID as string[]).includes(statusParam) ? (statusParam as OrderStatus) : null;
 
 // ---- Sổ giao dịch + tổng quan ----
@@ -94,6 +95,7 @@ const STATUS_TABS: Array<{ value: string; label: string }> = [
   { value: 'paid', label: 'Đã thanh toán' },
   { value: 'expired', label: 'Hết hạn' },
   { value: 'cancelled', label: 'Đã hủy' },
+  { value: 'refunded', label: 'Đã hoàn tiền' },
 ];
 
 const STATUS_BADGE: Record<string, string> = {
@@ -102,6 +104,7 @@ const STATUS_BADGE: Record<string, string> = {
   mismatch: 'badge-danger',
   cancelled: '',
   expired: '',
+  refunded: 'badge-danger',
 };
 const STATUS_LABEL: Record<string, string> = {
   pending: 'Chờ',
@@ -109,6 +112,7 @@ const STATUS_LABEL: Record<string, string> = {
   mismatch: 'Lệch tiền',
   cancelled: 'Đã hủy',
   expired: 'Hết hạn',
+  refunded: 'Đã hoàn',
 };
 
 // ADR-297: allowlist STK nhận đối soát (thật + sandbox testmode) — tên chủ TK
@@ -155,6 +159,7 @@ interface PaymentRowView {
   amountDetailText: string;
   paidWrong: boolean;
   confirmable: boolean;
+  refundable: boolean;
   payloadPretty: string | null;
   sortAt: string;
 }
@@ -208,6 +213,7 @@ const transactionRows: PaymentRowView[] = txns.map((t) => {
     amountDetailText: `${orderAmount != null ? `${fmtVnd(orderAmount)}đ` : '—'} / ${fmtVnd(t.amountVnd)}đ`,
     paidWrong: paidAmount != null && orderAmount != null && paidAmount !== orderAmount,
     confirmable: Boolean(orderId && (orderStatus === 'pending' || orderStatus === 'mismatch' || orderStatus === 'expired')),
+    refundable: Boolean(orderId && orderStatus === 'paid'),
     payloadPretty: prettyJson(t.payloadJson),
     sortAt: t.receivedAt,
   };
@@ -249,6 +255,7 @@ const orderRows: PaymentRowView[] = orders.map((o) => ({
   amountDetailText: `${fmtVnd(o.amountVnd)}đ / ${o.paidAmountVnd != null ? `${fmtVnd(o.paidAmountVnd)}đ` : 'Chưa ghi nhận'}`,
   paidWrong: o.paidAmountVnd != null && o.paidAmountVnd !== o.amountVnd,
   confirmable: o.status === 'pending' || o.status === 'mismatch' || o.status === 'expired',
+  refundable: o.status === 'paid',
   payloadPretty: null,
   sortAt: o.createdAt,
 }));
@@ -353,6 +360,7 @@ const paymentRows = [...visibleTransactionRows, ...orderOnlyRows].sort((a, b) =>
                     {row.orderStatus && <span class:list={['w-fit rounded-md px-2 py-1 font-mono text-[10px] font-semibold', STATUS_BADGE[row.orderStatus] ?? '']}>{STATUS_LABEL[row.orderStatus] ?? row.orderStatus}</span>}
                     {row.paidWrong && <span class="text-xs font-medium text-red-600">Số tiền nhận lệch giá đơn</span>}
                     {row.confirmable && row.orderId && row.orderCode && row.credits != null && <ConfirmOrderButton client:visible orderId={row.orderId} code={row.orderCode} credits={row.credits} />}
+                    {row.refundable && row.orderId && row.orderCode && row.credits != null && <RefundOrderButton client:visible orderId={row.orderId} code={row.orderCode} credits={row.credits} />}
                   </div>
                   {row.payloadPretty && <div><p class="text-[10px] uppercase tracking-wide text-muted-foreground">Payload gốc SePay</p><pre class="mt-1 max-h-72 overflow-auto rounded-md border border-border bg-background px-3 py-2 font-mono text-[11px] leading-relaxed">{row.payloadPretty}</pre></div>}
                 </div>

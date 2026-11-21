@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckIcon, CircleCheckIcon, CopyIcon, LoaderCircleIcon, ReceiptTextIcon, TicketCheckIcon } from 'lucide-react';
 
-export type CheckoutOrderStatus = 'pending' | 'paid' | 'mismatch' | 'cancelled' | 'expired';
+export type CheckoutOrderStatus = 'pending' | 'paid' | 'mismatch' | 'cancelled' | 'expired' | 'refunded';
 
 interface CopyRowProps {
   label: string;
@@ -196,6 +196,26 @@ export default function CheckoutStatus({
           className="mt-3 inline-flex h-9 items-center rounded-md bg-foreground px-4 text-xs font-semibold text-background"
         >
           Chọn gói lại
+        </a>
+      </div>
+    );
+  }
+
+  if (status === 'refunded') {
+    // ADR-299: admin hoàn tiền đơn đã paid — credit đã trừ lại, hướng dẫn
+    // liên hệ hỗ trợ nếu có thắc mắc.
+    return (
+      <div className="mt-6 rounded-lg border border-border bg-muted/30 p-5">
+        <p className="text-[15px] font-semibold">Đơn đã được hoàn tiền</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Đơn này đã được hoàn tiền và số credit tương ứng đã được trừ khỏi tài khoản. Nếu bạn có thắc mắc, liên hệ hỗ
+          trợ — tạo đơn mới để mua lại khi cần.
+        </p>
+        <a
+          href="/upgrade"
+          className="mt-3 inline-flex h-9 items-center rounded-md bg-foreground px-4 text-xs font-semibold text-background"
+        >
+          Mua lại gói
         </a>
       </div>
     );

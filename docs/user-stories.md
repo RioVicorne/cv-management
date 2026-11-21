@@ -697,3 +697,15 @@ AC:
 - [ ] GET /api/credits/overview trả cùng payload (composition layer credits-stats.ts) cho tái dùng sau này (MCP/widget).
 - [ ] Mobile flush (HC#12), desktop dùng rộng (HC#12b), mọi giá trị hiển thị precompute ở frontmatter (HC#13).
 - [ ] (ADR-244) Mobile chỉ hiển thị một quota visualization cho AI, balance vé không lặp status chip/counter rỗng, Activity list full-width dễ scan. (ADR-296) Trình bày business dashboard: card trắng trung tính + micro-label uppercase, số dư "N credit còn lại" + bar phần còn "Còn X/20 · Y%" (bỏ ring gauge + card tint), badge amber "Sắp hết" khi ≤3, note nạp vượt mức miễn phí, metric strip (đã dùng tháng / giao dịch / đơn chờ) trong card số dư, card "Cách tính credit" 5/12 cột phải.
+
+## US-56 — Admin hoàn tiền & sổ cái credit; hệ thống không im lặng khi tiền vào chưa đối soát (ADR-299)
+
+Là admin/owner, tôi muốn mọi biến thiên credit đều có sổ cái append-only, hoàn được tiền cho đơn đã thanh toán, và được cảnh báo khi tiền vào STK thật mà không tự đối soát — để xử lý khiếu nại payer và không để tiền thật trôi im lặng.
+
+AC:
+- [ ] (ADR-299) Mọi consume/refund credit AI ghi 1 dòng `credit_transactions` (delta, reason usage/usage_refund, task, related_tx_id liên kết debit gốc, balance_after); topup/topup_manual/refund/grant_signup ghi nguyên tử cùng balance mutation; migration 0028 backfill số dư để SUM(delta) = balance.
+- [ ] (ADR-299) Admin hoàn tiền đơn paid: nút "Hoàn tiền" ở /admin/payments yêu cầu LÝ DO (3–280 ký tự, ghi audit `order_refund`) → đơn 'refunded' + trừ đúng credit + dòng ledger 'refund'; hoàn lần 2 bị chặn (nonce); user không còn đủ credit → chặn trừ khi chọn "trừ tối đa phần còn lại" (force) — không bao giờ âm số dư.
+- [ ] (ADR-299) Webhook SePay: payload có status != 1 (không completed) → chỉ ghi sổ, KHÔNG cộng credit.
+- [ ] (ADR-299) Tiền vào STK thật không auto-pay (sai tiền / không khớp mã / đơn hết hạn / đơn đã hủy) → email alert đến ADMIN_ALERT_EMAIL + console.warn; STK sandbox test mode không alert; thiếu cấu hình email = chỉ console.warn; alert không bao giờ làm webhook fail.
+- [ ] Người mua xem lại /checkout/:code hoặc /credits thấy trạng thái "Đã hoàn tiền" rõ ràng; /admin/payments có tab lọc "Đã hoàn tiền" + badge.
+- [ ] Truy vấn đối soát SUM(delta) vs users.match_credits khả thi (ghi trong ADR-299).

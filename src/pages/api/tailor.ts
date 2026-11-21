@@ -81,8 +81,9 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   if (!budget.ok) return apiError(429, budget.code, budget.message);
 
   // ---- Tầng 3: credit (ADR-285) — mỗi lần sinh mới trừ 1 credit (atomic);
-  //      LLM hỏng thì hoàn lại ở catch bên dưới ----
-  if (!(await consumeCredit(env.DB, user.id))) {
+  //      LLM hỏng thì hoàn lại ở catch bên dưới (kèm txId debit — ADR-299) ----
+  const spend = await consumeCredit(env.DB, user.id, 'tailor');
+  if (!spend.ok) {
     return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
   }
 
@@ -100,7 +101,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     if (err instanceof LlmError) {
       console.error('[tailor] LLM thất bại:', err.attempts);
       await recordUsage(env.DB, user.id, toUsageAttempts('tailor', err.attempts)); // fail vẫn tốn tiền thật
-      await refundCredit(env.DB, user.id); // ADR-285: sinh không thành công → hoàn credit
+      await refundCredit(env.DB, user.id, { task: 'tailor', relatedTxId: spend.txId }); // ADR-285: sinh không thành công → hoàn credit
       return apiError(502, 'llm_failed', 'Không tạo được CV tối ưu lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
         detail: err.message,
       });

@@ -97,6 +97,10 @@ interface CloudflareEnv {
   SEPAY_ACCOUNT_NAME?: string;
   SEPAY_PACK_10_VND?: string;
   SEPAY_PACK_25_VND?: string;
+  // ADR-299 — email nhận alert "tiền vào STK thật nhưng chưa đối soát tự động"
+  // (mismatch/unmatched, webhook SePay). Rỗng = chỉ console.warn; gửi được cần
+  // cả RESEND_API_KEY (secret) + AUTH_EMAIL_FROM. Var không nhạy cảm (wrangler vars).
+  ADMIN_ALERT_EMAIL?: string;
 }
 
 interface Runtime {

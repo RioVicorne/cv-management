@@ -18,6 +18,10 @@ export const sepayWebhookSchema = z.object({
   content: z.string().max(1000).optional().default(''),
   transferType: z.string().max(8),
   transferAmount: z.number().int().nonnegative(),
+  // ADR-299: SePay chỉ coi status = 1 (completed) là thành công — field này
+  // thường vắng trong payload webhook mặc định, nhưng nếu có thì webhook sẽ
+  // từ chối xử lý mọi giá trị khác (pending/rejected không được cộng credit).
+  status: z.union([z.number(), z.string().max(24)]).optional(),
   accumulated: z.number().int().nonnegative().optional(),
   referenceCode: z.string().max(200).nullable().optional(),
   description: z.string().max(200).nullable().optional(),

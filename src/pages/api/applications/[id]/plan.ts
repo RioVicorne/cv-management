@@ -76,7 +76,8 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
 
   // ADR-285: mỗi lần sinh mới trừ 1 credit (atomic) — đặt SAU mọi validation
   // rẻ để lỗi 4xx không đốt credit; LLM hỏng thì hoàn lại ở catch.
-  if (!(await consumeCredit(env.DB, user.id))) {
+  const spend = await consumeCredit(env.DB, user.id, 'plan');
+  if (!spend.ok) {
     return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
   }
 
@@ -97,7 +98,7 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
     if (err instanceof LlmError) {
       console.error('[plan] LLM thất bại:', err.attempts);
       await recordUsage(env.DB, user.id, toUsageAttempts('plan', err.attempts));
-      await refundCredit(env.DB, user.id); // ADR-285: sinh không thành công → hoàn credit
+      await refundCredit(env.DB, user.id, { task: 'plan', relatedTxId: spend.txId }); // ADR-285: sinh không thành công → hoàn credit
       return apiError(502, 'llm_failed', 'Không tạo được lộ trình lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
         detail: err.message,
       });

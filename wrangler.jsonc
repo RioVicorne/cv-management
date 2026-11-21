@@ -48,7 +48,10 @@
     "SEPAY_BANK_ACCOUNT": "8886612856",
     "SEPAY_ACCOUNT_NAME": "TRAN DINH KHOA",
     "SEPAY_PACK_10_VND": "99000",
-    "SEPAY_PACK_25_VND": "199000"
+    "SEPAY_PACK_25_VND": "199000",
+    // ADR-299 — email nhận alert tiền-vào-chưa-đối-soát (rỗng = tắt email,
+    // chỉ console.warn). Owner điền email vận hành ở staging/production.
+    "ADMIN_ALERT_EMAIL": ""
   },
   "d1_databases": [
     {
@@ -116,7 +119,9 @@
         "SEPAY_BANK_ACCOUNT": "8886612856",
         "SEPAY_ACCOUNT_NAME": "TRAN DINH KHOA",
         "SEPAY_PACK_10_VND": "99000",
-        "SEPAY_PACK_25_VND": "199000"
+        "SEPAY_PACK_25_VND": "199000",
+        // ADR-299 — email alert tiền-vào-chưa-đối-soát (rỗng = chỉ console.warn)
+        "ADMIN_ALERT_EMAIL": ""
       },
       "d1_databases": [
         {
@@ -194,7 +199,9 @@
         // sandbox hiển thị chip "Giả lập (test)" ở /admin/payments.
         "SEPAY_WEBHOOK_ACCOUNTS": "8886612856,0000000001",
         "SEPAY_PACK_10_VND": "99000",
-        "SEPAY_PACK_25_VND": "199000"
+        "SEPAY_PACK_25_VND": "199000",
+        // ADR-299 — email alert tiền-vào-chưa-đối-soát (rỗng = chỉ console.warn)
+        "ADMIN_ALERT_EMAIL": ""
       },
       "d1_databases": [
         {

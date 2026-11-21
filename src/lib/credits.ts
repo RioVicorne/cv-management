@@ -10,6 +10,13 @@
 // request song song); refund CHỈ khi LLM thật sự không trả kết quả; cache còn
 // mới trả TRƯỚC khi trừ (không charge lần 2 khi input không đổi); rate limit
 // per-user per-route + guardLlmBudget (F29) giới hạn trần thiệt hại.
+//
+// ADR-299: mọi consume/refund ghi 1 dòng credit_transactions (sổ cái
+// append-only theo data contract ADR-243). Refund nhận relatedTxId của debit
+// gốc để liên kết. Dòng usage là statement rời sau RETURNING (best-effort —
+// lỗi chỉ log, đối chiếu bằng SUM(delta) vs users.match_credits).
+
+import { appendLedger } from '@/lib/billing/ledger';
 
 /** Số lượt mặc định mỗi tài khoản (đặt ở migration 0021 — giữ hai chỗ đồng bộ). */
 export const MATCH_CREDITS_DEFAULT = 20;
@@ -18,6 +25,18 @@ export const CREDITS_EXHAUSTED_MESSAGE =
   `Bạn đã dùng hết ${MATCH_CREDITS_DEFAULT} credit AI của tài khoản này. ` +
   'Nạp thêm credit để tiếp tục dùng các tính năng AI — xem trang Nâng cấp (/upgrade).';
 
+/** Kết quả tiêu credit: txId = id dòng debit ledger (cho refund liên kết). */
+export interface CreditSpend {
+  ok: boolean;
+  txId: string | null;
+}
+
+/** Ngữ cảnh hoàn credit AI — liên kết debit gốc + tính năng (ADR-243/297). */
+export interface RefundContext {
+  task?: string;
+  relatedTxId?: string | null;
+}
+
 /** Đọc số credit còn lại của user (mất phiên/không tồn tại → mặc định). */
 export async function getMatchCredits(db: D1Database, userId: string): Promise<number> {
   const row = await db
@@ -25,18 +44,6 @@ export async function getMatchCredits(db: D1Database, userId: string): Promise<n
     .bind(userId)
     .first<{ match_credits: number }>();
   return row?.match_credits ?? MATCH_CREDITS_DEFAULT;
-}
-
-/**
- * Trừ đúng 1 credit, atomic: `WHERE match_credits > 0` đảm bảo không bao giờ âm
- * kể cả 2 request chạy song song. Trả false khi đã hết (caller quyết định chặn).
- */
-export async function consumeMatchCredit(db: D1Database, userId: string): Promise<boolean> {
-  const res = await db
-    .prepare('UPDATE users SET match_credits = match_credits - 1 WHERE id = ? AND match_credits > 0')
-    .bind(userId)
-    .run();
-  return (res.meta.changes ?? 0) > 0;
 }
 
 /**
@@ -61,14 +68,14 @@ export async function hasSuccessfulMatchRun(db: D1Database, userId: string): Pro
  * luôn điều kiện "lượt đầu miễn phí" (chưa có llm_usage match ok nào), chặn
  * TOCTOU giữa 2 kênh web × MCP cùng đọc "còn 1 credit"/"chưa chạy lần nào" rồi
  * cùng chạy. số trừ = (có credit VÀ đã từng chạy ok) — lượt đầu miễn phí
- * KHÔNG trừ (SQLite bool = 0/1). Trả { ok } + usedCredit (lượt này có trừ
- * credit thật không — caller hoàn lại bằng refundMatchCredit khi chạy không
- * ra kết quả).
+ * KHÔNG trừ (SQLite bool = 0/1). Trả { ok, usedCredit, txId } — caller hoàn
+ * lại bằng refundMatchCredit (kèm txId để ledger liên kết) khi chạy không
+ * ra kết quả.
  */
 export async function consumeMatchCreditOrFirstRun(
   db: D1Database,
   userId: string
-): Promise<{ ok: boolean; usedCredit: boolean }> {
+): Promise<{ ok: boolean; usedCredit: boolean; txId: string | null }> {
   // Run-3 REG3: used_credit tính NGUYÊN TỬ ngay trong statement qua RETURNING —
   // đọc riêng sau UPDATE (cũ) mở cửa sổ race: request khác ghi llm_usage ok vào
   // giữa 2 lệnh thì lượt-đầu (không trừ) lại nhận usedCredit=true → refund bừa +1.
@@ -89,35 +96,69 @@ export async function consumeMatchCreditOrFirstRun(
          SELECT 1 FROM llm_usage WHERE user_id = ? AND task = 'match' AND status = 'ok' AND cache_hit = 0
        )) AND EXISTS (
          SELECT 1 FROM llm_usage WHERE user_id = ? AND task = 'match' AND status = 'ok' AND cache_hit = 0
-       ) AS used_credit`
+       ) AS used_credit, match_credits`
     )
     .bind(userId, userId, userId, userId, userId)
-    .first<{ used_credit: number }>();
-  if (!row) return { ok: false, usedCredit: false };
-  return { ok: true, usedCredit: row.used_credit === 1 };
+    .first<{ used_credit: number; match_credits: number }>();
+  if (!row) return { ok: false, usedCredit: false, txId: null };
+  const usedCredit = row.used_credit === 1;
+  let txId: string | null = null;
+  if (usedCredit) {
+    txId = await appendLedger(db, { userId, delta: -1, reason: 'usage', task: 'match', balanceAfter: row.match_credits }).catch(
+      (err) => {
+        console.error('[ledger] mất dòng usage match (đối chiếu SUM(delta) sẽ lệch):', err);
+        return null;
+      }
+    );
+  }
+  return { ok: true, usedCredit, txId };
 }
 
 /** F19: hoàn 1 credit khi run đã tiêu nhưng không chấm được việc mới nào (toàn cache / LLM hỏng hết). */
-export async function refundMatchCredit(db: D1Database, userId: string): Promise<void> {
-  await db.prepare('UPDATE users SET match_credits = match_credits + 1 WHERE id = ?').bind(userId).run();
+export async function refundMatchCredit(db: D1Database, userId: string, ctx?: RefundContext): Promise<void> {
+  await db.batch([
+    db.prepare('UPDATE users SET match_credits = match_credits + 1 WHERE id = ?').bind(userId),
+    db
+      .prepare(
+        `INSERT INTO credit_transactions (id, user_id, delta, reason, task, related_tx_id, balance_after)
+         SELECT ?, u.id, 1, 'usage_refund', 'match', ?, u.match_credits FROM users u WHERE u.id = ?`
+      )
+      .bind(crypto.randomUUID(), ctx?.relatedTxId ?? null, userId),
+  ]);
 }
 
 // ===== Sinh mới kết quả AI: mỗi lần = 1 credit (ADR-285) =====
 
 /**
  * Trừ 1 credit cho MỘT lần sinh mới (coach/plan/roadmap/tailor/rescore) —
- * atomic như consumeMatchCredit; gọi SAU validation rẻ + cache check, TRƯỚC
- * LLM. Trả false khi hết credit (route chặn 429 credits_exhausted + CTA nạp).
+ * atomic; gọi SAU validation rẻ + cache check, TRƯỚC LLM. Trả false khi hết
+ * credit (route chặn 429 credits_exhausted + CTA nạp). txId = dòng debit
+ * ledger để refund liên kết (ADR-299).
  */
-export async function consumeCredit(db: D1Database, userId: string): Promise<boolean> {
-  const res = await db
-    .prepare('UPDATE users SET match_credits = match_credits - 1 WHERE id = ? AND match_credits > 0')
+export async function consumeCredit(db: D1Database, userId: string, task?: string): Promise<CreditSpend> {
+  const row = await db
+    .prepare('UPDATE users SET match_credits = match_credits - 1 WHERE id = ? AND match_credits > 0 RETURNING match_credits')
     .bind(userId)
-    .run();
-  return (res.meta.changes ?? 0) > 0;
+    .first<{ match_credits: number }>();
+  if (!row) return { ok: false, txId: null };
+  const txId = await appendLedger(db, { userId, delta: -1, reason: 'usage', task, balanceAfter: row.match_credits }).catch(
+    (err) => {
+      console.error(`[ledger] mất dòng usage ${task ?? '(không rõ task)'} (đối chiếu SUM(delta) sẽ lệch):`, err);
+      return null;
+    }
+  );
+  return { ok: true, txId };
 }
 
 /** Hoàn 1 credit khi lần sinh đã trừ nhưng LLM fail / không trả kết quả (ADR-285). */
-export async function refundCredit(db: D1Database, userId: string): Promise<void> {
-  await db.prepare('UPDATE users SET match_credits = match_credits + 1 WHERE id = ?').bind(userId).run();
+export async function refundCredit(db: D1Database, userId: string, ctx?: RefundContext): Promise<void> {
+  await db.batch([
+    db.prepare('UPDATE users SET match_credits = match_credits + 1 WHERE id = ?').bind(userId),
+    db
+      .prepare(
+        `INSERT INTO credit_transactions (id, user_id, delta, reason, task, related_tx_id, balance_after)
+         SELECT ?, u.id, 1, 'usage_refund', ?, ?, u.match_credits FROM users u WHERE u.id = ?`
+      )
+      .bind(crypto.randomUUID(), ctx?.task ?? null, ctx?.relatedTxId ?? null, userId),
+  ]);
 }

@@ -1,10 +1,11 @@
 // Service đơn mua gói việc + đối soát SePay (ADR-198). Mỗi đơn có mã memo
 // 8 ký tự 1-lần-dùng ('VNH' + 5 ký tự không mơ hồ) in trong nội dung chuyển
 // khoản; đối soát 3 điều kiện của owner: đơn pending + đúng số tiền + bank
-// txn id chưa xử lý (PK sepay_events chặn webhook trùng trước khi đụng đơn).
+// txn id chưa xử lý (PK sepay_transactions chặn webhook trùng trước khi đụng đơn).
 // markPaid chạy 1 D1 batch: UPDATE orders (guard status='pending') → UPDATE
-// users cộng match_credits (credit chung ADR-285) (guard vé txn vừa ghi xong tồn tại) — cùng
-// transaction nên không có trạng thái "trừ/thiếu nửa chừng".
+// users cộng match_credits (credit chung ADR-285) (guard vé txn vừa ghi xong tồn tại) →
+// INSERT credit_transactions dòng topup (ADR-299) — cùng transaction nên không
+// có trạng thái "trừ/thiếu nửa chừng".
 
 import type { CreditPack } from '@/lib/billing/packs';
 
@@ -18,7 +19,7 @@ export const MAX_PENDING_ORDERS = 3;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_SUFFIX_LENGTH = 5;
 
-export type OrderStatus = 'pending' | 'paid' | 'mismatch' | 'cancelled' | 'expired';
+export type OrderStatus = 'pending' | 'paid' | 'mismatch' | 'cancelled' | 'expired' | 'refunded';
 
 export interface OrderRow {
   id: string;
@@ -521,6 +522,18 @@ export async function markPaid(
          )`
       )
       .bind(order.credits, order.userId, order.id, txnId),
+    // ADR-299: dòng ledger topup — cùng correlation guard stmt2 (request thua
+    // cuộc không cộng cũng không ghi); balance_after đọc post-credit trong
+    // cùng transaction.
+    db
+      .prepare(
+        `INSERT INTO credit_transactions (id, user_id, delta, reason, reference_type, reference_id, balance_after, meta_json)
+         SELECT ?, u.id, ?, 'topup', 'order', ?, u.match_credits, ? FROM users u
+         WHERE u.id = ? AND EXISTS (
+           SELECT 1 FROM orders WHERE id = ? AND status = 'paid' AND sepay_txn_id = ?
+         )`
+      )
+      .bind(crypto.randomUUID(), order.credits, order.id, metaJson, order.userId, order.id, txnId),
   ]);
   return (results[0].meta.changes ?? 0) > 0;
 }
@@ -578,11 +591,109 @@ export async function manualConfirm(db: D1Database, orderId: string, actor: stri
          )`
       )
       .bind(order.credits, order.user_id, orderId, meta),
+    // ADR-299: dòng ledger topup_manual — correlate theo nonce meta của lần
+    // confirm NÀY (cùng guard stmt2).
+    db
+      .prepare(
+        `INSERT INTO credit_transactions (id, user_id, delta, reason, reference_type, reference_id, balance_after, meta_json)
+         SELECT ?, u.id, ?, 'topup_manual', 'order', ?, u.match_credits, ? FROM users u
+         WHERE u.id = ? AND EXISTS (
+           SELECT 1 FROM orders WHERE id = ? AND status = 'paid' AND meta_json = ?
+         )`
+      )
+      .bind(crypto.randomUUID(), order.credits, orderId, meta, order.user_id, orderId, meta),
   ]);
   const credited = (results[0].meta.changes ?? 0) > 0;
   const updated = await db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = ?`).bind(orderId).first<OrderDbRow>();
   if (!updated) return null;
   return { order: toOrder(updated), credited };
+}
+
+/**
+ * Admin hoàn tiền đơn đã paid (ADR-299): flip status → 'refunded' + trừ lại
+ * credit đã cộng + ghi ledger 'refund' trong MỘT db.batch (nonce meta chống
+ * hoàn 2 lần — cùng pattern manualConfirm). Chính sách số dư (owner chốt qua
+ * spec billing): KHÔNG cho số dư âm — mặc định yêu cầu user còn đủ credit;
+ * force=true là lối ngoại lệ admin chủ động (trừ tối đa phần credit còn lại,
+ * ghi rõ requested/deducted vào meta + ledger).
+ */
+export type RefundOrderResult =
+  | { ok: true; order: OrderRow; deducted: number; requested: number; deductFailed?: boolean }
+  | { ok: false; code: 'not_found' }
+  | { ok: false; code: 'not_refundable'; order: OrderRow }
+  | { ok: false; code: 'insufficient_credits'; order: OrderRow; available: number };
+
+export async function refundOrder(
+  db: D1Database,
+  orderId: string,
+  actor: string,
+  reason: string,
+  force = false
+): Promise<RefundOrderResult> {
+  const order = await db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = ?`).bind(orderId).first<OrderDbRow>();
+  if (!order) return { ok: false, code: 'not_found' };
+  if (order.status !== 'paid') return { ok: false, code: 'not_refundable', order: toOrder(order) };
+
+  const user = await db.prepare('SELECT match_credits FROM users WHERE id = ?').bind(order.user_id).first<{ match_credits: number }>();
+  const available = user?.match_credits ?? 0;
+  if (!force && available < order.credits) {
+    return { ok: false, code: 'insufficient_credits', order: toOrder(order), available };
+  }
+  const deduct = force ? Math.min(available, order.credits) : order.credits;
+
+  const meta = JSON.stringify({
+    refundedBy: actor,
+    refundedAt: new Date().toISOString(),
+    refundNonce: crypto.randomUUID(),
+    reason,
+    requested: order.credits,
+    deducted: deduct,
+    force,
+  });
+  const ledgerId = crypto.randomUUID();
+  // deduct = 0 (force khi user đã hết credit): chỉ flip status — không có
+  // mutation credit nên KHÔNG ghi ledger (CHECK delta <> 0).
+  const results = await db.batch([
+    db.prepare(`UPDATE orders SET status = 'refunded', meta_json = ? WHERE id = ? AND status = 'paid'`).bind(meta, orderId),
+    ...(deduct > 0
+      ? [
+          db
+            .prepare(
+              `UPDATE users SET match_credits = match_credits - ?
+               WHERE id = ? AND match_credits >= ? AND EXISTS (
+                 SELECT 1 FROM orders WHERE id = ? AND status = 'refunded' AND meta_json = ?
+               )`
+            )
+            .bind(deduct, order.user_id, deduct, orderId, meta),
+          db
+            .prepare(
+              `INSERT INTO credit_transactions (id, user_id, delta, reason, reference_type, reference_id, balance_after, meta_json)
+               SELECT ?, u.id, -?, 'refund', 'order', ?, u.match_credits, ? FROM users u
+               WHERE u.id = ? AND EXISTS (
+                 SELECT 1 FROM orders WHERE id = ? AND status = 'refunded' AND meta_json = ?
+               )`
+            )
+            .bind(ledgerId, deduct, orderId, meta, order.user_id, orderId, meta),
+        ]
+      : []),
+  ]);
+  if ((results[0].meta.changes ?? 0) === 0) {
+    // Đơn không còn 'paid' — request thua cuộc (admin khác vừa xử lý xong)
+    const current = await db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = ?`).bind(orderId).first<OrderDbRow>();
+    return current ? { ok: false, code: 'not_refundable', order: toOrder(current) } : { ok: false, code: 'not_found' };
+  }
+  // Race bù (hẹp): stmt1 ăn nhưng stmt2 thua — balance tụt dưới deduct giữa
+  // lúc đọc và batch → dòng ledger vừa ghi là SAI (chưa trừ mà ghi trừ) → xoá
+  // bù ngay trong request và báo admin xử lý lại; nonce đảm bảo không thể
+  // hoàn đơn lần 2 nên không bao giờ trừ kép.
+  const deductFailed = deduct > 0 && (results[1]?.meta.changes ?? 0) === 0;
+  if (deductFailed) {
+    await db.prepare('DELETE FROM credit_transactions WHERE id = ?').bind(ledgerId).run().catch(() => {});
+    console.error(`[refund] đơn ${orderId}: trừ credit thất bại (số dư đổi giữa chừng) — đơn đã refunded, credit chưa trừ.`);
+  }
+  const updated = await db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id = ?`).bind(orderId).first<OrderDbRow>();
+  if (!updated) return { ok: false, code: 'not_found' };
+  return { ok: true, order: toOrder(updated), deducted: deductFailed ? 0 : deduct, requested: order.credits, deductFailed };
 }
 
 export interface AdminOrderView extends OrderRow {

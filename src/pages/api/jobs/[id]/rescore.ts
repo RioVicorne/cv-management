@@ -43,7 +43,8 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
 
   // ADR-285: mỗi lần chấm lại trừ 1 credit (atomic) — đặt SAU validation rẻ;
   // không chấm được kết quả nào thì hoàn ở nhánh `!m` bên dưới.
-  if (!(await consumeCredit(env.DB, user.id))) {
+  const spend = await consumeCredit(env.DB, user.id, 'rescore');
+  if (!spend.ok) {
     return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
   }
 
@@ -58,7 +59,7 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
 
   const m = matches[0];
   if (!m) {
-    await refundCredit(env.DB, user.id); // ADR-285: không chấm được việc nào → hoàn credit
+    await refundCredit(env.DB, user.id, { task: 'rescore', relatedTxId: spend.txId }); // ADR-285: không chấm được việc nào → hoàn credit
     return apiError(502, 'llm_failed', 'Không chấm lại được lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.');
   }
 

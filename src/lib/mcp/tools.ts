@@ -459,7 +459,7 @@ const runMatch: McpTool = {
     );
     // F19: hoàn credit khi đã tiêu nhưng không chấm được việc mới (toàn cache / LLM hỏng hết)
     if (entitlement.usedCredit && !(toMatch.length > 0 && matches.length > 0)) {
-      await refundMatchCredit(env.DB, auth.userId);
+      await refundMatchCredit(env.DB, auth.userId, { relatedTxId: entitlement.txId });
     }
     runFailed = false; // đã xử lý refund theo kết quả run xong
     const creditsLeft = await getMatchCredits(env.DB, auth.userId);
@@ -475,7 +475,7 @@ const runMatch: McpTool = {
       // Run-3 REG2: throw bất kỳ sau consume → hoàn credit (runFailed=false nghĩa
       // là refund theo kết quả đã xử lý ở trên, không hoàn lại lần nữa)
       if (runFailed) {
-        await refundMatchCredit(env.DB, auth.userId).catch(() => {});
+        await refundMatchCredit(env.DB, auth.userId, { relatedTxId: entitlement.txId }).catch(() => {});
       }
     }
   },

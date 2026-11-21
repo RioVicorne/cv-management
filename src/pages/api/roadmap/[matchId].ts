@@ -48,7 +48,8 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
 
   // ADR-285: mỗi lần sinh mới trừ 1 credit (atomic) — đặt SAU cache check
   // (roadmap còn mới là free) và ownership; không sinh được thì hoàn lại.
-  if (!(await consumeCredit(env.DB, user.id))) {
+  const spend = await consumeCredit(env.DB, user.id, 'roadmap');
+  if (!spend.ok) {
     return apiError(429, 'credits_exhausted', CREDITS_EXHAUSTED_MESSAGE);
   }
 
@@ -81,7 +82,7 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
     if (err instanceof LlmError) {
       await recordUsage(env.DB, user.id, toUsageAttempts('roadmap', err.attempts));
     }
-    await refundCredit(env.DB, user.id); // ADR-285: sinh không thành công → hoàn credit
+    await refundCredit(env.DB, user.id, { task: 'roadmap', relatedTxId: spend.txId }); // ADR-285: sinh không thành công → hoàn credit
     return apiError(502, 'llm_failed', 'Không sinh được lộ trình lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
       detail: (err as Error).message,
     });
@@ -90,7 +91,7 @@ export const POST: APIRoute = async ({ params, locals, request, url }) => {
   const id = await saveRoadmap(env.DB, matchId, roadmap);
   // ADR-285: missingSkills rỗng → generateRoadmap trả steps rỗng 0 call LLM —
   // không ai bị trừ credit cho phiên bản rỗng.
-  if (generatedUsage.length === 0) await refundCredit(env.DB, user.id);
+  if (generatedUsage.length === 0) await refundCredit(env.DB, user.id, { task: 'roadmap', relatedTxId: spend.txId });
 
   return Response.json({ id, roadmap, provider }, { status: 201 });
 };
