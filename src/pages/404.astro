@@ -1,7 +1,7 @@
 ---
 // Trang 404 (ADR-301 tối giản hoá ADR-298) — KHÔNG header, KHÔNG footer,
 // không sidebar: chỉ MỘT poster đúng nghĩa — số 404 khổng lồ (chữ số 0 là tờ
-// CV đóng dấu "ĐÃ NGHỈ VIỆC" trong NotFoundScene) + một dòng giải thích + một
+// CV đóng dấu "KHÔNG TÌM THẤY" trong NotFoundScene) + một dòng giải thích + một
 // nút đường về. Nền kem editorial #F4F1EC, noindex. CTA thích ứng session:
 // đã đăng nhập → "Về bảng điều khiển" (/dashboard), chưa → "Về trang chủ" (/).
 // Astro SSR phục vụ route này kèm HTTP status 404 cho mọi URL không khớp.
@@ -28,7 +28,7 @@ const homeLabel = user ? 'Về bảng điều khiển' : 'Về trang chủ';
     <main class="flex w-full max-w-[880px] flex-col items-center px-5 py-12 text-center sm:px-8">
       <NotFoundScene />
       <h1 class="mt-2 font-serif text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-[#1A1815] sm:text-[32px]">
-        Trang này đã <em class="italic text-[#4318E0]">nghỉ việc.</em>
+        Không tìm thấy <em class="italic text-[#4318E0]">trang này.</em>
       </h1>
       <p class="mt-3 max-w-[38ch] text-sm leading-6 text-[#6F6858] sm:text-[15px]">
         Link đã cũ hoặc địa chỉ gõ nhầm — việc làm mới vẫn đang chờ bạn mỗi ngày.

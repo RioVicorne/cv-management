@@ -3611,3 +3611,10 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Hệ quả:** Trang 404 là poster thương hiệu tự do, không chrome; mọi ngữ cảnh (đăng nhập/không, trong app/link ngoài) thấy như nhau. Verify DOM 4 biến thể: không header/footer node, số render đúng cqw, stamp nằm trên CV, không va chạm note/card/CV, không overflow. ADR-298 giữ lại vai trò lịch sử (concept + scene gốc); trình bày trang do ADR-301 supersede.
 
+## ADR-302 — 2026-11-21 — accepted — 404 đổi chữ: bỏ chơi chữ "Trang này đã nghỉ việc" → "Không tìm thấy trang này" + tem CV "KHÔNG TÌM THẤY" (owner không hiểu chữ chơi)
+
+**Bối cảnh:** ADR-298/301 dùng headline chơi chữ "Trang này đã nghỉ việc" (phù hợp sản phẩm việc làm). Owner phản hồi: "Nghỉ việc là sao?" — chơi chữ gây khó hiểu thay vì vui.
+
+**Quyết định:** Copy 404 phải trực tiếp: h1 "Không tìm thấy <em>trang này.</em>" (giữ nhấn tím italic), dòng phụ giữ nguyên; tem trên tờ CV (chữ số 0) đổi "ĐÃ NGHỈ VIỆC" → "KHÔNG TÌM THẤY" (small "404 · Không tồn tại" giữ) cho nhất quán thông điệp. Bố cục poster ADR-301 không đổi.
+
+**Hệ quả:** Nguyên tắc copy rút ra: KHÔNG dùng chơi chữ/ẩn dụ phải giải thích trên trang lỗi — người dùng cần biết chuyện gì xảy ra trong 1 giây. Verify DOM: h1 + tem render đúng, tem không đụng chữ số, không overflow.
