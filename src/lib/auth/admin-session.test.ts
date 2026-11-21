@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { toBase64Url } from './codec';
-import { hashPassword } from './password';
 import { createStateToken, verifyStateToken } from './state';
 import {
   ADMIN_SESSION_COOKIE,
   createAdminSession,
-  verifyAdminCredentials,
   verifyAdminSession,
 } from './admin-session';
 
@@ -82,19 +80,5 @@ describe('tách miền phiên quản trị khỏi token cùng AUTH_SECRET (ADR-2
     const admin = await createAdminSession(SECRET);
     await expect(verifyAdminSession(SECRET, admin)).resolves.toBe(true);
     await expect(verifyStateToken(SECRET, admin)).resolves.toBeNull();
-  });
-});
-
-describe('verifyAdminCredentials', () => {
-  it('đúng username + mật khẩu → true', async () => {
-    const env = { ADMIN_USERNAME: 'admin', ADMIN_PASSWORD_HASH: await hashPassword('mat-khau-manh') };
-    await expect(verifyAdminCredentials(env, 'admin', 'mat-khau-manh')).resolves.toBe(true);
-  });
-
-  it('sai mật khẩu hoặc sai username → false; thiếu cấu hình → false', async () => {
-    const env = { ADMIN_USERNAME: 'admin', ADMIN_PASSWORD_HASH: await hashPassword('mat-khau-manh') };
-    await expect(verifyAdminCredentials(env, 'admin', 'sai-roi')).resolves.toBe(false);
-    await expect(verifyAdminCredentials(env, 'khac', 'mat-khau-manh')).resolves.toBe(false);
-    await expect(verifyAdminCredentials({}, 'admin', 'mat-khau-manh')).resolves.toBe(false);
   });
 });

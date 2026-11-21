@@ -1,14 +1,12 @@
-// ADR-045/046 (sửa bởi ADR-047): cổng trang quản trị /admin CHỈ còn một đường vào
-// duy nhất — đăng nhập riêng username/mật khẩu tại /admin/login, cấp cookie phiên
-// `cvm_admin` ký HMAC. Phiên đăng nhập user thường (Google/GitHub/email) KHÔNG bao
-// giờ mở được /admin, kể cả khi email trùng người vận hành — không còn allowlist
-// ADMIN_EMAILS. Bỏ trống ADMIN_PASSWORD_HASH = không đăng nhập được = console tắt.
+// ADR-045/046 (sửa bởi ADR-047; ADR-300 đổi sang email OTP): cổng trang quản trị
+// /admin CHỈ còn một đường vào duy nhất — cookie phiên quản trị `cvm_admin` ký HMAC,
+// cấp qua đăng nhập OTP tại /admin/login (chỉ secret ADMIN_EMAIL nhận mã). Phiên
+// đăng nhập user thường (Google/GitHub/email) KHÔNG bao giờ mở được /admin, kể cả
+// khi email trùng người vận hành. Bỏ trống ADMIN_EMAIL = console tắt hoàn toàn.
 
 import { verifyAdminSession } from '@/lib/auth/admin-session';
 
 export interface AdminAccessEnv {
-  ADMIN_USERNAME?: string;
-  ADMIN_PASSWORD_HASH?: string;
   AUTH_SECRET?: string;
 }
 

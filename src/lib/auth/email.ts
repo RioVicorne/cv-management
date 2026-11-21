@@ -6,7 +6,7 @@ type SendAuthEmailOptions = {
   message: string;
 } & (
   | { actionLabel: string; actionUrl: string; code?: undefined } // email có nút link
-  | { code: string; actionLabel?: undefined; actionUrl?: undefined } // email có mã OTP (ADR-186)
+  | { code: string; actionLabel?: undefined; actionUrl?: undefined; warning?: string } // email có mã OTP (ADR-186); warning ghi đè cảnh báo mặc định (ADR-300 — email quản trị)
 );
 
 export async function sendAuthEmail(options: SendAuthEmailOptions): Promise<void> {
@@ -16,8 +16,10 @@ export async function sendAuthEmail(options: SendAuthEmailOptions): Promise<void
   // Email client (Gmail…) cấm JavaScript nên không copy được bằng code — dùng
   // user-select:all (client hỗ trợ: chạm 1 lần chọn cả mã) + hướng dẫn nhấn giữ/
   // chạm đôi cho Gmail. Kèm cảnh báo không chia sẻ mã cho ai (owner yêu cầu).
+  const warning = options.warning
+    ?? '<b>Không chia sẻ mã này cho bất kỳ ai</b> — kể cả người xưng là nhân viên Việc Nhanh AI. Chúng tôi sẽ không bao giờ hỏi mã của bạn.';
   const body = options.code
-    ? `<div style="margin:28px 0;text-align:center"><span style="display:inline-block;border:1px solid #e2e8f0;border-radius:12px;padding:14px 26px;font-size:32px;font-weight:700;letter-spacing:.35em;-webkit-user-select:all;user-select:all;cursor:pointer">${options.code}</span><p style="margin:12px 0 0;color:#666;font-size:13px">Nhấn giữ hoặc chạm hai lần vào mã để sao chép.</p></div><p style="margin:22px 0;padding:12px 16px;background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;color:#92400e;font-size:13px;line-height:1.5"><b>Không chia sẻ mã này cho bất kỳ ai</b> — kể cả người xưng là nhân viên Việc Nhanh AI. Chúng tôi sẽ không bao giờ hỏi mã của bạn.</p>`
+    ? `<div style="margin:28px 0;text-align:center"><span style="display:inline-block;border:1px solid #e2e8f0;border-radius:12px;padding:14px 26px;font-size:32px;font-weight:700;letter-spacing:.35em;-webkit-user-select:all;user-select:all;cursor:pointer">${options.code}</span><p style="margin:12px 0 0;color:#666;font-size:13px">Nhấn giữ hoặc chạm hai lần vào mã để sao chép.</p></div><p style="margin:22px 0;padding:12px 16px;background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;color:#92400e;font-size:13px;line-height:1.5">${warning}</p>`
     : `<p style="margin:28px 0"><a href="${options.actionUrl}" style="display:inline-block;background:#111;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:700">${options.actionLabel}</a></p>`;
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',

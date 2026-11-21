@@ -22,6 +22,7 @@ export interface PurgedAuthData {
   tokens: number;
   rateLimits: number;
   passkeyChallenges: number;
+  adminOtpTokens: number;
 }
 
 export async function purgeExpiredAuthData(
@@ -29,7 +30,7 @@ export async function purgeExpiredAuthData(
   now: Date = new Date()
 ): Promise<PurgedAuthData> {
   const cutoff = sqliteNow(now);
-  const [sessions, tokens, rateLimits, passkeyChallenges] = await Promise.all([
+  const [sessions, tokens, rateLimits, passkeyChallenges, adminOtpTokens] = await Promise.all([
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(cutoff).run(),
     db
       .prepare('DELETE FROM auth_tokens WHERE used_at IS NOT NULL OR expires_at <= ?')
@@ -39,12 +40,18 @@ export async function purgeExpiredAuthData(
     // Passkey challenge còn lại là challenge đã sinh nhưng user không hoàn tất ceremony
     // (ADR-059) — challenge dùng rồi bị DELETE ngay tại consume nên ở đây chỉ dọn rác TTL 5 phút.
     db.prepare('DELETE FROM passkey_challenges WHERE expires_at <= ?').bind(cutoff).run(),
+    // ADR-300: mã OTP quản trị (bảng riêng, không FK users) — dọn như auth_tokens
+    db
+      .prepare('DELETE FROM admin_otp_tokens WHERE used_at IS NOT NULL OR expires_at <= ?')
+      .bind(cutoff)
+      .run(),
   ]);
   return {
     sessions: sessions.meta.changes ?? 0,
     tokens: tokens.meta.changes ?? 0,
     rateLimits: rateLimits.meta.changes ?? 0,
     passkeyChallenges: passkeyChallenges.meta.changes ?? 0,
+    adminOtpTokens: adminOtpTokens.meta.changes ?? 0,
   };
 }
 

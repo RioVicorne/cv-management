@@ -1,13 +1,12 @@
-// Phiên đăng nhập quản trị riêng (ADR-046, tách miền chữ ký ADR-204) — KHÔNG dùng bảng
-// users/sessions: cookie `cvm_admin` = payload base64url {typ:'admin', exp} + HMAC-SHA256(AUTH_SECRET)
+// Phiên đăng nhập quản trị riêng (ADR-046, tách miền chữ ký ADR-204; ADR-300 bỏ
+// mật khẩu — đăng nhập bằng email OTP) — KHÔNG dùng bảng users/sessions: cookie
+// `cvm_admin` = payload base64url {typ:'admin', exp} + HMAC-SHA256(AUTH_SECRET)
 // ký trên `ADMIN_SESSION_DOMAIN + payload`. AUTH_SECRET còn ký OAuth state (state.ts — mint
 // CÔNG KHAI qua /api/auth/login) với cùng format body.sig: thiếu tiền tố miền thì state token qua
 // được verifyAdminSession (audit run-2 F01). Body state là base64url (không bao giờ chứa ':')
 // nên không chữ ký state nào khớp được chuỗi có tiền tố. Không ghi DB, TTL ngắn.
-// Credentials: ADMIN_USERNAME + ADMIN_PASSWORD_HASH (PBKDF2 cùng format users.password_hash).
 
 import { timingSafeEqualString, toBase64Url, fromBase64Url } from './codec';
-import { verifyPassword } from './password';
 
 export const ADMIN_SESSION_COOKIE = 'cvm_admin';
 export const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 giờ — phiên vận hành ngắn
@@ -51,25 +50,4 @@ export async function verifyAdminSession(secret: string, token: string, now = Da
   } catch {
     return false;
   }
-}
-
-export interface AdminCredentialEnv {
-  ADMIN_USERNAME?: string;
-  ADMIN_PASSWORD_HASH?: string;
-}
-
-/**
- * Đối chiếu username + password đăng nhập quản trị.
- * Sai username vẫn chay một lần verifyPassword (dummy) để thời gian xử lý
- * không lộ thông tin username nào đang tồn tại.
- */
-export async function verifyAdminCredentials(
-  env: AdminCredentialEnv,
-  username: string,
-  password: string
-): Promise<boolean> {
-  const expectedUser = env.ADMIN_USERNAME ?? '';
-  const userOk = expectedUser.length > 0 && timingSafeEqualString(username, expectedUser);
-  const passOk = await verifyPassword(password, env.ADMIN_PASSWORD_HASH ?? null);
-  return userOk && passOk;
 }

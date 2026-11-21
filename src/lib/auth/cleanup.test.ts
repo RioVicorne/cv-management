@@ -28,10 +28,14 @@ describe('purgeExpiredAuthData (cron dọn dữ liệu auth hết hạn)', () =>
       // passkey_challenges: challenge hết hạn bị dọn, challenge còn hạn giữ lại (ADR-059)
       db.prepare("INSERT INTO passkey_challenges (challenge, purpose, user_id, expires_at) VALUES ('pk-old', 'auth', NULL, '2026-01-01 11:00:00')").bind(),
       db.prepare("INSERT INTO passkey_challenges (challenge, purpose, user_id, expires_at) VALUES ('pk-live', 'register', 'u1', '2999-01-01')").bind(),
+      // admin_otp_tokens (ADR-300): mã đã dùng/hết hạn bị dọn, mã còn hạn giữ lại
+      db.prepare("INSERT INTO admin_otp_tokens (token_hash, expires_at, used_at) VALUES ('a-used', '2999-01-01', '2025-12-01 00:00:00Z')").bind(),
+      db.prepare("INSERT INTO admin_otp_tokens (token_hash, expires_at) VALUES ('a-expired', '2026-01-01 11:00:00')").bind(),
+      db.prepare("INSERT INTO admin_otp_tokens (token_hash, expires_at) VALUES ('a-live', '2999-01-01')").bind(),
     ]);
 
     const purged = await purgeExpiredAuthData(db, NOW);
-    expect(purged).toEqual({ sessions: 2, tokens: 2, rateLimits: 1, passkeyChallenges: 1 });
+    expect(purged).toEqual({ sessions: 2, tokens: 2, rateLimits: 1, passkeyChallenges: 1, adminOtpTokens: 2 });
 
     const sessionIds = (await db.prepare('SELECT id FROM sessions ORDER BY id').all<{ id: string }>()).results.map((r) => r.id);
     expect(sessionIds).toEqual(['s-exact', 's-live']);
@@ -41,11 +45,13 @@ describe('purgeExpiredAuthData (cron dọn dữ liệu auth hết hạn)', () =>
     expect(buckets).toEqual(['login:2.2.2.2']);
     const challenges = (await db.prepare('SELECT challenge FROM passkey_challenges').all<{ challenge: string }>()).results.map((r) => r.challenge);
     expect(challenges).toEqual(['pk-live']);
+    const adminOtp = (await db.prepare('SELECT token_hash FROM admin_otp_tokens').all<{ token_hash: string }>()).results.map((r) => r.token_hash);
+    expect(adminOtp).toEqual(['a-live']);
   });
 
   it('DB rỗng → trả về 0, không ném lỗi', async () => {
     const db = createAuthDb();
-    expect(await purgeExpiredAuthData(db, NOW)).toEqual({ sessions: 0, tokens: 0, rateLimits: 0, passkeyChallenges: 0 });
+    expect(await purgeExpiredAuthData(db, NOW)).toEqual({ sessions: 0, tokens: 0, rateLimits: 0, passkeyChallenges: 0, adminOtpTokens: 0 });
   });
 });
 

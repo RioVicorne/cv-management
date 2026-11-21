@@ -40,9 +40,9 @@ interface CloudflareEnv {
   FREELANCER_CLIENT_SECRET?: string;
   INGEST_TOKEN?: string;
 
-  // ADR-045/046/047 — console quản trị /admin (đăng nhập riêng tại /admin/login)
-  ADMIN_USERNAME?: string;
-  ADMIN_PASSWORD_HASH?: string;
+  // ADR-300 — console quản trị /admin: đăng nhập bằng email OTP tại /admin/login;
+  // chỉ email khớp secret này nhận được mã (bỏ trống = console tắt hoàn toàn).
+  ADMIN_EMAIL?: string;
 
   // ADR-053 mục 8 — feature flag env-level (wrangler vars, 'true'/'1' bật).
   // Mặc định khi thiếu: wallet bật (đã ship), 4 phase sau tắt đến khi ship.

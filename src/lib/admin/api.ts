@@ -6,8 +6,7 @@ import { apiError, apiUnauthorized, assertSameOrigin } from '@/lib/api';
 import { hasAdminAccess } from '@/lib/admin/index';
 
 export interface AdminApiEnv {
-  ADMIN_USERNAME?: string;
-  ADMIN_PASSWORD_HASH?: string;
+  ADMIN_EMAIL?: string;
   AUTH_SECRET?: string;
 }
 
@@ -24,7 +23,7 @@ export async function adminApiGuard(
   return null;
 }
 
-/** Actor ghi audit: username quản trị duy nhất từ env (cookie HMAC không mang tên). */
-export function adminActor(env: { ADMIN_USERNAME?: string }): string {
-  return env.ADMIN_USERNAME?.trim() || 'admin';
+/** Actor ghi audit: email quản trị duy nhất từ env (cookie HMAC không mang tên). */
+export function adminActor(env: { ADMIN_EMAIL?: string }): string {
+  return env.ADMIN_EMAIL?.trim() || 'admin';
 }

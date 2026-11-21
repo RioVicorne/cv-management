@@ -3563,17 +3563,17 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Hệ quả:** ADR-227 giữ nghĩa vụ quota "X% còn" nhưng bỏ ring gauge; ADR-236 (hai balance card lớn) và phần disclosure của ADR-243 bị supersede về trình bày. Verify playwright 4 trạng thái (thường / low ≤3 amber / pending+paid+cancelled badge / empty + vượt 20): không overflow ngang (docScrollWidth == clientWidth), cột align header. US-55/FDD 8.5 cập nhật cùng commit. Không đụng DB/migration/API.
 
-
 ## ADR-297 — 2026-11-21 — accepted — SePay prod nhận song song giao dịch thật + giả lập Test mode: allowlist SEPAY_WEBHOOK_ACCOUNTS (BIDV thật + STK sandbox) + webhook testmode thứ hai cùng key, chip "Giả lập (test)" ở sổ admin
 
-**Bối cảnh:** Sau ADR-288 prod chỉ đối soát đúng STK thật (fallback `SEPAY_BANK_ACCOUNT` = BIDV 8886612856). Owner muốn trên viecnhanhai.com test được trọn luồng mua bằng SePay Test mode (giả lập, không tiền thật) song song với chuyển khoản thật, sau khi đã xác nhận người ngoài không thể lợi dụng test mode để fake thanh toán. SePay giao payload giả lập CHỈ cho webhook cấu hình trong Test-mode workspace (webhook Live không bao giờ nhận payload testmode) và payload không có flag phân biệt test/live — nên đường test bị chặn 2 lớp: không webhook testmode nào trỏ prod với key live `vnh_live_...`, và STK sandbox (VPBank 0000000001 — xác nhận từ sổ sepay_transactions staging D1) ≠ STK thật nên bị F21 lọc ngay.
+**Bối cảnh:** Sau ADR-288 prod chỉ đối soát đúng STK thật (fallback `SEPAY_BANK_ACCOUNT` = BIDV 8886612856). Owner muốn trên viecnhanhai.com test được trọn luồng mua bằng SePay Test mode (giả lập, không tiền thật) song song với chuyển khoản thật. SePay giao payload giả lập CHỈ cho webhook cấu hình trong Test-mode workspace (webhook Live không bao giờ nhận payload testmode) và payload không có flag phân biệt test/live — nên đường test bị chặn 2 lớp: không webhook testmode nào trỏ prod với key live `vnh_live_...`, và STK sandbox (VPBank 0000000001 — xác nhận từ sổ sepay_transactions staging D1) ≠ STK thật nên bị F21 lọc ngay.
 
 **Quyết định:**
 - Var mới `SEPAY_WEBHOOK_ACCOUNTS` (wrangler `env.production.vars` = `8886612856,0000000001`): danh sách STK nhận đối soát, phân tách phẩy/khoảng trắng. Helper `expectedReceivingAccounts()` (`src/lib/billing/orders.ts`) ưu tiên ACCOUNTS → fallback chuỗi cũ ADR-234 (`SEPAY_WEBHOOK_ACCOUNT`) → `SEPAY_BANK_ACCOUNT` → `[]` (fail-closed F21 giữ nguyên). Webhook `POST /api/webhooks/sepay` đổi từ so-sánh 1 STK sang `includes()` trong allowlist — mọi điều kiện còn lại (Apikey timing-safe, đúng mã đơn pending TTL 5p, tiền `===`, PK txn_id dedup) không đổi.
 - SePay Test-mode workspace (owner tự cấu hình — agent không đăng nhập console hộ): webhook thứ hai trỏ `https://viecnhanhai.com/api/webhooks/sepay`, chỉ tài khoản sandbox, loại "Tiền vào", JSON, auth API Key = CÙNG key `vnh_live_...` của webhook Live → không đổi secret prod. Webhook Live giữ nguyên.
 - `/admin/payments`: giao dịch có STK ∈ allowlist nhưng ≠ `SEPAY_BANK_ACCOUNT` hiện chip amber "Giả lập (test)" (cả mobile lẫn desktop) — sổ không lẫn doanh thu thật với credit sinh ra từ giả lập; tên chủ TK chỉ hiện cho STK thật.
 
-**Hệ quả:** Giao dịch giả lập (đúng mã + đúng tiền + đơn còn hạn) tự markPaid + cộng credit THẬT không tiền thật — chỉ owner (Admin/Developer trên SePay company) bấm được nút mô phỏng. Người ngoài KHÔNG thể fake thanh toán: webhook từ SePay của họ phải mang `Apikey` 48-hex của prod (timing-safe, fail-closed 401) và SePay không có endpoint công khai bắn webhook hộ tài khoản khác (đối chiếu developer.sepay.vn — Test mode chỉ giao cho webhook trong cùng company). Rủi ro cũ không đổi: ai truy cập được dashboard SePay company đọc/sửa được cả webhook Live (ngưỡng tin đã chấp nhận ở ADR-234). Gỡ đường test sau này = xóa STK sandbox khỏi var hoặc xóa webhook testmode — không phải đổi key. Staging/local không đặt ACCOUNTS nên giữ đúng hành vi cũ. (Ghi chú: ADR-298 cùng ngày do session song song dùng cho trang 404 + credit ledger.)
+**Hệ quả:** Giao dịch giả lập (đúng mã + đúng tiền + đơn còn hạn) tự markPaid + cộng credit THẬT không tiền thật — chỉ owner (Admin/Developer trên SePay company) bấm được nút mô phỏng. Người ngoài KHÔNG thể fake thanh toán: webhook từ SePay của họ phải mang `Apikey` 48-hex của prod (timing-safe, fail-closed 401) và SePay không có endpoint công khai bắn webhook hộ tài khoản khác (đối chiếu developer.sepay.vn — Test mode chỉ giao cho webhook trong cùng company). Rủi ro cũ không đổi: ai truy cập được dashboard SePay company đọc/sửa được cả webhook Live (ngưỡng tin đã chấp nhận ở ADR-234). Gỡ đường test sau này = xóa STK sandbox khỏi var hoặc xóa webhook testmode — không phải đổi key. Staging/local không đặt ACCOUNTS nên giữ đúng hành vi cũ.
+
 ## ADR-298 — 2026-11-21 — accepted — Trang 404 mới: MỘT trang standalone editorial cho mọi user (KHÔNG sidebar/app shell — owner bác biến thể in-app) + scene minh hoạ "Trang này đã nghỉ việc" dựng HTML/CSS thuần
 
 **Bối cảnh:** mọi URL không khớp từng rơi vào 404 mặc định của Astro (khung xám). Owner yêu cầu redesign "màu mè, nhiều visual/graphic". Bản đầu làm hai nhánh (có session → render trong Base shell giữ sidebar; không session → standalone) — owner xem rendered rồi BÁC nhánh sidebar: "Đã trang 404 thì cho nó xuất hiện cái sidebar làm cái gì nữa" — chốt MỘT trang standalone tự do cho mọi trường hợp. (Số 298 vì ADR-297 bị session song song — SePay Test mode — chiếm giữa chừng.)
@@ -3586,7 +3586,6 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 - Chống va chạm bằng verify hình học DOM (bounding box + công thức overlap) trên 4 biến thể (authed/anonymous × desktop/mobile): tem nằm TRÊN CV, không đụng 2 job card/note/plane/label; container query hẹp (<420px) chuyển sticky note lên góc trên-trái + ẩn dấu + (dải đáy chật); `overflow-x-clip` main chống crop marks nhô -18px tràn viewport mobile.
 
 **Hệ quả:** Bất kỳ URL sai nào cũng ra trang 404 thương hiệu duy nhất, nhẹ (không pull sidebar islands). Scene là component dùng chung — tái dùng được nếu cần empty-state kiểu minh hoạ. Không đụng DB/API/middleware. FDD 6.11 note cùng commit.
-
 
 ## ADR-299 — 2026-11-21 — accepted — Credit ledger append-only + hoàn tiền đơn đã paid + alert giao dịch vào chưa đối soát (hiện thực data contract ADR-243)
 
@@ -3603,6 +3602,7 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** owner cần set `ADMIN_ALERT_EMAIL` ở staging/production (kèm RESEND_API_KEY + AUTH_EMAIL_FROM) để nhận email — chưa set thì chỉ console.warn; dòng usage ledger không mang request_id liên kết llm_usage (activity log chi tiết để sau nếu /credits cần); consume ledger có thể thiếu dòng nếu crash đúng giữa 2 statement (balance không sai — chỉ lệch sổ, đối soát được); các trang dùng OrderStatus phải xử lý 'refunded' (đã cập nhật payments/checkout/credits).
 
 **Kiểm chứng:** `npx vitest run` 674/674 pass (thêm ~20 test: ledger topup/topup_manual/refund + hoàn 2 lần + insufficient/force/0-balance, consume/refund txId + related_tx_id, signup grant, alert pure functions + best-effort); `npm run build` pass.
+
 ## ADR-301 — 2026-11-21 — accepted — 404 tối giản POSTER (supersede phần chrome trang của ADR-298): bỏ hẳn header/footer/sidebar — chỉ số 404 khổng lồ mà chữ số 0 là tờ CV đóng dấu "ĐÃ NGHỈ VIỆC" + một dòng + một nút
 
 **Bối cảnh:** ADR-298 đã bỏ sidebar nhưng vẫn giữ header (logo + CTA) + footer + đường tắt. Owner: "vẫn còn cái header và footer?… chỉ hiển thị đúng cái cơ bản thôi: số 404 to lên + vài visual minh hoạ". (Số 301 vì 299 credit ledger + 300 admin OTP login do session song song chiếm.)
@@ -3611,6 +3611,14 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Hệ quả:** Trang 404 là poster thương hiệu tự do, không chrome; mọi ngữ cảnh (đăng nhập/không, trong app/link ngoài) thấy như nhau. Verify DOM 4 biến thể: không header/footer node, số render đúng cqw, stamp nằm trên CV, không va chạm note/card/CV, không overflow. ADR-298 giữ lại vai trò lịch sử (concept + scene gốc); trình bày trang do ADR-301 supersede.
 
+## ADR-300 — 2026-11-21 — accepted — Đăng nhập quản trị bằng email OTP (bỏ hẳn mật khẩu) — supersede phần credentials của ADR-046
+
+**Bối cảnh:** Password admin prod là chuỗi random 24 ký tự bắt đầu bằng `-` — owner không nhớ nổi, 21-11 vừa gây 5 lần sai → rate limit 15 phút. Owner chốt: thay bằng OTP gửi email `khoatran.payment@gmail.com`, XÓA HẲN mật khẩu (không giữ break-glass), và yêu cầu tài khoản user thường (kể cả email trùng) không bao giờ truy cập được chức năng admin.
+
+**Quyết định:** `/admin/login` chuyển sang form 2 bước thuần HTML (không island): nhập email → `POST /api/admin/login/otp/request` luôn redirect sang bước nhập mã kể cả email không khớp (anti-enumeration) → `POST /api/admin/login/otp/verify` đúng mã thì set cookie `cvm_admin` như cũ (HMAC tách miền ADR-204, TTL 8h) + audit `admin_login` meta `{method:'otp'}`. Secret duy nhất `ADMIN_EMAIL` (allowlist 1 địa chỉ; bỏ trống = console tắt); xóa `ADMIN_USERNAME`/`ADMIN_PASSWORD_HASH` + `verifyAdminCredentials` + `password.ts` (đã hết chỗ dùng — ADR-293 đã bỏ mật khẩu user). Mã 6 số TTL 10 phút, bảng mới `admin_otp_tokens` (migration 0029) KHÔNG FK users — flow admin hoàn toàn tách user flow (`email-flow.ts`): không đọc/ghi users. Hash keyed `HMAC(AUTH_SECRET, 'admin-otp.v1:<email>:<code>')` (quy ước ADR-204/F26). Rate limit: request 5/15'/IP + cap gửi 5 email/15'/ADMIN_EMAIL (chống bomb); verify 5/15'/IP + fail-lock 5 lần sai/15'/email. Cron purge dọn `admin_otp_tokens` (cleanup.ts). Email riêng "Mã đăng nhập quản trị" với cảnh báo nặng hơn email user; local dev thiếu Resend → mã in console (MODE development).
+
+**Hệ quả:** Cổng `/admin` vẫn CHỈ mở qua cookie `cvm_admin` (giữ nguyên ADR-047) — session user không bao giờ qua được (có regression test: user có email trùng ADMIN_EMAIL + session hợp lệ vẫn bị hasAdminAccess từ chối). Thỏa hiệp chấp nhận của owner: Resend/Gmail là đường depended duy nhất vào console — không thêm điểm lỗi mới vì user login đã OTP-only từ ADR-293; nếu email không deliver thì không vào được console (không có break-glass) — owner cân nhắc bật 2FA Gmail. Ai nắm inbox ADMIN_EMAIL = nắm console (như mọi hệ thống email-OTP). `adminActor` audit đổi từ ADMIN_USERNAME sang ADMIN_EMAIL.
+
 ## ADR-302 — 2026-11-21 — accepted — 404 đổi chữ: bỏ chơi chữ "Trang này đã nghỉ việc" → "Không tìm thấy trang này" + tem CV "KHÔNG TÌM THẤY" (owner không hiểu chữ chơi)
 
 **Bối cảnh:** ADR-298/301 dùng headline chơi chữ "Trang này đã nghỉ việc" (phù hợp sản phẩm việc làm). Owner phản hồi: "Nghỉ việc là sao?" — chơi chữ gây khó hiểu thay vì vui.
@@ -3618,6 +3626,7 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Copy 404 phải trực tiếp: h1 "Không tìm thấy <em>trang này.</em>" (giữ nhấn tím italic), dòng phụ giữ nguyên; tem trên tờ CV (chữ số 0) đổi "ĐÃ NGHỈ VIỆC" → "KHÔNG TÌM THẤY" (small "404 · Không tồn tại" giữ) cho nhất quán thông điệp. Bố cục poster ADR-301 không đổi.
 
 **Hệ quả:** Nguyên tắc copy rút ra: KHÔNG dùng chơi chữ/ẩn dụ phải giải thích trên trang lỗi — người dùng cần biết chuyện gì xảy ra trong 1 giây. Verify DOM: h1 + tem render đúng, tem không đụng chữ số, không overflow.
+
 ## ADR-303 — 2026-11-21 — accepted — 404 bỏ nốt link phụ "Xem việc đang tuyển" — chỉ đúng MỘT nút đường về
 
 **Bối cảnh:** ADR-301 để 1 nút + 1 link chữ; owner chọn link "/jobs" trên trang rồi bảo "xóa" — poster càng tối giản càng đúng ý "chỉ cái cơ bản".
