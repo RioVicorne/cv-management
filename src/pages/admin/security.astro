@@ -1,0 +1,51 @@
+---
+// Bảo mật console (ADR-306): quản lý passkey đăng nhập quản trị — thêm/xóa
+// passkey (island AdminPasskeyManager) + tóm tắt đường đăng nhập hiện có
+// (OTP email ADMIN_EMAIL — fallback ADR-300; phiên 30 ngày sliding ADR-305).
+// Gate 404 mặc nhiên như mọi trang /admin/* (ADR-045).
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminPasskeyManager from '@/components/admin/AdminPasskeyManager';
+import { getEnv } from '@/lib/env';
+import { hasAdminAccess } from '@/lib/admin/index';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
+import { listAdminPasskeys } from '@/lib/auth/admin-passkey';
+import { maskEmail } from '@/lib/auth/admin-otp';
+import { KeyRoundIcon, MailIcon } from 'lucide-react';
+
+const env = getEnv(Astro.locals);
+if (!(await hasAdminAccess(env, Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+  return new Response(null, { status: 404 });
+}
+
+const passkeys = await listAdminPasskeys(env.DB);
+// Precompute (ADR-072): chuỗi hiển thị tính sẵn ở frontmatter
+const adminEmailMasked = env.ADMIN_EMAIL ? maskEmail(env.ADMIN_EMAIL) : null;
+---
+
+<AdminLayout title="Bảo mật — Quản trị Việc Nhanh AI">
+  <div class="space-y-6">
+    <div>
+      <h1 class="flex items-center gap-2 text-xl font-semibold tracking-tight">
+        <KeyRoundIcon className="size-5 text-primary" />
+        Bảo mật
+      </h1>
+      <p class="mt-1 text-sm leading-6 text-muted-foreground">
+        Đường vào console quản trị — passkey (không cần email) hoặc mã OTP email khi cần.
+      </p>
+    </div>
+
+    <AdminPasskeyManager client:load passkeys={passkeys} />
+
+    <div class="rounded-lg border border-border bg-card p-5">
+      <h2 class="flex items-center gap-2 text-sm font-semibold">
+        <MailIcon className="size-4 text-muted-foreground" />
+        Đăng nhập bằng email OTP (luôn khả dụng)
+      </h2>
+      <p class="mt-1 text-xs leading-5 text-muted-foreground">
+        Nhập {adminEmailMasked ?? 'email quản trị'} tại /admin/login để nhận mã 6 số (hiệu lực 10 phút) — dùng khi
+        không có passkey bên cạnh. Phiên đăng nhập sống 30 ngày và tự gia hạn mỗi lần vào console, nên tần suất nhập
+        mã rất thấp.
+      </p>
+    </div>
+  </div>
+</AdminLayout>

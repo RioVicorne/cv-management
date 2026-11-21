@@ -3,7 +3,7 @@
 // phải user row). KHÔNG ghi secret/token/nội dung ví — chỉ action + result +
 // reason (cắt 280 ký tự) + meta JSON đã làm sạch.
 
-export type AdminAuditAction = 'user_lock' | 'user_unlock' | 'user_revoke_sessions' | 'admin_login' | 'order_confirm' | 'order_refund' | 'job_repair';
+export type AdminAuditAction = 'user_lock' | 'user_unlock' | 'user_revoke_sessions' | 'admin_login' | 'order_confirm' | 'order_refund' | 'job_repair' | 'admin_passkey_enroll' | 'admin_passkey_remove';
 export type AdminAuditResult = 'ok' | 'error';
 
 export const ADMIN_AUDIT_ACTIONS: readonly AdminAuditAction[] = [
@@ -14,6 +14,8 @@ export const ADMIN_AUDIT_ACTIONS: readonly AdminAuditAction[] = [
   'order_confirm',
   'order_refund',
   'job_repair',
+  'admin_passkey_enroll',
+  'admin_passkey_remove',
 ] as const;
 
 export const ADMIN_AUDIT_ACTION_LABELS: Record<AdminAuditAction, string> = {
@@ -24,6 +26,8 @@ export const ADMIN_AUDIT_ACTION_LABELS: Record<AdminAuditAction, string> = {
   order_confirm: 'Duyệt đơn thanh toán',
   order_refund: 'Hoàn tiền đơn thanh toán',
   job_repair: 'Sửa text job RemoteOK',
+  admin_passkey_enroll: 'Thêm passkey quản trị',
+  admin_passkey_remove: 'Xóa passkey quản trị',
 };
 
 export const REASON_MAX_LENGTH = 280;

@@ -12,7 +12,9 @@ import { effectiveOrigin } from '@/lib/api';
 
 const CHALLENGE_TTL_MODIFIER = '+5 minutes';
 
-export type PasskeyChallengePurpose = 'register' | 'auth' | 'stepup';
+// 'admin-register' | 'admin-auth' (ADR-306): purpose của console /admin — challenge
+// user_id NULL, chỉ được tiêu thụ bởi đúng flow admin (admin-passkey.ts), không đụng user.
+export type PasskeyChallengePurpose = 'register' | 'auth' | 'stepup' | 'admin-register' | 'admin-auth';
 
 export function passkeyRp(request: Request, url: URL): { rpID: string; origin: string } {
   // origin qua effectiveOrigin (ADR-123): sau reverse proxy tunnel (cloudflared)

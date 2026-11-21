@@ -6,9 +6,11 @@
 import '@/styles/global.css';
 import { verifyAdminSession, ADMIN_SESSION_COOKIE } from '@/lib/auth/admin-session';
 import { maskEmail, normalizedAdminEmail } from '@/lib/auth/admin-otp';
+import { adminHasPasskey } from '@/lib/auth/admin-passkey';
 import { getEnv } from '@/lib/env';
 import { ShieldCheckIcon, MailIcon, KeyRoundIcon, AlertTriangleIcon, ArrowLeftIcon } from 'lucide-react';
 import LogoMark from '@/components/LogoMark.astro';
+import AdminPasskeyLogin from '@/components/admin/AdminPasskeyLogin';
 
 const env = getEnv(Astro.locals);
 const token = Astro.cookies.get(ADMIN_SESSION_COOKIE)?.value;
@@ -25,6 +27,8 @@ const step = Astro.url.searchParams.get('step') === 'otp' && emailParam ? 'otp' 
 // Precompute cho template (ADR-072): mọi chuỗi hiển thị tính sẵn ở đây
 const maskedEmail = step === 'otp' && emailParam ? maskEmail(emailParam) : null;
 const step2Href = `/admin/login?next=${encodeURIComponent(next)}`;
+// ADR-306: chỉ hiển thị nút passkey khi console đã có ít nhất 1 passkey
+const hasAdminPasskey = await adminHasPasskey(env.DB);
 
 const ERROR_MESSAGES: Record<string, string> = {
   not_admin: 'Email này không phải email quản trị — chỉ email quản trị mới nhận được mã.',
@@ -101,6 +105,17 @@ const errorMessage = error ? ERROR_MESSAGES[error] ?? 'Đăng nhập thất bạ
                 Gửi mã đăng nhập
               </button>
             </form>
+
+            {hasAdminPasskey && (
+              <Fragment>
+                <div class="mt-5 flex items-center gap-3" aria-hidden="true">
+                  <span class="h-px flex-1 bg-border" />
+                  <span class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">hoặc</span>
+                  <span class="h-px flex-1 bg-border" />
+                </div>
+                <AdminPasskeyLogin client:load />
+              </Fragment>
+            )}
           </>
         ) : (
           <>
