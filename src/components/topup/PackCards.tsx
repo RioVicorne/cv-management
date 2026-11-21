@@ -1,42 +1,60 @@
-// Island chọn gói kiểu subscription (ADR-229 → card redesign ADR-231 →
-// composition cập nhật ADR-256 → phân cấp chữ + checklist + footer ADR-258):
-// mỗi card tự chứa — huy hiệu credit (số lượng + TicketIcon; badge tiết kiệm
-// bên phải cho gói nổi bật) → headline 20 semibold → subtitle → GIÁ 32 to
-// (điểm nhấn lớn nhất card,
-// ĐẶT TRƯỚC CTA — giá là input của quyết định mua) → checklist MỘT loại
-// check + MỘT màu duy nhất (ADR-258 bỏ icon lẫn lộn từng dòng) → CTA "Mua
-// gói" neo đáy card. Gói featured giữ CTA filled primary DUY NHẤT; gói cơ
-// bản CTA secondary viền (dẫn dắt lên gói tiết kiệm). Bấm CTA tạo đơn (POST
-// /api/orders, TTL 5 phút chạy từ ý định thật) rồi chuyển TRANG CHECKOUT
-// RIÊNG /checkout/:code. KHÔNG pending-list (ADR-230): mua lại tự reuse đơn
-// pending cùng gói. Chỉ react + lucide-react (optimizeDeps — HC#15).
+// Island chọn gói kiểu subscription (ADR-229 → 231 → 256 → 258 → REDESIGN
+// ADR-311 theo pricing ChatGPT "action-first" và đẹp hơn): mỗi card tự chứa —
+// tên gói 15 semibold + badge (featured: solid tím "TIẾT KIỆM X%", base: viền
+// "MUA LẺ") → headline 22 semibold + subtitle → CTA NGAY (ChatGPT đặt hành
+// động trước giá — supersedes "giá trước CTA" ADR-256) → GIÁ số to 38 + dòng
+// đơn vị "một lần · đã gồm VAT" (minh bạch hơn ChatGPT) → hairline → checklist
+// PER-FEATURE ICON màu primary (ChatGPT dùng icon theo từng lợi ích —
+// supersedes "một loại check" ADR-258). Gói featured: ring + halo tím thay
+// nền tint. Bấm CTA tạo đơn (POST /api/orders, TTL 5 phút) rồi sang TRANG
+// CHECKOUT RIÊNG /checkout/:code; mua lại tự reuse đơn pending (ADR-230).
+// Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useState } from 'react';
 import {
-  CheckIcon,
+  InfinityIcon,
+  LayersIcon,
   LoaderCircleIcon,
-  QrCodeIcon,
-  RefreshCwIcon,
-  ShieldCheckIcon,
+  PiggyBankIcon,
+  ScanSearchIcon,
+  ShapesIcon,
+  SparklesIcon,
   TicketIcon,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+/** Icon lucide cho từng lợi ích — map từ tên SSR gửi sang (không bundle icon object). */
+export type PackFeatureIcon = 'scan' | 'shapes' | 'layers' | 'piggy' | 'infinity';
+
+const FEATURE_ICONS: Record<PackFeatureIcon, typeof ScanSearchIcon> = {
+  scan: ScanSearchIcon,
+  shapes: ShapesIcon,
+  layers: LayersIcon,
+  piggy: PiggyBankIcon,
+  infinity: InfinityIcon,
+};
+
+export interface TopupPackFeature {
+  icon: PackFeatureIcon;
+  text: string;
+}
 
 export interface TopupPackCard {
   id: string;
   title: string;
-  /** Headline 20 semibold dưới huy hiệu số credit. */
+  /** Headline 22 semibold dưới tên gói. */
   headline: string;
   /** Subtitle xám dưới headline. */
   subtitle: string;
   credits: number;
-  amountLabel: string;
-  /** Dòng đơn vị dưới giá: "+N credit · giá/credit · một lần". */
+  /** Giá dạng số đã format KHÔNG unit ("99.000") — vẽ "đ" nhỏ hơn kiểu ChatGPT. */
+  priceNumber: string;
+  /** Đơn giá "9.900đ/credit" cho dòng đơn vị. */
   perJobLabel: string;
-  /** Badge pill "Tiết kiệm X%" cho gói per-job rẻ hơn — undefined với gói cơ bản. */
+  /** Badge phải tên gói; tone solid chỉ cho gói featured. */
   badge?: string;
-  /** Card nổi bật (gói lớn): nền tint + CTA tím (idiom /pricing duyệt). */
   featured?: boolean;
-  features: string[];
+  features: TopupPackFeature[];
 }
 
 interface PackCardsProps {
@@ -74,111 +92,94 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid items-stretch gap-6 md:grid-cols-2 lg:gap-8">
+      <div className="grid items-stretch gap-5 md:grid-cols-2 lg:gap-6">
         {packs.map((p) => {
           const featured = p.featured ?? false;
           const busy = busyPackId === p.id;
           return (
             <div
               key={p.id}
-              className={[
-                'flex flex-col rounded-3xl border p-6 sm:p-8',
-                featured ? 'border-primary/25 bg-primary/[0.045]' : 'border-border bg-card',
-                preselectPackId === p.id ? 'ring-2 ring-primary/30' : '',
-              ].join(' ')}
+              className={cn(
+                'flex flex-col rounded-3xl border p-6 sm:p-7',
+                featured
+                  ? 'border-primary/30 bg-card ring-1 ring-primary/20 shadow-[0_18px_50px_-24px_rgba(67,24,224,0.35)]'
+                  : 'border-border bg-card hover:border-foreground/15',
+                preselectPackId === p.id && 'ring-2 ring-primary/40'
+              )}
             >
-              {/* Huy hiệu số credit thay nhãn gói trùng lặp, giúp so lượng ngay. */}
-              <div className="flex items-center justify-between gap-3">
-                <div
-                  className={[
-                    'inline-flex items-center gap-2 rounded-xl border px-3 py-2',
-                    featured
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-foreground bg-foreground text-background',
-                  ].join(' ')}
-                >
-                  <TicketIcon size={17} strokeWidth={1.9} aria-hidden="true" />
-                  <span className="text-xl leading-none font-bold tabular-nums">{p.credits}</span>
-                  <span className="text-xs font-medium">credit</span>
-                </div>
+              {/* Tên gói + badge — kiểu "Plus / RECOMMENDED" của ChatGPT. */}
+              <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[15px] leading-6 font-semibold tracking-[-0.01em] text-foreground">{p.title}</h2>
                 {p.badge ? (
-                  <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-primary">
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-wide uppercase',
+                      featured ? 'bg-primary text-primary-foreground' : 'border border-border text-muted-foreground'
+                    )}
+                  >
                     {p.badge}
                   </span>
                 ) : null}
               </div>
 
-              {/* Headline 20 semibold + subtitle (ADR-258: hạ từ 24–26 bold —
-                  giá mới là điểm nhấn lớn nhất card, headline chỉ dẫn dắt) */}
-              <h2 className="mt-3 text-[20px] leading-snug font-semibold tracking-[-0.01em] text-foreground">
+              <p className="mt-3 text-[22px] leading-[1.25] font-semibold tracking-[-0.015em] text-foreground">
                 {p.headline}
-              </h2>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">{p.subtitle}</p>
-
-              {/* Giá to + dòng đơn vị — đặt TRƯỚC tính năng và CTA (ADR-256/UX-07:
-                  giá là input của quyết định, user phải thấy giá trước nút Mua) */}
-              <p className="mt-7 text-[32px] leading-none font-bold tracking-[-0.02em] tabular-nums text-foreground">
-                {p.amountLabel}
               </p>
-              <p className="mt-2 text-[13px] tabular-nums text-muted-foreground">
-                {p.perJobLabel} · thanh toán một lần
-              </p>
+              <p className="mt-1.5 min-h-[40px] text-[13.5px] leading-relaxed text-muted-foreground">{p.subtitle}</p>
 
-              {/* Tính năng — MỘT loại check + MỘT màu cho cả hai card (ADR-258) */}
-              <ul className="mt-7 flex flex-col gap-4">
-                {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-3 text-[13.5px] leading-5 text-foreground/85">
-                    <CheckIcon
-                      size={17}
-                      strokeWidth={2}
-                      className="mt-[2px] shrink-0 text-primary"
-                      aria-hidden="true"
-                    />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
+              {/* CTA NGAY sau mô tả — action-first như ChatGPT ("Start now" nằm
+                  TRÊN giá); giá là xác nhận, không phải chướng ngại trước nút. */}
+              <button
+                type="button"
+                onClick={() => buy(p.id)}
+                disabled={busyPackId !== null}
+                className={cn(
+                  'mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors disabled:opacity-60',
+                  featured
+                    ? 'bg-primary text-primary-foreground shadow-[0_10px_28px_-12px_rgba(67,24,224,0.55)] hover:opacity-90'
+                    : 'border border-border bg-card text-foreground hover:bg-muted'
+                )}
+              >
+                {busy ? (
+                  <LoaderCircleIcon size={16} className="animate-spin" aria-hidden="true" />
+                ) : featured ? (
+                  <SparklesIcon size={16} aria-hidden="true" />
+                ) : null}
+                {busy ? 'Đang tạo đơn…' : `Mua ${p.title}`}
+              </button>
 
-              {/* CTA neo đáy (ADR-256): gói featured = filled primary DUY NHẤT,
-                  gói cơ bản = secondary viền — trọng số dẫn dắt lên gói tiết kiệm */}
-              <div className="mt-auto pt-7">
-                <button
-                  type="button"
-                  onClick={() => buy(p.id)}
-                  disabled={busyPackId !== null}
-                  className={[
-                    'inline-flex h-[46px] w-full items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-60',
-                    featured
-                      ? 'bg-primary text-primary-foreground hover:opacity-90'
-                      : 'border border-border bg-card text-foreground hover:bg-muted',
-                  ].join(' ')}
-                >
-                  {busy ? <LoaderCircleIcon size={16} className="animate-spin" /> : null}
-                  {busy ? 'Đang tạo đơn…' : `Mua ${p.title}`}
-                </button>
+              {/* Giá — số to tabular + "đ" nhỏ + dòng đơn vị (ChatGPT style,
+                  cộng thêm minh bạch VN: một lần, đã gồm VAT, đơn giá credit). */}
+              <div className="mt-5 flex flex-wrap items-end gap-x-2">
+                <p className="text-[38px] leading-none font-bold tracking-[-0.02em] tabular-nums text-foreground">
+                  {p.priceNumber}
+                  <span className="text-[22px] leading-none">đ</span>
+                </p>
+                <p className="pb-0.5 text-[13px] text-muted-foreground">một lần · đã gồm VAT</p>
               </div>
+              <p className="mt-1.5 text-[12.5px] tabular-nums text-muted-foreground">
+                +{p.credits} credit · {p.perJobLabel}
+              </p>
+
+              {/* Lợi ích — PER-FEATURE ICON màu primary (ADR-311 supersedes
+                  "một loại check" của ADR-258): icon theo đúng việc AI làm. */}
+              <ul className="mt-5 flex flex-col gap-3.5 border-t border-border/70 pt-5">
+                {p.features.map((f) => {
+                  const Icon = FEATURE_ICONS[f.icon] ?? ScanSearchIcon;
+                  return (
+                    <li key={f.text} className="flex items-start gap-3 text-[14px] leading-5 text-foreground/85">
+                      <Icon size={18} strokeWidth={1.9} className="mt-px shrink-0 text-primary" aria-hidden="true" />
+                      <span>{f.text}</span>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           );
         })}
       </div>
 
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
-
-      {/* UX-07 gộp copy thanh toán 1 chỗ; ADR-258 tách 3 cam kết ngắn có icon,
-          3 cột desktop / xếp dọc mobile, 13px đọc được (trước đây 1 dòng dài
-          12px — "~1 phút" dễ đọc nhầm thành "-1 phút", viết rõ "khoảng"). */}
-      <div className="grid gap-3 border-t border-border/70 pt-5 sm:grid-cols-3 sm:gap-5">
-        {[
-          { Icon: RefreshCwIcon, text: 'Không thuê bao, không tự gia hạn.' },
-          { Icon: QrCodeIcon, text: 'Chuyển khoản QR ngân hàng — tự xác nhận trong khoảng 1 phút, không cần thẻ.' },
-          { Icon: ShieldCheckIcon, text: 'Lỗi kỹ thuật hoàn tiền trong 7 ngày làm việc.' },
-        ].map(({ Icon, text }) => (
-          <div key={text} className="flex items-start gap-2.5 text-[13px] leading-5 text-muted-foreground">
-            <Icon size={16} strokeWidth={1.75} className="mt-[2px] shrink-0 text-primary" aria-hidden="true" />
-            <span>{text}</span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
