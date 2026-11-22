@@ -1,0 +1,67 @@
+// Service worker CV-Match (ADR-320) —保守: KHÔNG cache HTML navigation & /api/*
+// (app SSR có session cookie). Chỉ static hash + fonts + icons cache-first.
+// Đổi file này hay manifest → PHẢI bump VERSION (cache đặt tên theo VERSION,
+// activate dọn cache bản cũ).
+const VERSION = 'cvm-v1';
+// Workers static assets html_handling: /offline.html redirect 307 → /offline
+// (clean URL serve trực tiếp 200) — precache bằng /offline để khỏi đi qua redirect.
+const OFFLINE_URL = '/offline';
+const CACHEABLE_PREFIXES = ['/_astro/', '/fonts/', '/icons/'];
+const CACHEABLE_EXACT = new Set([
+  '/favicon.svg',
+  '/logo.svg',
+  '/logo-mark.svg',
+  '/manifest.webmanifest',
+]);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(VERSION)
+      .then((cache) => cache.add(OFFLINE_URL))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+
+  // HTML navigation: network-first, KHÔNG cache.put — trang SSR có auth.
+  // Mất mạng → trả về trang offline đã precache.
+  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
+    return;
+  }
+
+  // Static hash/immutable: cache-first, ghi lazily khi fetch lần đầu.
+  const cacheable =
+    CACHEABLE_PREFIXES.some((p) => url.pathname.startsWith(p)) ||
+    CACHEABLE_EXACT.has(url.pathname);
+  if (!cacheable) return;
+  event.respondWith(
+    caches.match(req).then(
+      (hit) =>
+        hit ||
+        fetch(req).then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(VERSION).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        }),
+    ),
+  );
+});

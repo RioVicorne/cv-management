@@ -7,3 +7,18 @@
 
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+<script is:inline>
+  (function () {
+    try {
+      // ADR-320: đăng ký service worker — bỏ localhost để không phá dev
+      if (
+        'serviceWorker' in navigator &&
+        !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+      ) {
+        addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
+        });
+      }
+    } catch (_) {}
+  })();
+</script>

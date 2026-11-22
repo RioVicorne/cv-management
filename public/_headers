@@ -1,0 +1,10 @@
+# PWA (ADR-320) — wrangler static assets đọc _headers lúc deploy.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+/manifest.webmanifest
+  Cache-Control: no-cache
+/offline
+  Cache-Control: no-cache
+/offline.html
+  Cache-Control: no-cache
