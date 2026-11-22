@@ -275,7 +275,7 @@ export default function CheckoutStatus({
                 </li>
                 <li className="flex items-start gap-2.5">
                   <BanknoteIcon size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
-                  <span className="text-sm font-medium leading-5 text-foreground/85">Đã chuyển khoản? Tiền vẫn được đối soát đầy đủ</span>
+                  <span className="text-sm font-medium leading-5 text-foreground/85">Đã chuyển trước khi hết hạn? Tiền vẫn được đối soát đầy đủ</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CalendarClockIcon size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
