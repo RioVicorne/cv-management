@@ -378,23 +378,29 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
               <div class="relative mb-2 grid size-28 place-items-center" aria-hidden="true">
                 <span class="absolute inset-2 rounded-[1.6rem] bg-gradient-to-br from-violet-100 via-sky-50 to-amber-100/80 ring-1 ring-inset ring-violet-200/70"></span>
                 <span class="absolute inset-5 rounded-full border border-dashed border-primary/20 motion-safe:animate-[spin_12s_linear_infinite]"></span>
-                {/* CV trắng xám "trước khi tailor" — nằm sau, nghiêng */}
-                <span class="absolute left-1/2 top-1/2 z-0 size-14 -translate-x-[70%] -translate-y-[62%] -rotate-6 rounded-xl border border-border bg-slate-100 p-2">
-                  <span class="block h-1.5 w-8 rounded-full bg-slate-300"></span>
-                  <span class="mt-1.5 block h-1 w-10 rounded-full bg-slate-200"></span>
-                  <span class="mt-1 block h-1 w-9 rounded-full bg-slate-200"></span>
-                  <span class="mt-1 block h-1 w-10 rounded-full bg-slate-200"></span>
-                </span>
-                {/* CV tối ưu — trắng, header gradient + chip điểm xanh, trôi */}
-                <span class="relative z-10 flex size-16 -translate-x-[18%] -translate-y-[8%] rotate-2 flex-col gap-1 rounded-xl border border-white bg-white p-2 shadow-lg shadow-violet-900/10 motion-safe:animate-[match-float_3.4s_ease-in-out_infinite]">
-                  <span class="flex items-center gap-1">
-                    <span class="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-violet-500 to-sky-500"></span>
-                    <span class="h-1.5 w-7 rounded-full bg-amber-300"></span>
+                {/* Cụm 2 CV: flex canh giữa TỰ NHIÊN (translate % trước đây kéo
+                    cụm lệch trái — owner 22-11 chê), chồng nhau bằng margin âm */}
+                <span class="absolute inset-0 flex items-center justify-center">
+                  <span class="relative flex items-center">
+                    {/* CV trắng xám "trước khi tailor" — nằm sau, nghiêng */}
+                    <span class="z-0 -mr-6 size-14 shrink-0 -rotate-6 rounded-xl border border-border bg-slate-100 p-2">
+                      <span class="block h-1.5 w-8 rounded-full bg-slate-300"></span>
+                      <span class="mt-1.5 block h-1 w-10 rounded-full bg-slate-200"></span>
+                      <span class="mt-1 block h-1 w-9 rounded-full bg-slate-200"></span>
+                      <span class="mt-1 block h-1 w-10 rounded-full bg-slate-200"></span>
+                    </span>
+                    {/* CV tối ưu — trắng, header gradient + chip điểm xanh, trôi */}
+                    <span class="z-10 flex size-16 shrink-0 rotate-2 flex-col gap-1 rounded-xl border border-white bg-white p-2 shadow-lg shadow-violet-900/10 motion-safe:animate-[match-float_3.4s_ease-in-out_infinite]">
+                      <span class="flex items-center gap-1">
+                        <span class="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-violet-500 to-sky-500"></span>
+                        <span class="h-1.5 w-7 rounded-full bg-amber-300"></span>
+                      </span>
+                      <span class="block h-1 w-full rounded-full bg-sky-200"></span>
+                      <span class="block h-1 w-4/5 rounded-full bg-slate-200"></span>
+                      <span class="block h-1 w-11/12 rounded-full bg-violet-200"></span>
+                      <span class="mt-auto inline-flex w-fit rounded-full bg-emerald-100 px-1.5 py-0.5 text-[8px] leading-none font-bold text-emerald-700">72/100</span>
+                    </span>
                   </span>
-                  <span class="block h-1 w-full rounded-full bg-sky-200"></span>
-                  <span class="block h-1 w-4/5 rounded-full bg-slate-200"></span>
-                  <span class="block h-1 w-11/12 rounded-full bg-violet-200"></span>
-                  <span class="mt-auto inline-flex w-fit rounded-full bg-emerald-100 px-1.5 py-0.5 text-[8px] leading-none font-bold text-emerald-700">72/100</span>
                 </span>
                 {/* Chip kỹ năng nổi hai bên */}
                 <span class="absolute -left-1 bottom-5 z-20 rounded-full bg-sky-100 px-1.5 py-0.5 text-[9px] leading-none font-bold text-sky-700 shadow-sm motion-safe:animate-[match-float_2.8s_ease-in-out_infinite]">React</span>
