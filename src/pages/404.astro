@@ -7,6 +7,7 @@
 // Astro SSR phục vụ route này kèm HTTP status 404 cho mọi URL không khớp.
 import '../styles/global.css';
 import NotFoundScene from '@/components/NotFoundScene.astro';
+import PwaHead from '@/components/PwaHead.astro';
 import { ArrowRightIcon } from 'lucide-react';
 
 const user = Astro.locals.user;
@@ -22,6 +23,7 @@ const homeLabel = user ? 'Về bảng điều khiển' : 'Về trang chủ';
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#F4F1EC" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <PwaHead />
     <title>404 — Không tìm thấy trang · Việc Nhanh AI</title>
   </head>
   <body class="grid min-h-svh place-items-center overflow-x-clip bg-[#F4F1EC] font-sans text-[#1A1815] antialiased selection:bg-[#4318E0] selection:text-white">

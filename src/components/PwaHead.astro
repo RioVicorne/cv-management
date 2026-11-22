@@ -1,0 +1,9 @@
+---
+// PWA head assets (ADR-320): manifest + apple-touch-icon cho mọi product surface
+// (Base/Auth/landing + pricing/terms/privacy/404 — admin bỏ qua như MarketingPixels).
+// Ràng buộc head-component: chỉ render phần tử hợp lệ trong head, KHÔNG div
+// (gotcha $$renderHead ở MarketingPixels).
+---
+
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />

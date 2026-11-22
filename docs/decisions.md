@@ -3764,3 +3764,12 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** Không đổi API, SePay, QR payload, timer 5 phút, polling 4 giây, hủy đơn, hay quy tắc chỉ hiển thị thành công sau khi backend xác nhận `paid`. FDD 9.4 và US-50 mô tả lại UI checkout.
 
 **Kiểm chứng:** `npm run build` thành công; không chạy test suite trong bước này.
+
+## ADR-320 — 2026-11-22 — accepted — PWA installable + service worker offline保守 (manifest + icons + SW không cache HTML/API)
+
+**Bối cảnh:** Owner hỏi PWA (web.dev/explore/progressive-web-apps) như phương án trung gian trong khi kế hoạch mobile Expo còn treo (6 quyết định chờ owner). CV-Match đã là web app HTTPS trên domain riêng, `public/` được Workers ASSETS serve ở root — chi phí để user mobile (đến từ ads) cài app lên màn hình chính gần bằng 0, không qua store, không mất bước funnel "tải app". Rủi ro lớn nhất của PWA trên app SSR có session cookie: service worker cache nhầm HTML/API → trạng thái stale hoặc trang của người này lọt sang người khác.
+
+**Quyết định:** Làm PWA hai lớp. (1) Installable: `public/manifest.webmanifest` ("Việc Nhanh AI", start_url /overview, display standalone, theme/background #f5f7fb = token `--background` theo ADR-223) + PNG icons sinh từ `favicon.svg` bằng sharp có sẵn trong node_modules (192/512 any + 512 maskable mark 62% + apple-touch 180) + component `PwaHead.astro` (link manifest + apple-touch) inject 7 head: Base, Auth, index, pricing, terms, privacy, 404 — admin bỏ qua như MarketingPixels. (2) Offline: `public/sw.js` hand-rolled, KHÔNG dùng @vite-pwa/astro (0 dependency mới, kiểm soát tuyệt đối chính sách cache): chỉ cache GET same-origin static (/_astro/* hash, /fonts/*, /icons/*, favicon/logo/manifest) cache-first; HTML navigation network-first KHÔNG BAO GIỜ `cache.put` (SSR có auth); /api/* pass-through hoàn toàn; navigation lỗi mạng → fallback `/offline.html` precache. Đăng ký SW bằng is:inline IIFE trong PwaHead, guard bỏ localhost. `public/_headers` (wrangler static assets): /sw.js no-cache + Service-Worker-Allowed: /. Đổi manifest/sw về sau PHẢI bump VERSION trong sw.js (cache đặt tên theo VERSION, activate dọn cache cũ).
+
+**Hệ quả:** Chrome/Edge/Android hiện prompt cài đặt; iOS Safari Add to Home Screen thủ công dùng apple-touch-icon. Push notification là phạm vi tương lai (cần push service server + iOS 16.4+ đã install) — nền SW đã sẵn. start_url /overview khi chưa đăng nhập redirect /login như hiện tại. Ghi chú đánh số: ADR-319 của session checkout song song — PWA chủ động lấy 320 tránh đua số lần 4.
+

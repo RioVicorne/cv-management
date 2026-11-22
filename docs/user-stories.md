@@ -715,3 +715,14 @@ AC:
 - [ ] (ADR-299) Tiền vào STK thật không auto-pay (sai tiền / không khớp mã / đơn hết hạn / đơn đã hủy) → email alert đến ADMIN_ALERT_EMAIL + console.warn; STK sandbox test mode không alert; thiếu cấu hình email = chỉ console.warn; alert không bao giờ làm webhook fail.
 - [ ] Người mua xem lại /checkout/:code hoặc /credits thấy trạng thái "Đã hoàn tiền" rõ ràng; /admin/payments có tab lọc "Đã hoàn tiền" + badge.
 - [ ] Truy vấn đối soát SUM(delta) vs users.match_credits khả thi (ghi trong ADR-299).
+## US-57 — Cài app lên màn hình chính không qua store; offline thấy trang hướng dẫn thay vì lỗi trống (ADR-320)
+
+Là người tìm việc dùng điện thoại, tôi muốn cài Việc Nhanh AI lên màn hình chính như một app thật — để quay lại ứng tuyển nhanh thay vì gõ URL mỗi lần, và khi mất mạng tôi vẫn thấy thông báo dễ hiểu thay vì trang lỗi trình duyệt.
+
+AC:
+- [ ] Chrome/Edge/Android: DevTools Application → Manifest không lỗi installability; menu trình duyệt có "Cài ứng dụng"; cài xong mở standalone vào /overview với icon tile tối + spark, không thanh địa chỉ.
+- [ ] iOS Safari: Share → "Thêm vào Màn hình chính" dùng icon apple-touch 180px, mở standalone.
+- [ ] Đã cài + mất mạng: navigation trả về trang offline "Mất kết nối" có nút Thử lại; có mạng lại thì mọi thứ hoạt động bình thường.
+- [ ] Service worker KHÔNG bao giờ cache HTML navigation hay /api/* (trang SSR có session) — chỉ static hash /_astro/*, fonts, icons; thay đổi manifest/sw phải bump VERSION để client nhận bản mới.
+- [ ] Không đăng ký service worker trên localhost (tránh phá dev).
+

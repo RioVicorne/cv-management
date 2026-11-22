@@ -13,6 +13,7 @@ import MobileNav from '@/components/layout/MobileNav';
 import SidebarUserMenu from '@/components/layout/SidebarUserMenu';
 import LogoMark from '@/components/LogoMark.astro';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
+import PwaHead from '@/components/PwaHead.astro';
 import MarketingPixels from '@/components/MarketingPixels.astro';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -175,6 +176,7 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
     <!-- ADR-223: app chỉ có light — theme-color = token --background -->
     <meta name="theme-color" content="#f5f7fb" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <PwaHead />
     <!-- PERF-04 (audit run-4): preload 4 subset woff2 dùng ngay trên mọi trang
          (latin + vietnamese × 400 body / 600 heading) — trước đây 0 preload,
          chữ nhảy FOUT chờ 13 request font phát hiện muộn. -->

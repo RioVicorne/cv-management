@@ -8,6 +8,7 @@
 import '../styles/global.css';
 import LogoMark from '@/components/LogoMark.astro';
 import MarketingPixels from '@/components/MarketingPixels.astro';
+import PwaHead from '@/components/PwaHead.astro';
 import { ArrowDownIcon, ArrowRightIcon, FileTextIcon, ShieldCheckIcon, TriangleAlertIcon } from 'lucide-react';
 
 const authError = Astro.url.searchParams.get('auth_error');
@@ -146,6 +147,7 @@ const jrOffer = {
     <meta name="description" content="Việc Nhanh AI — hành trình tìm việc trọn gói: đồng bộ việc làm freelance lẫn full-time, đối chiếu CV theo điểm phù hợp 0–100, lộ trình bù kỹ năng, CV riêng cho từng vị trí và luyện phỏng vấn cùng AI." />
     <meta name="theme-color" content="#F4F1EC" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <PwaHead />
     <link rel="canonical" href="https://viecnhanhai.com/" />
     <title>Việc Nhanh AI — Từ tin tuyển dụng đến ngày làm việc chính thức</title>
     <!-- Social share (Telegram/Zalo/Facebook): tên brand tiếng Việt + thumbnail og.jpg -->
