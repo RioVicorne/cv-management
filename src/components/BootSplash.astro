@@ -1,0 +1,230 @@
+---
+// BootSplash — splash graphic khi mở PWA đã cài (ADR-325, mở rộng ADR-320).
+// Markup + gate-script đặt NGAY sau <body> mở: script inline chặn parser nên
+// nội dung phía sau chưa kịp paint — không flash. Toàn bộ style là CSS inline
+// (không đợi bundle CSS) để splash vẽ ngay ở first paint.
+// Gate: display-mode standalone/fullscreen/minimal-ui (PWA đã cài) + 1 lần/
+// session (sessionStorage) — app là MPA nên mọi điều hướng đều full load,
+// gate session tránh splash hiện lại trên mỗi click.
+// Mark tái dùng KATANA_BOLT_MARK (currentColor blades + var(--primary) spark);
+// override --primary tại root splash để spark nổi trên nền tối.
+import { KATANA_BOLT_MARK } from '@/lib/logo';
+---
+
+<div id="boot-splash" role="presentation" aria-hidden="true">
+  <style is:inline>
+    #boot-splash {
+      --bs-spark: #c7d2fe; /* indigo-200 — override --primary cho spark trên nền tối */
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: linear-gradient(165deg, #4f46e5 0%, #2a14b4 48%, #0b1c30 100%);
+      opacity: 1;
+      transition: opacity 320ms ease, transform 320ms ease;
+    }
+    #boot-splash.bs-out {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+    .bs-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+    }
+    .bs-blob {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(64px);
+      pointer-events: none;
+    }
+    .bs-blob-a {
+      width: 340px;
+      height: 340px;
+      left: -80px;
+      top: -120px;
+      background: rgba(99, 102, 241, 0.45);
+    }
+    .bs-blob-b {
+      width: 300px;
+      height: 300px;
+      right: -70px;
+      bottom: -100px;
+      background: rgba(139, 92, 246, 0.3);
+    }
+    .bs-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -62%);
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      pointer-events: none;
+    }
+    .bs-ring-a { width: 300px; height: 300px; }
+    .bs-ring-b { width: 440px; height: 440px; border-color: rgba(255, 255, 255, 0.05); }
+    .bs-mark {
+      position: relative;
+      width: 84px;
+      height: 84px;
+      color: #ffffff;
+    }
+    .bs-mark svg { width: 100%; height: 100%; display: block; }
+    .bs-spark {
+      position: absolute;
+      color: #c7d2fe;
+      pointer-events: none;
+    }
+    .bs-spark svg { width: 100%; height: 100%; display: block; }
+    .bs-spark-1 { width: 14px; height: 14px; left: -46px; top: 6px; }
+    .bs-spark-2 { width: 9px; height: 9px; right: -38px; top: -14px; color: #ffffff; }
+    .bs-spark-3 { width: 11px; height: 11px; right: -58px; bottom: 10px; }
+    .bs-word {
+      margin-top: 20px;
+      color: rgba(255, 255, 255, 0.94);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.34em;
+      text-indent: 0.34em; /* cân letterspacing trailing */
+      text-align: center;
+      white-space: nowrap;
+    }
+    .bs-tag {
+      margin-top: 8px;
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .bs-bar {
+      margin-top: 26px;
+      width: 128px;
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+    .bs-bar span {
+      display: block;
+      width: 44%;
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, rgba(199, 210, 254, 0) 0%, #e0e7ff 50%, rgba(224, 231, 255, 0) 100%);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .bs-mark { animation: bs-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both; }
+      .bs-word { animation: bs-rise 420ms ease-out 240ms both; }
+      .bs-tag { animation: bs-rise 420ms ease-out 320ms both; }
+      .bs-bar span { animation: bs-sweep 980ms ease-in-out infinite; }
+      .bs-blob-a { animation: bs-float 7s ease-in-out infinite alternate; }
+      .bs-blob-b { animation: bs-float 9s ease-in-out infinite alternate-reverse; }
+      .bs-ring-a { animation: bs-ring 3.2s ease-in-out infinite; }
+      .bs-ring-b { animation: bs-ring 4.4s ease-in-out infinite; }
+      .bs-spark-1 { animation: bs-twinkle 1.7s ease-in-out infinite 0.2s; }
+      .bs-spark-2 { animation: bs-twinkle 2.1s ease-in-out infinite 0.9s; }
+      .bs-spark-3 { animation: bs-twinkle 1.9s ease-in-out infinite 1.4s; }
+      @keyframes bs-in {
+        from { opacity: 0; transform: scale(0.72) rotate(-3deg); }
+        to { opacity: 1; transform: scale(1) rotate(0deg); }
+      }
+      @keyframes bs-rise {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes bs-sweep {
+        from { transform: translateX(-110%); }
+        to { transform: translateX(250%); }
+      }
+      @keyframes bs-float {
+        from { transform: translate(0, 0) scale(1); }
+        to { transform: translate(26px, 18px) scale(1.08); }
+      }
+      @keyframes bs-ring {
+        0%, 100% { opacity: 0.6; }
+        50% { opacity: 1; }
+      }
+      @keyframes bs-twinkle {
+        0%, 100% { opacity: 0.25; transform: scale(0.8); }
+        50% { opacity: 1; transform: scale(1.1); }
+      }
+    }
+    @media (max-width: 480px) {
+      .bs-mark { width: 72px; height: 72px; }
+      .bs-word { font-size: 12px; letter-spacing: 0.3em; text-indent: 0.3em; }
+      .bs-ring-a { width: 250px; height: 250px; }
+      .bs-ring-b { width: 370px; height: 370px; }
+    }
+  </style>
+
+  <div class="bs-blob bs-blob-a"></div>
+  <div class="bs-blob bs-blob-b"></div>
+  <div class="bs-stage">
+    <div class="bs-ring bs-ring-a"></div>
+    <div class="bs-ring bs-ring-b"></div>
+    <div class="bs-mark">
+      <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" style="--primary: var(--bs-spark)" set:html={KATANA_BOLT_MARK} />
+    </div>
+    <span class="bs-spark bs-spark-1">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M12 2 Q13.4 9.6 22 12 Q13.4 14.4 12 22 Q10.6 14.4 2 12 Q10.6 9.6 12 2 Z" /></svg>
+    </span>
+    <span class="bs-spark bs-spark-2">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M12 2 Q13.4 9.6 22 12 Q13.4 14.4 12 22 Q10.6 14.4 2 12 Q10.6 9.6 12 2 Z" /></svg>
+    </span>
+    <span class="bs-spark bs-spark-3">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M12 2 Q13.4 9.6 22 12 Q13.4 14.4 12 22 Q10.6 14.4 2 12 Q10.6 9.6 12 2 Z" /></svg>
+    </span>
+    <p class="bs-word">VIỆC NHANH AI</p>
+    <p class="bs-tag">VÍ HỒ SƠ NGHỀ NGHIỆP</p>
+    <div class="bs-bar"><span></span></div>
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    try {
+      var el = document.getElementById('boot-splash');
+      if (!el) return;
+      var standalone =
+        (window.matchMedia &&
+          window
+            .matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)')
+            .matches) ||
+        window.navigator.standalone === true;
+      var seen = false;
+      try {
+        seen = sessionStorage.getItem('cvm-boot-splash') === '1';
+      } catch (_) {}
+      if (!standalone || seen) {
+        el.remove();
+        return;
+      }
+      try {
+        sessionStorage.setItem('cvm-boot-splash', '1');
+      } catch (_) {}
+      var done = false;
+      var hide = function () {
+        if (done) return;
+        done = true;
+        el.classList.add('bs-out');
+        setTimeout(function () {
+          el.remove();
+        }, 340);
+      };
+      if (document.readyState === 'complete') {
+        setTimeout(hide, 500);
+      } else {
+        addEventListener('load', function () {
+          setTimeout(hide, 500);
+        });
+      }
+      setTimeout(hide, 2500); // fail-safe: không neo app nếu load event không bao giờ fire
+    } catch (_) {}
+  })();
+</script>

@@ -8,6 +8,7 @@
 import '../styles/global.css';
 import NotFoundScene from '@/components/NotFoundScene.astro';
 import PwaHead from '@/components/PwaHead.astro';
+import BootSplash from '@/components/BootSplash.astro';
 import { ArrowRightIcon } from 'lucide-react';
 
 const user = Astro.locals.user;
@@ -27,6 +28,7 @@ const homeLabel = user ? 'Về bảng điều khiển' : 'Về trang chủ';
     <title>404 — Không tìm thấy trang · Việc Nhanh AI</title>
   </head>
   <body class="grid min-h-svh place-items-center overflow-x-clip bg-[#F4F1EC] font-sans text-[#1A1815] antialiased selection:bg-[#4318E0] selection:text-white">
+    <BootSplash />
     <main class="flex w-full max-w-[880px] flex-col items-center px-5 py-12 text-center sm:px-8">
       <NotFoundScene />
       <h1 class="mt-2 font-serif text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-[#1A1815] sm:text-[32px]">

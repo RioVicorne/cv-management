@@ -14,6 +14,7 @@ import SidebarUserMenu from '@/components/layout/SidebarUserMenu';
 import LogoMark from '@/components/LogoMark.astro';
 import AuthPromptDialog from '@/components/layout/AuthPromptDialog';
 import PwaHead from '@/components/PwaHead.astro';
+import BootSplash from '@/components/BootSplash.astro';
 import MarketingPixels from '@/components/MarketingPixels.astro';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -199,6 +200,7 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
     <MarketingPixels />
   </head>
   <body class="min-h-svh bg-background font-sans text-foreground antialiased selection:bg-accent selection:text-accent-foreground">
+    <BootSplash />
     <a href="#main-content" class="sr-only z-[60] rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
       Bỏ qua đến nội dung
     </a>

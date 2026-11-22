@@ -9,6 +9,7 @@ import '../styles/global.css';
 import LogoMark from '@/components/LogoMark.astro';
 import MarketingPixels from '@/components/MarketingPixels.astro';
 import PwaHead from '@/components/PwaHead.astro';
+import BootSplash from '@/components/BootSplash.astro';
 import { ArrowDownIcon, ArrowRightIcon, FileTextIcon, ShieldCheckIcon, TriangleAlertIcon } from 'lucide-react';
 
 const authError = Astro.url.searchParams.get('auth_error');
@@ -178,6 +179,7 @@ const jrOffer = {
     <MarketingPixels />
   </head>
   <body class="min-h-svh bg-[#F4F1EC] font-sans text-[#1A1815] antialiased selection:bg-[#4318E0] selection:text-white">
+    <BootSplash />
     <!-- Header editorial (ADR-177): kem mờ + hairline, CTA tím đặc -->
     <header class="sticky top-0 z-40 border-b border-[#1A1815]/10 bg-[#F4F1EC]/90 backdrop-blur-md">
       <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">

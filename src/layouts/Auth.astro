@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import MarketingPixels from '@/components/MarketingPixels.astro';
 import PwaHead from '@/components/PwaHead.astro';
+import BootSplash from '@/components/BootSplash.astro';
 
 const { title = 'Đăng nhập · Việc Nhanh AI' } = Astro.props;
 ---
@@ -32,6 +33,7 @@ const { title = 'Đăng nhập · Việc Nhanh AI' } = Astro.props;
     <MarketingPixels />
   </head>
   <body class="min-h-svh bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+    <BootSplash />
     <slot />
   </body>
 </html>

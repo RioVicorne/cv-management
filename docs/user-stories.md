@@ -581,16 +581,16 @@ AC:
 - [ ] Trong app có banner mời bổ sung kinh nghiệm/học vấn ("Bổ sung ngay" → /wallet), ẩn được và không quay lại sau khi ẩn.
 - [ ] "Bỏ qua" onboarding → vẫn vào được app (không tự chạy match, thấy hướng dẫn bổ sung).
 
-## US-46 — 20 lượt AI tìm việc mỗi tài khoản, lượt đầu miễn phí (ADR-189)
+## US-46 — 3 lượt AI tìm việc miễn phí mỗi tài khoản, lượt đầu miễn phí (ADR-189; mức 20→3 theo ADR-326)
 
-Là chủ sản phẩm, tôi muốn mỗi tài khoản chỉ được dùng AI "tìm thêm việc" tối đa 20 lần sau lần đầu, để chi phí LLM không tăng theo tài khoản ảo; là người dùng, tôi muốn thấy rõ còn bao nhiêu lượt.
+Là chủ sản phẩm, tôi muốn mỗi tài khoản chỉ được dùng AI "tìm thêm việc" tối đa 3 lần sau lần đầu, để chi phí LLM không tăng theo tài khoản ảo; là người dùng, tôi muốn thấy rõ còn bao nhiêu lượt.
 
 AC:
 - [ ] Lần chạy match ĐẦU TIÊN của tài khoản (đủ điều kiện hồ sơ) không trừ credit; từ lần sau mỗi lần chạy có gọi LLM và chấm được ≥1 việc trừ đúng 1.
 - [ ] Chạy lại khi mọi việc còn trong TTL 7 ngày (không gọi LLM) hoặc hỏng hết provider → KHÔNG trừ credit.
-- [ ] Hết 20 lượt: nút "Tìm việc mới" (đổi tên từ "Chạy đối chiếu" — ADR-226) disabled + nhãn "Hết lượt AI tìm việc"; gọi thẳng API → 429 credits_exhausted kèm thông báo tiếng Việt; MCP run_match cũng bị chặn như web.
-- [ ] Dashboard hiện "Còn X/20 lượt AI"; toast sau lần chạy nêu số lượt còn lại.
-- [ ] Không có rate limit 15 phút; 20 credit/user và guard ngân sách LLM toàn hệ thống vẫn kiểm soát số lượt/chi phí (ADR-264).
+- [ ] Hết 3 lượt: nút "Tìm việc mới" (đổi tên từ "Chạy đối chiếu" — ADR-226) disabled + nhãn "Hết lượt AI tìm việc"; gọi thẳng API → 429 credits_exhausted kèm thông báo tiếng Việt; MCP run_match cũng bị chặn như web.
+- [ ] Dashboard hiện "Còn X/3 lượt AI"; toast sau lần chạy nêu số lượt còn lại.
+- [ ] Không có rate limit 15 phút; 3 credit/user và guard ngân sách LLM toàn hệ thống vẫn kiểm soát số lượt/chi phí (ADR-264).
 ## US-47 — Pixel đo lường & quảng cáo chỉ chạy sau khi tôi đồng ý (ADR-190, UI 2 tầng theo ADR-203)
 
 Là khách truy cập, tôi muốn được hỏi trước khi trang tải script đo lường của Google/Meta/OpenAI, để dữ liệu của tôi không bị thu khi tôi chưa đồng ý — và là chủ sản phẩm, tôi cần GA4 + Meta Pixel + OpenAI Ads hoạt động ngay khi điền ID để đo chiến dịch launch.
@@ -603,12 +603,12 @@ AC:
 - [ ] ID cấu hình qua wrangler.jsonc vars (đủ local/staging/production), không bị deploy xoá (không dùng dashboard vars).
 
 
-## US-49 — Credit AI dùng chung: 20 credit miễn phí, mỗi lần chạy AI trừ 1 credit (ADR-197 → ADR-285)
+## US-49 — Credit AI dùng chung: 3 credit miễn phí, mỗi lần chạy AI trừ 1 credit (ADR-197 → ADR-285; mức 20→3 theo ADR-326)
 
 Là người tìm việc, tôi muốn một đơn vị "credit" duy nhất dùng cho mọi tính năng AI để luôn biết chính xác mình còn bao nhiêu và mỗi thao tác tốn bao nhiêu; là chủ sản phẩm, tôi muốn chi phí AI trần theo từng lần chạy và mô hình bán đơn giản dễ giải thích.
 
 AC:
-- [ ] Tài khoản mới có 20 credit AI; dashboard/overview//credits hiện MỘT số dư credit chung.
+- [ ] Tài khoản mới có 3 credit AI (ADR-326); dashboard/overview//credits hiện MỘT số dư credit chung.
 - [ ] (ADR-285) Mỗi lần chạy AI trừ đúng 1 credit: quét "Tìm việc mới" (lần đầu miễn phí) và MỖI lần sinh mới kết quả (chiến lược phỏng vấn / lộ trình / kế hoạch / CV riêng / chấm lại điểm) — tạo lại tốn thêm, không còn vé 30 ngày hay cap số lần.
 - [ ] Cache còn mới (input không đổi) trả kết quả free; LLM hỏng → hoàn credit + thông báo "đã hoàn lại"; trừ atomic không âm kể cả request song song.
 - [ ] Hết credit: 429 credits_exhausted (mã thống nhất toàn app) kèm CTA "Nạp credit" → /upgrade; đơn đã thanh toán cộng đúng số credit vào cùng pool (E2E local: webhook → +N).
@@ -726,3 +726,16 @@ AC:
 - [ ] Đã cài + mất mạng: navigation trả về trang offline "Mất kết nối" có nút Thử lại; có mạng lại thì mọi thứ hoạt động bình thường.
 - [ ] Service worker KHÔNG bao giờ cache HTML navigation hay /api/* (trang SSR có session) — chỉ static hash /_astro/*, fonts, icons; thay đổi manifest/sw phải bump VERSION để client nhận bản mới.
 - [ ] Không đăng ký service worker trên localhost (tránh phá dev).
+- [ ] Mở app đã cài (standalone): thấy boot splash gradient indigo→navy + katana bolt + wordmark khoảng 0,5–2,5s rồi fade vào trang thật; điều hướng trong app KHÔNG hiện lại (1 lần/session); browser thường không thấy gì (ADR-325).
+
+## US-58 — Thêm vòng phỏng vấn AI vào lịch một chạm, mở Google Calendar ngay tại chỗ (FDD 3.12, ADR-324)
+
+Là người dùng đang theo playbook phỏng vấn, tôi muốn đưa vòng phỏng vấn (kể cả vòng chỉ AI dự đoán, chưa có trên tracker) vào lịch của app ngay từ trang lộ trình, và mở sự kiện đó sẵn trong Google Calendar — để không phải ghi chú lại rồi tự tạo lịch tay bên ngoài.
+
+AC:
+- [ ] Trên `/dashboard/board/[id]`: vòng có bước tracker giữ nút "Đặt lịch" như cũ; vòng CHỈ do AI dự đoán (không có bước) cũng có nút "Đặt lịch" cùng vị trí/phong cách.
+- [ ] Dialog điền sẵn: loại "Phỏng vấn", tên "Tên vòng · Tên việc", ghi chú Mục tiêu/Chiến thuật/Chuẩn bị — mọi nội dung lấy nguyên văn từ playbook, không bịa thêm; dòng gợi ý thời gian của AI hiển thị dạng text, KHÔNG tự điền ngày.
+- [ ] Ngày giờ mặc định hợp lý (kỳ sau 09:00), user chỉnh được; lưu xong dialog chuyển trạng thái "Đã thêm vào lịch" kèm link "Mở trong Google Calendar →" (tab mới) + nút đóng — cả flow bước tracker lẫn flow vòng AI đều có trạng thái này.
+- [ ] Trên `/dashboard/calendar`, dialog chi tiết MỌI sự kiện có link "Mở trong Google Calendar" (tab mới, timezone Asia/Ho_Chi_Minh; sự kiện loại hạn chốt chuyển thành cả ngày, loại khác slot 30 phút); sự kiện thiếu thời gian hợp lệ thì ẩn link.
+- [ ] Link là URL template chính thức của Google, không OAuth/không lưu token — bản Google do user tự lưu, app không đồng bộ sửa/xóa hai phía (đồng bộ thật chờ quyết định riêng theo audit Calendar 21-11).
+- [ ] Unit test helper URL (slot 30 phút / all-day ngày kế / qua tháng cuối ngày / startsAt sai định dạng ẩn link / truncate tiêu đề-ghi chú) ở `src/lib/gcal.test.ts`.
