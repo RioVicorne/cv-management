@@ -100,6 +100,7 @@ Notes:
 - Commit message prefix: `docs:` / `feat:` / `fix:` / `chore:` / `test:` (+ scope, e.g. `feat(matching): ...`).
 - Never commit `.dev.vars`, `.env*`, `.wrangler/`, `node_modules/` (see `.gitignore`).
 - **ADR/US numbering on parallel branches:** đã 2 lần nhánh song song đụng số (ADR-059/060 hero↔passkey, ADR-061 Stitch↔MCP). Khi viết ADR/US mới trên nhánh không phải main, ĐỪNG lấy "số kế tiếp" từ nhánh đó — fetch main và đọc số cao nhất hiện có của `docs/decisions.md` / `docs/user-stories.md` trước khi mở số; khi merge nhánh có ADR/US mới, kiểm tra trùng số rồi renumber + sửa tham chiếu chéo (fdd mapping, code comments) TRƯỚC khi merge.
+- **Session song song trên CÙNG working tree — chống cuộm commit** (đã dính 3+ lần: 51878f6/7cab9a4 bị cuộm ADR-258; 22-11-2026 docs ADR-324/F312/US-58 kẹt trong 3c6dcae của session khác): khi repo có session khác đang mở cùng cây, (1) KHÔNG BAO GIỜ `git add -A` / `git add .` — chỉ add đúng file mình sửa; (2) commit bằng pathspec `git commit -m "..." -- <file...>` để bỏ qua staged entries của session khác (chống race); (3) file untracked phải `git add <file>` trước rồi mới đưa vào pathspec; (4) trước khi commit `git log --oneline -3` + `git diff -- <file mình>` xem session kia vừa commit/sửa gì — nếu docs của mình đã bị cuộm vào commit kia thì ghi chú trong commit message phần code của mình (mẫu: xem c315510), KHÔNG rebase/rewrite commit của session khác.
 
 ## Ads decisions log (mandatory, owner rule 2026-11-07)
 
