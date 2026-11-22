@@ -668,23 +668,22 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     </div>
   );
   const renderDayDetails = (onClose: () => void) => (
-    <aside className="folio-panel flex min-w-0 flex-col self-start overflow-hidden" aria-label="Chi tiết ngày đã chọn">
-      <div className="flex items-start gap-3 border-b border-border px-4 py-4 sm:px-5">
-        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-          <CalendarIcon className="size-5" aria-hidden="true" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-bold leading-5 text-foreground">{selectedLabel}</h2>
-          <span className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-            {dayEvents.length} sự kiện
-          </span>
+    <aside className="folio-panel flex min-w-0 flex-col self-start overflow-hidden p-4 sm:p-5" aria-label="Chi tiết ngày đã chọn">
+      {/* Header đồng bộ nguyên văn pattern rail "Sự kiện sắp tới" (cùng nhịp
+          padding + chiều cao) để 2 panel thay nhau không nhảy height — owner
+          22-11 chê 2 empty-state cùng art mà cao thấp lệch nhau. */}
+      <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <CalendarIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <h2 className="truncate text-[15px] font-semibold text-foreground">{selectedLabel}</h2>
+          <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{dayEvents.length} sự kiện</span>
         </div>
         <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Đóng chi tiết ngày">
           <XIcon className="size-4" aria-hidden="true" />
         </Button>
       </div>
 
-      <div className="flex flex-col gap-4 p-4 sm:p-5">
+      <div className="flex flex-col gap-4">
         {dayEvents.length > 0 ? (
           <>
             <button
@@ -732,7 +731,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             )}
           </>
         ) : (
-          <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-5 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4 sm:py-6">
+          <div className="grid min-h-40 grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-5 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4 sm:py-6">
             {emptyCalendarArt}
             <div className="min-w-0">
               <h3 className="text-sm font-semibold leading-5 text-foreground">Chưa có lịch trình nào</h3>
@@ -1029,7 +1028,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-5 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4 sm:py-6">
+              <div className="grid min-h-40 grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-5 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4 sm:py-6">
                 {emptyCalendarArt}
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold leading-5 text-foreground">Chưa có sự kiện sắp tới</h3>
