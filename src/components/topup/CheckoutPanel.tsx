@@ -104,7 +104,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
     `&des=${encodeURIComponent(order.code)}&template=compact`;
 
   return (
-    <div className={`mx-auto flex w-full flex-col gap-6 ${visualStatus === 'paid' ? '' : 'max-w-6xl'}`}>
+    <div className={`mx-auto flex w-full flex-col gap-6 ${visualStatus === 'paid' || visualStatus === 'expired' ? '' : 'max-w-6xl'}`}>
       <div className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${visualStatus === 'pending' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.82fr)] lg:items-start' : ''}`}>
         {visualStatus === 'pending' && (
           <section className="checkout-enter flex flex-col items-center gap-3 border-b border-border pb-6 lg:min-h-[520px] lg:justify-center lg:rounded-2xl lg:border lg:bg-card lg:p-8" aria-labelledby="checkout-qr-title">

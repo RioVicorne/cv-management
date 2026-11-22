@@ -174,42 +174,131 @@ export default function CheckoutStatus({
   }
 
   if (status === 'expired') {
+    // MỘT container duy nhất (owner 22-11): nền gradient amber chính là
+    // container — minh họa đồng hồ dừng 5:00 + phiếu chuyển khoản trôi bên
+    // trái, nội dung tối giản bên phải (thông báo hết hạn · mã đơn · 2 hướng
+    // giải quyết). Mobile stack dọc, lg hai vùng trong cùng panel.
     return (
-      <div role="status" className="checkout-enter mt-2 grid min-w-0 overflow-hidden rounded-2xl border border-amber-200 bg-card sm:grid-cols-[minmax(200px,0.78fr)_minmax(0,1.22fr)]">
-        <div className="relative grid min-h-36 place-items-center overflow-hidden bg-amber-50/75 p-5 sm:min-h-[250px]">
-          <svg viewBox="0 0 240 150" aria-hidden="true" className="h-auto w-full max-w-[220px]">
-            <rect x="24" y="18" width="118" height="112" rx="12" fill="var(--card)" stroke="var(--border)" />
-            <rect x="40" y="34" width="38" height="38" rx="6" fill="var(--muted)" />
-            <path d="M47 41h10v10H47zM62 41h9v9h-9zM47 56h10v10H47z" fill="var(--muted-foreground)" opacity=".72" />
-            <path d="M87 43h38M87 54h28M40 88h86M40 99h68" stroke="var(--muted-foreground)" strokeWidth="4" strokeLinecap="round" opacity=".4" />
-            <path d="M140 86h26" stroke="oklch(0.65 0.14 75)" strokeWidth="2" strokeDasharray="4 5" className="motion-safe:animate-[match-dash_900ms_linear_infinite]" />
-            <circle cx="181" cy="86" r="34" fill="oklch(0.93 0.06 80)" />
-            <circle cx="181" cy="86" r="26" fill="var(--card)" stroke="oklch(0.65 0.14 75)" strokeWidth="2" />
-            <path d="M181 69v18l12 7" fill="none" stroke="oklch(0.52 0.12 65)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M170 112h22" stroke="oklch(0.65 0.14 75)" strokeWidth="3" strokeLinecap="round" opacity=".55" />
-          </svg>
-          <span className="absolute bottom-3 rounded-full border border-amber-200 bg-card/90 px-2.5 py-1 font-mono text-[10px] font-medium tracking-wide text-amber-800">HẾT 05:00</span>
-        </div>
-        <div className="flex min-w-0 flex-col justify-center gap-3 p-5 sm:p-7">
-          <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-amber-800 uppercase">Trạng thái thanh toán</p>
-          <h1 className="text-lg font-semibold tracking-tight">Đơn đã hết hạn</h1>
-          <p className="text-sm leading-6 text-muted-foreground">
-            Đơn được giữ trong 5 phút. Nếu bạn đã chuyển tiền, đừng tạo đơn khác vội — gửi mã đơn để đội ngũ kiểm tra giao dịch trước.
-          </p>
-          <p className="w-fit rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs font-semibold tracking-wide">{code}</p>
-          <div className="mt-1 flex flex-col gap-2 sm:flex-row">
-            <a
-              href="/upgrade"
-              className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-[background-color,transform] duration-150 hover:bg-primary/90 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              Tạo đơn mới <ArrowRightIcon size={15} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-            </a>
-            <a
-              href={`mailto:support@viecnhanhai.com?subject=${encodeURIComponent(`Kiểm tra đơn ${code}`)}`}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <MailIcon size={15} aria-hidden="true" /> Liên hệ hỗ trợ
-            </a>
+      <div
+        role="status"
+        aria-labelledby="checkout-expired-title"
+        className="checkout-enter relative min-w-0 overflow-hidden rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-orange-50/70 to-rose-50/60"
+      >
+        {/* blob màu trang trí hai góc */}
+        <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 size-64 rounded-full bg-orange-200/40 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -right-16 size-72 rounded-full bg-rose-200/40 blur-3xl" />
+
+        <div className="relative grid lg:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)] lg:items-center lg:gap-4">
+          {/* sân khấu minh họa */}
+          <div className="px-4 pb-1 pt-7 sm:px-8 lg:py-10 lg:pl-10">
+            <svg viewBox="0 0 520 300" role="img" aria-labelledby="expired-scene-title expired-scene-desc" className="mx-auto block h-auto w-full max-w-[560px]">
+              <title id="expired-scene-title">Đồng hồ đếm ngược đã dừng</title>
+              <desc id="expired-scene-desc">Phiếu chuyển khoản trôi qua đồng hồ đã hết 5 phút giữ đơn.</desc>
+              <defs>
+                <radialGradient id="expired-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="oklch(0.92 0.09 85)" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="oklch(0.92 0.09 85)" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+
+              {/* hào quang + tia sáng quanh đồng hồ */}
+              <circle cx="225" cy="140" r="125" fill="url(#expired-glow)" />
+              <path d="M225 42V28M294.3 70.7l9.9-9.9M155.7 70.7l-9.9-9.9M127 140H113M155.7 209.3l-9.9 9.9" stroke="oklch(0.8 0.12 85)" strokeWidth="3.5" strokeLinecap="round" opacity=".7" />
+
+              {/* đồng hồ dừng ở 5:00 */}
+              <circle cx="225" cy="140" r="88" fill="oklch(0.94 0.06 85)" opacity=".6" />
+              <circle cx="225" cy="140" r="74" fill="var(--card)" stroke="oklch(0.68 0.14 75)" strokeWidth="5" />
+              <rect x="221" y="56" width="8" height="8" rx="2" fill="oklch(0.68 0.14 75)" />
+              <path d="M225 72v10M283 140h-10M225 208v-10M167 140h10" stroke="oklch(0.52 0.12 65)" strokeWidth="4" strokeLinecap="round" opacity=".85" />
+              <path d="M266 99l7.1-7.1M266 181l7.1 7.1M184 181l-7.1 7.1M184 99l-7.1-7.1" stroke="oklch(0.52 0.12 65)" strokeWidth="3" strokeLinecap="round" opacity=".4" />
+              <path d="M225 140V88" stroke="oklch(0.52 0.12 65)" strokeWidth="5" strokeLinecap="round" />
+              <path d="M225 140l23 40" stroke="oklch(0.52 0.12 65)" strokeWidth="6.5" strokeLinecap="round" />
+              <circle cx="225" cy="140" r="6" fill="oklch(0.52 0.12 65)" />
+
+              {/* dấu hết hạn */}
+              <circle cx="300" cy="68" r="15" fill="oklch(0.95 0.04 20)" stroke="oklch(0.65 0.19 25)" strokeWidth="2" className="motion-safe:animate-[checkout-check_500ms_cubic-bezier(0.16,1,0.3,1)_both]" />
+              <path d="m294 62 12 12m0-12-12 12" stroke="oklch(0.55 0.19 25)" strokeWidth="3" strokeLinecap="round" />
+
+              {/* pill HẾT 05:00 */}
+              <g className="motion-safe:animate-[match-float_4.2s_ease-in-out_infinite]">
+                <rect x="177" y="234" width="96" height="26" rx="13" fill="var(--card)" stroke="oklch(0.8 0.1 85)" strokeWidth="1.5" />
+                <text x="225" y="251" textAnchor="middle" fontSize="11" fontWeight="700" letterSpacing="1.5" fill="oklch(0.52 0.12 65)" fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace">HẾT 05:00</text>
+              </g>
+
+              {/* nét đứt "trôi" từ phiếu về đồng hồ */}
+              <path d="M352 120c-22-8-36-2-52 8" fill="none" stroke="oklch(0.68 0.14 75)" strokeWidth="2.5" strokeDasharray="5 6" className="motion-safe:animate-[match-dash_900ms_linear_infinite]" />
+
+              {/* phiếu chuyển khoản */}
+              <g className="motion-safe:animate-[match-float_3.6s_ease-in-out_infinite]">
+                <ellipse cx="412" cy="182" rx="52" ry="8" fill="oklch(0.9 0.04 80)" opacity=".5" />
+                <rect x="352" y="84" width="120" height="88" rx="12" fill="var(--card)" stroke="var(--border)" strokeWidth="1.5" />
+                <rect x="364" y="96" width="96" height="6" rx="3" fill="oklch(0.9 0.05 85)" />
+                <path d="M366 110h10v10h-10zM382 110h10v10h-10zM366 126h10v10h-10zM382 126h10v10h-10z" fill="var(--muted)" />
+                <path d="M368.5 112.5h5v5h-5zM384.5 112.5h5v5h-5zM368.5 128.5h5v5h-5z" fill="var(--foreground)" opacity=".72" />
+                <path d="M404 114h50M404 126h34" stroke="var(--muted-foreground)" strokeWidth="3" strokeLinecap="round" opacity=".45" />
+                <path d="M364 152h96" stroke="var(--border)" strokeWidth="1.5" strokeDasharray="4 4" />
+                <rect x="366" y="160" width="48" height="8" rx="4" fill="oklch(0.85 0.12 85)" />
+              </g>
+
+              {/* đồng xu */}
+              <g className="motion-safe:animate-[match-float_4.8s_ease-in-out_infinite]" style={{ animationDelay: '600ms' }}>
+                <circle cx="484" cy="198" r="15" fill="oklch(0.88 0.14 90)" stroke="oklch(0.72 0.15 80)" strokeWidth="2" />
+                <text x="484" y="203" textAnchor="middle" fontSize="13" fontWeight="800" fill="oklch(0.55 0.13 75)">₫</text>
+              </g>
+              <circle cx="455" cy="230" r="10" fill="oklch(0.9 0.1 90)" stroke="oklch(0.75 0.13 80)" strokeWidth="1.5" />
+              <text x="455" y="234" textAnchor="middle" fontSize="10" fontWeight="800" fill="oklch(0.6 0.12 75)">₫</text>
+
+              {/* sparkle + chấm trang trí */}
+              <path d="M0-9C1.8-2.6 2.6-1.8 9 0 2.6 1.8 1.8 2.6 0 9-1.8 2.6-2.6 1.8-9 0-2.6-1.8-1.8-2.6 0-9Z" transform="translate(140 64)" fill="oklch(0.85 0.15 95)" className="motion-safe:animate-[match-pulse_2.6s_ease-in-out_infinite]" />
+              <path d="M0-9C1.8-2.6 2.6-1.8 9 0 2.6 1.8 1.8 2.6 0 9-1.8 2.6-2.6 1.8-9 0-2.6-1.8-1.8-2.6 0-9Z" transform="translate(330 48) scale(.78)" fill="oklch(0.75 0.15 30)" className="motion-safe:animate-[match-pulse_2.6s_ease-in-out_infinite]" style={{ animationDelay: '600ms' }} />
+              <path d="M0-9C1.8-2.6 2.6-1.8 9 0 2.6 1.8 1.8 2.6 0 9-1.8 2.6-2.6 1.8-9 0-2.6-1.8-1.8-2.6 0-9Z" transform="translate(118 196) scale(.67)" fill="oklch(0.8 0.13 60)" className="motion-safe:animate-[match-pulse_2.6s_ease-in-out_infinite]" style={{ animationDelay: '1200ms' }} />
+              <circle cx="365" cy="30" r="3" fill="oklch(0.85 0.1 85)" opacity=".8" />
+              <circle cx="105" cy="120" r="2.5" fill="oklch(0.82 0.11 60)" opacity=".7" />
+              <circle cx="410" cy="250" r="3" fill="oklch(0.8 0.1 30)" opacity=".7" />
+            </svg>
+          </div>
+
+          {/* nội dung: thông báo · mã đơn · hướng giải quyết */}
+          <div className="flex min-w-0 flex-col items-start gap-5 px-4 pb-8 pt-3 sm:px-8 sm:pb-10 lg:py-12 lg:pl-2 lg:pr-10">
+            <p className="rounded-full border border-amber-300/70 bg-white/70 px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.14em] text-amber-800 uppercase backdrop-blur-sm">
+              Quá hạn 05:00
+            </p>
+            <h1 id="checkout-expired-title" className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Đơn đã hết hạn</h1>
+            <p className="text-sm leading-6 text-foreground/75 sm:text-base">
+              Đơn được giữ trong 5 phút để chờ chuyển khoản và vừa quá hạn. Không có credit nào bị ảnh hưởng.
+            </p>
+
+            <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-dashed border-amber-300/80 bg-white/60 px-4 py-3 backdrop-blur-sm">
+              <span className="text-xs font-medium text-muted-foreground">Mã đơn</span>
+              <code className="font-mono text-base font-bold tracking-[0.08em] text-amber-900">{code}</code>
+              <button
+                type="button"
+                onClick={() => onCopy(code, code)}
+                className="ml-auto flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-amber-200 bg-white/80 px-2.5 py-1.5 text-xs font-medium text-amber-900 transition-[background-color,transform] duration-150 hover:bg-white active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+              >
+                {copied === code ? <CheckIcon size={14} className="text-emerald-600" /> : <CopyIcon size={14} />}
+                {copied === code ? 'Đã copy' : 'Copy'}
+              </button>
+            </div>
+
+            <div className="flex w-full flex-col gap-3 sm:flex-row">
+              <a
+                href="/upgrade"
+                className="group inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-amber-700 px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-amber-800 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+              >
+                Tạo đơn mới <ArrowRightIcon size={15} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </a>
+              <a
+                href={`mailto:support@viecnhanhai.com?subject=${encodeURIComponent(`Kiểm tra đơn ${code}`)}`}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-amber-200 bg-white/80 px-5 text-sm font-semibold text-amber-900 backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+              >
+                <MailIcon size={15} aria-hidden="true" /> Kiểm tra giao dịch
+              </a>
+            </div>
+
+            <p className="text-xs leading-5 text-foreground/70">
+              Đã chuyển tiền? Giao dịch đúng nội dung vẫn được đối soát — gửi email kèm mã đơn, đội ngũ phản hồi trong giờ hành chính.
+            </p>
           </div>
         </div>
       </div>
