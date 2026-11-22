@@ -28,6 +28,7 @@ import {
   DownloadIcon,
   FileTextIcon,
   SearchIcon,
+  Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react';
 
@@ -385,18 +386,34 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
           ) : (
             <div class="divide-y divide-border/70">
               {cvs.map((d) => (
-                <a href={`/cv/${d.id}`} class="group flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-muted/50">
-                  <span class="flex min-w-0 flex-col gap-0.5">
-                    <span class="truncate text-sm font-semibold">{d.title}</span>
-                    <span class="text-[13px] text-muted-foreground">Tạo ngày {d.date}</span>
-                  </span>
-                  <span class="flex shrink-0 items-center gap-2">
-                    <span class:list={['rounded-full px-2.5 py-1 text-xs font-medium', d.strong ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground']}>
-                      {d.scoreLabel}
+                <div class="group flex items-center justify-between gap-3 px-5 py-2 transition-colors hover:bg-muted/50">
+                  <a href={`/cv/${d.id}`} class="flex min-w-0 flex-1 items-center justify-between gap-3 py-1.5">
+                    <span class="flex min-w-0 flex-col gap-0.5">
+                      <span class="truncate text-sm font-semibold">{d.title}</span>
+                      <span class="text-[13px] text-muted-foreground">Tạo ngày {d.date}</span>
                     </span>
-                    <span class="hidden text-xs font-medium text-muted-foreground group-hover:text-foreground sm:inline">Xem &amp; xuất PDF</span>
-                  </span>
-                </a>
+                    <span class="flex shrink-0 items-center gap-2">
+                      <span class:list={['rounded-full px-2.5 py-1 text-xs font-medium', d.strong ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground']}>
+                        {d.scoreLabel}
+                      </span>
+                      <span class="hidden text-xs font-medium text-muted-foreground group-hover:text-foreground sm:inline">Xem &amp; xuất PDF</span>
+                    </span>
+                  </a>
+                  {/* ADR-341: icon xóa CV — nút riêng ngoài <a>, confirm bằng
+                      native dialog (family .astro thuần), xóa KHÔNG đụng Job/
+                      lộ trình; tạo lại tốn 1 Job AI nên phải bộc lộ trước. */}
+                  <button
+                    type="button"
+                    class="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground/60 transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    data-cv-delete
+                    data-cv-id={d.id}
+                    data-cv-title={d.title}
+                    aria-label={`Xóa CV tối ưu cho ${d.title}`}
+                    title="Xóa CV tối ưu"
+                  >
+                    <Trash2Icon className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
               ))}
             </div>
           )}
@@ -412,6 +429,33 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
         )}
       </div>
     )}
+
+    {
+      /* ADR-341: dialog xác nhận xóa CV tối ưu — native dialog (.astro thuần,
+           family ADR-280/317), mobile flush không Card shell (HC#12). */
+      activeTab === 'cv' && (
+        <dialog id="cv-delete-confirm" class="m-auto rounded-2xl border border-border bg-card p-0 shadow-xl backdrop:bg-black/40 max-w-[calc(100vw-2rem)] w-[26rem]">
+          <div class="p-5 sm:p-6">
+            <p class="text-[15px] font-semibold leading-6 text-foreground">Xóa CV tối ưu này?</p>
+            <p class="mt-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-[13px] leading-5 text-muted-foreground">
+              <span id="cv-delete-title" class="block truncate font-medium text-foreground" />
+            </p>
+            <p class="mt-3 text-[13px] leading-5 text-muted-foreground">
+              CV bị xóa vĩnh viễn. Lộ trình ứng tuyển, Job và các dữ liệu khác <strong class="font-medium text-foreground">giữ nguyên</strong> — nhưng
+              tạo lại CV cho vị trí này sẽ tốn <strong class="font-medium text-foreground">1 Job AI</strong>.
+            </p>
+            <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <button type="button" id="cv-delete-cancel" class="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:w-auto">
+                Hủy
+              </button>
+              <button type="button" id="cv-delete-yes" class="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-destructive px-4 text-sm font-semibold text-white transition-colors hover:opacity-90 disabled:pointer-events-none disabled:opacity-60 sm:w-auto">
+                Xóa CV
+              </button>
+            </div>
+          </div>
+        </dialog>
+      )
+    }
 
     {activeTab === 'tai-lieu' && flags.walletEnabled && (
       <div class="flex flex-col gap-4">
@@ -452,6 +496,63 @@ const updatedLabel = lastUpdated ? lastUpdated.slice(0, 10) : 'chưa có';
       }
     })();
   </script>
+
+  {
+    /* ADR-341: wire icon xóa CV → native dialog → DELETE /api/wallet/cv/:id.
+         Module script (không is:inline) để import toast sonner của app. */
+    activeTab === 'cv' && (
+      <script>
+        import { toast } from 'sonner';
+        const dialog = document.getElementById('cv-delete-confirm') as HTMLDialogElement | null;
+        const titleEl = document.getElementById('cv-delete-title');
+        const cancelBtn = document.getElementById('cv-delete-cancel');
+        const yesBtn = document.getElementById('cv-delete-yes') as HTMLButtonElement | null;
+        let pendingId: string | null = null;
+
+        const closeDialog = () => {
+          dialog?.close();
+          if (yesBtn) {
+            yesBtn.disabled = false;
+            yesBtn.textContent = 'Xóa CV';
+          }
+          pendingId = null;
+        };
+
+        document.querySelectorAll<HTMLButtonElement>('[data-cv-delete]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            pendingId = btn.dataset.cvId ?? null;
+            if (titleEl) titleEl.textContent = btn.dataset.cvTitle ?? '';
+            dialog?.showModal();
+          });
+        });
+
+        cancelBtn?.addEventListener('click', closeDialog);
+        dialog?.addEventListener('click', (e) => {
+          if (e.target === dialog) closeDialog(); // click backdrop
+        });
+
+        yesBtn?.addEventListener('click', async () => {
+          if (!pendingId || !yesBtn || yesBtn.disabled) return;
+          yesBtn.disabled = true;
+          yesBtn.textContent = 'Đang xóa…';
+          try {
+            const res = await fetch(`/api/wallet/cv/${pendingId}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' } });
+            if (!res.ok) {
+              const data = (await res.json().catch(() => null)) as { message?: string } | null;
+              toast.error(data?.message ?? 'Không xóa được CV — thử lại sau ít phút.');
+              closeDialog();
+              return;
+            }
+            toast.success('Đã xóa CV tối ưu khỏi ví.');
+            window.location.reload();
+          } catch {
+            toast.error('Lỗi mạng — kiểm tra kết nối và thử lại.');
+            closeDialog();
+          }
+        });
+      </script>
+    )
+  }
 
   <!-- Tab Hồ sơ (ADR-121): mở nhóm từ link ngoài (cột "Cần bổ sung", redirect
        shim #slug) — dispatch custom event cho WalletAccordion + cuộn mềm; hash

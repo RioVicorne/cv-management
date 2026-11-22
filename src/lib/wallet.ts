@@ -658,3 +658,13 @@ export async function listWalletDocuments(
     sourceCv: sourceRow ? { fileName: sourceRow.file_name, createdAt: sourceRow.created_at } : null,
   };
 }
+
+/** Xóa 1 CV tối ưu khỏi ví (ADR-341) — ownership qua profile của user; trả
+ *  false khi không tìm thấy (404). Job/lộ trình/ứng tuyển KHÔNG bị đụng tới. */
+export async function deleteWalletTailoredCv(db: D1Database, userId: string, id: string): Promise<boolean> {
+  const result = await db
+    .prepare('DELETE FROM tailored_cvs WHERE id = ? AND profile_id IN (SELECT id FROM profiles WHERE user_id = ?)')
+    .bind(id, userId)
+    .run();
+  return (result.meta.changes ?? 0) > 0;
+}

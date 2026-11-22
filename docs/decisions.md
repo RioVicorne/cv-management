@@ -3957,3 +3957,11 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Khi `confirmDelete` true: ẨN hẳn nút "Hoàn thành", hàng nút đổi thành [Hủy] [Xác nhận xóa] (confirm là chế độ riêng — không trộn hành động done/delete trên cùng một hàng); Hủy thoát confirm quay lại [Hoàn thành] [Xóa]. Chỉ đổi JSX của khối nút trong aside (hunk duy nhất, removeEvent/toggleEventDone giữ nguyên).
 
 **Hệ quả:** Không còn trạng thái lẫn giữa 2 hành động; có lối thoát tường minh khỏi confirm (trước đây chỉ Esc/đóng panel). tsc + build pass. Đánh số nguyên tử theo rule AGENTS.md (338/339 của các session song song + session này).
+
+## ADR-341 — 2026-11-22 — accepted — Xóa CV tối ưu khỏi ví /wallet?tab=cv: icon xóa từng dòng + native dialog bộc lộ chi phí tạo lại
+
+**Bối cảnh:** Owner pick danh sách CV tối ưu trên /wallet (tab CV) — chỉ có "Xem & xuất PDF", không cách nào xóa CV cũ. Danh sách đóng khi tạo nhiều CV test/thử.
+
+**Quyết định:** (1) Service `deleteWalletTailoredCv(db, userId, id)` trong wallet.ts — DELETE tailored_cvs theo ownership (profile_id IN profiles của user), trả meta.changes>0; (2) API `DELETE /api/wallet/cv/:id` — route RIÊNG theo convention đặt tên (/api/cv/* là bảng profiles — AGENTS.md naming trap), requireUser + assertSameOrigin (ADR-037) + 404 khi không thuộc user; (3) UI dòng CV tách `<div>` bọc `<a>` flex-1 + nút icon thùng r destructive (aria-label, size-10), click mở NATIVE DIALOG `.astro thuần` (family ADR-280/317, m-auto chống Tailwind preflight, mobile flush HC#12): title CV + dòng trung thực "xóa vĩnh viễn — lộ trình/Job giữ nguyên; tạo lại tốn 1 Job AI"; [Hủy] [Xóa CV] destructive. Module script (không is:inline) import toast sonner: DELETE ok → toast + reload; lỗi → toast error. Không cascade đụng jobs/matches/application.
+
+**Hệ quả:** User tự dọn ví CV; dữ liệu đếm cho đối soát (score/created_at) mất theo row — chấp nhận (CV đã xóa không cần stats). E2E: B xóa CV A → 404; origin sai → 403; A xóa CV mình → 200 + idempotent 404; jobs còn nguyên. Unit suite 725 pass. FDD 8.5/ví cập nhật. Đánh số nguyên tử ADR-340 kế tiếp theo rule AGENTS.md.
