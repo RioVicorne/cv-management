@@ -22,7 +22,12 @@ import { KATANA_BOLT_MARK } from '@/lib/logo';
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      background: linear-gradient(165deg, #4f46e5 0%, #2a14b4 48%, #0b1c30 100%);
+      /* Một họ hue indigo–violet suốt chiều dọc, giữ CHROMA đến điểm dừng cuối
+         (bottom #221a72 vẫn tím — không rơi về navy/xám) + hồ sáng tím phía trên
+         tạo chiều sâu thay vì một lớp linear phẳng. */
+      background:
+        radial-gradient(90% 60% at 50% 24%, rgba(167, 139, 250, 0.5) 0%, rgba(124, 101, 245, 0.22) 38%, rgba(124, 101, 245, 0) 70%),
+        linear-gradient(178deg, #4f46e5 0%, #4237c9 42%, #33289e 72%, #221a72 100%);
       opacity: 1;
       transition: opacity 320ms ease, transform 320ms ease;
     }
@@ -49,14 +54,25 @@ import { KATANA_BOLT_MARK } from '@/lib/logo';
       height: 340px;
       left: -80px;
       top: -120px;
-      background: rgba(99, 102, 241, 0.45);
+      background: rgba(147, 140, 250, 0.45);
     }
     .bs-blob-b {
       width: 300px;
       height: 300px;
       right: -70px;
       bottom: -100px;
-      background: rgba(139, 92, 246, 0.3);
+      background: rgba(196, 167, 255, 0.32);
+    }
+    .bs-glow {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -62%);
+      width: 480px;
+      height: 480px;
+      border-radius: 9999px;
+      background: radial-gradient(closest-side, rgba(165, 180, 252, 0.42) 0%, rgba(165, 180, 252, 0.16) 42%, rgba(165, 180, 252, 0) 72%);
+      pointer-events: none;
     }
     .bs-ring {
       position: absolute;
@@ -64,11 +80,11 @@ import { KATANA_BOLT_MARK } from '@/lib/logo';
       top: 50%;
       transform: translate(-50%, -62%);
       border-radius: 9999px;
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       pointer-events: none;
     }
     .bs-ring-a { width: 300px; height: 300px; }
-    .bs-ring-b { width: 440px; height: 440px; border-color: rgba(255, 255, 255, 0.05); }
+    .bs-ring-b { width: 440px; height: 440px; border-color: rgba(255, 255, 255, 0.07); }
     .bs-mark {
       position: relative;
       width: 84px;
@@ -97,7 +113,7 @@ import { KATANA_BOLT_MARK } from '@/lib/logo';
     }
     .bs-tag {
       margin-top: 8px;
-      color: rgba(255, 255, 255, 0.55);
+      color: rgba(255, 255, 255, 0.68);
       font-size: 11px;
       letter-spacing: 0.18em;
       text-align: center;
@@ -166,6 +182,7 @@ import { KATANA_BOLT_MARK } from '@/lib/logo';
   <div class="bs-blob bs-blob-a"></div>
   <div class="bs-blob bs-blob-b"></div>
   <div class="bs-stage">
+    <div class="bs-glow"></div>
     <div class="bs-ring bs-ring-a"></div>
     <div class="bs-ring bs-ring-b"></div>
     <div class="bs-mark">

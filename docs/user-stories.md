@@ -726,7 +726,7 @@ AC:
 - [ ] Đã cài + mất mạng: navigation trả về trang offline "Mất kết nối" có nút Thử lại; có mạng lại thì mọi thứ hoạt động bình thường.
 - [ ] Service worker KHÔNG bao giờ cache HTML navigation hay /api/* (trang SSR có session) — chỉ static hash /_astro/*, fonts, icons; thay đổi manifest/sw phải bump VERSION để client nhận bản mới.
 - [ ] Không đăng ký service worker trên localhost (tránh phá dev).
-- [ ] Mở app đã cài (standalone): thấy boot splash gradient indigo→navy + katana bolt + wordmark khoảng 0,5–2,5s rồi fade vào trang thật; điều hướng trong app KHÔNG hiện lại (1 lần/session); browser thường không thấy gì (ADR-325).
+- [ ] Mở app đã cài (standalone): thấy boot splash gradient indigo–violet + katana bolt + wordmark khoảng 0,5–2,5s rồi fade vào trang thật; điều hướng trong app KHÔNG hiện lại (1 lần/session); browser thường không thấy gì (ADR-325).
 
 ## US-58 — Thêm vòng phỏng vấn AI vào lịch một chạm, mở Google Calendar ngay tại chỗ (FDD 3.12, ADR-324)
 
