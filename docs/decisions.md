@@ -3886,6 +3886,8 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Vòng 3 cùng ngày (owner chốt lại):** popover là HOVER-ONLY cho việc xem nhanh trên lịch — bỏ toàn bộ click-trigger: click chip bubble lên ô ngày chỉ mở aside; aside không còn mở popover (bỏ hover + click trên hàng sự kiện, bỏ "Xem chi tiết" ở thẻ đầu); khối tuần/ngày thêm hover (kéo/chạm khối đóng preview ngay); dọn grace keepUntilMove. Task card sự kiện đầu ngày trong aside REDESIGN: thanh màu kind mép trái + card viền, chip kind uppercase + giờ mono (hoặc badge "Đã hoàn thành" xanh khi done), title đậm (done gạch ngang), việc kèm icon briefcase, ghi chú line-clamp-2; hàng "sự kiện khác" thành list tĩnh (dot kind + giờ + kind). Trade-off: mobile/touch không hover → chỉ xem qua aside (hành động done/xóa nằm trong popover hover).
 
+**Vòng 4 (owner: "design lại UIUX của cái form này chưa" — chỉ popover xem nhanh):** nới nhịp (px-5, header pt-4, body gap-3.5), icon box size-10 rounded-xl, title text-base, chip kind uppercase tracking-wide, giờ xuống dòng riêng mono semibold, footer tách 2 hàng (links / actions) — "Hoàn thành" đổi sang SOLID primary (đỏ khi chưa done → tím app), "Xóa" giữ ghost đỏ; bỏ divider giữa body (thoáng hơn). Vision review 8.5/10.
+
 **Hệ quả:** Xem chi tiết nhanh không rời ngôn ngữ con trỏ; bớt 1 lớp modal. Popover là div role=dialog không trap focus (hover tooltip pattern) — pinned mới có Escape/outside-close; keyboard user vẫn mở được qua click/Enter trên chip/khối (chip là span trong button — focus đi qua button ô ngày). Verify playwright 4/4: hover hiện / rời đóng / click ghim / bấm ngoài đóng; build + 725 tests pass. FDD 3.6 cập nhật.
 
 ## ADR-333 — 2026-11-22 — accepted — Bỏ nút "Tìm việc mới" trùng ở header section Quyết định ứng tuyển

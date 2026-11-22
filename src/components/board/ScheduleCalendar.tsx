@@ -1591,15 +1591,15 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             )}
             <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_18px_50px_-12px_rgba(15,23,42,0.28)]">
             <div className={cn('h-1.5 w-full', kindStyle(detailEvent.kind).dot)} aria-hidden="true" />
-            <div className="flex items-start gap-3 px-4 pt-3.5 sm:px-5">
-              <div className={cn('grid size-9 shrink-0 place-items-center rounded-lg', kindStyle(detailEvent.kind).solid)}>
-                <CalendarIcon className="size-[18px]" aria-hidden="true" />
+            <div className="flex items-start gap-3 px-5 pb-1 pt-4">
+              <div className={cn('grid size-10 shrink-0 place-items-center rounded-xl', kindStyle(detailEvent.kind).solid)}>
+                <CalendarIcon className="size-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className={cn('text-[15px] font-bold leading-snug text-foreground', detailEvent.done && 'line-through opacity-70')}>
+                <p className={cn('text-base font-bold leading-snug text-foreground', detailEvent.done && 'line-through opacity-70')}>
                   {detailEvent.title}
                 </p>
-                <span className={cn('mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold', kindStyle(detailEvent.kind).tint)}>
+                <span className={cn('mt-1.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide', kindStyle(detailEvent.kind).tint)}>
                   {kindLabel(detailEvent.kind)}
                 </span>
               </div>
@@ -1613,12 +1613,12 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
               </button>
             </div>
 
-            <div className="mt-3 flex flex-col gap-3 border-t border-border/60 px-4 py-3.5 sm:px-5">
+            <div className="mt-3.5 flex flex-col gap-3.5 px-5 pb-4">
               <div className="flex items-start gap-2.5">
                 <ClockIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">{dayLabel(detailEvent.startsAt.slice(0, 10))}</p>
-                  <p className="text-[13px] tabular-nums text-muted-foreground">{detailEvent.startsAt.slice(11, 16)}</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground/70">{detailEvent.startsAt.slice(11, 16)}</p>
                 </div>
               </div>
               {detailEvent.jobTitle && (
@@ -1638,7 +1638,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-5">
+            <div className="flex flex-col gap-3 border-t border-border bg-muted/30 px-5 py-3.5">
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 {detailEvent.applicationId ? (
                   <a
@@ -1663,9 +1663,9 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                   </a>
                 )}
               </div>
-              <div className="ml-auto flex shrink-0 items-center gap-2">
+              <div className="flex items-center justify-end gap-2">
                 <Button
-                  variant="outline"
+                  variant={detailEvent.done ? 'outline' : 'default'}
                   size="sm"
                   disabled={detailBusy !== null}
                   onClick={() => void toggleEventDone(detailEvent)}
