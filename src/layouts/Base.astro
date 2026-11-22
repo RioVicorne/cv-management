@@ -141,6 +141,9 @@ const MOBILE_NAV_ITEMS: NavItem[] = MOBILE_NAV_HREFS.map(
 // khác dài hơn cũng khớp thì mục dài hơn thắng (ADR-080: /dashboard và
 // /dashboard/board là anh em, không được cùng sáng).
 const allNavHrefs = [...new Set([...MOBILE_NAV_ITEMS, ...NAV_SECTIONS.flatMap((s) => s.items)].map((i) => i.href))];
+// Idle-prefetch HTML các trang nav (ADR-336): bỏ trang hiện tại; trang private
+// bỏ khi chưa đăng nhập (prefetch chỉ tốn mạng, nhận về 302 login vô ích).
+const prefetchPaths = allNavHrefs.filter((h) => h !== currentPath && !requiresAuth(h));
 const hrefMatches = (h: string): boolean => currentPath === h || currentPath.startsWith(`${h}/`);
 const isActive = (href: string): boolean => {
   if (href === '/') return currentPath === href;
@@ -422,6 +425,83 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
       } else {
         revealEls.forEach((el) => el.classList.add('is-in'));
       }
+    </script>
+
+    <!-- Navigation feedback + prefetch (ADR-336): PWA mobile chuyển trang mất
+         vài giây vì MPA phải fetch HTML mới qua mạng trong khi trang cũ đứng im.
+         (1) Thanh progress mỏng hiện ngay khi bấm link nội bộ (trì hoãn 150ms —
+             navigation được SW phục vụ từ micro-cache gần tức thì thì khỏi flash);
+         (2) Idle-prefetch HTML các trang nav (header x-cvm-prefetch) — SW lưu vào
+             micro-cache TTL ngắn, xem public/sw.js. -->
+    <script is:inline define:vars={{ prefetchPaths }}>
+      (function () {
+        'use strict';
+        if (window.__cvmNavFeedback) return;
+        window.__cvmNavFeedback = true;
+
+        // ---- (1) Thanh progress khi bấm link nội bộ ----
+        var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var bar = null;
+        var barTimer = 0;
+        function hideBar() {
+          if (barTimer) { window.clearTimeout(barTimer); barTimer = 0; }
+          if (bar) { bar.remove(); bar = null; }
+        }
+        function showBar() {
+          if (bar) return;
+          bar = document.createElement('div');
+          bar.setAttribute('aria-hidden', 'true');
+          bar.style.cssText =
+            'position:fixed;top:0;left:0;height:3px;width:30%;z-index:2147483000;' +
+            'background:#4f46e5;border-radius:0 999px 999px 0;box-shadow:0 0 8px rgba(79,70,229,.45);' +
+            'pointer-events:none;will-change:transform;transform:translateX(-100%);';
+          document.documentElement.appendChild(bar);
+          if (!reduced) {
+            bar.animate(
+              [{ transform: 'translateX(-100%)' }, { transform: 'translateX(433%)' }],
+              { duration: 1100, iterations: Infinity, easing: 'linear' }
+            );
+          } else {
+            bar.style.transform = 'translateX(0)';
+            bar.style.width = '45%';
+          }
+        }
+        document.addEventListener(
+          'click',
+          function (e) {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a || a.target === '_blank' || a.hasAttribute('download') || a.origin !== location.origin) return;
+            var href = a.getAttribute('href') || '';
+            if (!href || href.charAt(0) === '#' || /^(mailto:|tel:)/.test(href)) return;
+            if (barTimer) window.clearTimeout(barTimer);
+            barTimer = window.setTimeout(showBar, 150);
+          },
+          true
+        );
+        window.addEventListener('pagehide', hideBar);
+        window.addEventListener('pageshow', hideBar);
+
+        // ---- (2) Idle-prefetch HTML các trang nav vào micro-cache của SW ----
+        // Điều kiện: tab visible, online, không save-data; trải đều 350ms/đường
+        // dẫn để không dồn băng thông lúc trang vừa paint xong.
+        function prefetchAll() {
+          if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+          if (navigator.connection && navigator.connection.saveData) return;
+          if (!('caches' in window) || !window.fetch) return;
+          prefetchPaths.forEach(function (p, i) {
+            window.setTimeout(function () {
+              if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+              fetch(p, { headers: { 'x-cvm-prefetch': '1' }, credentials: 'same-origin' }).catch(function () {});
+            }, i * 350);
+          });
+        }
+        if ('requestIdleCallback' in window) {
+          window.requestIdleCallback(function () { prefetchAll(); }, { timeout: 3500 });
+        } else {
+          window.setTimeout(prefetchAll, 3000);
+        }
+      })();
     </script>
 
     <style is:global>
