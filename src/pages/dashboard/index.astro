@@ -410,16 +410,6 @@ const dismissedViews = dismissedApps.map((a) => ({
                     <span class="text-[10px] font-semibold text-primary underline underline-offset-2">Nạp</span>
                   )}
                 </a>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={creditsExhausted}
-                  className="run-match-btn h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold shadow-xs"
-                >
-                  <SparklesIcon className="size-3.5" />
-                  <span>Tìm việc mới</span>
-                </Button>
               </div>
             </div>
 
@@ -947,7 +937,8 @@ const dismissedViews = dismissedApps.map((a) => ({
   </script>
   <script>
     // Tìm việc mới / chạy matching (US-06): POST /api/match → loading pane thay list → reload khi xong.
-    // Nút nằm ở header + empty-state nên gắn theo class, không theo id duy nhất.
+    // Nút nằm ở các empty-state trong body (ADR-332 bỏ nút header trùng) nên
+    // gắn theo class, không theo id duy nhất.
     // Mỗi <script> là một ES module riêng — import toast tại đây, thiếu nó thì
     // toast.success/error sau fetch throw ReferenceError ngầm → nút xoay mãi
     // (request vẫn 200 nhưng handler chết trước khi reset nút/reload).
@@ -962,7 +953,7 @@ const dismissedViews = dismissedApps.map((a) => ({
     const confirmDialog = document.getElementById('match-confirm') as HTMLDialogElement | null;
 
     async function runMatch(): Promise<void> {
-      // Cả 3 nút .run-match-btn có cùng innerHTML (icon + label) — snapshot một lần.
+      // Cả 2 nút .run-match-btn có cùng innerHTML (icon + label) — snapshot một lần.
       const originalHtml = buttons[0]?.innerHTML ?? '';
       buttons.forEach((b) => {
         b.disabled = true;
