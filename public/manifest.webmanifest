@@ -5,7 +5,7 @@
   "description": "Ví hồ sơ nghề nghiệp: đối chiếu CV với tin tuyển dụng bằng AI, lộ trình bù kỹ năng, tạo CV riêng cho từng vị trí.",
   "lang": "vi",
   "dir": "ltr",
-  "start_url": "/overview",
+  "start_url": "/boot",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f5f7fb",

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f5f7fb" />
+  <title>Việc Nhanh AI</title>
+  <!-- Boot page tĩnh (ADR-329): start_url của PWA — serve từ edge gần như tức thì
+       (không SSR, không CSS ngoài) để lấp khoảng trắng giữa splash OS và lúc
+       HTML app về tới. Visual đồng bộ BootSplash.astro (ADR-325): nền trắng app
+       + bolt navy + spark indigo. location.replace('/overview') ngay khi parse —
+       browser giữ trang này trên màn hình cho tới khi app paint xong. -->
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background:
+        radial-gradient(56% 42% at 50% 36%, rgba(79, 70, 229, 0.08) 0%, rgba(79, 70, 229, 0) 72%),
+        #f5f7fb;
+      overflow: hidden;
+    }
+    .bs-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      padding: 24px;
+    }
+    .bs-blob { position: absolute; border-radius: 9999px; filter: blur(64px); }
+    .bs-blob-a { width: 340px; height: 340px; left: -80px; top: -120px; background: rgba(199, 210, 254, 0.55); }
+    .bs-blob-b { width: 300px; height: 300px; right: -70px; bottom: -100px; background: rgba(221, 214, 254, 0.45); }
+    .bs-glow {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -62%);
+      width: 460px;
+      height: 460px;
+      border-radius: 9999px;
+      background: radial-gradient(closest-side, rgba(224, 231, 255, 0.95) 0%, rgba(224, 231, 255, 0.45) 44%, rgba(224, 231, 255, 0) 72%);
+    }
+    .bs-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -62%);
+      border-radius: 9999px;
+      border: 1px solid rgba(79, 70, 229, 0.2);
+    }
+    .bs-ring-a { width: 300px; height: 300px; }
+    .bs-ring-b { width: 440px; height: 440px; border-color: rgba(79, 70, 229, 0.12); }
+    .bs-mark { position: relative; width: 84px; height: 84px; margin-left: 7px; }
+    .bs-spark { position: absolute; color: #6366f1; }
+    .bs-spark-1 { width: 14px; height: 14px; left: -46px; top: 6px; }
+    .bs-spark-2 { width: 9px; height: 9px; right: -38px; top: -14px; color: #c7d2fe; }
+    .bs-spark-3 { width: 11px; height: 11px; right: -58px; bottom: 10px; }
+    .bs-word {
+      position: relative;
+      margin-top: 20px;
+      color: #0b1c30;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.34em;
+      text-indent: 0.34em;
+      white-space: nowrap;
+    }
+    .bs-tag {
+      position: relative;
+      margin-top: 8px;
+      color: #3f4a5c;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      white-space: nowrap;
+    }
+    .bs-bar {
+      position: relative;
+      margin-top: 26px;
+      width: 128px;
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(79, 70, 229, 0.22);
+      overflow: hidden;
+    }
+    .bs-bar span {
+      display: block;
+      width: 44%;
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, rgba(79, 70, 229, 0) 0%, #4f46e5 50%, rgba(79, 70, 229, 0) 100%);
+    }
+    #bs-fallback {
+      position: relative;
+      display: none;
+      margin-top: 28px;
+      color: #4f46e5;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid rgba(79, 70, 229, 0.3);
+      border-radius: 9999px;
+      padding: 10px 20px;
+    }
+    @media (max-width: 480px) {
+      .bs-mark { width: 72px; height: 72px; }
+      .bs-word { font-size: 12px; letter-spacing: 0.3em; text-indent: 0.3em; }
+      .bs-ring-a { width: 250px; height: 250px; }
+      .bs-ring-b { width: 370px; height: 370px; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .bs-mark { animation: bs-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both; }
+      .bs-word { animation: bs-rise 420ms ease-out 240ms both; }
+      .bs-tag { animation: bs-rise 420ms ease-out 320ms both; }
+      .bs-bar span { animation: bs-sweep 980ms ease-in-out infinite; }
+      .bs-ring-a { animation: bs-ring 3.2s ease-in-out infinite; }
+      .bs-ring-b { animation: bs-ring 4.4s ease-in-out infinite; }
+      .bs-spark-1 { animation: bs-twinkle 1.7s ease-in-out infinite 0.2s; }
+      .bs-spark-2 { animation: bs-twinkle 2.1s ease-in-out infinite 0.9s; }
+      .bs-spark-3 { animation: bs-twinkle 1.9s ease-in-out infinite 1.4s; }
+      @keyframes bs-in {
+        from { opacity: 0; transform: scale(0.72) rotate(-3deg); }
+        to { opacity: 1; transform: scale(1) rotate(0deg); }
+      }
+      @keyframes bs-rise {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes bs-sweep {
+        from { transform: translateX(-110%); }
+        to { transform: translateX(250%); }
+      }
+      @keyframes bs-ring {
+        0%, 100% { opacity: 0.6; }
+        50% { opacity: 1; }
+      }
+      @keyframes bs-twinkle {
+        0%, 100% { opacity: 0.25; transform: scale(0.8); }
+        50% { opacity: 1; transform: scale(1.1); }
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bs-blob bs-blob-a"></div>
+  <div class="bs-blob bs-blob-b"></div>
+  <div class="bs-stage">
+    <div class="bs-glow"></div>
+    <div class="bs-ring bs-ring-a"></div>
+    <div class="bs-ring bs-ring-b"></div>
+    <div class="bs-mark">
+      <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g transform="rotate(6 16 16)">
+        <path fill="#0B1C30" d="M16.5 2.4 Q17.79 10.61 21.35 15.94 L24.49 13.87 Q21.55 7.71 17.16 3.01 Z"/>
+        <path fill="#0B1C30" d="M22.03 16.58 L24.38 12.86 L25.01 14.03 L23.35 16.65 Z"/>
+        <path fill="#0B1C30" d="M11 27.6 Q18.17 20.76 21.54 13.76 L18.1 12.2 Q13.66 19.2 11.26 26.56 Z"/>
+        <path fill="#0B1C30" d="M20.26 11.36 L16.8 14.09 L16.6 12.79 L19.03 10.87 Z"/>
+        <path fill="#4F46E5" d="M21 7.8 Q21.8 9.5 23.5 10.3 Q21.8 11.1 21 12.8 Q20.2 11.1 18.5 10.3 Q20.2 9.5 21 7.8 Z"/>
+      </g></svg>
+    </div>
+    <span class="bs-spark bs-spark-1">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M12 2 Q13.4 9.6 22 12 Q13.4 14.4 12 22 Q10.6 14.4 2 12 Q10.6 9.6 12 2 Z" /></svg>
+    </span>
+    <span class="bs-spark bs-spark-2">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M12 2 Q13.4 9.6 22 12 Q13.4 14.4 12 22 Q10.6 14.4 2 12 Q10.6 9.6 12 2 Z" /></svg>
+    </span>
+    <span class="bs-spark bs-spark-3">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M12 2 Q13.4 9.6 22 12 Q13.4 14.4 12 22 Q10.6 14.4 2 12 Q10.6 9.6 12 2 Z" /></svg>
+    </span>
+    <p class="bs-word">VIỆC NHANH AI</p>
+    <p class="bs-tag">VÍ HỒ SƠ NGHỀ NGHIỆP</p>
+    <div class="bs-bar"><span></span></div>
+    <a id="bs-fallback" href="/overview">Mở ứng dụng →</a>
+  </div>
+  <script>
+    (function () {
+      var target = '/overview';
+      try {
+        var standalone =
+          (window.matchMedia &&
+            window
+              .matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)')
+              .matches) ||
+          window.navigator.standalone === true;
+        if (standalone) {
+          // Chặn overlay BootSplash hiện lại trên trang app ngay sau boot
+          // (tránh splash kép) — cùng key sessionStorage ADR-325.
+          try { sessionStorage.setItem('cvm-boot-splash', '1'); } catch (_) {}
+        }
+        // replace(): không để /boot nằm trong history — nút Back không quay lại splash.
+        location.replace(target);
+      } catch (_) {
+        location.replace(target);
+      }
+      // Fail-safe: nếu điều hướng không xảy ra (JS/redirect lỗi v.v.) — hiện nút mở app.
+      setTimeout(function () {
+        var b = document.getElementById('bs-fallback');
+        if (b) b.style.display = 'inline-block';
+      }, 6000);
+    })();
+  </script>
+</body>
+</html>

@@ -2,10 +2,12 @@
 // (app SSR có session cookie). Chỉ static hash + fonts + icons cache-first.
 // Đổi file này hay manifest → PHẢI bump VERSION (cache đặt tên theo VERSION,
 // activate dọn cache bản cũ).
-const VERSION = 'cvm-v1';
+const VERSION = 'cvm-v2';
 // Workers static assets html_handling: /offline.html redirect 307 → /offline
 // (clean URL serve trực tiếp 200) — precache bằng /offline để khỏi đi qua redirect.
+// Tương tự /boot.html serve tại /boot (ADR-329).
 const OFFLINE_URL = '/offline';
+const BOOT_URL = '/boot';
 const CACHEABLE_PREFIXES = ['/_astro/', '/fonts/', '/icons/'];
 const CACHEABLE_EXACT = new Set([
   '/favicon.svg',
@@ -18,7 +20,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(VERSION)
-      .then((cache) => cache.add(OFFLINE_URL))
+      // Boot page precache (ADR-329): cold launch offline cũng mở được splash
+      // (điều hướng sang app sẽ rơi offline fallback như thường).
+      .then((cache) => Promise.all([cache.add(OFFLINE_URL), cache.add(BOOT_URL)]))
       .then(() => self.skipWaiting()),
   );
 });

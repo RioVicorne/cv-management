@@ -581,16 +581,16 @@ AC:
 - [ ] Trong app có banner mời bổ sung kinh nghiệm/học vấn ("Bổ sung ngay" → /wallet), ẩn được và không quay lại sau khi ẩn.
 - [ ] "Bỏ qua" onboarding → vẫn vào được app (không tự chạy match, thấy hướng dẫn bổ sung).
 
-## US-46 — 3 lượt AI tìm việc miễn phí mỗi tài khoản, lượt đầu miễn phí (ADR-189; mức 20→3 theo ADR-326)
+## US-46 — 3 Job AI miễn phí mỗi tài khoản, lần đầu miễn phí (ADR-189; mức 20→3 theo ADR-326; đơn vị hiển thị "Job" ADR-328)
 
-Là chủ sản phẩm, tôi muốn mỗi tài khoản chỉ được dùng AI "tìm thêm việc" tối đa 3 lần sau lần đầu, để chi phí LLM không tăng theo tài khoản ảo; là người dùng, tôi muốn thấy rõ còn bao nhiêu lượt.
+Là chủ sản phẩm, tôi muốn mỗi tài khoản chỉ được dùng AI "tìm thêm việc" tối đa 3 Job sau lần đầu, để chi phí LLM không tăng theo tài khoản ảo; là người dùng, tôi muốn thấy rõ còn bao nhiêu Job.
 
 AC:
-- [ ] Lần chạy match ĐẦU TIÊN của tài khoản (đủ điều kiện hồ sơ) không trừ credit; từ lần sau mỗi lần chạy có gọi LLM và chấm được ≥1 việc trừ đúng 1.
-- [ ] Chạy lại khi mọi việc còn trong TTL 7 ngày (không gọi LLM) hoặc hỏng hết provider → KHÔNG trừ credit.
-- [ ] Hết 3 lượt: nút "Tìm việc mới" (đổi tên từ "Chạy đối chiếu" — ADR-226) disabled + nhãn "Hết lượt AI tìm việc"; gọi thẳng API → 429 credits_exhausted kèm thông báo tiếng Việt; MCP run_match cũng bị chặn như web.
-- [ ] Dashboard hiện "Còn X/3 lượt AI"; toast sau lần chạy nêu số lượt còn lại.
-- [ ] Không có rate limit 15 phút; 3 credit/user và guard ngân sách LLM toàn hệ thống vẫn kiểm soát số lượt/chi phí (ADR-264).
+- [ ] Lần chạy match ĐẦU TIÊN của tài khoản (đủ điều kiện hồ sơ) không trừ Job; từ lần sau mỗi lần chạy có gọi LLM và chấm được ≥1 việc trừ đúng 1.
+- [ ] Chạy lại khi mọi việc còn trong TTL 7 ngày (không gọi LLM) hoặc hỏng hết provider → KHÔNG trừ Job.
+- [ ] Hết 3 Job: nút "Tìm việc mới" (đổi tên từ "Chạy đối chiếu" — ADR-226) disabled + nhãn "Hết lượt AI tìm việc"; gọi thẳng API → 429 credits_exhausted kèm thông báo tiếng Việt; MCP run_match cũng bị chặn như web.
+- [ ] Dashboard hiện "Còn X/3 Job"; toast sau lần chạy nêu số Job còn lại.
+- [ ] Không có rate limit 15 phút; 3 Job/user và guard ngân sách LLM toàn hệ thống vẫn kiểm soát số lượt/chi phí (ADR-264).
 ## US-47 — Pixel đo lường & quảng cáo chỉ chạy sau khi tôi đồng ý (ADR-190, UI 2 tầng theo ADR-203)
 
 Là khách truy cập, tôi muốn được hỏi trước khi trang tải script đo lường của Google/Meta/OpenAI, để dữ liệu của tôi không bị thu khi tôi chưa đồng ý — và là chủ sản phẩm, tôi cần GA4 + Meta Pixel + OpenAI Ads hoạt động ngay khi điền ID để đo chiến dịch launch.
@@ -603,15 +603,15 @@ AC:
 - [ ] ID cấu hình qua wrangler.jsonc vars (đủ local/staging/production), không bị deploy xoá (không dùng dashboard vars).
 
 
-## US-49 — Credit AI dùng chung: 3 credit miễn phí, mỗi lần chạy AI trừ 1 credit (ADR-197 → ADR-285; mức 20→3 theo ADR-326)
+## US-49 — Job AI dùng chung: 3 Job miễn phí, mỗi lần chạy AI trừ 1 Job (ADR-197 → ADR-285; mức 20→3 theo ADR-326; đổi tên hiển thị credit→Job ADR-328)
 
 Là người tìm việc, tôi muốn một đơn vị "credit" duy nhất dùng cho mọi tính năng AI để luôn biết chính xác mình còn bao nhiêu và mỗi thao tác tốn bao nhiêu; là chủ sản phẩm, tôi muốn chi phí AI trần theo từng lần chạy và mô hình bán đơn giản dễ giải thích.
 
 AC:
-- [ ] Tài khoản mới có 3 credit AI (ADR-326); dashboard/overview//credits hiện MỘT số dư credit chung.
+- [ ] Tài khoản mới có 3 Job AI (ADR-326); dashboard/overview//credits hiện MỘT số dư Job chung (đơn vị hiển thị "Job" — ADR-328).
 - [ ] (ADR-285) Mỗi lần chạy AI trừ đúng 1 credit: quét "Tìm việc mới" (lần đầu miễn phí) và MỖI lần sinh mới kết quả (chiến lược phỏng vấn / lộ trình / kế hoạch / CV riêng / chấm lại điểm) — tạo lại tốn thêm, không còn vé 30 ngày hay cap số lần.
 - [ ] Cache còn mới (input không đổi) trả kết quả free; LLM hỏng → hoàn credit + thông báo "đã hoàn lại"; trừ atomic không âm kể cả request song song.
-- [ ] Hết credit: 429 credits_exhausted (mã thống nhất toàn app) kèm CTA "Nạp credit" → /upgrade; đơn đã thanh toán cộng đúng số credit vào cùng pool (E2E local: webhook → +N).
+- [ ] Hết Job: 429 credits_exhausted (mã máy giữ nguyên theo ADR-328) kèm CTA "Nạp Job" → /upgrade; đơn đã thanh toán cộng đúng số Job vào cùng pool (E2E local: webhook → +N).
 - [ ] Mở trang Lộ trình ứng tuyển KHÔNG tự tốn credit — hero CTA + dialog "1 credit/lần tạo" xác nhận trước khi sinh.
 - [ ] Migration 0026: user cũ được cộng dồn số dư vé việc cũ vào credit; bảng followup_tickets bị drop; không còn code nào đọc followup_credits.
 - [ ] (ADR-308) Bất biến "một lần sinh hoặc cho kết quả hoặc được hoàn credit": lần sinh dang dở (tải lại trang/xoá vị trí giữa chừng/Lỗi ngoài LLM) đều được hoàn đúng MỘT lần (liên kết debit gốc qua related_tx_id, dấu refunded_at chống hoàn lặp); trừ credit + ghi sổ cái của đường có job nằm trong cùng một transaction.
@@ -726,7 +726,7 @@ AC:
 - [ ] Đã cài + mất mạng: navigation trả về trang offline "Mất kết nối" có nút Thử lại; có mạng lại thì mọi thứ hoạt động bình thường.
 - [ ] Service worker KHÔNG bao giờ cache HTML navigation hay /api/* (trang SSR có session) — chỉ static hash /_astro/*, fonts, icons; thay đổi manifest/sw phải bump VERSION để client nhận bản mới.
 - [ ] Không đăng ký service worker trên localhost (tránh phá dev).
-- [ ] Mở app đã cài (standalone): thấy boot splash nền trắng app + katana bolt navy + wordmark khoảng 0,5–2,5s rồi fade vào trang thật; điều hướng trong app KHÔNG hiện lại (1 lần/session); browser thường không thấy gì (ADR-325).
+- [ ] Mở app đã cài (standalone): thấy boot splash nền trắng app + katana bolt navy + wordmark khoảng 0,5–2,5s rồi fade vào trang thật; KHÔNG có khoảng nền trắng trống giữa splash OS và splash (boot page tĩnh /boot — ADR-329); điều hướng trong app KHÔNG hiện lại (1 lần/session); browser thường không thấy gì (ADR-325).
 
 ## US-58 — Thêm vòng phỏng vấn AI vào lịch một chạm, mở Google Calendar ngay tại chỗ (FDD 3.12, ADR-324)
 
