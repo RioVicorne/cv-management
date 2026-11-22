@@ -3949,3 +3949,11 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Bỏ wrapper padding + hero nhỏ; container lỗi là `relative flex flex-1 flex-col overflow-hidden bg-gradient-to-br from-amber-50 via-white to-indigo-50` phủ TOÀN pane (desktop bo theo panel, mobile flush HC#12), 3 blob blur lớn ở 3 góc; SVG minh họa + khối icon/title/message/meta + hàng nút nằm cùng trong đó (max-w-xl justify-center, py-10). Giữ nguyên: friendlyCoachError (ADR-336), animation match-*/spin (ADR-337), nút justify-center sm:justify-end, thẻ icon bg-white/80 nổi trên gradient.
 
 **Hệ quả:** Pane lỗi nhìn như một "sân khấu" liền khối thay vì card nổi; không đổi logic. Ảnh verify: audits/.../7..8-coach-error-fullbody-*.png. tsc + build pass. Đánh số: 337 của session này; 338 bị session song song lấy giữa chừng (PWA micro-cache) — RENUMBER 338→339 sau khi commit 904803a cuội entry (gotcha lần 2: check tail và append KHÔNG atomic).
+
+## ADR-340 — 2026-11-22 — accepted — Confirm xóa sự kiện là chế độ riêng: ẩn "Hoàn thành", thêm nút Hủy
+
+**Bối cảnh:** Owner pick nút Xóa trong aside "Chi tiết ngày" (/dashboard/calendar): bấm Xóa chuyển nút thành "Xác nhận xóa" nhưng "Hoàn thành" vẫn nằm cạnh — trông như delete chưa ăn ("dễ nhầm").
+
+**Quyết định:** Khi `confirmDelete` true: ẨN hẳn nút "Hoàn thành", hàng nút đổi thành [Hủy] [Xác nhận xóa] (confirm là chế độ riêng — không trộn hành động done/delete trên cùng một hàng); Hủy thoát confirm quay lại [Hoàn thành] [Xóa]. Chỉ đổi JSX của khối nút trong aside (hunk duy nhất, removeEvent/toggleEventDone giữ nguyên).
+
+**Hệ quả:** Không còn trạng thái lẫn giữa 2 hành động; có lối thoát tường minh khỏi confirm (trước đây chỉ Esc/đóng panel). tsc + build pass. Đánh số nguyên tử theo rule AGENTS.md (338/339 của các session song song + session này).

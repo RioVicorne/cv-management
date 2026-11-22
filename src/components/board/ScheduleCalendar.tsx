@@ -815,35 +815,45 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                       </a>
                     )}
                   </div>
+                  {/* Confirm xóa là chế độ RIÊNG: ẩn "Hoàn thành" (owner 22-11 —
+                      để nguyên là dễ nhầm delete chưa ăn), đổi thành [Hủy] +
+                      [Xác nhận xóa]. */}
                   <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      variant={dayEvents[0].done ? 'outline' : 'default'}
-                      size="sm"
-                      disabled={detailBusy !== null}
-                      onClick={() => void toggleEventDone(dayEvents[0])}
-                    >
-                      {detailBusy === 'done' ? (
-                        <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <CheckIcon className="size-3.5" aria-hidden="true" />
-                      )}
-                      {dayEvents[0].done ? 'Bỏ hoàn thành' : 'Hoàn thành'}
-                    </Button>
                     {confirmDelete ? (
-                      <Button variant="destructive" size="sm" disabled={detailBusy !== null} onClick={() => void removeEvent(dayEvents[0])}>
-                        {detailBusy === 'delete' ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" /> : <Trash2Icon className="size-3.5" aria-hidden="true" />}
-                        Xác nhận xóa
-                      </Button>
+                      <>
+                        <Button variant="ghost" size="sm" disabled={detailBusy !== null} onClick={() => setConfirmDelete(false)}>
+                          Hủy
+                        </Button>
+                        <Button variant="destructive" size="sm" disabled={detailBusy !== null} onClick={() => void removeEvent(dayEvents[0])}>
+                          {detailBusy === 'delete' ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" /> : <Trash2Icon className="size-3.5" aria-hidden="true" />}
+                          Xác nhận xóa
+                        </Button>
+                      </>
                     ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive"
-                        disabled={detailBusy !== null}
-                        onClick={() => setConfirmDelete(true)}
-                      >
-                        <Trash2Icon className="size-3.5" aria-hidden="true" /> Xóa
-                      </Button>
+                      <>
+                        <Button
+                          variant={dayEvents[0].done ? 'outline' : 'default'}
+                          size="sm"
+                          disabled={detailBusy !== null}
+                          onClick={() => void toggleEventDone(dayEvents[0])}
+                        >
+                          {detailBusy === 'done' ? (
+                            <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <CheckIcon className="size-3.5" aria-hidden="true" />
+                          )}
+                          {dayEvents[0].done ? 'Bỏ hoàn thành' : 'Hoàn thành'}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          disabled={detailBusy !== null}
+                          onClick={() => setConfirmDelete(true)}
+                        >
+                          <Trash2Icon className="size-3.5" aria-hidden="true" /> Xóa
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>
