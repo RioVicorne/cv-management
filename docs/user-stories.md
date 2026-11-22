@@ -739,3 +739,15 @@ AC:
 - [ ] Trên `/dashboard/calendar`, dialog chi tiết MỌI sự kiện có link "Mở trong Google Calendar" (tab mới, timezone Asia/Ho_Chi_Minh; sự kiện loại hạn chốt chuyển thành cả ngày, loại khác slot 30 phút); sự kiện thiếu thời gian hợp lệ thì ẩn link.
 - [ ] Link là URL template chính thức của Google, không OAuth/không lưu token — bản Google do user tự lưu, app không đồng bộ sửa/xóa hai phía (đồng bộ thật chờ quyết định riêng theo audit Calendar 21-11).
 - [ ] Unit test helper URL (slot 30 phút / all-day ngày kế / qua tháng cuối ngày / startsAt sai định dạng ẩn link / truncate tiêu đề-ghi chú) ở `src/lib/gcal.test.ts`.
+
+## US-59 — Xác nhận mua gói trước khi sang trang thanh toán (FDD 9.4, ADR-331)
+
+Là người mua gói Job, tôi muốn thấy dialog tóm tắt gói + giá trước khi đơn được tạo — để chốt đúng gói mình muốn và biết trước cách thanh toán hoạt động, thay vì bị chuyển thẳng sang trang chuyển khoản.
+
+AC:
+- [ ] Bấm "Mua …" trên card gói chỉ mở dialog xác nhận; KHÔNG gọi API tạo đơn ở bước này.
+- [ ] Dialog theo confirmation family (hero minh họa vé +N Job → khung QR + pill 05:00, animation tôn trọng prefers-reduced-motion), eyebrow chip "Xác nhận mua gói", tiêu đề "Mua gói N Job?".
+- [ ] Bảng chi phí 3 dòng: +N Job không hết hạn · giá đã gồm VAT (kèm giá mua-lẻ gạch ngang + chip −N% nếu gói featured) · đơn giá đ/Job — số liệu mono tabular, tính động từ packs.
+- [ ] Meta an toàn nêu rõ: chưa trừ tiền lúc này, chuyển khoản QR tự xác nhận khoảng 1 phút, đơn được giữ 5 phút.
+- [ ] "Tiếp tục thanh toán" mới POST /api/orders (spinner "Đang tạo đơn…", khóa cả hai nút khi đang chạy); lỗi hiển thị trong dialog; thành công redirect /checkout/:code như cũ; "Quay lại"/Esc đóng dialog không tạo đơn.
+- [ ] Mobile: hai nút full-width, tap ≥44px, không Card lồng.

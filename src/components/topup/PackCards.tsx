@@ -21,6 +21,7 @@ import {
   SparklesIcon,
   TicketIcon,
 } from 'lucide-react';
+import PurchaseConfirmDialog from '@/components/topup/PurchaseConfirmDialog';
 import { cn } from '@/lib/utils';
 
 /** Icon lucide cho từng lợi ích — map từ tên SSR gửi sang (không bundle icon object). */
@@ -71,6 +72,9 @@ interface PackCardsProps {
 export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
   const [busyPackId, setBusyPackId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // ADR-330: bấm "Mua gói" KHÔNG POST ngay — mở dialog xác nhận bộc lộ chi phí
+  // trước; POST chỉ chạy khi user bấm "Tiếp tục thanh toán" trong dialog.
+  const [confirming, setConfirming] = useState<TopupPackCard | null>(null);
 
   const buy = async (packId: string) => {
     if (busyPackId) return;
@@ -136,7 +140,10 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
                   TRÊN giá); giá là xác nhận, không phải chướng ngại trước nút. */}
               <button
                 type="button"
-                onClick={() => buy(p.id)}
+                onClick={() => {
+                  setError(null);
+                  setConfirming(p);
+                }}
                 disabled={busyPackId !== null}
                 className={cn(
                   'mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors disabled:opacity-60',
@@ -202,7 +209,19 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
         })}
       </div>
 
-      {error ? <p className="text-xs text-red-600">{error}</p> : null}
+      <PurchaseConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setConfirming(null);
+            setError(null);
+          }
+        }}
+        pack={confirming}
+        busy={busyPackId !== null}
+        error={error}
+        onConfirm={() => confirming && void buy(confirming.id)}
+      />
     </div>
   );
 }
