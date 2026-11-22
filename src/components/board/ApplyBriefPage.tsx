@@ -18,6 +18,7 @@ import {
   PencilIcon,
   PlusIcon,
   RotateCwIcon,
+  ShieldCheckIcon,
   SparklesIcon,
   TicketIcon,
   Trash2Icon,
@@ -154,6 +155,16 @@ const COACH_INTERRUPTED_MESSAGE =
   'Lần tạo trước bị gián đoạn — có thể bạn đã tải lại trang trong lúc AI đang viết. Job của lần đó được hoàn lại; bấm Thử lại để tạo mới.';
 const COACH_LLM_FAILED_MESSAGE = 'AI provider gặp lỗi lúc tạo chiến lược — Job đã hoàn lại. Vui lòng thử lại.';
 const COACH_INTERNAL_ERROR_MESSAGE = 'Lỗi hệ thống lúc tạo chiến lược — Job đã hoàn lại. Vui lòng thử lại.';
+const COACH_NETWORK_ERROR_MESSAGE = 'Mất kết nối khi tạo chiến lược — kiểm tra mạng rồi thử lại.';
+
+/** Lỗi fetch gãy (mạng đứt) ném TypeError với message tiếng Anh của browser
+ *  ("Load failed"/"Failed to fetch"/"NetworkError…") — KHÔNG bao giờ hiện
+ *  nguyên văn cho user; map về thông điệp tiếng Việt cùng loại lỗi (ADR-336). */
+function friendlyCoachError(err: unknown): string {
+  if (err instanceof TypeError) return COACH_NETWORK_ERROR_MESSAGE;
+  const msg = (err as Error)?.message ?? '';
+  return /Load failed|Failed to fetch|NetworkError/i.test(msg) ? COACH_NETWORK_ERROR_MESSAGE : msg;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -486,7 +497,7 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
       await refetchBrief();
     } catch (err) {
       if (seq !== coachWaitSeq.current) return;
-      setCoachError((err as Error).message);
+      setCoachError(friendlyCoachError(err));
       setCoachErrorCode((err as Error & { code?: string }).code ?? null);
     } finally {
       if (seq === coachWaitSeq.current) setCoaching(false);
@@ -1101,7 +1112,8 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 </div>
               </MotionConfig>
             ) : (
-              /* Lỗi tạm thời (đã hoàn credit): panel editorial + nút Thử lại. */
+              /* Lỗi tạm thời (đã hoàn credit): panel editorial + dòng trấn an
+                  hoàn Job + nút Thử lại (ADR-336). */
               <div className="flex flex-1 items-center px-5 py-8 sm:px-8 lg:px-12" role="status" aria-live="polite">
                 <div className="mx-auto flex w-full max-w-2xl flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-start gap-3.5">
@@ -1112,6 +1124,10 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       <h2 className="text-[15px] font-semibold leading-6 text-foreground">Chiến lược phỏng vấn chưa tạo được</h2>
                       <p className="mt-1 max-w-xl text-[13px] leading-5 text-muted-foreground">
                         {coachError ?? 'Chưa có dữ liệu cho vị trí này.'}
+                      </p>
+                      <p className="mt-2 flex items-center gap-1.5 text-[12px] leading-5 text-muted-foreground">
+                        <ShieldCheckIcon className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        Lỗi tạm thời — Job của lần chạy hỏng đã được hoàn lại, thử lại không tốn thêm Job.
                       </p>
                     </div>
                   </div>

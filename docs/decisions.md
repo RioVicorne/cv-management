@@ -3909,3 +3909,11 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Header badge + empty-state của /dashboard/board đổi sang SquareKanbanIcon (kanban nằm trong khung vuông bo góc — hình học phân biệt rõ với menu 3 gạch, giữ đúng ngữ nghĩa board). overview.astro giữ KanbanIcon — ở đó icon nằm cạnh nhãn text trong hàng (ngữ cảnh đủ, không đứng một mình như badge).
 
 **Hệ quả:** Không đổi gì khác; overview dùng KanbanIcon trong ngữ cảnh hàng có nhãn, không đổi (đồng bộ chỉ áp dụng cho icon badge độc lập). FDD 3.6 không cần sửa (không phải quyết định kiến trúc). Đánh số: 334 của session song song (skeleton), lấy 335.
+
+## ADR-336 — 2026-11-22 — accepted — Lỗi coach không bao giờ hiện chuỗi tiếng Anh của browser + panel lỗi có dòng trấn an hoàn Job
+
+**Bối cảnh:** Owner pick panel lỗi "Chiến lược phỏng vấn chưa tạo được" trên /dashboard/board/[id] — message hiện nguyên văn "Load failed" (TypeError message tiếng Anh của fetch khi mạng đứt) lọt thẳng vào UI; panel lỗi trơn, không nói điều user quan tâm nhất (Job có mất không).
+
+**Quyết định:** (1) `generateCoach` catch dùng helper `friendlyCoachError()` — TypeError hoặc message khớp "Load failed/Failed to fetch/NetworkError" → map về "Mất kết nối khi tạo chiến lược — kiểm tra mạng rồi thử lại."; message tiếng Việt từ server (apiError envelope) giữ nguyên; (2) panel lỗi full-pane thêm dòng meta ShieldCheck emerald "Lỗi tạm thời — Job của lần chạy hỏng đã được hoàn lại, thử lại không tốn thêm Job" (đúng bảo đảm hoàn một-lần ADR-308; retry 202 reuse job đang chạy không trừ thêm).
+
+**Hệ quả:** Không còn chuỗi tiếng Anh rò vào UI; user đọc được điều cần làm + bảo đảm tài chính ngay trong panel lỗi. Helper áp dụng điểm catch duy nhất gán raw err.message (generateCoach); các nhánh failFromJob/abandoned đã dùng constant tiếng Việt từ trước. FDD 3.11 không cần sửa (chi tiết trình bày). Đánh số: 335 của session icon board, lấy 336.
