@@ -17,7 +17,7 @@ describe('PWA assets (ADR-320)', () => {
 
   it('manifest đủ trường cài đặt', () => {
     expect(manifest.name).toBe('Việc Nhanh AI');
-    expect(manifest.start_url).toBe('/overview');
+    expect(manifest.start_url).toBe('/boot');
     expect(manifest.display).toBe('standalone');
     expect(manifest.theme_color).toBe('#f5f7fb');
     expect(manifest.scope).toBe('/');
@@ -40,10 +40,24 @@ describe('PWA assets (ADR-320)', () => {
     expect(sw).toMatch(/VERSION = 'cvm-v\d+'/);
     expect(sw).toContain("'/offline'");
     expect(sw).toContain("'/api/'");
-    // Nhánh navigation phải là network-first thuần — cấm ghi cache HTML
-    const navBranch = sw.split("req.mode === 'navigate'")[1]?.split('\n\n')[0] ?? '';
+    // ADR-329: /boot là HTML tĩnh không session → navigation /boot CACHE-FIRST
+    // từ precache (cold launch tức thì), cấm ghi cache.
+    const bootBranch = sw.split("req.mode === 'navigate'")[1]?.split('\n\n')[0] ?? '';
+    expect(bootBranch).toContain('caches.match(BOOT_URL)');
+    expect(bootBranch).not.toContain('cache.put');
+    // Nhánh navigation chung (thứ 2) phải là network-first thuần — cấm ghi cache HTML
+    const navBranch = sw.split("req.mode === 'navigate'")[2]?.split('\n\n')[0] ?? '';
     expect(navBranch).toContain('caches.match(OFFLINE_URL)');
     expect(navBranch).not.toContain('cache.put');
+  });
+
+  it('boot.html tự chứa (0 request ngoài) + replace /overview + gate chống splash kép (ADR-329)', () => {
+    const html = readFileSync(pub('boot.html'), 'utf8');
+    expect(html).not.toMatch(/<link[^>]+href=["']https?:/);
+    expect(html).not.toMatch(/<script[^>]+src=/);
+    expect(html).toContain('location.replace(target)');
+    expect(html).toContain('cvm-boot-splash');
+    expect(html).toContain('noindex');
   });
 
   it('_headers có Service-Worker-Allowed + no-cache cho sw.js', () => {
