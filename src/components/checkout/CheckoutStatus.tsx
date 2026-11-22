@@ -3,7 +3,7 @@
 // Chỉ dùng react + lucide-react (đã có trong optimizeDeps.include — ADR-192).
 
 import { useEffect, useRef, useState } from 'react';
-import { CheckIcon, CircleCheckIcon, CopyIcon, LoaderCircleIcon, ReceiptTextIcon, TicketCheckIcon } from 'lucide-react';
+import { ArrowRightIcon, CheckIcon, CircleCheckIcon, CopyIcon, LoaderCircleIcon, MailIcon, ReceiptTextIcon, TicketCheckIcon } from 'lucide-react';
 
 export type CheckoutOrderStatus = 'pending' | 'paid' | 'mismatch' | 'cancelled' | 'expired' | 'refunded';
 
@@ -166,17 +166,43 @@ export default function CheckoutStatus({
 
   if (status === 'expired') {
     return (
-      <div role="status" className="checkout-enter mt-2 rounded-xl border border-border bg-card p-5 sm:p-6">
-        <p className="text-[15px] font-semibold">Đơn đã hết hạn (5 phút)</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Đơn này đã quá thời hạn thanh toán. Nếu bạn đã chuyển khoản, đội ngũ sẽ đối soát và xử lý — tạo đơn mới để tiếp tục.
-        </p>
-        <a
-          href="/upgrade"
-          className="mt-4 inline-flex h-10 items-center justify-center rounded-md bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90"
-        >
-          Tạo đơn mới
-        </a>
+      <div role="status" className="checkout-enter mt-2 grid min-w-0 overflow-hidden rounded-2xl border border-amber-200 bg-card sm:grid-cols-[minmax(200px,0.78fr)_minmax(0,1.22fr)]">
+        <div className="relative grid min-h-36 place-items-center overflow-hidden bg-amber-50/75 p-5 sm:min-h-[250px]">
+          <svg viewBox="0 0 240 150" aria-hidden="true" className="h-auto w-full max-w-[220px]">
+            <rect x="24" y="18" width="118" height="112" rx="12" fill="var(--card)" stroke="var(--border)" />
+            <rect x="40" y="34" width="38" height="38" rx="6" fill="var(--muted)" />
+            <path d="M47 41h10v10H47zM62 41h9v9h-9zM47 56h10v10H47z" fill="var(--muted-foreground)" opacity=".72" />
+            <path d="M87 43h38M87 54h28M40 88h86M40 99h68" stroke="var(--muted-foreground)" strokeWidth="4" strokeLinecap="round" opacity=".4" />
+            <path d="M140 86h26" stroke="oklch(0.65 0.14 75)" strokeWidth="2" strokeDasharray="4 5" className="motion-safe:animate-[match-dash_900ms_linear_infinite]" />
+            <circle cx="181" cy="86" r="34" fill="oklch(0.93 0.06 80)" />
+            <circle cx="181" cy="86" r="26" fill="var(--card)" stroke="oklch(0.65 0.14 75)" strokeWidth="2" />
+            <path d="M181 69v18l12 7" fill="none" stroke="oklch(0.52 0.12 65)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M170 112h22" stroke="oklch(0.65 0.14 75)" strokeWidth="3" strokeLinecap="round" opacity=".55" />
+          </svg>
+          <span className="absolute bottom-3 rounded-full border border-amber-200 bg-card/90 px-2.5 py-1 font-mono text-[10px] font-medium tracking-wide text-amber-800">HẾT 05:00</span>
+        </div>
+        <div className="flex min-w-0 flex-col justify-center gap-3 p-5 sm:p-7">
+          <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-amber-800 uppercase">Trạng thái thanh toán</p>
+          <h1 className="text-lg font-semibold tracking-tight">Đơn đã hết hạn</h1>
+          <p className="text-sm leading-6 text-muted-foreground">
+            Đơn được giữ trong 5 phút. Nếu bạn đã chuyển tiền, đừng tạo đơn khác vội — gửi mã đơn để đội ngũ kiểm tra giao dịch trước.
+          </p>
+          <p className="w-fit rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs font-semibold tracking-wide">{code}</p>
+          <div className="mt-1 flex flex-col gap-2 sm:flex-row">
+            <a
+              href="/upgrade"
+              className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-[background-color,transform] duration-150 hover:bg-primary/90 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              Tạo đơn mới <ArrowRightIcon size={15} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </a>
+            <a
+              href={`mailto:support@viecnhanhai.com?subject=${encodeURIComponent(`Kiểm tra đơn ${code}`)}`}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <MailIcon size={15} aria-hidden="true" /> Liên hệ hỗ trợ
+            </a>
+          </div>
+        </div>
       </div>
     );
   }
@@ -186,7 +212,7 @@ export default function CheckoutStatus({
     // hoàn toàn mismatch (tiền về nhưng chưa khớp đơn).
     return (
       <div role="status" className="checkout-enter mt-2 rounded-xl border border-border bg-card p-5 sm:p-6">
-        <p className="text-[15px] font-semibold">Đơn đã hủy</p>
+        <h1 className="text-[15px] font-semibold">Đơn đã hủy</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Bạn đã hủy đơn này và chưa bị trừ gì. Nếu thực tế đã chuyển khoản, đội ngũ đối soát và xử lý — tạo đơn mới
           để tiếp tục.
@@ -206,7 +232,7 @@ export default function CheckoutStatus({
     // liên hệ hỗ trợ nếu có thắc mắc.
     return (
       <div role="status" className="checkout-enter mt-2 rounded-xl border border-border bg-card p-5 sm:p-6">
-        <p className="text-[15px] font-semibold">Đơn đã được hoàn tiền</p>
+        <h1 className="text-[15px] font-semibold">Đơn đã được hoàn tiền</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Đơn này đã được hoàn tiền và số credit tương ứng đã được trừ khỏi tài khoản. Nếu bạn có thắc mắc, liên hệ hỗ
           trợ — tạo đơn mới để mua lại khi cần.
@@ -224,7 +250,7 @@ export default function CheckoutStatus({
   if (status === 'mismatch') {
     return (
       <div role="status" className="checkout-enter mt-2 rounded-xl border border-amber-200 bg-amber-50 p-5 sm:p-6">
-        <p className="text-[15px] font-semibold text-amber-800">Giao dịch chờ kiểm tra</p>
+        <h1 className="text-[15px] font-semibold text-amber-800">Giao dịch chờ kiểm tra</h1>
         <p className="mt-1 text-sm text-amber-700">
           Chúng tôi nhận được chuyển khoản của bạn nhưng chưa khớp hoàn toàn với đơn — đội ngũ sẽ kiểm tra và kích hoạt trong
           ít phút.

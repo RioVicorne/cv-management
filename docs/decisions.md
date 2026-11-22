@@ -3765,6 +3765,22 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Kiểm chứng:** `npm run build` thành công; không chạy test suite trong bước này.
 
+## ADR-319 — 2026-11-22 — accepted — Bỏ phần giới thiệu đầu checkout, ưu tiên QR ở đầu nội dung
+
+**Bối cảnh:** Owner xem checkout trên mobile và phản hồi cụm đầu trang gồm nhãn ngân hàng, tiêu đề đơn, lời hướng dẫn, tên cửa hàng và nhãn bảo mật chiếm nhiều chỗ; muốn dọn phần thừa và đưa QR lên cao để dễ quan sát.
+
+**Quyết định:** Gỡ header giới thiệu khỏi `/checkout/:code`. QR VietQR là nội dung đầu tiên trong trang và đứng trước dòng nhãn ngắn "Quét QR để thanh toán". Số tiền, tên gói, thời hạn, mã đơn, tài khoản nhận và trạng thái tiếp tục nằm ở vùng thông tin bên dưới hoặc bên cạnh QR.
+
+**Hệ quả:** Trang hiển thị mã thanh toán sớm hơn trên mobile, không đổi dữ liệu hoặc hành vi thanh toán. FDD 9.4 và US-50 cập nhật.
+
+## ADR-321 — 2026-11-22 — accepted — Giữ nội dung aside trong khung responsive và làm rõ xác nhận hủy đơn
+
+**Bối cảnh:** Owner review trên desktop cho thấy các dòng tài khoản/copy trong aside checkout sát mép panel; nút hủy nhìn như một dòng chữ phụ và confirmation thiếu visual.
+
+**Quyết định:** Dùng grid một cột `minmax(0, 1fr)` làm mặc định và giới hạn aside `min-w-0 w-full`; luôn đặt `CheckoutStatus` trong wrapper có padding, trên mọi trạng thái. Nút hủy là hàng tương tác có nền đỏ nhạt, mô tả tác động và icon. Hộp xác nhận có sơ đồ phiếu chuyển khoản → trạng thái dừng, chuyển động nhẹ tôn trọng `prefers-reduced-motion`, nội dung nói rõ đơn bị đóng, không ghi nợ credit, còn tiền đã chuyển vẫn được đối soát. Hành động hủy có nền destructive rõ; "Giữ đơn" vẫn là lựa chọn an toàn. Dòng countdown nói rõ: "Đơn hết hạn sau 5 phút. Nếu bạn đã chuyển tiền, đội ngũ sẽ kiểm tra giao dịch và xử lý."
+
+**Hệ quả:** Tăng khả năng đọc thông tin ngân hàng/copy trên khung hẹp và giúp người dùng hiểu kết quả của thao tác hủy trước khi xác nhận. API hủy và xử lý giao dịch đã chuyển không đổi. FDD 9.4 và US-50 cập nhật.
+
 ## ADR-320 — 2026-11-22 — accepted — PWA installable + service worker offline保守 (manifest + icons + SW không cache HTML/API)
 
 **Bối cảnh:** Owner hỏi PWA (web.dev/explore/progressive-web-apps) như phương án trung gian trong khi kế hoạch mobile Expo còn treo (6 quyết định chờ owner). CV-Match đã là web app HTTPS trên domain riêng, `public/` được Workers ASSETS serve ở root — chi phí để user mobile (đến từ ads) cài app lên màn hình chính gần bằng 0, không qua store, không mất bước funnel "tải app". Rủi ro lớn nhất của PWA trên app SSR có session cookie: service worker cache nhầm HTML/API → trạng thái stale hoặc trang của người này lọt sang người khác.
@@ -3773,3 +3789,10 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Hệ quả:** Chrome/Edge/Android hiện prompt cài đặt; iOS Safari Add to Home Screen thủ công dùng apple-touch-icon. Push notification là phạm vi tương lai (cần push service server + iOS 16.4+ đã install) — nền SW đã sẵn. start_url /overview khi chưa đăng nhập redirect /login như hiện tại. Ghi chú đánh số: ADR-319 của session checkout song song — PWA chủ động lấy 320 tránh đua số lần 4.
 
+## ADR-322 — 2026-11-22 — accepted — Redesign trạng thái đơn checkout hết hạn
+
+**Bối cảnh:** `/checkout/:code` đã hết hạn hiện một alert phẳng với câu “tiền không bị mất”, chưa phân biệt việc tự xác nhận với việc cần đội ngũ kiểm tra; CTA tạo đơn mới cũng đứng một mình. Owner yêu cầu làm lại UI/UX của trạng thái này.
+
+**Quyết định:** Thay alert bằng bố cục trạng thái responsive có minh họa phiếu chuyển khoản và đồng hồ hết hạn; ghi rõ đơn được giữ trong 5 phút. Nếu người mua đã chuyển tiền, hướng dẫn gửi mã đơn để đội ngũ kiểm tra trước khi tạo/chuyển lại. Hiển thị hai lựa chọn riêng: tạo đơn mới và liên hệ hỗ trợ, email tự điền mã đơn.
+
+**Hệ quả:** Người dùng thấy nguyên nhân hết hạn, cách xử lý khi đã chuyển tiền và bước tiếp theo rõ ràng. Không đổi TTL hay đối soát giao dịch. FDD 9.4 và US-50 cập nhật.

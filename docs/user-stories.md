@@ -624,7 +624,7 @@ Là người dùng, tôi muốn mua thêm gói việc bằng chuyển khoản QR
 
 AC:
 - [ ] /pricing (công khai) giải thích 1 đơn vị "việc" + 2 gói từ vars giá; BILLING_ENABLED=false → nút "Sắp mở bán", POST /api/orders → 503 billing_disabled.
-- [ ] Đăng nhập + bấm mua → đơn pending mã memo VNH+5 (TTL 5 phút, tái dùng đơn pending cùng gói) → /checkout/[code] hiện QR VietQR (đúng STK/số tiền/nội dung), thông tin nhận tiền có nút copy, countdown và trạng thái cập nhật tự động. Bố cục responsive, hiệu ứng thanh toán tôn trọng `prefers-reduced-motion` (ADR-318). (ADR-225: mua chuyển vào trong app — xem US-52; route /upgrade từ ADR-235)
+- [ ] Đăng nhập + bấm mua → đơn pending mã memo VNH+5 (TTL 5 phút, tái dùng đơn pending cùng gói) → /checkout/[code] hiện QR VietQR (đúng STK/số tiền/nội dung) ở đầu trang, không có header giới thiệu dư; thông tin nhận tiền có nút copy, countdown và trạng thái cập nhật tự động. Bố cục responsive, hiệu ứng thanh toán tôn trọng `prefers-reduced-motion` (ADR-318/319/321); button hủy và xác nhận nêu rõ tác động; state hết hạn có minh họa, nêu rõ cách xử lý nếu đã chuyển tiền và đưa ra tạo đơn mới hoặc liên hệ hỗ trợ (ADR-322). (ADR-225: mua chuyển vào trong app — xem US-52; route /upgrade từ ADR-235)
 - [ ] Chuyển khoản đúng mã + đúng số tiền → webhook SePay tự đối soát → trang tự chuyển "Đã thanh toán +N việc" (poll 4s) mà không cần reload.
 - [ ] (ADR-247) Khi backend xác nhận đơn `paid`, trang checkout hiển thị xác nhận hoàn tất, gói/giá/mã memo/số vé/thời điểm (nếu có) và CTA tới /credits; trạng thái pending/mismatch/expired/cancelled giữ đúng ý nghĩa hiện tại.
 - [ ] (ADR-215) /privacy v1.3 công bố dữ liệu giao dịch + 2 bên thứ ba thanh toán (QR/đối soát); sổ sepay purge bản ghi không khớp đơn sau 90 ngày (cron); title /cv/[id] không còn họ tên (pixel khỏi nhận PII); tài khoản đăng ký không bao giờ verify quá 7 ngày bị dọn (audit run-2 F08/F09/F10/F16).
@@ -715,6 +715,7 @@ AC:
 - [ ] (ADR-299) Tiền vào STK thật không auto-pay (sai tiền / không khớp mã / đơn hết hạn / đơn đã hủy) → email alert đến ADMIN_ALERT_EMAIL + console.warn; STK sandbox test mode không alert; thiếu cấu hình email = chỉ console.warn; alert không bao giờ làm webhook fail.
 - [ ] Người mua xem lại /checkout/:code hoặc /credits thấy trạng thái "Đã hoàn tiền" rõ ràng; /admin/payments có tab lọc "Đã hoàn tiền" + badge.
 - [ ] Truy vấn đối soát SUM(delta) vs users.match_credits khả thi (ghi trong ADR-299).
+
 ## US-57 — Cài app lên màn hình chính không qua store; offline thấy trang hướng dẫn thay vì lỗi trống (ADR-320)
 
 Là người tìm việc dùng điện thoại, tôi muốn cài Việc Nhanh AI lên màn hình chính như một app thật — để quay lại ứng tuyển nhanh thay vì gõ URL mỗi lần, và khi mất mạng tôi vẫn thấy thông báo dễ hiểu thay vì trang lỗi trình duyệt.
@@ -725,4 +726,3 @@ AC:
 - [ ] Đã cài + mất mạng: navigation trả về trang offline "Mất kết nối" có nút Thử lại; có mạng lại thì mọi thứ hoạt động bình thường.
 - [ ] Service worker KHÔNG bao giờ cache HTML navigation hay /api/* (trang SSR có session) — chỉ static hash /_astro/*, fonts, icons; thay đổi manifest/sw phải bump VERSION để client nhận bản mới.
 - [ ] Không đăng ký service worker trên localhost (tránh phá dev).
-

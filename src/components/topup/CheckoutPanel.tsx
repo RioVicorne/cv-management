@@ -4,7 +4,7 @@
 // /upgrade từ ADR-235). Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useEffect, useState } from 'react';
-import { ArrowDownRightIcon, Clock3Icon, LoaderCircleIcon, ShieldCheckIcon, XCircleIcon } from 'lucide-react';
+import { Clock3Icon, LoaderCircleIcon, XCircleIcon } from 'lucide-react';
 import CheckoutStatus, { type CheckoutOrderStatus } from '@/components/checkout/CheckoutStatus';
 import {
   AlertDialog,
@@ -102,32 +102,9 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
 
   return (
     <div className={`mx-auto flex w-full flex-col gap-6 ${liveStatus === 'paid' ? '' : 'max-w-6xl'}`}>
-      {liveStatus !== 'paid' && (
-        <header className="checkout-enter grid gap-5 border-b border-border pb-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <div>
-            <a href="/upgrade" className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">← Quay lại chọn gói</a>
-            <p className="mt-5 font-mono text-[11px] font-medium tracking-[0.16em] text-muted-foreground uppercase">Thanh toán · {bankName}</p>
-            <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.035em] sm:text-[32px]">Hoàn tất đơn {order.code}</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Chuyển khoản bằng QR bên dưới. Hệ thống sẽ tự xác nhận khi ngân hàng báo giao dịch.
-            </p>
-            <p className="mt-2 text-xs text-muted-foreground">Thanh toán cho <strong className="font-semibold text-foreground">Việc Nhanh AI</strong> · viecnhanhai.com</p>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground sm:justify-end">
-            <ShieldCheckIcon size={15} className="text-primary" aria-hidden="true" />
-            <span>Thanh toán bảo mật qua VietQR</span>
-          </div>
-        </header>
-      )}
-
-      <div className={`grid gap-5 ${liveStatus === 'pending' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.82fr)] lg:items-start' : 'grid-cols-1'}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${liveStatus === 'pending' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.82fr)] lg:items-start' : ''}`}>
         {liveStatus === 'pending' && (
-          <section className="checkout-enter flex flex-col items-center gap-4 border-b border-border pb-6 lg:min-h-[560px] lg:justify-center lg:rounded-2xl lg:border lg:bg-card lg:p-8" aria-labelledby="checkout-qr-title">
-            <div className="w-full max-w-sm text-left">
-              <p className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Bước 1 / 2</p>
-              <h2 id="checkout-qr-title" className="mt-1 text-lg font-semibold tracking-tight">Quét mã bằng app ngân hàng</h2>
-              <p className="mt-1 text-sm leading-5 text-muted-foreground">Số tiền và nội dung chuyển khoản đã được điền sẵn.</p>
-            </div>
+          <section className="checkout-enter flex flex-col items-center gap-3 border-b border-border pb-6 lg:min-h-[520px] lg:justify-center lg:rounded-2xl lg:border lg:bg-card lg:p-8" aria-labelledby="checkout-qr-title">
             <div className="checkout-qr-frame relative grid aspect-square w-full max-w-[340px] place-items-center overflow-hidden rounded-2xl border border-border bg-white p-3 shadow-[0_10px_34px_-24px_rgba(16,24,40,0.45)]">
               <img
                 src={qrSrc}
@@ -139,12 +116,12 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
               />
               <span className="checkout-scan-line pointer-events-none absolute inset-x-3 z-[2] h-px bg-primary/55 shadow-[0_0_12px_2px_rgba(0,113,227,0.22)]" aria-hidden="true" />
             </div>
-            <p className="inline-flex items-center gap-2 text-xs text-muted-foreground"><ArrowDownRightIcon size={14} aria-hidden="true" /> Mở ứng dụng ngân hàng và chọn quét QR</p>
+            <h1 id="checkout-qr-title" className="text-sm font-semibold">Quét QR để thanh toán</h1>
           </section>
         )}
 
-          <aside className={`checkout-enter [animation-delay:100ms] ${liveStatus === 'pending' ? 'overflow-hidden rounded-2xl border border-border bg-card' : 'w-full'}`}>
-            {liveStatus === 'pending' && <>
+          <aside className={`checkout-enter min-w-0 w-full [animation-delay:100ms] ${liveStatus === 'pending' ? 'overflow-hidden rounded-2xl border border-border bg-card' : ''}`}>
+            {liveStatus === 'pending' && (
             <div className="p-5 sm:p-6">
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -172,51 +149,73 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
               >
                 <div className="h-full origin-left rounded-full bg-primary transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${Math.max(0, Math.min(1, msLeft / 300_000))})` }} />
               </div>
-              <p className="mt-2 text-[11px] leading-4 text-muted-foreground">Chuyển khoản sau khi hết giờ? Tiền vẫn được đối soát, không bị mất.</p>
+              <p className="mt-2 text-[11px] leading-4 text-muted-foreground">Đơn hết hạn sau 5 phút. Nếu bạn đã chuyển tiền, đội ngũ sẽ kiểm tra giao dịch và xử lý.</p>
             </div>
-            <div className="border-t border-border px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
-              <p className="mb-1 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Bước 2 / 2 · Thông tin nhận tiền</p>
+            )}
+            <div className={liveStatus === 'pending' ? 'min-w-0 border-t border-border px-5 pb-5 pt-4 sm:px-6 sm:pb-6' : 'min-w-0'}>
+              {liveStatus === 'pending' && <p className="mb-1 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Thông tin nhận tiền</p>}
+              <CheckoutStatus
+                code={order.code}
+                initialStatus={order.status}
+                amountVnd={order.amountVnd}
+                credits={order.credits}
+                amountLabel={order.amountLabel}
+                bankName={bankName}
+                bankAccount={bankAccount}
+                accountName={accountName}
+                packTitle={order.packTitle}
+                initialPaidAt={order.paidAt}
+                onStatusChange={setLiveStatus}
+              />
               {canCancel && (
-                <div className="mt-4 border-t border-border pt-4">
+                <div className="mt-5 border-t border-border pt-4">
                   <button
                     type="button"
                     onClick={() => setConfirmOpen(true)}
                     disabled={cancelling}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                    className="group flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/[0.035] px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 hover:border-destructive/35 hover:bg-destructive/[0.07] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive disabled:opacity-60"
                   >
-                    {cancelling ? <LoaderCircleIcon size={14} className="animate-spin" /> : null}
-                    Hủy đơn thanh toán
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-destructive">Hủy đơn thanh toán</span>
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">Đóng đơn đang chờ chuyển khoản</span>
+                    </span>
+                    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-destructive/10 text-destructive transition-transform duration-150 group-hover:scale-105" aria-hidden="true">
+                      {cancelling ? <LoaderCircleIcon size={16} className="animate-spin" /> : <XCircleIcon size={16} />}
+                    </span>
                   </button>
                   {cancelError ? <p role="alert" className="mt-2 text-xs text-red-600">{cancelError}</p> : null}
                 </div>
               )}
             </div>
-            </>}
-            <CheckoutStatus
-              code={order.code}
-              initialStatus={order.status}
-              amountVnd={order.amountVnd}
-              credits={order.credits}
-              amountLabel={order.amountLabel}
-              bankName={bankName}
-              bankAccount={bankAccount}
-              accountName={accountName}
-              packTitle={order.packTitle}
-              initialPaidAt={order.paidAt}
-              onStatusChange={setLiveStatus}
-            />
           </aside>
       </div>
 
       {canCancel && (
           <AlertDialog open={confirmOpen} onOpenChange={(open) => !cancelling && setConfirmOpen(open)}>
-            <AlertDialogContent className="max-w-md gap-6 rounded-2xl p-6 shadow-xl">
-              <AlertDialogHeader className="items-center gap-3 text-center">
-                <AlertDialogTitle className="text-lg tracking-tight">Hủy đơn {order.code}?</AlertDialogTitle>
-                <AlertDialogDescription className="max-w-[40ch] text-sm leading-relaxed">
-                  Đơn sẽ kết thúc ngay và bạn không bị trừ gì. Nếu đã chuyển khoản, đội ngũ đối soát và xử lý — bạn
-                  cũng có thể tạo đơn mới bất cứ lúc nào.
-                </AlertDialogDescription>
+            <AlertDialogContent className="max-h-[min(90dvh,44rem)] max-w-lg gap-5 overflow-y-auto rounded-2xl p-5 shadow-xl sm:p-6">
+              <AlertDialogHeader className="items-stretch gap-4 text-left">
+                <div className="rounded-xl border border-border bg-muted/35 px-4 py-3">
+                  <svg viewBox="0 0 280 118" role="img" aria-labelledby="cancel-visual-title cancel-visual-desc" className="mx-auto block h-auto w-full max-w-[280px]">
+                    <title id="cancel-visual-title">Minh họa đóng đơn thanh toán</title>
+                    <desc id="cancel-visual-desc">Phiếu chuyển khoản được dừng trước khi hoàn tất.</desc>
+                    <rect x="18" y="15" width="104" height="86" rx="10" fill="var(--card)" stroke="var(--border)" />
+                    <rect x="29" y="26" width="28" height="28" rx="4" fill="var(--muted)" />
+                    <path d="M34 31h7v7h-7zM45 31h7v7h-7zM34 42h7v7h-7z" fill="var(--foreground)" opacity=".72" />
+                    <path d="M66 31h43M66 40h32M29 65h80M29 74h54" stroke="var(--muted-foreground)" strokeWidth="3" strokeLinecap="round" opacity=".5" />
+                    <path d="M128 58h40" stroke="var(--destructive)" strokeWidth="2" strokeDasharray="5 5" className="motion-safe:animate-[match-dash_900ms_linear_infinite]" />
+                    <circle cx="202" cy="58" r="29" fill="var(--destructive)" opacity=".11" />
+                    <circle cx="202" cy="58" r="21" fill="var(--card)" stroke="var(--destructive)" strokeWidth="1.5" />
+                    <path d="m195 51 14 14m0-14-14 14" stroke="var(--destructive)" strokeWidth="2.5" strokeLinecap="round" className="motion-safe:animate-[checkout-check_350ms_cubic-bezier(0.16,1,0.3,1)_both]" />
+                    <path d="M174 91h56" stroke="var(--destructive)" strokeWidth="2" strokeLinecap="round" opacity=".3" />
+                  </svg>
+                  <p className="mt-1 text-center font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase">Đơn {order.code} · trạng thái sẽ kết thúc</p>
+                </div>
+                <div>
+                  <AlertDialogTitle className="text-lg tracking-tight">Hủy đơn thanh toán?</AlertDialogTitle>
+                  <AlertDialogDescription className="mt-2 text-sm leading-relaxed">
+                    Đơn đang chờ sẽ được đóng và không ghi nợ credit. Nếu bạn đã chuyển tiền, giao dịch vẫn được đối soát và đội ngũ sẽ xử lý.
+                  </AlertDialogDescription>
+                </div>
               </AlertDialogHeader>
               <AlertDialogFooter className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:justify-stretch">
                 <AlertDialogCancel className="w-full" disabled={cancelling}>
@@ -228,7 +227,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
                     cancelOrder();
                   }}
                   disabled={cancelling}
-                  className="w-full gap-2 border border-destructive/25 bg-destructive/10 text-destructive shadow-none hover:bg-destructive/20"
+                  className="w-full gap-2 border border-destructive bg-destructive text-destructive-foreground shadow-none hover:bg-destructive/90"
                 >
                   {cancelling ? <LoaderCircleIcon size={16} className="animate-spin" /> : <XCircleIcon className="size-4" />}
                   {cancelling ? 'Đang hủy…' : 'Vẫn hủy'}
@@ -240,7 +239,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
 
       {/* P0-2 (run-6): kênh hỗ trợ ngay trên trang tiền — tiền chưa về là lúc
           user cần giúp nhất */}
-      {liveStatus !== 'paid' && (
+      {liveStatus !== 'paid' && liveStatus !== 'expired' && (
         <p className="text-left text-xs text-muted-foreground">
           Cần giúp? Gửi email{' '}
           <a href="mailto:support@viecnhanhai.com" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
