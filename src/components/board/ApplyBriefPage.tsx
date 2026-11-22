@@ -1112,17 +1112,87 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                 </div>
               </MotionConfig>
             ) : (
-              /* Lỗi tạm thời (đã hoàn credit): panel editorial + dòng trấn an
-                  hoàn Job + nút Thử lại (ADR-336). */
+              /* Lỗi tạm thời (đã hoàn credit): hero minh họa có animation kể
+                  đúng nghĩa "bút bị gãy giữa chừng — thử lại" (ADR-337, cùng
+                  ngôn ngữ hero dialog family ADR-281/292) + dòng trấn an hoàn
+                  Job; nút Thử lại center trên mobile, phải trên desktop. */
               <div className="flex flex-1 items-center px-5 py-8 sm:px-8 lg:px-12" role="status" aria-live="polite">
-                <div className="mx-auto flex w-full max-w-2xl flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-start gap-3.5">
+                <div className="mx-auto flex w-full max-w-xl flex-col items-stretch">
+                  {/* Hero: tài liệu playbook dở dang — dòng cuối đứt quãng kèm
+                      con trỏ nháy, bút tia lửa, vòng retry xoay, warning pulse. */}
+                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-50 via-white to-indigo-50">
+                    <span className="pointer-events-none absolute -left-8 -top-10 size-28 rounded-full bg-amber-200/40 blur-2xl" aria-hidden="true" />
+                    <span className="pointer-events-none absolute -bottom-10 right-10 size-24 rounded-full bg-primary/10 blur-xl" aria-hidden="true" />
+                    <svg viewBox="0 0 520 150" className="relative mx-auto block h-32 w-full sm:h-36" fill="none" aria-hidden="true">
+                      <defs>
+                        <pattern id="ce-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+                          <circle cx="1.5" cy="1.5" r="1.1" className="fill-primary/25" />
+                        </pattern>
+                      </defs>
+
+                      {/* Trang trí rải: lưới chấm, dấu cộng, vòng, tam giác */}
+                      <rect x="418" y="14" width="58" height="38" rx="6" fill="url(#ce-dots)" />
+                      <path d="M64 24v10M59 29h10" className="stroke-sky-400/60" strokeWidth="1.5" strokeLinecap="round" />
+                      <circle cx="490" cy="118" r="7" className="stroke-violet-400/60" strokeWidth="1.5" />
+                      <path d="M30 100l7.5 13h-15Z" className="fill-rose-400/50" />
+                      <circle cx="466" cy="52" r="2" className="fill-amber-400/70" />
+                      <circle cx="96" cy="126" r="2" className="fill-emerald-400/60" />
+
+                      {/* Tài liệu playbook dở dang: 3 dòng đã viết + dòng cuối
+                          đứt quãng (match-dash) + con trỏ nháy (match-pulse) */}
+                      <g className="motion-safe:animate-[match-float_3.6s_ease-in-out_infinite]">
+                        <rect x="182" y="22" width="152" height="106" rx="10" className="fill-card stroke-border" strokeWidth="2.5" />
+                        <rect x="200" y="40" width="52" height="6" rx="3" className="fill-amber-300/70" />
+                        <rect x="200" y="56" width="116" height="5" rx="2.5" className="fill-foreground/20" />
+                        <rect x="200" y="68" width="96" height="5" rx="2.5" className="fill-foreground/15" />
+                        <rect x="200" y="80" width="108" height="5" rx="2.5" className="fill-foreground/10" />
+                        <path d="M200 96h70" className="stroke-foreground/25 motion-safe:animate-[match-dash_1.1s_linear_infinite]" strokeWidth="3" strokeDasharray="6 7" strokeLinecap="round" />
+                        <rect x="276" y="93" width="9" height="10" rx="1.5" className="fill-primary/70 motion-safe:animate-[match-pulse_1.4s_ease-in-out_infinite]" style={{ transformOrigin: '280px 98px' }} />
+                        <circle cx="205" cy="115" r="2" className="fill-primary/40" />
+                        <circle cx="213" cy="115" r="2" className="fill-primary/25" />
+                      </g>
+
+                      {/* Bút gãy tia lửa + vòng retry xoay quanh */}
+                      <g className="motion-safe:animate-[match-float_2.6s_ease-in-out_infinite]" style={{ transformOrigin: '404px 84px' }}>
+                        <path d="M394 96l26-26" className="stroke-sky-500" strokeWidth="6" strokeLinecap="round" />
+                        <path d="M394 96l-8 8" className="stroke-sky-300" strokeWidth="6" strokeLinecap="round" />
+                        <circle cx="422" cy="68" r="2.5" className="fill-sky-400" />
+                      </g>
+                      <g className="motion-safe:animate-[spin_7s_linear_infinite]" style={{ transformOrigin: '404px 84px' }}>
+                        <circle cx="404" cy="84" r="34" className="stroke-primary/35" strokeWidth="2.5" strokeDasharray="8 9" strokeLinecap="round" />
+                        <path d="M438 84h10" className="stroke-primary/50" strokeWidth="2.5" strokeLinecap="round" />
+                        <path d="m444 79 6 5-6 5" className="stroke-primary/50" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </g>
+
+                      {/* Warning bubble pulse */}
+                      <g className="motion-safe:animate-[match-pulse_2.2s_ease-in-out_infinite]" style={{ transformOrigin: '360px 32px' }}>
+                        <rect x="342" y="14" width="36" height="36" rx="10" className="fill-amber-100 stroke-amber-300" strokeWidth="2.5" />
+                        <path d="M360 24l7.5 13h-15Z" className="fill-amber-500" />
+                        <rect x="359" y="30" width="2.6" height="5" rx="1.3" className="fill-amber-700" />
+                        <circle cx="360.3" cy="37.5" r="1.4" className="fill-amber-700" />
+                      </g>
+
+                      {/* Sparkle 4 cánh */}
+                      <path
+                        d="M120 60c.9 4.7 2.1 5.9 6.8 6.8-4.7.9-5.9 2.1-6.8 6.8-.9-4.7-2.1-5.9-6.8-6.8 4.7-.9 5.9-2.1 6.8-6.8Z"
+                        className="fill-amber-400 motion-safe:animate-[match-pulse_2.4s_ease-in-out_infinite]"
+                        style={{ transformOrigin: '120px 67px' }}
+                      />
+                      <path
+                        d="M470 84c.8 4 1.8 5 5.8 5.8-4 .8-5 1.8-5.8 5.8-.8-4-1.8-5-5.8-5.8 4-.8 5-1.8 5.8-5.8Z"
+                        className="fill-violet-400 motion-safe:animate-[match-pulse_2.8s_ease-in-out_infinite]"
+                        style={{ transformOrigin: '470px 90px' }}
+                      />
+                    </svg>
+                  </div>
+
+                  <div className="mt-4 flex min-w-0 items-start gap-3.5">
                     <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
                       <TriangleAlertIcon className="size-5" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
                       <h2 className="text-[15px] font-semibold leading-6 text-foreground">Chiến lược phỏng vấn chưa tạo được</h2>
-                      <p className="mt-1 max-w-xl text-[13px] leading-5 text-muted-foreground">
+                      <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
                         {coachError ?? 'Chưa có dữ liệu cho vị trí này.'}
                       </p>
                       <p className="mt-2 flex items-center gap-1.5 text-[12px] leading-5 text-muted-foreground">
@@ -1131,10 +1201,13 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       </p>
                     </div>
                   </div>
-                  <Button size="sm" className="h-10 shrink-0 gap-2 px-4" onClick={() => void generateCoach()} disabled={coaching}>
-                    {coaching ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCwIcon className="size-4" aria-hidden="true" />}
-                    Thử lại
-                  </Button>
+
+                  <div className="mt-5 flex justify-center sm:justify-end">
+                    <Button size="sm" className="h-10 shrink-0 gap-2 px-4" onClick={() => void generateCoach()} disabled={coaching}>
+                      {coaching ? <Loader2Icon className="size-4 animate-spin" /> : <RotateCwIcon className="size-4" aria-hidden="true" />}
+                      Thử lại
+                    </Button>
+                  </div>
                 </div>
               </div>
             )

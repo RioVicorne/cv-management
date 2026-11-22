@@ -3921,3 +3921,11 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** (1) `generateCoach` catch dùng helper `friendlyCoachError()` — TypeError hoặc message khớp "Load failed/Failed to fetch/NetworkError" → map về "Mất kết nối khi tạo chiến lược — kiểm tra mạng rồi thử lại."; message tiếng Việt từ server (apiError envelope) giữ nguyên; (2) panel lỗi full-pane thêm dòng meta ShieldCheck emerald "Lỗi tạm thời — Job của lần chạy hỏng đã được hoàn lại, thử lại không tốn thêm Job" (đúng bảo đảm hoàn một-lần ADR-308; retry 202 reuse job đang chạy không trừ thêm).
 
 **Hệ quả:** Không còn chuỗi tiếng Anh rò vào UI; user đọc được điều cần làm + bảo đảm tài chính ngay trong panel lỗi. Helper áp dụng điểm catch duy nhất gán raw err.message (generateCoach); các nhánh failFromJob/abandoned đã dùng constant tiếng Việt từ trước. FDD 3.11 không cần sửa (chi tiết trình bày). Đánh số: 335 của session icon board, lấy 336.
+
+## ADR-337 — 2026-11-22 — accepted — Panel lỗi coach: hero minh họa animation thay khối text trơn + nút center mobile (supersedes phần trình bày của ADR-336)
+
+**Bối cảnh:** Owner xem screenshot panel lỗi sau ADR-336 — vẫn "xấu quá": 3 dòng text đơn giản trong pane trống lửng, yêu cầu thêm visual graphic/animation; mobile đưa nút ra center.
+
+**Quyết định:** Panel lỗi full-pane thêm HERO minh họa theo đúng ngôn ngữ dialog family ADR-281/292 (nền gradient amber→white→indigo + 2 blob blur, viewBox 520×150): tài liệu playbook dở dang (3 dòng đã viết + dòng cuối match-dash đứt quãng + con trỏ nháy match-pulse) → bút sky với vòng retry nét đứt animate-spin 7s quanh bút → warning bubble amber pulse → 2 sparkle 4 cánh + trang trí rải (dots/cộng/vòng/tam giác); toàn bộ motion-safe. Cột nội dung max-w-xl: hero → icon+title+message+meta (giữ nguyên ADR-336) → hàng nút riêng "Thử lại" justify-center sm:justify-end (mobile CENTER theo yêu cầu owner, desktop phải).
+
+**Hệ quả:** Panel lỗi có sự sống, kể đúng nghĩa "viết dở — thử lại" thay vì text khô; nút mobile center. Không đổi logic/message (mapping friendlyCoachError giữ nguyên). Ảnh verify: audits/cv-match/calendar-check-2026-11-22/5..6-*.png. Đánh số: 336 của session lỗi coach (cùng session, lấy 337 sau khi check tail).
