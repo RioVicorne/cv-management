@@ -629,9 +629,25 @@
     transform: scale(1);
   }
 }
+
+/* Popover chi tiết sự kiện lịch (ADR-331): nhô nhẹ từ phía neo khi hover/ghim. */
+.event-pop {
+  animation: event-pop 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes event-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .checkout-enter,
-  .checkout-scan-line {
+  .checkout-scan-line,
+  .event-pop {
     animation: none !important;
   }
 }

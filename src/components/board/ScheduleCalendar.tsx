@@ -114,6 +114,28 @@ function kindStyle(kind: string) {
   return KIND_STYLE[kind] ?? KIND_STYLE.reminder;
 }
 
+/** Đặt popover chi tiết cạnh phần tử neo: ưu tiên bên phải, tràn thì trái,
+ *  kẹp trong viewport (mobile rơi về căn giữa khối — không caret). */
+function detailPopoverPos(anchor: HTMLElement): { top: number; left: number; side: 'left' | 'right' | 'center' } {
+  const r = anchor.getBoundingClientRect();
+  const W = Math.min(352, window.innerWidth - 16);
+  const H = Math.min(420, window.innerHeight - 16);
+  const gap = 10;
+  let side: 'left' | 'right' | 'center' = 'right';
+  let left = r.right + gap;
+  if (left + W > window.innerWidth - 8) {
+    left = r.left - W - gap;
+    side = 'left';
+  }
+  if (left < 8) {
+    left = Math.max(8, (window.innerWidth - W) / 2);
+    side = 'center';
+  }
+  let top = r.top + r.height / 2 - H / 2;
+  top = Math.min(Math.max(8, top), Math.max(8, window.innerHeight - 8 - H));
+  return { top, left, side };
+}
+
 function kindLabel(kind: string): string {
   return EVENT_KIND_LABELS[kind as EventKind] ?? kind;
 }
@@ -182,10 +204,49 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     notes: '',
   });
 
-  // Dialog chi tiết sự kiện (click khối trong time-grid).
+  // Popover chi tiết sự kiện (ADR-331): hover chip/khối sự kiện → hiện cạnh
+  // neo; click → ghim để bấm nút; X/Escape/bấm ngoài → đóng.
   const [detailEvent, setDetailEvent] = useState<CalendarEventData | null>(null);
+  const [detailAnchor, setDetailAnchor] = useState<HTMLElement | null>(null);
+  const [detailPinned, setDetailPinned] = useState(false);
   const [detailBusy, setDetailBusy] = useState<'done' | 'delete' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const detailHideTimer = useRef<number | null>(null);
+  const detailPinnedRef = useRef(false);
+  const detailCardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    detailPinnedRef.current = detailPinned;
+  }, [detailPinned]);
+
+  // Popover đã ghim: Escape / bấm ngoài (ngoài card + neo) → đóng.
+  useEffect(() => {
+    if (!detailPinned) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeDetail();
+    };
+    const onPointer = (e: PointerEvent) => {
+      const card = detailCardRef.current;
+      const target = e.target as Node;
+      if (card && !card.contains(target) && detailAnchor && !detailAnchor.contains(target)) closeDetail();
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+    };
+    // closeDetail chỉ gọi setters giá trị cố định — stale closure vô hại.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailPinned, detailAnchor]);
+
+  // Hover-mode: cuộn trang/container là neo trôi — đóng ngay cho khỏi lệch.
+  useEffect(() => {
+    if (!detailEvent || detailPinned) return;
+    const onScroll = () => closeDetail();
+    window.addEventListener('scroll', onScroll, true);
+    return () => window.removeEventListener('scroll', onScroll, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailEvent, detailPinned]);
 
   const dayScrollRef = useRef<HTMLDivElement>(null);
 
@@ -519,9 +580,33 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
     setWeekDetailOpen(true);
   }
 
-  function openEvent(event: CalendarEventData): void {
-    setConfirmDelete(false);
+  /** Mở popover chi tiết: hover (pin=false) hoặc click ghim (pin=true). */
+  function openDetail(event: CalendarEventData, anchor: HTMLElement, pin: boolean): void {
+    if (detailHideTimer.current) {
+      window.clearTimeout(detailHideTimer.current);
+      detailHideTimer.current = null;
+    }
     setDetailEvent(event);
+    setDetailAnchor(anchor);
+    if (pin) setDetailPinned(true);
+    else setConfirmDelete(false);
+  }
+
+  /** Rời chuột khỏi chip/popover — hẹn đóng sau nháp, kịp quay lại bấm nút. */
+  function scheduleDetailHide(): void {
+    if (detailPinnedRef.current) return;
+    if (detailHideTimer.current) window.clearTimeout(detailHideTimer.current);
+    detailHideTimer.current = window.setTimeout(() => {
+      detailHideTimer.current = null;
+      if (!detailPinnedRef.current) closeDetail();
+    }, 220);
+  }
+
+  function cancelDetailHide(): void {
+    if (detailHideTimer.current) {
+      window.clearTimeout(detailHideTimer.current);
+      detailHideTimer.current = null;
+    }
   }
 
   function openFormAt(startsAt: string): void {
@@ -605,24 +690,16 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   }
 
   function closeDetail(): void {
+    cancelDetailHide();
     setDetailEvent(null);
+    setDetailAnchor(null);
+    setDetailPinned(false);
     setConfirmDelete(false);
   }
 
   const footerLabel = draft.applicationId
     ? `Gắn với vị trí: ${applications.find((a) => a.id === draft.applicationId)?.label ?? ''}`
     : 'Sự kiện tự do, không gắn vị trí nào.';
-
-  // Link template Google Calendar cho sự kiện đang mở chi tiết — null khi
-  // startsAt lỗi shape (ẩn link, không phá footer).
-  const detailGcalUrl = detailEvent
-    ? googleCalendarEventUrl({
-        title: detailEvent.title,
-        startsAt: detailEvent.startsAt,
-        kind: detailEvent.kind,
-        notes: detailEvent.notes,
-      })
-    : null;
 
   const dayInterview = dayEvents.find((event) => event.kind === 'interview' && event.applicationId);
   // Minh họa empty-state mini lịch 3D — dùng chung rail "Sự kiện sắp tới" và panel
@@ -672,7 +749,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           <>
             <button
               type="button"
-              onClick={() => openEvent(dayEvents[0])}
+              onClick={(e) => openDetail(dayEvents[0], e.currentTarget, true)}
               className={cn('rounded-xl border-l-[3px] border-l-current p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none', kindStyle(dayEvents[0].kind).tint)}
             >
               <span className="block text-[11px] font-semibold uppercase tracking-wide opacity-80">{kindLabel(dayEvents[0].kind)}</span>
@@ -690,7 +767,14 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 <h3 className="mb-2 text-[13px] font-semibold text-foreground">Các sự kiện khác trong ngày</h3>
                 <div className="divide-y divide-border">
                   {dayEvents.slice(1).map((event) => (
-                    <button key={event.id} type="button" onClick={() => openEvent(event)} className="flex w-full items-start gap-3 py-3 text-left hover:bg-muted/30 focus-visible:outline-none">
+                    <button
+                      key={event.id}
+                      type="button"
+                      onMouseEnter={(e) => openDetail(event, e.currentTarget, false)}
+                      onMouseLeave={scheduleDetailHide}
+                      onClick={(e) => openDetail(event, e.currentTarget, true)}
+                      className="flex w-full items-start gap-3 py-3 text-left hover:bg-muted/30 focus-visible:outline-none"
+                    >
                       <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', kindStyle(event.kind).dot)} aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-foreground">{event.title}</span>
@@ -940,8 +1024,13 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                     {cellEvents.slice(0, 2).map((event, idx) => (
                       <span
                         key={event.id}
+                        // Hover chip → popover chi tiết (ADR-331); click chip ghim
+                        // thay vì mở panel ngày (stopPropagation khỏi ô lịch).
+                        onMouseEnter={(e) => { e.stopPropagation(); openDetail(event, e.currentTarget, false); }}
+                        onMouseLeave={(e) => { e.stopPropagation(); scheduleDetailHide(); }}
+                        onClick={(e) => { e.stopPropagation(); openDetail(event, e.currentTarget, true); }}
                         className={cn(
-                          'flex h-[18px] items-center gap-1 rounded px-1 text-[10px] font-medium sm:h-5 sm:gap-1.5 sm:px-1.5 sm:text-[11px]',
+                          'flex h-[18px] cursor-pointer items-center gap-1 rounded px-1 text-[10px] font-medium sm:h-5 sm:gap-1.5 sm:px-1.5 sm:text-[11px]',
                           kindStyle(event.kind).tint,
                           event.done && 'opacity-55 line-through',
                           idx > 0 && 'hidden sm:flex'
@@ -1022,7 +1111,12 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                     <div key={key} className={cn('relative min-w-0 border-l border-border/70', selectedDay === key && 'bg-primary/[0.025]')}>
                       <button type="button" onClick={() => selectWeekDay(key)} aria-label={`Chọn ${dayLabel(key)}`} className="absolute inset-0 w-full" />
                       {weekBlocks.filter((block) => block.dayIndex === dayIndex).map((block) => (
-                        <button key={block.event.id} type="button" onClick={() => openEvent(block.event)}
+                        <button
+                          key={block.event.id}
+                          type="button"
+                          onMouseEnter={(e) => openDetail(block.event, e.currentTarget, false)}
+                          onMouseLeave={scheduleDetailHide}
+                          onClick={(e) => openDetail(block.event, e.currentTarget, true)}
                           aria-label={`${block.event.title}, ${block.event.startsAt.slice(11, 16)}, ${kindLabel(block.event.kind)}`}
                           className={cn('absolute z-[2] flex min-w-0 flex-col overflow-hidden rounded px-1.5 py-1 text-left text-white focus-visible:outline-none', kindStyle(block.event.kind).solid, block.event.done && 'opacity-60')}
                           style={{ top: block.top, height: HOUR_H - 4, left: `${(block.col / block.cols) * 100}%`, width: `calc(${100 / block.cols}% - 4px)` }}>
@@ -1214,8 +1308,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                       onClick={(e) => {
                         e.stopPropagation();
                         if (suppressClickRef.current) return; // vừa thả sau khi kéo — không mở chi tiết
-                        setConfirmDelete(false);
-                        setDetailEvent(block.event);
+                        openDetail(block.event, e.currentTarget, true);
                       }}
                       style={{
                         top: block.top,
@@ -1439,46 +1532,68 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
       </Dialog>
 
       {/* Dialog chi tiết sự kiện (ADR-153): xem + hoàn thành + xóa 2 bước. */}
-      <Dialog open={detailEvent !== null} onOpenChange={(open) => !open && closeDetail()}>
-        {detailEvent && (
-          <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
-            <div className="flex items-start gap-3 border-b border-border px-5 py-4">
-              <div
+      {/* Popover chi tiết sự kiện (ADR-331) — hover hiện cạnh neo, click ghim. */}
+      {detailEvent && detailAnchor && (() => {
+        const pos = detailPopoverPos(detailAnchor);
+        // Link template Google Calendar — null khi startsAt lỗi shape (ẩn link, không phá footer).
+        const gcalUrl = googleCalendarEventUrl({
+          title: detailEvent.title,
+          startsAt: detailEvent.startsAt,
+          kind: detailEvent.kind,
+          notes: detailEvent.notes,
+        });
+        return (
+          <div
+            ref={detailCardRef}
+            role="dialog"
+            aria-label={`Chi tiết sự kiện: ${detailEvent.title}`}
+            onMouseEnter={cancelDetailHide}
+            onMouseLeave={scheduleDetailHide}
+            className="event-pop fixed z-50 w-[min(22rem,calc(100vw-1rem))]"
+            style={{ top: pos.top, left: pos.left }}
+          >
+            {/* caret chỉ về neo (bỏ qua mobile căn giữa) */}
+            {pos.side !== 'center' && (
+              <span
+                aria-hidden="true"
                 className={cn(
-                  'grid size-10 shrink-0 place-items-center rounded-lg',
-                  kindStyle(detailEvent.kind).solid
+                  'absolute top-1/2 z-[1] size-3 -translate-y-1/2 rotate-45 border-border bg-card shadow-[0_6px_16px_-6px_rgba(15,23,42,0.25)]',
+                  pos.side === 'right' ? 'left-[-6px] border-b-[1.5px] border-l-[1.5px]' : 'right-[-6px] border-r-[1.5px] border-t-[1.5px]'
                 )}
-              >
-                <CalendarIcon className="size-5" aria-hidden="true" />
+              />
+            )}
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_18px_50px_-12px_rgba(15,23,42,0.28)]">
+            <div className={cn('h-1.5 w-full', kindStyle(detailEvent.kind).dot)} aria-hidden="true" />
+            <div className="flex items-start gap-3 px-4 pt-3.5 sm:px-5">
+              <div className={cn('grid size-9 shrink-0 place-items-center rounded-lg', kindStyle(detailEvent.kind).solid)}>
+                <CalendarIcon className="size-[18px]" aria-hidden="true" />
               </div>
-              <div className="min-w-0 flex-1 pr-6">
-                <DialogTitle
-                  className={cn(
-                    'text-left text-[15px] font-bold leading-snug text-foreground',
-                    detailEvent.done && 'line-through opacity-70'
-                  )}
-                >
+              <div className="min-w-0 flex-1">
+                <p className={cn('text-[15px] font-bold leading-snug text-foreground', detailEvent.done && 'line-through opacity-70')}>
                   {detailEvent.title}
-                </DialogTitle>
-                <DialogDescription className="mt-0.5 text-left text-xs">
-                  Sự kiện · {kindLabel(detailEvent.kind)}
-                </DialogDescription>
+                </p>
+                <span className={cn('mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold', kindStyle(detailEvent.kind).tint)}>
+                  {kindLabel(detailEvent.kind)}
+                </span>
               </div>
+              <button
+                type="button"
+                onClick={closeDetail}
+                aria-label="Đóng chi tiết sự kiện"
+                className="-mr-1 -mt-1 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <XIcon className="size-4" aria-hidden="true" />
+              </button>
             </div>
 
-            <div className="flex flex-col gap-3.5 px-5 py-4">
+            <div className="mt-3 flex flex-col gap-3 border-t border-border/60 px-4 py-3.5 sm:px-5">
               <div className="flex items-start gap-2.5">
                 <ClockIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">
-                    {dayLabel(detailEvent.startsAt.slice(0, 10))}
-                  </p>
-                  <p className="text-[13px] tabular-nums text-muted-foreground">
-                    {detailEvent.startsAt.slice(11, 16)}
-                  </p>
+                  <p className="text-sm font-semibold text-foreground">{dayLabel(detailEvent.startsAt.slice(0, 10))}</p>
+                  <p className="text-[13px] tabular-nums text-muted-foreground">{detailEvent.startsAt.slice(11, 16)}</p>
                 </div>
               </div>
-
               {detailEvent.jobTitle && (
                 <div className="flex items-start gap-2.5">
                   <BriefcaseIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1488,18 +1603,15 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                   </p>
                 </div>
               )}
-
               {detailEvent.notes && (
                 <div className="flex items-start gap-2.5">
                   <StickyNoteIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <p className="min-w-0 whitespace-pre-line text-[13px] leading-relaxed text-muted-foreground">
-                    {detailEvent.notes}
-                  </p>
+                  <p className="line-clamp-4 min-w-0 whitespace-pre-line text-[13px] leading-relaxed text-muted-foreground">{detailEvent.notes}</p>
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-5">
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 {detailEvent.applicationId ? (
                   <a
@@ -1512,14 +1624,14 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                 ) : (
                   <span className="min-w-0 text-[11px] text-muted-foreground">Sự kiện tự do, không gắn vị trí.</span>
                 )}
-                {detailGcalUrl && (
+                {gcalUrl && (
                   <a
-                    href={detailGcalUrl}
+                    href={gcalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary/80"
                   >
-                    Mở trong Google Calendar
+                    Google Calendar
                     <ExternalLinkIcon className="size-3 shrink-0" aria-hidden="true" />
                   </a>
                 )}
@@ -1560,15 +1672,15 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
                     disabled={detailBusy !== null}
                     onClick={() => setConfirmDelete(true)}
                   >
-                    <Trash2Icon className="size-3.5" aria-hidden="true" />
-                    Xóa
+                    <Trash2Icon className="size-3.5" aria-hidden="true" /> Xóa
                   </Button>
                 )}
               </div>
             </div>
-          </DialogContent>
-        )}
-      </Dialog>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
