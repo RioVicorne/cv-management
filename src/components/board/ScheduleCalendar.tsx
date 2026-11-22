@@ -734,8 +734,8 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
           <div className="grid min-h-40 grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 py-5 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4 sm:py-6">
             {emptyCalendarArt}
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold leading-5 text-foreground">Chưa có lịch trình nào</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Bạn chưa có sự kiện nào trong ngày này.</p>
+              <h3 className="text-sm font-semibold leading-5 text-foreground">Chưa có sự kiện nào</h3>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Thêm lịch phỏng vấn hoặc hạn ứng tuyển để dễ theo dõi.</p>
               <Button size="sm" className="mt-3" onClick={() => openFormAt(`${selectedDay}T09:00`)}>
                 <CalendarPlusIcon className="size-3.5" aria-hidden="true" /> Thêm sự kiện
               </Button>
@@ -838,11 +838,12 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
       {view === 'month' ? (
         <div className={cn(
           'grid min-w-0 grid-cols-1 transition-[grid-template-columns,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-          monthDetailOpen
-            ? 'gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(20rem,1fr)]'
-            : upcomingOpen
-              ? 'gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,0.95fr)]'
-              : 'gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,0fr)]'
+          // Hai panel thay nhau DÙNG CHUNG một template cột — aside giữ nguyên
+          // chiều rộng khi click ngày (trước đây detail dùng cột rộng hơn khiến
+          // panel "kéo dài" ngang + lịch co giật, owner chê 22-11).
+          monthDetailOpen || upcomingOpen
+            ? 'gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,0.95fr)]'
+            : 'gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,0fr)]'
         )}>
         <section className="folio-panel min-w-0 overflow-hidden" aria-label="Lịch tháng">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
