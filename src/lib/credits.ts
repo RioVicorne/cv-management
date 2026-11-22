@@ -18,8 +18,11 @@
 
 import { appendLedger } from '@/lib/billing/ledger';
 
-/** Số lượt mặc định mỗi tài khoản (đặt ở migration 0021 — giữ hai chỗ đồng bộ). */
-export const MATCH_CREDITS_DEFAULT = 20;
+/** Số lượt miễn phí mỗi tài khoản (ADR-326: hạ 20→3). Set TƯỜNG MINH ở mọi
+ * đường tạo user (identity.ts / email-flow.ts) — DDL migration 0021 vẫn
+ * DEFAULT 20 (SQLite không ALTER COLUMN DEFAULT được) — không được để đường
+ * INSERT users nào thiếu cột này kẻo user mới nhận mức cũ. */
+export const MATCH_CREDITS_DEFAULT = 3;
 
 export const CREDITS_EXHAUSTED_MESSAGE =
   `Bạn đã dùng hết ${MATCH_CREDITS_DEFAULT} credit AI của tài khoản này. ` +

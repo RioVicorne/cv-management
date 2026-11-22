@@ -1,6 +1,7 @@
 import type { AstroCookies } from 'astro';
 import { sendAuthEmail } from '@/lib/auth/email';
 import { signupGrantLedgerStmt } from '@/lib/billing/ledger';
+import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
 import { newOtpCode } from '@/lib/auth/tokens';
 import { hmacHex } from '@/lib/auth/codec';
 import { allowAuthAttempt, clearAuthBucket, isAuthBlocked, recordAuthFailure } from '@/lib/auth/rate-limit';
@@ -199,13 +200,14 @@ export async function handleEmailAction(options: {
 
     const id = crypto.randomUUID();
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO users (id, primary_auth_key, email, name, onboarded) VALUES (?, ?, ?, NULL, 0)')
-        .bind(id, `email:${email}`, email),
+      env.DB.prepare('INSERT INTO users (id, primary_auth_key, email, name, onboarded, match_credits) VALUES (?, ?, ?, NULL, 0, ?)')
+        .bind(id, `email:${email}`, email, MATCH_CREDITS_DEFAULT),
       env.DB.prepare("INSERT INTO auth_identities (provider, subject, user_id) VALUES ('email', ?, ?)")
         .bind(email, id),
       env.DB.prepare('INSERT INTO user_emails (email, user_id) VALUES (?, ?)')
         .bind(email, id),
-      // ADR-299: dòng ledger grant_signup (+mức miễn phí 20) — cùng transaction
+      // ADR-299: dòng ledger grant_signup (+mức miễn phí MATCH_CREDITS_DEFAULT,
+      // ADR-326 hạ 20→3) — cùng transaction
       signupGrantLedgerStmt(env.DB, id),
     ]);
     await sendOtpEmail({ db: env.DB, env, delivery, email, userId: id, verified: false });

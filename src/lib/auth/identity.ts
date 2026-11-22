@@ -1,4 +1,5 @@
 import { signupGrantLedgerStmt } from '@/lib/billing/ledger';
+import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
 
 export type OAuthProvider = 'google' | 'github';
 
@@ -68,14 +69,15 @@ export async function resolveOAuthUser(
   const id = crypto.randomUUID();
   await db.batch([
     db.prepare(
-      `INSERT INTO users (id, primary_auth_key, email, name, avatar_url, onboarded)
-       VALUES (?, ?, ?, ?, ?, 0)`
-    ).bind(id, `${identity.provider}:${identity.subject}`, email, identity.name, identity.avatarUrl),
+      `INSERT INTO users (id, primary_auth_key, email, name, avatar_url, onboarded, match_credits)
+       VALUES (?, ?, ?, ?, ?, 0, ?)`
+    ).bind(id, `${identity.provider}:${identity.subject}`, email, identity.name, identity.avatarUrl, MATCH_CREDITS_DEFAULT),
     db.prepare('INSERT INTO auth_identities (provider, subject, user_id, profile_json) VALUES (?, ?, ?, ?)')
       .bind(identity.provider, identity.subject, id, identity.profileJson ?? null),
     db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES (?, ?, datetime('now'))")
       .bind(email, id),
-    // ADR-299: dòng ledger grant_signup (+mức miễn phí 20) — cùng transaction
+    // ADR-299: dòng ledger grant_signup (+mức miễn phí MATCH_CREDITS_DEFAULT,
+    // ADR-326 hạ 20→3) — cùng transaction
     signupGrantLedgerStmt(db, id),
   ]);
   return { id, onboarded: 0 };

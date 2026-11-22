@@ -80,7 +80,7 @@ export async function appendLedger(db: D1Database, e: CreditLedgerEvent): Promis
 
 /** Dòng grant signup (+mức miễn phí) — nhúng vào batch tạo user: delta và
  *  balance_after đọc từ chính users row vừa INSERT trong cùng transaction
- *  (column DEFAULT 20 của migration 0021), không hardcode số ở đây. */
+ *  (match_credits set tường minh lúc tạo user — ADR-326), không hardcode số ở đây. */
 export function signupGrantLedgerStmt(db: D1Database, userId: string): D1PreparedStatement {
   return db
     .prepare(
