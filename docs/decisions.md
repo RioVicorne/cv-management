@@ -3888,6 +3888,8 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Vòng 4 (owner: "design lại UIUX của cái form này chưa" — chỉ popover xem nhanh):** nới nhịp (px-5, header pt-4, body gap-3.5), icon box size-10 rounded-xl, title text-base, chip kind uppercase tracking-wide, giờ xuống dòng riêng mono semibold, footer tách 2 hàng (links / actions) — "Hoàn thành" đổi sang SOLID primary (đỏ khi chưa done → tím app), "Xóa" giữ ghost đỏ; bỏ divider giữa body (thoáng hơn). Vision review 8.5/10.
 
+**Vòng 5 (owner):** hover vào **Ô NGÀY** (không cần đúng chip) → popover GỌN liệt kê mọi sự kiện của ngày (dot kind + giờ mono + title truncate, tối đa 5 + "+N sự kiện khác", footer hint "Bấm vào ngày để xem chi tiết và hành động", X đóng) — nhiều sự kiện mà hiện đầy đủ sẽ rối. Chi tiết + HÀNH ĐỘNG dồn hết về aside: task card đầu ngày thêm hàng hành động (Hoàn thành solid/outline + Xóa 2 bước + link lộ trình + Google Calendar ADR-324). Bỏ hover chip/khối tuần/ngày; ô trống hover không mở; mobile agenda tuần bấm → chuyển view Ngày. State popover đổi từ event sang day-key (detailDay). Lưu ý data: startsAt qua UI luôn ISO "T" (gcal parse được); test SQL chèn khoảng trắng làm link ẩn — không phải bug.
+
 **Hệ quả:** Xem chi tiết nhanh không rời ngôn ngữ con trỏ; bớt 1 lớp modal. Popover là div role=dialog không trap focus (hover tooltip pattern) — pinned mới có Escape/outside-close; keyboard user vẫn mở được qua click/Enter trên chip/khối (chip là span trong button — focus đi qua button ô ngày). Verify playwright 4/4: hover hiện / rời đóng / click ghim / bấm ngoài đóng; build + 725 tests pass. FDD 3.6 cập nhật.
 
 ## ADR-333 — 2026-11-22 — accepted — Bỏ nút "Tìm việc mới" trùng ở header section Quyết định ứng tuyển
