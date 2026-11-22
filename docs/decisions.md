@@ -3738,3 +3738,12 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Badge chỉ còn chữ "TIẾT KIỆM" (solid tím). Số liệu giảm giá không mất — đã có đủ quanh giá: neo gạch ngang 247.500đ + chip −20% (ADR-312) + dòng "tiết kiệm 1.940đ mỗi credit" trong checklist.
 
 **Hệ quả:** Badge ngắn gọn hơn, không lặp số thứ ba lần trên cùng card.
+
+## ADR-316 — 2026-11-22 — accepted — Đồng bộ tagline /pricing về quy tắc copy ADR-314 (owner duyệt "fix đi" 22-11)
+
+**Bối cảnh:** ADR-314 dọn slop copy cho /upgrade nhưng để nguyên /pricing theo phạm vi yêu cầu lúc đó; consequence của ADR-314 ghi rõ "khi owner muốn đồng bộ thì áp cùng quy tắc". 22-11 owner duyệt đồng bộ trong đợt dọn nợ.
+
+**Quyết định:** Áp quy tắc ADR-314 (danh ngữ tĩnh, cú pháp đối xứng, tránh "săn việc / hành trình") cho /pricing: tagline gói miễn phí "Đủ mọi tính năng AI, không bản rút gọn" (tả thực tế sản phẩm — free là full product, không bản rút gọn); tagline 2 gói trả phí LẤY NGUYÊN từ /upgrade cho đồng nhất một giọng bán hàng: "Dành cho đợt ứng tuyển tập trung" (Gói 10) / "Dành cho ứng tuyển đa vị trí" (Gói 25). Dọn nốt 2 dòng cùng tông slop còn sót trên trang: og:description bỏ "trọn bộ săn việc" (đổi thành mô tả факт: "CV viết riêng cho từng tin việc, lộ trình học, chuẩn bị phỏng vấn — trả một lần…"), dòng CTA cuối "trải trọn một hành trình săn việc thật" → "20 credit dùng thử mọi tính năng AI" (số thật, specific hơn).
+
+**Hệ quả:** Meta description (served cho SEO) giữ nguyên — không còn từ slop. Tagline 2 gói /pricing ↔ /upgrade một nguồn ngữ nghĩa; đổi tên gói sau này đổi ở packs (labels.ts/packs.ts) như cũ.
+
