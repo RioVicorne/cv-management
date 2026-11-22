@@ -2,7 +2,7 @@
 // (app SSR có session cookie). Chỉ static hash + fonts + icons cache-first.
 // Đổi file này hay manifest → PHẢI bump VERSION (cache đặt tên theo VERSION,
 // activate dọn cache bản cũ).
-const VERSION = 'cvm-v2';
+const VERSION = 'cvm-v3';
 // Workers static assets html_handling: /offline.html redirect 307 → /offline
 // (clean URL serve trực tiếp 200) — precache bằng /offline để khỏi đi qua redirect.
 // Tương tự /boot.html serve tại /boot (ADR-329).
@@ -42,6 +42,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+
+  // /boot (ADR-329): HTML tĩnh KHÔNG session — cache-first cho navigation để
+  // cold launch vẽ splash NGAY từ Cache Storage, không đợi mạng (precache ở
+  // install; nội dung thay đổi đi kèm VERSION bump như offline fallback).
+  if (
+    (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) &&
+    (url.pathname === BOOT_URL || url.pathname === BOOT_URL + '.html')
+  ) {
+    event.respondWith(caches.match(BOOT_URL).then((hit) => hit || fetch(req)));
+    return;
+  }
 
   // HTML navigation: network-first, KHÔNG cache.put — trang SSR có auth.
   // Mất mạng → trả về trang offline đã precache.
