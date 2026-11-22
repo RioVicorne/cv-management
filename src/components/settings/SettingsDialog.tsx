@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { SecurityOverview } from '@/components/security/types';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn, displayName } from '@/lib/utils';
 
 // ADR-184: mục "Kết nối AI" render đủ UI MCP ngay trong popup (thay RowLink
@@ -218,6 +219,25 @@ function RowButton({
       </span>
       <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
     </button>
+  );
+}
+
+/** Bone khớp layout panel (ADR-334 áp dụng qua ADR-336): dãy hàng như RowButton
+ *  — icon tròn + dòng nhãn + dòng mô tả. Dùng cho (a) Suspense fallback khi
+ *  chunk lazy của tab đang tải, (b) trạng thái đang fetch data panel. */
+function PanelSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="py-1" role="status" aria-label="Đang tải">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3.5 rounded-xl px-3 py-3">
+          <Skeleton className="size-9 shrink-0 rounded-full" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2 py-0.5">
+            <Skeleton className="h-3.5 w-1/3" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -460,7 +480,7 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
           )}
           <div className="px-5 pb-6 md:px-7">
             <ChunkErrorBoundary onRetry={reloadWithPopup(section)}>
-              <Suspense fallback={<p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>}>
+              <Suspense fallback={<PanelSkeleton />}>
                 {section === 'account' && (
                   <AccountPanel
                     name={name}
@@ -510,9 +530,7 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
                         </button>
                       </p>
                     )}
-                    {!secData && secLoading && !secError && (
-                      <p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>
-                    )}
+                    {!secData && secLoading && !secError && <PanelSkeleton rows={3} />}
                     {secData && !secError && securityView === 'passkey' && (
                       <PasskeyPanel passkeys={secData.passkeys} onChange={loadSecurity} />
                     )}
@@ -532,9 +550,7 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
                         </button>
                       </p>
                     )}
-                    {!integData && integLoading && !integError && (
-                      <p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>
-                    )}
+                    {!integData && integLoading && !integError && <PanelSkeleton rows={3} />}
                     {integData && !integData.enabled && (
                       <p className="px-1 text-[13px] text-muted-foreground">Máy chủ MCP chưa được bật trên môi trường này.</p>
                     )}
@@ -562,7 +578,7 @@ export default function SettingsDialog({ open, onOpenChange, initialSection, use
                         </div>
                         <div className="mt-4">
                           <ChunkErrorBoundary onRetry={retryIntegrationsChunk}>
-                            <Suspense fallback={<p className="px-1 text-[13px] text-muted-foreground">Đang tải…</p>}>
+                            <Suspense fallback={<PanelSkeleton />}>
                               {integTab === 'connect' && (
                                 <ConnectPanel
                                   endpoint={integData.endpoint ?? ''}

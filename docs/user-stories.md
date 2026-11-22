@@ -762,3 +762,14 @@ AC:
 - [ ] `SkeletonReveal`: handoff 1 khối — skeleton overlay bị wipe trái→phải (clip-path) lộ content bên dưới, overlay unmount sau wipe, không layout shift.
 - [ ] `SkeletonResolveList/Row`: nhiều hàng chia sẻ 1 cờ loading, crossfade stagger theo index (content fade-in + overlay fade-out), content chiếm layout ngay từ đầu (zero CLS).
 - [ ] Dùng được cả trong island React lẫn trang .astro (SSR tĩnh: sweep vẫn chạy vì là CSS thuần; gating viewport chỉ hiệu lực sau khi hydrate).
+
+## US-61 — Chuyển tab trên PWA mobile không còn đứng im mấy giây (FDD 6.18, ADR-338)
+
+Là người dùng PWA trên mobile, tôi muốn bấm chuyển tab là thấy phản hồi ngay và trang mới hiện nhanh — thay vì trang cũ đứng im vài giây rồi mới nhảy.
+
+AC:
+- [ ] Sau khi trang tải xong, HTML các trang nav được prefetch nền (idle, tuần tự 350ms/đường dẫn, bỏ qua khi save-data/offline/ẩn tab).
+- [ ] Bấm link nội bộ: thanh progress mỏng 3px hiện sau 150ms (không flash khi navigation được phục vụ tức thì từ micro-cache), biến mất khi trang mới bắt đầu.
+- [ ] Navigation vào trang vừa prefetch (< 45s) được phục vụ NGAY từ SW micro-cache kèm revalidate nền; entry quá TTL thì đi mạng như cũ.
+- [ ] Không bao giờ lưu/phục vụ HTML redirect (302 login) làm nội dung trang; logout thành công xóa sạch micro-cache.
+- [ ] Tab Settings popup: đang tải chunk lazy / đang fetch data hiển thị skeleton hàng (icon tròn + nhãn + mô tả) thay vì chữ "Đang tải…".

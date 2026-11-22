@@ -222,6 +222,7 @@ CV-Match
 | 6.15 | US-54 | F6 — Nền tảng: trang Điều khoản sử dụng /terms + đồng ý 2 văn bản lúc đăng ký (ADR-207) |
 | 6.16 | US-57 | F6 — Nền tảng: PWA installable + service worker offline保守, không cache HTML/API (ADR-320) + boot splash graphic standalone (ADR-325) |
 | 6.17 | US-60 | F6 — Nền tảng UI: Skeleton primitive port motion.dev (ADR-334) — bone khớp hình học content (children tàng hình), shimmer sweep compositor-only, handoff SkeletonReveal (wipe) / SkeletonResolveList+Row (stagger, zero CLS) |
+| 6.18 | US-61 | F6 — Nền tảng: chuyển trang PWA mobile phản hồi tức thì (ADR-338) — idle-prefetch HTML nav vào micro-cache SW (TTL 45s, guard redirect, xóa khi logout, VERSION cvm-v4) + thanh progress 3px khi bấm link + Skeleton áp vào tab Settings (thay 4 chỗ "Đang tải…") |
 
 ## F9 — Career Intelligence & Compensation (ADR-134→148)
 > *(CODE-006, audit run-4: đánh lại số từ F8/8.x — tránh trùng nhánh 8 "Gói việc & Thanh toán" trong tree và mermaid)*
