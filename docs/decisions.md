@@ -3940,10 +3940,10 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Hệ quả:** Bấm nav sau khi prefetch xong (~vài giây idle) → navigation tức thì từ micro-cache (bar không kịp hiện); prefetch chưa xong → thanh bar phản hồi ngay thay vì đứng im. Stale window ≤ 45s chỉ ảnh hưởng số hiển thị tĩnh (badge nav/số dư) và được revalidate nền cho lần sau; query string (?new=…) không match cache → đi mạng như thường. Tốn thêm ~N-1 request HTML mỗi lần vào trang (N = số mục nav, ~7) + D1 read tương ứng — chấp nhận để đổi UX app-like. Test: tests/pwa/nav-prefetch.test.ts (7 assert source-level: VERSION bump, nhánh prefetch trước navigation, guard redirect, logout clear, marker Base). Đánh số: 336/337 của session coach lỗi — lấy 338 sau khi check tail. FDD 6.18 + US-61.
 
-## ADR-338 — 2026-11-22 — accepted — Panel lỗi coach: nền gradient = TOÀN THÂN pane, text nằm trong visual (supersedes phần bố cục của ADR-337)
+## ADR-339 — 2026-11-22 — accepted — Panel lỗi coach: nền gradient = TOÀN THÂN pane, text nằm trong visual (supersedes phần bố cục của ADR-337)
 
 **Bối cảnh:** Owner xem screenshot ADR-337 — visual chỉ là 1 container nhỏ nổi trên nền trắng, yêu cầu "kéo full cái body" và bỏ các dòng text VÀO TRONG visual (cùng quỹ đạo ADR-322→323 checkout: từ hero banner nhỏ → visual là panel).
 
 **Quyết định:** Bỏ wrapper padding + hero nhỏ; container lỗi là `relative flex flex-1 flex-col overflow-hidden bg-gradient-to-br from-amber-50 via-white to-indigo-50` phủ TOÀN pane (desktop bo theo panel, mobile flush HC#12), 3 blob blur lớn ở 3 góc; SVG minh họa + khối icon/title/message/meta + hàng nút nằm cùng trong đó (max-w-xl justify-center, py-10). Giữ nguyên: friendlyCoachError (ADR-336), animation match-*/spin (ADR-337), nút justify-center sm:justify-end, thẻ icon bg-white/80 nổi trên gradient.
 
-**Hệ quả:** Pane lỗi nhìn như một "sân khấu" liền khối thay vì card nổi; không đổi logic. Ảnh verify: audits/.../7..8-coach-error-fullbody-*.png. tsc + build pass. Đánh số: 337 của session này, lấy 338 sau khi check tail.
+**Hệ quả:** Pane lỗi nhìn như một "sân khấu" liền khối thay vì card nổi; không đổi logic. Ảnh verify: audits/.../7..8-coach-error-fullbody-*.png. tsc + build pass. Đánh số: 337 của session này; 338 bị session song song lấy giữa chừng (PWA micro-cache) — RENUMBER 338→339 sau khi commit 904803a cuội entry (gotcha lần 2: check tail và append KHÔNG atomic).
