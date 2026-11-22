@@ -104,8 +104,8 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
     `&des=${encodeURIComponent(order.code)}&template=compact`;
 
   return (
-    <div className={`mx-auto flex w-full flex-col gap-6 ${visualStatus === 'paid' || visualStatus === 'expired' ? '' : 'max-w-6xl'}`}>
-      <div className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${visualStatus === 'pending' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.82fr)] lg:items-start' : ''}`}>
+    <div className={`mx-auto flex w-full flex-col gap-6 ${visualStatus === 'expired' ? 'flex-1 ' : ''}${visualStatus === 'paid' || visualStatus === 'expired' ? '' : 'max-w-6xl'}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${visualStatus === 'pending' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.82fr)] lg:items-start' : ''} ${visualStatus === 'expired' ? 'flex-1' : ''}`}>
         {visualStatus === 'pending' && (
           <section className="checkout-enter flex flex-col items-center gap-3 border-b border-border pb-6 lg:min-h-[520px] lg:justify-center lg:rounded-2xl lg:border lg:bg-card lg:p-8" aria-labelledby="checkout-qr-title">
             <div className="checkout-qr-frame relative grid aspect-square w-full max-w-[340px] place-items-center overflow-hidden rounded-2xl border border-border bg-white p-3 shadow-[0_10px_34px_-24px_rgba(16,24,40,0.45)]">
@@ -123,7 +123,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
           </section>
         )}
 
-          <aside className={`checkout-enter min-w-0 w-full [animation-delay:100ms] ${visualStatus === 'pending' ? 'overflow-hidden rounded-2xl border border-border bg-card' : ''}`}>
+          <aside className={`checkout-enter flex min-w-0 w-full flex-col [animation-delay:100ms] ${visualStatus === 'pending' ? 'overflow-hidden rounded-2xl border border-border bg-card' : ''}`}>
             {visualStatus === 'pending' && (
             <div className="p-5 sm:p-6">
               <div className="flex items-start justify-between gap-4">
@@ -155,7 +155,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
               <p className="mt-2 text-[11px] leading-4 text-muted-foreground">Đơn hết hạn sau 5 phút. Nếu bạn đã chuyển tiền, đội ngũ sẽ kiểm tra giao dịch và xử lý.</p>
             </div>
             )}
-            <div className={visualStatus === 'pending' ? 'min-w-0 border-t border-border px-5 pb-5 pt-4 sm:px-6 sm:pb-6' : 'min-w-0'}>
+            <div className={`${visualStatus === 'pending' ? 'border-t border-border px-5 pb-5 pt-4 sm:px-6 sm:pb-6' : ''} ${visualStatus === 'expired' ? 'flex flex-1 flex-col' : ''} min-w-0`}>
               {visualStatus === 'pending' && <p className="mb-1 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Thông tin nhận tiền</p>}
               <CheckoutStatus
                 code={order.code}

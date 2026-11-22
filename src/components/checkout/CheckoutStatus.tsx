@@ -3,7 +3,7 @@
 // Chỉ dùng react + lucide-react (đã có trong optimizeDeps.include — ADR-192).
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRightIcon, CheckIcon, CircleCheckIcon, CopyIcon, LoaderCircleIcon, MailIcon, ReceiptTextIcon, TicketCheckIcon } from 'lucide-react';
+import { ArrowRightIcon, BanknoteIcon, CalendarClockIcon, CheckIcon, CircleCheckIcon, CopyIcon, LoaderCircleIcon, MailIcon, ReceiptTextIcon, ShieldCheckIcon, TicketCheckIcon } from 'lucide-react';
 
 export type CheckoutOrderStatus = 'pending' | 'paid' | 'mismatch' | 'cancelled' | 'expired' | 'refunded';
 
@@ -182,13 +182,13 @@ export default function CheckoutStatus({
       <div
         role="status"
         aria-labelledby="checkout-expired-title"
-        className="checkout-enter relative min-w-0 overflow-hidden rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-orange-50/70 to-rose-50/60"
+        className="checkout-enter relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-orange-50/70 to-rose-50/60"
       >
         {/* blob màu trang trí hai góc */}
         <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 size-64 rounded-full bg-orange-200/40 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -right-16 size-72 rounded-full bg-rose-200/40 blur-3xl" />
 
-        <div className="relative grid lg:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)] lg:items-center lg:gap-4">
+        <div className="relative grid flex-1 content-center lg:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)] lg:items-center lg:gap-4">
           {/* sân khấu minh họa */}
           <div className="px-4 pb-1 pt-7 sm:px-8 lg:py-10 lg:pl-10">
             <svg viewBox="0 0 520 300" role="img" aria-labelledby="expired-scene-title expired-scene-desc" className="mx-auto block h-auto w-full max-w-[560px]">
@@ -264,9 +264,25 @@ export default function CheckoutStatus({
               Quá hạn 05:00
             </p>
             <h1 id="checkout-expired-title" className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Đơn đã hết hạn</h1>
-            <p className="text-sm leading-6 text-foreground/75 sm:text-base">
-              Đơn được giữ trong 5 phút để chờ chuyển khoản và vừa quá hạn. Không có credit nào bị ảnh hưởng.
-            </p>
+            <div>
+              <p className="text-sm leading-6 text-foreground/75 sm:text-base">
+                Đơn thanh toán chỉ hết hiệu lực giữ chỗ sau 5 phút — bạn không mất gì:
+              </p>
+              <ul className="mt-3.5 flex flex-col gap-3">
+                <li className="flex items-start gap-2.5">
+                  <ShieldCheckIcon size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+                  <span className="text-sm font-medium leading-5 text-foreground/85">Không trừ tiền, không trừ credit</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <BanknoteIcon size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+                  <span className="text-sm font-medium leading-5 text-foreground/85">Đã chuyển khoản? Tiền vẫn được đối soát đầy đủ</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CalendarClockIcon size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+                  <span className="text-sm font-medium leading-5 text-foreground/85">Tạo đơn mới bất cứ lúc nào, quyền lợi giữ nguyên</span>
+                </li>
+              </ul>
+            </div>
 
             <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-dashed border-amber-300/80 bg-white/60 px-4 py-3 backdrop-blur-sm">
               <span className="text-xs font-medium text-muted-foreground">Mã đơn</span>
@@ -295,10 +311,6 @@ export default function CheckoutStatus({
                 <MailIcon size={15} aria-hidden="true" /> Kiểm tra giao dịch
               </a>
             </div>
-
-            <p className="text-xs leading-5 text-foreground/70">
-              Đã chuyển tiền? Giao dịch đúng nội dung vẫn được đối soát — gửi email kèm mã đơn, đội ngũ phản hồi trong giờ hành chính.
-            </p>
           </div>
         </div>
       </div>
