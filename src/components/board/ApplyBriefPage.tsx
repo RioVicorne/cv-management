@@ -43,6 +43,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CoachLoadingState, CoachReferences, PrepSteps, StagePredictions, StageRing, type CoachStage } from '@/components/board/CoachPlaybook';
+import { buildStageEventDraft, googleCalendarEventUrl } from '@/lib/gcal';
 import type { TailoredCV } from '@/lib/schemas/tailored';
 import type { EventKind, InterviewCoachPrep } from '@/lib/schemas/application';
 import { EVENT_KIND_LABELS } from '@/lib/schemas/application';
@@ -270,6 +271,13 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const [scheduleKind, setScheduleKind] = useState<EventKind>('deadline');
   const [scheduleTitle, setScheduleTitle] = useState('');
   const [scheduleAt, setScheduleAt] = useState('');
+  // Notes prefill từ stage coach (draft) — gửi kèm POST /api/events khi có.
+  const [scheduleNotes, setScheduleNotes] = useState('');
+  // Hint thời điểm của AI (timelineHint) — CHỈ hiển thị trong dialog, không
+  // bao giờ parse thành mốc giờ (ADR-005).
+  const [scheduleHint, setScheduleHint] = useState<string | null>(null);
+  // Lưu xong → dialog chuyển sang trạng thái thành công kèm link Google Calendar.
+  const [scheduleSaved, setScheduleSaved] = useState(false);
   const [savingEvent, setSavingEvent] = useState(false);
   // ADR-308: "phiên" của vòng theo dõi lần sinh ở server — bump để hủy mọi vòng
   // poll đang treo (bấm tạo mới / đổi applicationId / rời trang).
@@ -638,7 +646,25 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   function openSchedule(step: StepData): void {
     setScheduleKind(suggestKindForLabel(step.label));
     setScheduleTitle(step.label);
+    setScheduleNotes('');
+    setScheduleHint(null);
     setScheduleAt(defaultStartValue());
+    setScheduleSaved(false);
+    setScheduleOpen(true);
+  }
+
+  /** Đặt lịch cho vòng CHỈ có dự đoán AI (chưa có step): prefill từ
+   *  buildStageEventDraft — kind interview, tiêu đề "vòng · vị trí", notes
+   *  mục tiêu + chiến thuật + checklist prep. Mốc giờ user tự chọn
+   *  (timelineHint chỉ là hint hiển thị — ADR-005, không parse). */
+  function openStageSchedule(stage: CoachStage): void {
+    const draft = buildStageEventDraft(stage, app.jobTitle);
+    setScheduleKind('interview');
+    setScheduleTitle(draft.title);
+    setScheduleNotes(draft.notes);
+    setScheduleHint(stage.timelineHint);
+    setScheduleAt(defaultStartValue());
+    setScheduleSaved(false);
     setScheduleOpen(true);
   }
 
@@ -654,12 +680,16 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
           kind: scheduleKind,
           title: scheduleTitle.trim() || fallback.jobTitle,
           startsAt: scheduleAt,
+          // Chỉ gửi notes khi có nội dung (flow step cũ gửi body y như trước).
+          ...(scheduleNotes.trim() ? { notes: scheduleNotes } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
       if (!res.ok) throw new Error(data.message ?? data.error ?? `Lỗi ${res.status}`);
       toast.success('Đã thêm vào lịch ứng tuyển — xem trên trang Lịch.');
-      setScheduleOpen(false);
+      // Không đóng ngay: dialog chuyển sang trạng thái thành công kèm link
+      // "Mở trong Google Calendar" (template URL dựng client-side).
+      setScheduleSaved(true);
       await refetchBrief();
     } catch (err) {
       toast.error((err as Error).message);
@@ -680,6 +710,16 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
   const isReady = !!match && match.score >= 70;
   const score = match?.score ?? app.score ?? null;
   const canRegen = steps.length > 0 && stepsDone === 0 && !hasOutcome;
+  // Link template Google Calendar cho sự kiện VỪA lưu (trạng thái thành công
+  // của dialog đặt lịch) — null khi startsAt lỗi shape → UI ẩn link.
+  const scheduleGcalUrl = scheduleSaved
+    ? googleCalendarEventUrl({
+        title: scheduleTitle.trim() || fallback.jobTitle,
+        startsAt: scheduleAt,
+        kind: scheduleKind,
+        notes: scheduleNotes,
+      })
+    : null;
   // ADR-285: chưa có coach + chưa lỗi → hero CTA chờ user bấm (mở trang không
   // bao giờ tự tốn credit); bấm CTA → dialog xác nhận → coaching → loading.
   const awaitingStart = !loading && !error && steps.length === 0 && !coachPrep && !coachError;
@@ -1317,6 +1357,22 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
                       )}
                     </div>
                   )}
+                  {/* Vòng chỉ có dự đoán AI (chưa có step): vẫn đặt lịch được —
+                      prefill từ stage; mốc giờ user chọn, timelineHint chỉ hiển
+                      thị (ADR-005). */}
+                  {!round.step && round.stage && (
+                    <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 gap-1 px-2 text-[12px] text-muted-foreground hover:text-foreground"
+                        onClick={() => openStageSchedule(round.stage!)}
+                      >
+                        <CalendarPlusIcon className="size-3.5" />
+                        Đặt lịch
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 {round.stage && (
                   <div className="min-w-0 border-t border-border py-3.5 lg:border-l lg:border-t-0 lg:pl-8">
@@ -1549,68 +1605,110 @@ export default function ApplyBriefPage({ applicationId, fallback }: ApplyBriefPa
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: Đặt lịch cho một bước (kind/tiêu đề gợi ý sẵn) */}
-      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
+      {/* Dialog: Đặt lịch cho một bước / vòng coach (kind/tiêu đề gợi ý sẵn).
+          Lưu xong không đóng ngay — chuyển sang trạng thái thành công kèm link
+          "Mở trong Google Calendar" (template URL, mở tab mới). */}
+      <Dialog
+        open={scheduleOpen}
+        onOpenChange={(open) => {
+          setScheduleOpen(open);
+          if (!open) setScheduleSaved(false);
+        }}
+      >
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Đặt lịch cho bước này</DialogTitle>
-            <DialogDescription>
-              {app.jobTitle} tại {app.jobCompany}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="step-schedule-kind" className="text-[13px] font-medium text-foreground">
-                Loại
-              </label>
-              <select
-                id="step-schedule-kind"
-                value={scheduleKind}
-                onChange={(e) => setScheduleKind(e.target.value as EventKind)}
-                className="select-native h-10 w-full rounded-lg"
-              >
-                {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
-                  <option key={kind} value={kind}>
-                    {EVENT_KIND_LABELS[kind]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="step-schedule-title" className="text-[13px] font-medium text-foreground">
-                Tiêu đề
-              </label>
-              <input
-                id="step-schedule-title"
-                value={scheduleTitle}
-                onChange={(e) => setScheduleTitle(e.target.value)}
-                maxLength={120}
-                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none"
-                placeholder="Ví dụ: Phỏng vấn kỹ thuật vòng 1"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="step-schedule-at" className="text-[13px] font-medium text-foreground">
-                Thời gian
-              </label>
-              <input
-                id="step-schedule-at"
-                type="datetime-local"
-                value={scheduleAt}
-                onChange={(e) => setScheduleAt(e.target.value)}
-                className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setScheduleOpen(false)}>
-              Hủy
-            </Button>
-            <Button onClick={() => void addSchedule()} disabled={savingEvent || !scheduleAt}>
-              {savingEvent ? <Loader2Icon className="size-4 animate-spin" /> : <CalendarPlusIcon className="size-4" />}
-              Thêm vào lịch
-            </Button>
-          </DialogFooter>
+          {scheduleSaved ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Đã thêm vào lịch</DialogTitle>
+                <DialogDescription>
+                  {app.jobTitle} tại {app.jobCompany}
+                </DialogDescription>
+              </DialogHeader>
+              {scheduleGcalUrl ? (
+                <a
+                  href={scheduleGcalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary underline decoration-primary/30 underline-offset-4 transition-colors hover:text-primary/80"
+                >
+                  Mở trong Google Calendar
+                  <MoveRightIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                </a>
+              ) : (
+                <p className="text-[13px] text-muted-foreground">Xem và chỉnh sửa sự kiện này trên trang Lịch.</p>
+              )}
+              <DialogFooter>
+                <Button onClick={() => setScheduleOpen(false)}>Đóng</Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>Đặt lịch cho bước này</DialogTitle>
+                <DialogDescription>
+                  {app.jobTitle} tại {app.jobCompany}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="step-schedule-kind" className="text-[13px] font-medium text-foreground">
+                    Loại
+                  </label>
+                  <select
+                    id="step-schedule-kind"
+                    value={scheduleKind}
+                    onChange={(e) => setScheduleKind(e.target.value as EventKind)}
+                    className="select-native h-10 w-full rounded-lg"
+                  >
+                    {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
+                      <option key={kind} value={kind}>
+                        {EVENT_KIND_LABELS[kind]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="step-schedule-title" className="text-[13px] font-medium text-foreground">
+                    Tiêu đề
+                  </label>
+                  <input
+                    id="step-schedule-title"
+                    value={scheduleTitle}
+                    onChange={(e) => setScheduleTitle(e.target.value)}
+                    maxLength={120}
+                    className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none"
+                    placeholder="Ví dụ: Phỏng vấn kỹ thuật vòng 1"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="step-schedule-at" className="text-[13px] font-medium text-foreground">
+                    Thời gian
+                  </label>
+                  {scheduleHint && (
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      Gợi ý của AI: {scheduleHint} — chỉ là ước lượng, bạn chọn mốc giờ thật.
+                    </p>
+                  )}
+                  <input
+                    id="step-schedule-at"
+                    type="datetime-local"
+                    value={scheduleAt}
+                    onChange={(e) => setScheduleAt(e.target.value)}
+                    className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => setScheduleOpen(false)}>
+                  Hủy
+                </Button>
+                <Button onClick={() => void addSchedule()} disabled={savingEvent || !scheduleAt}>
+                  {savingEvent ? <Loader2Icon className="size-4 animate-spin" /> : <CalendarPlusIcon className="size-4" />}
+                  Thêm vào lịch
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

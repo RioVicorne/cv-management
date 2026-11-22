@@ -10,6 +10,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
+  ExternalLinkIcon,
   Loader2Icon,
   PanelRightCloseIcon,
   PanelRightOpenIcon,
@@ -26,6 +27,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { googleCalendarEventUrl } from '@/lib/gcal';
 import { EVENT_KIND_LABELS, type EventKind } from '@/lib/schemas/application';
 import { cn } from '@/lib/utils';
 
@@ -625,6 +627,17 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
   const footerLabel = draft.applicationId
     ? `Gắn với vị trí: ${applications.find((a) => a.id === draft.applicationId)?.label ?? ''}`
     : 'Sự kiện tự do, không gắn vị trí nào.';
+
+  // Link template Google Calendar cho sự kiện đang mở chi tiết — null khi
+  // startsAt lỗi shape (ẩn link, không phá footer).
+  const detailGcalUrl = detailEvent
+    ? googleCalendarEventUrl({
+        title: detailEvent.title,
+        startsAt: detailEvent.startsAt,
+        kind: detailEvent.kind,
+        notes: detailEvent.notes,
+      })
+    : null;
 
   const dayInterview = dayEvents.find((event) => event.kind === 'interview' && event.applicationId);
   const upcomingInterview = upcomingEvents.find((event) => event.kind === 'interview' && event.applicationId);
@@ -1581,17 +1594,30 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-5 py-3">
-              {detailEvent.applicationId ? (
-                <a
-                  href={`/dashboard/board/${detailEvent.applicationId}`}
-                  className="inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary/80"
-                >
-                  Xem lộ trình ứng tuyển
-                  <ChevronRightIcon className="size-3 shrink-0" aria-hidden="true" />
-                </a>
-              ) : (
-                <span className="min-w-0 text-[11px] text-muted-foreground">Sự kiện tự do, không gắn vị trí.</span>
-              )}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                {detailEvent.applicationId ? (
+                  <a
+                    href={`/dashboard/board/${detailEvent.applicationId}`}
+                    className="inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary/80"
+                  >
+                    Xem lộ trình ứng tuyển
+                    <ChevronRightIcon className="size-3 shrink-0" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <span className="min-w-0 text-[11px] text-muted-foreground">Sự kiện tự do, không gắn vị trí.</span>
+                )}
+                {detailGcalUrl && (
+                  <a
+                    href={detailGcalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary/80"
+                  >
+                    Mở trong Google Calendar
+                    <ExternalLinkIcon className="size-3 shrink-0" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
               <div className="ml-auto flex shrink-0 items-center gap-2">
                 <Button
                   variant="outline"
