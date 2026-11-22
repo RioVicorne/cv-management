@@ -48,6 +48,8 @@ interface CheckoutStatusProps {
   accountName: string;
   packTitle: string;
   initialPaidAt: string | null;
+  /** Keep polling while countdown expiry is visible locally but D1 is still pending. */
+  pollWhileLocallyExpired?: boolean;
   /** Báo trạng thái mới về cha (CheckoutPanel ẩn QR/countdown/nút hủy khi
    *  rời pending — prop order.status của cha là snapshot SSR đứng yên). */
   onStatusChange?: (status: CheckoutOrderStatus) => void;
@@ -64,6 +66,7 @@ export default function CheckoutStatus({
   accountName,
   packTitle,
   initialPaidAt,
+  pollWhileLocallyExpired = false,
   onStatusChange,
 }: CheckoutStatusProps) {
   const [status, setStatus] = useState<CheckoutOrderStatus>(initialStatus);
@@ -71,9 +74,15 @@ export default function CheckoutStatus({
   const [paidAt, setPaidAt] = useState(initialPaidAt);
   const timerRef = useRef<number | null>(null);
 
+  // Parent may advance the visible status when the client-side TTL ends before
+  // the next server poll arrives; keep this panel in sync without remounting it.
+  useEffect(() => {
+    setStatus(initialStatus);
+  }, [initialStatus]);
+
   // Poll trạng thái khi còn pending — webhook SePay về trong ~vài giây sau chuyển khoản
   useEffect(() => {
-    if (status !== 'pending') return;
+    if (status !== 'pending' && !pollWhileLocallyExpired) return;
     const tick = async () => {
       try {
         const res = await fetch(`/api/orders/${code}`, { headers: { Accept: 'application/json' } });
@@ -92,7 +101,7 @@ export default function CheckoutStatus({
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
     };
-  }, [code, status, onStatusChange]);
+  }, [code, status, onStatusChange, pollWhileLocallyExpired]);
 
   const onCopy = async (_key: string, value: string) => {
     try {

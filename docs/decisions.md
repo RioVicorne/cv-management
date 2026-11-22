@@ -3793,6 +3793,6 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Bối cảnh:** `/checkout/:code` đã hết hạn hiện một alert phẳng với câu “tiền không bị mất”, chưa phân biệt việc tự xác nhận với việc cần đội ngũ kiểm tra; CTA tạo đơn mới cũng đứng một mình. Owner yêu cầu làm lại UI/UX của trạng thái này.
 
-**Quyết định:** Thay alert bằng bố cục trạng thái responsive có minh họa phiếu chuyển khoản và đồng hồ hết hạn; ghi rõ đơn được giữ trong 5 phút. Nếu người mua đã chuyển tiền, hướng dẫn gửi mã đơn để đội ngũ kiểm tra trước khi tạo/chuyển lại. Hiển thị hai lựa chọn riêng: tạo đơn mới và liên hệ hỗ trợ, email tự điền mã đơn.
+**Quyết định:** Thay alert bằng bố cục trạng thái responsive có minh họa phiếu chuyển khoản và đồng hồ hết hạn; ghi rõ đơn được giữ trong 5 phút. Khi countdown về 0, ẩn QR và chuyển UI sang trạng thái hết hạn ngay, không chờ poll; vẫn poll nền nếu D1 còn pending để nhận kết quả cuối như thanh toán vừa về. Nếu người mua đã chuyển tiền, hướng dẫn gửi mã đơn để đội ngũ kiểm tra trước khi tạo/chuyển lại. Hiển thị hai lựa chọn riêng: tạo đơn mới và liên hệ hỗ trợ, email tự điền mã đơn.
 
-**Hệ quả:** Người dùng thấy nguyên nhân hết hạn, cách xử lý khi đã chuyển tiền và bước tiếp theo rõ ràng. Không đổi TTL hay đối soát giao dịch. FDD 9.4 và US-50 cập nhật.
+**Hệ quả:** Người dùng thấy nguyên nhân hết hạn, cách xử lý khi đã chuyển tiền và bước tiếp theo rõ ràng; QR không còn hiện sau TTL. Không đổi TTL hay đối soát giao dịch. FDD 9.4 và US-50 cập nhật.

@@ -91,6 +91,9 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
 
   const expiresMs = parseUtc(order.expiresAt);
   const msLeft = expiresMs - now;
+  // Khi TTL kết thúc, đổi UI sang trạng thái hết hạn ngay cả khi poll API chưa
+  // kịp cập nhật D1 — tránh để QR tiếp tục xuất hiện sau thời hạn thanh toán.
+  const visualStatus = liveStatus === 'pending' && msLeft <= 0 ? 'expired' : liveStatus;
   // Chỉ được hủy khi THẬT SỰ còn hạn: countdown về 0 nhưng status DB vẫn
   // 'pending' (poll 4s chưa kịp chuyển 'expired') thì đơn đã chết — ẩn nút
   // luôn, khỏi đợi poll (owner 13-11: hết hạn thì không hiện nút hủy).
@@ -101,9 +104,9 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
     `&des=${encodeURIComponent(order.code)}&template=compact`;
 
   return (
-    <div className={`mx-auto flex w-full flex-col gap-6 ${liveStatus === 'paid' ? '' : 'max-w-6xl'}`}>
-      <div className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${liveStatus === 'pending' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.82fr)] lg:items-start' : ''}`}>
-        {liveStatus === 'pending' && (
+    <div className={`mx-auto flex w-full flex-col gap-6 ${visualStatus === 'paid' ? '' : 'max-w-6xl'}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${visualStatus === 'pending' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.82fr)] lg:items-start' : ''}`}>
+        {visualStatus === 'pending' && (
           <section className="checkout-enter flex flex-col items-center gap-3 border-b border-border pb-6 lg:min-h-[520px] lg:justify-center lg:rounded-2xl lg:border lg:bg-card lg:p-8" aria-labelledby="checkout-qr-title">
             <div className="checkout-qr-frame relative grid aspect-square w-full max-w-[340px] place-items-center overflow-hidden rounded-2xl border border-border bg-white p-3 shadow-[0_10px_34px_-24px_rgba(16,24,40,0.45)]">
               <img
@@ -120,8 +123,8 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
           </section>
         )}
 
-          <aside className={`checkout-enter min-w-0 w-full [animation-delay:100ms] ${liveStatus === 'pending' ? 'overflow-hidden rounded-2xl border border-border bg-card' : ''}`}>
-            {liveStatus === 'pending' && (
+          <aside className={`checkout-enter min-w-0 w-full [animation-delay:100ms] ${visualStatus === 'pending' ? 'overflow-hidden rounded-2xl border border-border bg-card' : ''}`}>
+            {visualStatus === 'pending' && (
             <div className="p-5 sm:p-6">
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -152,11 +155,11 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
               <p className="mt-2 text-[11px] leading-4 text-muted-foreground">Đơn hết hạn sau 5 phút. Nếu bạn đã chuyển tiền, đội ngũ sẽ kiểm tra giao dịch và xử lý.</p>
             </div>
             )}
-            <div className={liveStatus === 'pending' ? 'min-w-0 border-t border-border px-5 pb-5 pt-4 sm:px-6 sm:pb-6' : 'min-w-0'}>
-              {liveStatus === 'pending' && <p className="mb-1 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Thông tin nhận tiền</p>}
+            <div className={visualStatus === 'pending' ? 'min-w-0 border-t border-border px-5 pb-5 pt-4 sm:px-6 sm:pb-6' : 'min-w-0'}>
+              {visualStatus === 'pending' && <p className="mb-1 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Thông tin nhận tiền</p>}
               <CheckoutStatus
                 code={order.code}
-                initialStatus={order.status}
+                initialStatus={visualStatus}
                 amountVnd={order.amountVnd}
                 credits={order.credits}
                 amountLabel={order.amountLabel}
@@ -165,6 +168,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
                 accountName={accountName}
                 packTitle={order.packTitle}
                 initialPaidAt={order.paidAt}
+                pollWhileLocallyExpired={visualStatus === 'expired' && liveStatus === 'pending'}
                 onStatusChange={setLiveStatus}
               />
               {canCancel && (
@@ -239,7 +243,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
 
       {/* P0-2 (run-6): kênh hỗ trợ ngay trên trang tiền — tiền chưa về là lúc
           user cần giúp nhất */}
-      {liveStatus !== 'paid' && liveStatus !== 'expired' && (
+      {visualStatus !== 'paid' && visualStatus !== 'expired' && (
         <p className="text-left text-xs text-muted-foreground">
           Cần giúp? Gửi email{' '}
           <a href="mailto:support@viecnhanhai.com" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
