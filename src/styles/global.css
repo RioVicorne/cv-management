@@ -490,6 +490,20 @@
   }
 }
 
+/* Shimmer sweep của Skeleton (ADR-334, port motion.dev): dải sáng w-1/3 chéo
+   12° quét trái→phải, compositor-only (thuần transform). Dùng qua
+   `motion-safe:animate-[skeleton-sweep_1.5s_linear_infinite]` — đổi duration
+   thì sửa cả class trong src/components/ui/skeleton.tsx. Hai đầu keyframe đều
+   nằm ngoài hoàn toàn (−100% → 400% chiều rộng dải) nên vòng lặp không nháy. */
+@keyframes skeleton-sweep {
+  from {
+    transform: translateX(-100%) skewX(-12deg);
+  }
+  to {
+    transform: translateX(400%) skewX(-12deg);
+  }
+}
+
 /* Feedback ô OTP (ADR-202): mã ĐÚNG — sóng glow xanh chạy qua từng ô (delay tăng
    dần per-box bằng inline style, dùng qua `motion-safe:animate-[otp-success-glow_360ms_ease-out]`);
    mã SAI — rung ngang cả dãy (`motion-safe:animate-[otp-shake_380ms_ease-in-out]`).

@@ -751,3 +751,14 @@ AC:
 - [ ] Meta an toàn nêu rõ: chưa trừ tiền lúc này, chuyển khoản QR tự xác nhận khoảng 1 phút, đơn được giữ 5 phút.
 - [ ] "Tiếp tục thanh toán" mới POST /api/orders (spinner "Đang tạo đơn…", khóa cả hai nút khi đang chạy); lỗi hiển thị trong dialog; thành công redirect /checkout/:code như cũ; "Quay lại"/Esc đóng dialog không tạo đơn.
 - [ ] Mobile: hai nút full-width, tap ≥44px, không Card lồng.
+
+## US-60 — Loading state khớp đúng layout nội dung thật, không giật khung khi dữ liệu về (FDD 6.17, ADR-334)
+
+Là người dùng chờ dữ liệu tải (danh sách, panel, feed), tôi muốn thấy skeleton có hình học khớp chính xác nội dung sắp xuất hiện và chuyển tiếp mượt vào nội dung thật — để không bị giật layout (CLS) và biết ngay dữ liệu đang về đâu.
+
+AC:
+- [ ] Bone có children → khớp CHÍNH XÁC khối content thật (children render tàng hình chỉ để đo kích thước); không children → set kích thước qua className như shadcn skeleton.
+- [ ] Shimmer sweep chạy compositor-only (thuần transform), tự pause khi bone ra khỏi viewport hoặc `animate={false}`, tôn trọng prefers-reduced-motion (bone tĩnh).
+- [ ] `SkeletonReveal`: handoff 1 khối — skeleton overlay bị wipe trái→phải (clip-path) lộ content bên dưới, overlay unmount sau wipe, không layout shift.
+- [ ] `SkeletonResolveList/Row`: nhiều hàng chia sẻ 1 cờ loading, crossfade stagger theo index (content fade-in + overlay fade-out), content chiếm layout ngay từ đầu (zero CLS).
+- [ ] Dùng được cả trong island React lẫn trang .astro (SSR tĩnh: sweep vẫn chạy vì là CSS thuần; gating viewport chỉ hiệu lực sau khi hydrate).

@@ -221,6 +221,7 @@ CV-Match
 | 6.14 | US-53 | F6 — Nền tảng: xoá tài khoản tự phục vụ DELETE /api/account + DeleteAccountSection (ADR-206) |
 | 6.15 | US-54 | F6 — Nền tảng: trang Điều khoản sử dụng /terms + đồng ý 2 văn bản lúc đăng ký (ADR-207) |
 | 6.16 | US-57 | F6 — Nền tảng: PWA installable + service worker offline保守, không cache HTML/API (ADR-320) + boot splash graphic standalone (ADR-325) |
+| 6.17 | US-60 | F6 — Nền tảng UI: Skeleton primitive port motion.dev (ADR-334) — bone khớp hình học content (children tàng hình), shimmer sweep compositor-only, handoff SkeletonReveal (wipe) / SkeletonResolveList+Row (stagger, zero CLS) |
 
 ## F9 — Career Intelligence & Compensation (ADR-134→148)
 > *(CODE-006, audit run-4: đánh lại số từ F8/8.x — tránh trùng nhánh 8 "Gói việc & Thanh toán" trong tree và mermaid)*
