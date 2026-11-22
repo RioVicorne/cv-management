@@ -3890,6 +3890,8 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Vòng 5 (owner):** hover vào **Ô NGÀY** (không cần đúng chip) → popover GỌN liệt kê mọi sự kiện của ngày (dot kind + giờ mono + title truncate, tối đa 5 + "+N sự kiện khác", footer hint "Bấm vào ngày để xem chi tiết và hành động", X đóng) — nhiều sự kiện mà hiện đầy đủ sẽ rối. Chi tiết + HÀNH ĐỘNG dồn hết về aside: task card đầu ngày thêm hàng hành động (Hoàn thành solid/outline + Xóa 2 bước + link lộ trình + Google Calendar ADR-324). Bỏ hover chip/khối tuần/ngày; ô trống hover không mở; mobile agenda tuần bấm → chuyển view Ngày. State popover đổi từ event sang day-key (detailDay). Lưu ý data: startsAt qua UI luôn ISO "T" (gcal parse được); test SQL chèn khoảng trắng làm link ẩn — không phải bug.
 
+**Vòng 6 (owner: "aside tab tuần bị kéo dài UX tệ"):** time-grid tuần rất cao (~24 hàng giờ) khiến aside hug-content treo trên đỉnh cột phải, dưới trống trải dài. renderDayDetails nhận tham số fill — week truyền fill=true: aside cao bằng grid (wrapper đổi `hidden md:flex flex-col`), thân `flex-1 justify-center` căn giữa dọc empty-state/task card; tháng giữ self-start hug content như owner đã duyệt.
+
 **Hệ quả:** Xem chi tiết nhanh không rời ngôn ngữ con trỏ; bớt 1 lớp modal. Popover là div role=dialog không trap focus (hover tooltip pattern) — pinned mới có Escape/outside-close; keyboard user vẫn mở được qua click/Enter trên chip/khối (chip là span trong button — focus đi qua button ô ngày). Verify playwright 4/4: hover hiện / rời đóng / click ghim / bấm ngoài đóng; build + 725 tests pass. FDD 3.6 cập nhật.
 
 ## ADR-333 — 2026-11-22 — accepted — Bỏ nút "Tìm việc mới" trùng ở header section Quyết định ứng tuyển

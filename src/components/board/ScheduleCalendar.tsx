@@ -737,8 +737,14 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
       </span>
     </div>
   );
-  const renderDayDetails = (onClose: () => void) => (
-    <aside className="folio-panel flex min-w-0 flex-col self-start overflow-hidden p-4 sm:p-5" aria-label="Chi tiết ngày đã chọn">
+  const renderDayDetails = (onClose: () => void, fill = false) => (
+    <aside
+      className={cn(
+        'folio-panel flex min-w-0 flex-col overflow-hidden p-4 sm:p-5',
+        fill ? 'h-full' : 'self-start' // fill: week — cao bằng time-grid, nội dung căn giữa
+      )}
+      aria-label="Chi tiết ngày đã chọn"
+    >
       {/* Header đồng bộ nguyên văn pattern rail "Sự kiện sắp tới" (cùng nhịp
           padding + chiều cao) để 2 panel thay nhau không nhảy height — owner
           22-11 chê 2 empty-state cùng art mà cao thấp lệch nhau. */}
@@ -753,7 +759,7 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
         </Button>
       </div>
 
-      <div className="flex flex-col gap-4">
+      <div className={cn('flex flex-col gap-4', fill && 'flex-1 justify-center')}>
         {dayEvents.length > 0 ? (
           <>
             {/* Task card sự kiện đầu ngày — redesign 22-11: thanh màu kind,
@@ -1210,7 +1216,9 @@ export default function ScheduleCalendar({ events, applications, className }: Sc
             )) : <p className="px-4 py-6 text-sm text-muted-foreground">Ngày này chưa có sự kiện</p>}
           </div>
         </section>
-        {weekDetailOpen && <div className="hidden md:block">{renderDayDetails(() => setWeekDetailOpen(false))}</div>}
+        {weekDetailOpen && (
+          <div className="hidden md:flex flex-col">{renderDayDetails(() => setWeekDetailOpen(false), true)}</div>
+        )}
         </div>
       ) : (
         /* DAY VIEW (ADR-153): mini-month sidebar trái + time-grid chi tiết ngày. */
