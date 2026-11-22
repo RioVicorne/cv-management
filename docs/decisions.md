@@ -3754,3 +3754,13 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** Thêm dialog xác nhận cho nút "Tạo CV riêng" theo đúng family (native `<dialog>` 0 hydration như match-confirm ADR-280, KHÔNG phải Radix — trang là .astro thuần): hero gradient + SVG thẻ việc → AI → trang CV riêng (match-float/dash/pulse), 3 hàng disclosure (CV mới lưu trong Ví, hồ sơ gốc giữ nguyên / "Dùng 1 credit · còn N" kéo GET /api/credits/overview lúc mở dialog, hoàn khi lỗi / ~30 giây), copy nêu ràng buộc ADR-005 ("chỉ dùng thông tin có trong hồ sơ, không thêm gì mới"). Nút gốc giờ chỉ mở dialog; handler chạy thật giữ nguyên, chỉ tách thành runTailor() gọi từ nút confirm.
 
 **Hệ quả:** Đóng hết nợ ADR-309. Khi nào có UI gọi /api/jobs/:id/rescore thì PHẢI sinh kèm dialog cùng family (ghi là ràng buộc, không chỉ khuyến khích). Fallback: nếu markup dialog thiếu, nút chạy thẳng như cũ (không chặn funnel).
+
+## ADR-318 — 2026-11-22 — accepted — Redesign checkout thành trải nghiệm thanh toán hai vùng, thêm motion có giảm chuyển động
+
+**Bối cảnh:** `/checkout/:code` vẫn trình bày QR, countdown, thông tin chuyển khoản và trạng thái nối tiếp trong một cột hẹp. Chủ project yêu cầu làm mới UI/UX theo hướng hiện đại và thêm visual animation. Đây là bước nhập tiền thật, cần giúp người dùng đọc số tiền, nội dung chuyển khoản và thời hạn nhanh, đồng thời giữ được cảm giác đáng tin trên điện thoại.
+
+**Quyết định:** Giữ palette, type scale và ngôn ngữ sản phẩm hiện hành. Trên desktop, chia vùng QR lớn và bảng thông tin đơn/nhận tiền; mobile xếp dọc, nội dung thao tác flush canvas. Làm rõ nhãn cửa hàng, gói, tổng tiền, thời gian còn lại và hai bước thanh toán; thông tin ngân hàng vẫn có nút copy. Thành công tiếp tục hiển thị xác nhận, credit đã cộng, biên nhận và CTA; mismatch/expired/cancelled/refunded giữ đúng nội dung riêng. Thêm entrance ngắn, đường scan nhẹ trên QR, pulse cho trạng thái chờ và nhấn xác nhận thành công. Chuyển động chỉ dùng opacity/transform, tắt khi `prefers-reduced-motion: reduce`; không thêm thư viện.
+
+**Hệ quả:** Không đổi API, SePay, QR payload, timer 5 phút, polling 4 giây, hủy đơn, hay quy tắc chỉ hiển thị thành công sau khi backend xác nhận `paid`. FDD 9.4 và US-50 mô tả lại UI checkout.
+
+**Kiểm chứng:** `npm run build` thành công; không chạy test suite trong bước này.

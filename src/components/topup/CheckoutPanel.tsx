@@ -4,7 +4,7 @@
 // /upgrade từ ADR-235). Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useEffect, useState } from 'react';
-import { ClockIcon, LoaderCircleIcon, XCircleIcon } from 'lucide-react';
+import { ArrowDownRightIcon, Clock3Icon, LoaderCircleIcon, ShieldCheckIcon, XCircleIcon } from 'lucide-react';
 import CheckoutStatus, { type CheckoutOrderStatus } from '@/components/checkout/CheckoutStatus';
 import {
   AlertDialog,
@@ -101,88 +101,114 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
     `&des=${encodeURIComponent(order.code)}&template=compact`;
 
   return (
-    <div className={`flex flex-col gap-4 ${liveStatus === 'paid' ? '' : 'mx-auto w-full max-w-2xl'}`}>
+    <div className={`mx-auto flex w-full flex-col gap-6 ${liveStatus === 'paid' ? '' : 'max-w-6xl'}`}>
       {liveStatus !== 'paid' && (
-        <div className="border-b border-border pb-4">
-          <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Thanh toán</p>
-          <h1 className="mt-1 text-[22px] font-bold leading-7 tracking-[-0.02em]">Hoàn tất đơn {order.code}</h1>
-          {/* P0-2 (run-6): danh tính cửa hàng cạnh tên chủ TK cá nhân — người
-              mua lần đầu cần biết mình đang trả cho AI nào */}
-          <p className="mt-1 text-[12.5px] text-muted-foreground">
-            Cửa hàng <strong className="font-semibold text-foreground">Việc Nhanh AI</strong> (viecnhanhai.com) · thanh toán qua VietQR/{bankName}
-          </p>
-        </div>
-      )}
-      {liveStatus !== 'paid' && <div className="border-b border-border pb-4">
-        <h2 className="text-[18px] font-bold tracking-[-0.01em]">
-          {order.packTitle} <span className="text-muted-foreground">·</span> {order.credits} lượt việc
-        </h2>
-        <p className="mt-0.5 text-2xl font-bold tracking-[-0.02em]">{order.amountLabel}</p>
-        {liveStatus === 'pending' && (
-          <p
-            className={`mt-2 inline-flex items-center gap-1.5 text-xs font-medium tabular-nums ${
-              msLeft > 0 ? 'text-muted-foreground' : 'text-amber-600'
-            }`}
-          >
-            <ClockIcon size={13} aria-hidden="true" />
-            {msLeft > 0
-              ? `Đơn giữ hiệu lực còn ${formatCountdown(msLeft)}`
-              : 'Đơn đã quá 5 phút — tạo đơn mới nếu chưa chuyển khoản'}
-          </p>
-        )}
-        {liveStatus === 'pending' && (
-          <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-            Sắp hết giờ mà đã chuyển khoản? Không sao — tiền của bạn vẫn được đối soát, không mất.
-          </p>
-        )}
-      </div>}
-
-      {/* QR chỉ còn ý nghĩa khi đơn chờ tiền — đã paid/mismatch/expired thì ẩn
-          hẳn (tránh quét lại gây giao dịch trùng). */}
-      {liveStatus === 'pending' && (
-        <div className="flex flex-col items-center gap-2">
-          <img
-            src={qrSrc}
-            alt={`QR chuyển khoản ${bankName} ${order.amountLabel} — nội dung ${order.code}`}
-            width={280}
-            height={280}
-            className="w-full max-w-[280px] rounded-lg border border-border bg-white"
-            loading="eager"
-          />
-          <p className="text-xs text-muted-foreground">
-            Quét QR bằng app ngân hàng — số tiền &amp; nội dung tự điền sẵn
-          </p>
-        </div>
+        <header className="checkout-enter grid gap-5 border-b border-border pb-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <div>
+            <a href="/upgrade" className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">← Quay lại chọn gói</a>
+            <p className="mt-5 font-mono text-[11px] font-medium tracking-[0.16em] text-muted-foreground uppercase">Thanh toán · {bankName}</p>
+            <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.035em] sm:text-[32px]">Hoàn tất đơn {order.code}</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Chuyển khoản bằng QR bên dưới. Hệ thống sẽ tự xác nhận khi ngân hàng báo giao dịch.
+            </p>
+            <p className="mt-2 text-xs text-muted-foreground">Thanh toán cho <strong className="font-semibold text-foreground">Việc Nhanh AI</strong> · viecnhanhai.com</p>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground sm:justify-end">
+            <ShieldCheckIcon size={15} className="text-primary" aria-hidden="true" />
+            <span>Thanh toán bảo mật qua VietQR</span>
+          </div>
+        </header>
       )}
 
-      <CheckoutStatus
-        code={order.code}
-        initialStatus={order.status}
-        amountVnd={order.amountVnd}
-        credits={order.credits}
-        amountLabel={order.amountLabel}
-        bankName={bankName}
-        bankAccount={bankAccount}
-        accountName={accountName}
-        packTitle={order.packTitle}
-        initialPaidAt={order.paidAt}
-        onStatusChange={setLiveStatus}
-      />
+      <div className={`grid gap-5 ${liveStatus === 'pending' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.82fr)] lg:items-start' : 'grid-cols-1'}`}>
+        {liveStatus === 'pending' && (
+          <section className="checkout-enter flex flex-col items-center gap-4 border-b border-border pb-6 lg:min-h-[560px] lg:justify-center lg:rounded-2xl lg:border lg:bg-card lg:p-8" aria-labelledby="checkout-qr-title">
+            <div className="w-full max-w-sm text-left">
+              <p className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Bước 1 / 2</p>
+              <h2 id="checkout-qr-title" className="mt-1 text-lg font-semibold tracking-tight">Quét mã bằng app ngân hàng</h2>
+              <p className="mt-1 text-sm leading-5 text-muted-foreground">Số tiền và nội dung chuyển khoản đã được điền sẵn.</p>
+            </div>
+            <div className="checkout-qr-frame relative grid aspect-square w-full max-w-[340px] place-items-center overflow-hidden rounded-2xl border border-border bg-white p-3 shadow-[0_10px_34px_-24px_rgba(16,24,40,0.45)]">
+              <img
+                src={qrSrc}
+                alt={`QR chuyển khoản ${bankName} ${order.amountLabel} — nội dung ${order.code}`}
+                width={320}
+                height={320}
+                className="relative z-[1] w-full rounded-xl"
+                loading="eager"
+              />
+              <span className="checkout-scan-line pointer-events-none absolute inset-x-3 z-[2] h-px bg-primary/55 shadow-[0_0_12px_2px_rgba(0,113,227,0.22)]" aria-hidden="true" />
+            </div>
+            <p className="inline-flex items-center gap-2 text-xs text-muted-foreground"><ArrowDownRightIcon size={14} aria-hidden="true" /> Mở ứng dụng ngân hàng và chọn quét QR</p>
+          </section>
+        )}
+
+          <aside className={`checkout-enter [animation-delay:100ms] ${liveStatus === 'pending' ? 'overflow-hidden rounded-2xl border border-border bg-card' : 'w-full'}`}>
+            {liveStatus === 'pending' && <>
+            <div className="p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs text-muted-foreground">Tổng thanh toán</p>
+                  <p className="mt-1 text-[30px] font-semibold leading-none tracking-[-0.04em] tabular-nums">{order.amountLabel}</p>
+                </div>
+                <div className="rounded-lg bg-primary/8 px-3 py-2 text-right">
+                  <p className="text-xs font-medium text-primary">{order.credits} credit AI</p>
+                  <p className="mt-0.5 max-w-28 text-[11px] text-muted-foreground">{order.packTitle}</p>
+                </div>
+              </div>
+              <div className="mt-5 flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3.5 py-3">
+                <span className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground"><Clock3Icon size={14} aria-hidden="true" /> Thời gian giữ đơn</span>
+                <span className={`font-mono text-sm font-semibold tabular-nums ${msLeft > 0 ? 'text-foreground' : 'text-amber-700'}`}>
+                  {msLeft > 0 ? formatCountdown(msLeft) : 'Hết hạn'}
+                </span>
+              </div>
+              <div
+                className="mt-2 h-1 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-label="Thời gian còn lại của đơn hàng"
+                aria-valuemin={0}
+                aria-valuemax={300}
+                aria-valuenow={Math.max(0, Math.min(300, Math.ceil(msLeft / 1000)))}
+              >
+                <div className="h-full origin-left rounded-full bg-primary transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${Math.max(0, Math.min(1, msLeft / 300_000))})` }} />
+              </div>
+              <p className="mt-2 text-[11px] leading-4 text-muted-foreground">Chuyển khoản sau khi hết giờ? Tiền vẫn được đối soát, không bị mất.</p>
+            </div>
+            <div className="border-t border-border px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
+              <p className="mb-1 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Bước 2 / 2 · Thông tin nhận tiền</p>
+              {canCancel && (
+                <div className="mt-4 border-t border-border pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmOpen(true)}
+                    disabled={cancelling}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                  >
+                    {cancelling ? <LoaderCircleIcon size={14} className="animate-spin" /> : null}
+                    Hủy đơn thanh toán
+                  </button>
+                  {cancelError ? <p role="alert" className="mt-2 text-xs text-red-600">{cancelError}</p> : null}
+                </div>
+              )}
+            </div>
+            </>}
+            <CheckoutStatus
+              code={order.code}
+              initialStatus={order.status}
+              amountVnd={order.amountVnd}
+              credits={order.credits}
+              amountLabel={order.amountLabel}
+              bankName={bankName}
+              bankAccount={bankAccount}
+              accountName={accountName}
+              packTitle={order.packTitle}
+              initialPaidAt={order.paidAt}
+              onStatusChange={setLiveStatus}
+            />
+          </aside>
+      </div>
 
       {canCancel && (
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => setConfirmOpen(true)}
-            disabled={cancelling}
-            className="inline-flex h-9 items-center justify-center gap-1.5 self-start rounded-md border border-red-200 px-3.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60"
-          >
-            {cancelling ? <LoaderCircleIcon size={14} className="animate-spin" /> : null}
-            Hủy thanh toán
-          </button>
-          {cancelError ? <p className="text-xs text-red-600">{cancelError}</p> : null}
-
-          {/* Xác nhận trước khi hủy (owner: chống click nhầm) — idiom AlertDialog */}
           <AlertDialog open={confirmOpen} onOpenChange={(open) => !cancelling && setConfirmOpen(open)}>
             <AlertDialogContent className="max-w-md gap-6 rounded-2xl p-6 shadow-xl">
               <AlertDialogHeader className="items-center gap-3 text-center">
@@ -210,13 +236,12 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-        </div>
       )}
 
       {/* P0-2 (run-6): kênh hỗ trợ ngay trên trang tiền — tiền chưa về là lúc
           user cần giúp nhất */}
       {liveStatus !== 'paid' && (
-        <p className="text-center text-xs text-muted-foreground">
+        <p className="text-left text-xs text-muted-foreground">
           Cần giúp? Gửi email{' '}
           <a href="mailto:support@viecnhanhai.com" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
             support@viecnhanhai.com

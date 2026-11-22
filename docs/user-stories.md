@@ -624,7 +624,7 @@ Là người dùng, tôi muốn mua thêm gói việc bằng chuyển khoản QR
 
 AC:
 - [ ] /pricing (công khai) giải thích 1 đơn vị "việc" + 2 gói từ vars giá; BILLING_ENABLED=false → nút "Sắp mở bán", POST /api/orders → 503 billing_disabled.
-- [ ] Đăng nhập + bấm mua → đơn pending mã memo VNH+5 (TTL 24h, tái dùng đơn pending cùng gói) → /checkout/[code] hiện QR VietQR (đúng STK/số tiền/nội dung) + nút copy. (ADR-225: mua chuyển vào trong app — xem US-52; route /upgrade từ ADR-235)
+- [ ] Đăng nhập + bấm mua → đơn pending mã memo VNH+5 (TTL 5 phút, tái dùng đơn pending cùng gói) → /checkout/[code] hiện QR VietQR (đúng STK/số tiền/nội dung), thông tin nhận tiền có nút copy, countdown và trạng thái cập nhật tự động. Bố cục responsive, hiệu ứng thanh toán tôn trọng `prefers-reduced-motion` (ADR-318). (ADR-225: mua chuyển vào trong app — xem US-52; route /upgrade từ ADR-235)
 - [ ] Chuyển khoản đúng mã + đúng số tiền → webhook SePay tự đối soát → trang tự chuyển "Đã thanh toán +N việc" (poll 4s) mà không cần reload.
 - [ ] (ADR-247) Khi backend xác nhận đơn `paid`, trang checkout hiển thị xác nhận hoàn tất, gói/giá/mã memo/số vé/thời điểm (nếu có) và CTA tới /credits; trạng thái pending/mismatch/expired/cancelled giữ đúng ý nghĩa hiện tại.
 - [ ] (ADR-215) /privacy v1.3 công bố dữ liệu giao dịch + 2 bên thứ ba thanh toán (QR/đối soát); sổ sepay purge bản ghi không khớp đơn sau 90 ngày (cron); title /cv/[id] không còn họ tên (pixel khỏi nhận PII); tài khoản đăng ký không bao giờ verify quá 7 ngày bị dọn (audit run-2 F08/F09/F10/F16).
