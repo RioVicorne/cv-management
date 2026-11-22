@@ -3747,3 +3747,10 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Hệ quả:** Meta description (served cho SEO) giữ nguyên — không còn từ slop. Tagline 2 gói /pricing ↔ /upgrade một nguồn ngữ nghĩa; đổi tên gói sau này đổi ở packs (labels.ts/packs.ts) như cũ.
 
+## ADR-317 — 2026-11-22 — accepted — Dialog xác nhận tốn 1 credit cho "Tạo CV riêng" trên /jobs/[id] — hoàn tất phạm vi còn nợ của ADR-309
+
+**Bối cảnh:** ADR-309 lập confirmation family (bộc lộ chi phí TRƯỚC khi đốt credit) nhưng chỉ kịp wire "Tạo lại lộ trình"; phần còn nợ ghi trong ADR-309: coach, rescore, tailor. Điều tra 22-11: dialog **coach ĐÃ CÓ** (session ADR-308 thêm sẵn trong ApplyBriefPage — Radix Dialog + disclosure "1 CREDIT / LẦN TẠO" + hoàn khi lỗi); **rescore CHƯA có UI nào gọi** (endpoint POST /api/jobs/:id/rescore tồn tại nhưng không có nút nào trong pages/components) — không có gì để guard; duy nhất **tailor trên /jobs/[id]** vẫn trừ credit im lặng.
+
+**Quyết định:** Thêm dialog xác nhận cho nút "Tạo CV riêng" theo đúng family (native `<dialog>` 0 hydration như match-confirm ADR-280, KHÔNG phải Radix — trang là .astro thuần): hero gradient + SVG thẻ việc → AI → trang CV riêng (match-float/dash/pulse), 3 hàng disclosure (CV mới lưu trong Ví, hồ sơ gốc giữ nguyên / "Dùng 1 credit · còn N" kéo GET /api/credits/overview lúc mở dialog, hoàn khi lỗi / ~30 giây), copy nêu ràng buộc ADR-005 ("chỉ dùng thông tin có trong hồ sơ, không thêm gì mới"). Nút gốc giờ chỉ mở dialog; handler chạy thật giữ nguyên, chỉ tách thành runTailor() gọi từ nút confirm.
+
+**Hệ quả:** Đóng hết nợ ADR-309. Khi nào có UI gọi /api/jobs/:id/rescore thì PHẢI sinh kèm dialog cùng family (ghi là ràng buộc, không chỉ khuyến khích). Fallback: nếu markup dialog thiếu, nút chạy thẳng như cũ (không chặn funnel).
