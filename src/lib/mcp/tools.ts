@@ -409,7 +409,7 @@ const MAX_JOBS_PER_RUN = 10;
 const runMatch: McpTool = {
   name: 'run_match',
   description:
-    'Tìm việc mới (chạy đối chiếu): chọn tối đa 25 việc phù hợp nhất (prefilter) rồi LLM chấm điểm từng việc cho hồ sơ active. Kết quả lưu lại — list_matches đọc được sau đó. Mỗi tài khoản có 3 lượt (lượt đầu miễn phí), ngoài ra áp dụng ngân sách LLM toàn hệ thống.',
+    'Tìm việc mới (chạy đối chiếu): chọn tối đa 25 việc phù hợp nhất (prefilter) rồi LLM chấm điểm từng việc cho hồ sơ active. Kết quả lưu lại — list_matches đọc được sau đó. Mỗi tài khoản có 3 Job (lần đầu miễn phí), ngoài ra áp dụng ngân sách LLM toàn hệ thống.',
   scope: RUN_MATCH_SCOPE,
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   run: async ({ env, auth }) => {

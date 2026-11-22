@@ -119,7 +119,7 @@ const showEncourage = isWalletReady && !backgroundDone;
 // ---- Dialog xác nhận "Tìm việc mới" (ADR-280): precompute chuỗi, template thuần (#13) ----
 const confirmOwnerName = activeProfile?.fullName?.trim() || 'bạn';
 const confirmSkillsCount = activeProfile?.skills.length ?? 0;
-const confirmCreditsLabel = `Dùng 1 credit · còn ${matchCredits} credit`;
+const confirmCreditsLabel = `Dùng 1 Job · còn ${matchCredits} Job`;
 
 // ---- Dữ liệu hành trình ứng tuyển (ADR-080, migration 0010) ----
 // Trang Quyết định chỉ cần danh sách application để biết việc nào đã quyết
@@ -392,20 +392,20 @@ const dismissedViews = dismissedApps.map((a) => ({
                       ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
                       : 'border-border bg-card text-foreground hover:bg-muted',
                   ]}
-                  title="Xem chi tiết credit AI"
+                  title="Xem chi tiết Job AI"
                 >
                   <SparklesIcon className={creditsExhausted ? 'size-3.5 text-amber-600' : 'size-3.5 text-primary'} aria-hidden="true" />
                   <span class="font-mono font-bold tabular-nums">{matchCredits}</span>
-                  <span class="text-[11px] text-muted-foreground">credit</span>
+                  <span class="text-[11px] text-muted-foreground">Job</span>
                 </a>
 
                 <a
                   href="/upgrade"
                   class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-muted transition-colors"
-                  title="Nạp thêm credit AI"
+                  title="Nạp thêm Job AI"
                 >
                   <LayersIcon className="size-3.5 text-primary" aria-hidden="true" />
-                  <span class="text-[11px] font-semibold">Nạp credit</span>
+                  <span class="text-[11px] font-semibold">Nạp Job</span>
                   {creditsExhausted && (
                     <span class="text-[10px] font-semibold text-primary underline underline-offset-2">Nạp</span>
                   )}
@@ -1014,7 +1014,7 @@ const dismissedViews = dismissedApps.map((a) => ({
           if (todoSection) todoSection.classList.remove('hidden');
           return;
         }
-        const creditsNote = typeof data.creditsLeft === 'number' ? ` Còn ${data.creditsLeft} lượt AI.` : '';
+        const creditsNote = typeof data.creditsLeft === 'number' ? ` Còn ${data.creditsLeft} Job.` : '';
         toast.success(`Đã đối chiếu ${data.updated ?? 0} việc làm.${creditsNote}`);
         setTimeout(() => location.reload(), 600);
       } catch {

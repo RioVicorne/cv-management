@@ -60,7 +60,7 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
   const m = matches[0];
   if (!m) {
     await refundCredit(env.DB, user.id, { task: 'rescore', relatedTxId: spend.txId }); // ADR-285: không chấm được việc nào → hoàn credit
-    return apiError(502, 'llm_failed', 'Không chấm lại được lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.');
+    return apiError(502, 'llm_failed', 'Không chấm lại được lúc này — AI provider gặp lỗi (Job đã hoàn lại). Vui lòng thử lại.');
   }
 
   await upsertMatches(env.DB, profileId, [

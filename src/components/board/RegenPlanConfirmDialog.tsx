@@ -46,7 +46,7 @@ export default function RegenPlanConfirmDialog({
     return () => el.removeEventListener('cancel', handler);
   }, [onCancel]);
 
-  const creditsLabel = creditsLeft === null ? 'Dùng 1 credit' : `Dùng 1 credit · còn ${creditsLeft} credit`;
+  const creditsLabel = creditsLeft === null ? 'Dùng 1 Job' : `Dùng 1 Job · còn ${creditsLeft} Job`;
 
   return (
     <dialog
@@ -196,7 +196,7 @@ export default function RegenPlanConfirmDialog({
           <div className="min-w-0">
             <p className="text-[13px] font-semibold leading-5 text-foreground">{creditsLabel}</p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              AI lỗi không tạo được lộ trình thì credit được hoàn lại.
+              AI lỗi không tạo được lộ trình thì Job được hoàn lại.
             </p>
           </div>
         </li>

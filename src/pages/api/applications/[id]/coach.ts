@@ -182,15 +182,15 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
   }
   if (outcome.reason === 'llm_failed') {
     // Credit đã hoàn trong runCoachJob (releaseJob).
-    return apiError(502, 'llm_failed', 'Không tạo được chiến lược phỏng vấn lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
+    return apiError(502, 'llm_failed', 'Không tạo được chiến lược phỏng vấn lúc này — AI provider gặp lỗi (Job đã hoàn lại). Vui lòng thử lại.', {
       detail: outcome.detail,
     });
   }
   if (outcome.reason === 'superseded') {
     // Job bị chốt chết giữa chừng — kết quả bị bỏ, credit đã hoàn bởi bên chốt.
-    return apiError(409, 'job_superseded', 'Lần tạo này bị gián đoạn — credit đã hoàn lại. Vui lòng thử lại.');
+    return apiError(409, 'job_superseded', 'Lần tạo này bị gián đoạn — Job đã hoàn lại. Vui lòng thử lại.');
   }
-  return apiError(500, 'internal_error', 'Không tạo được chiến lược phỏng vấn lúc này (credit đã hoàn lại). Vui lòng thử lại.', {
+  return apiError(500, 'internal_error', 'Không tạo được chiến lược phỏng vấn lúc này (Job đã hoàn lại). Vui lòng thử lại.', {
     detail: outcome.detail,
   });
 };

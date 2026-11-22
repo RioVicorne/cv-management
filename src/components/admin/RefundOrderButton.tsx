@@ -53,9 +53,9 @@ export default function RefundOrderButton({ orderId, code, credits }: RefundOrde
         return;
       }
       if (body.deductFailed) {
-        toast.error(`Đơn ${code} đã chuyển refunded nhưng TRỪ CREDIT THẤT BẠI — xử lý lại thủ công.`);
+        toast.error(`Đơn ${code} đã chuyển refunded nhưng TRỪ JOB THẤT BẠI — xử lý lại thủ công.`);
       } else {
-        toast.success(`Đã hoàn đơn ${code} — trừ ${body.deducted ?? 0}/${body.requested ?? credits} credit.`);
+        toast.success(`Đã hoàn đơn ${code} — trừ ${body.deducted ?? 0}/${body.requested ?? credits} Job.`);
       }
       setTimeout(() => window.location.reload(), 650);
     } catch {
@@ -78,7 +78,7 @@ export default function RefundOrderButton({ orderId, code, credits }: RefundOrde
             <AlertDialogTitle className="text-lg tracking-tight">Hoàn tiền đơn {code}?</AlertDialogTitle>
             <AlertDialogDescription className="max-w-[42ch] text-sm leading-relaxed">
               Đơn chuyển sang <span className="font-medium text-foreground">đã hoàn tiền</span> và trừ lại
-              <span className="font-medium text-foreground"> −{credits} credit</span> của người mua. Chỉ hoàn khi đã
+              <span className="font-medium text-foreground"> −{credits} Job</span> của người mua. Chỉ hoàn khi đã
               chuyển tiền thật về cho người mua — thao tác ghi nhật ký quản trị.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -102,7 +102,7 @@ export default function RefundOrderButton({ orderId, code, credits }: RefundOrde
                 onCheckedChange={(v) => setForce(v === true)}
                 disabled={busy}
               />
-              Trừ tối đa phần credit còn lại (người mua đã dùng bớt — nghiệp vụ ngoại lệ)
+              Trừ tối đa phần Job còn lại (người mua đã dùng bớt — nghiệp vụ ngoại lệ)
             </label>
           </div>
           <AlertDialogFooter className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:justify-stretch">

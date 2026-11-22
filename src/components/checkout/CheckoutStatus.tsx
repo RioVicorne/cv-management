@@ -132,16 +132,16 @@ export default function CheckoutStatus({
                 <TicketCheckIcon size={22} aria-hidden="true" />
               </span>
               <div>
-                <p className="text-2xl font-semibold tracking-tight text-primary">+{credits} credit AI</p>
+                <p className="text-2xl font-semibold tracking-tight text-primary">+{credits} Job AI</p>
                 <p className="mt-1 text-sm font-medium">đã được cộng vào tài khoản của bạn</p>
-                <p className="mt-2 text-xs leading-5 text-muted-foreground">Mỗi credit dùng cho một lần chạy AI bất kỳ — quét việc hoặc tạo mới kết quả.</p>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">Mỗi Job dùng cho một lần chạy AI bất kỳ — quét việc hoặc tạo mới kết quả.</p>
               </div>
             </div>
           </div>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <a href="/credits" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
-              Quản lý Credits
+              Quản lý Job
             </a>
             <a href="/dashboard" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-5 text-sm font-semibold transition-colors hover:bg-muted">
               Về Dashboard
@@ -164,7 +164,7 @@ export default function CheckoutStatus({
           <dl className="mt-2 divide-y divide-border/70">
             <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Mã đơn / nội dung CK</dt><dd className="font-mono text-sm font-semibold">{code}</dd></div>
             <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Gói đã mua</dt><dd className="text-right text-sm font-medium">{packTitle}</dd></div>
-            <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Credit nhận được</dt><dd className="text-sm font-semibold">{credits} credit</dd></div>
+            <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Job nhận được</dt><dd className="text-sm font-semibold">{credits} Job</dd></div>
             <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Phương thức</dt><dd className="text-right text-sm font-medium">Chuyển khoản ngân hàng</dd></div>
             {paidAt ? <div className="flex justify-between gap-4 py-3"><dt className="text-sm text-muted-foreground">Thời điểm</dt><dd className="text-right text-sm font-medium">{new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(paidAt.includes('T') ? paidAt : `${paidAt.replace(' ', 'T')}Z`))}</dd></div> : null}
           </dl>
@@ -271,7 +271,7 @@ export default function CheckoutStatus({
               <ul className="mt-3.5 flex flex-col gap-3">
                 <li className="flex items-start gap-2.5">
                   <ShieldCheckIcon size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
-                  <span className="text-sm font-medium leading-5 text-foreground/85">Không trừ tiền, không trừ credit</span>
+                  <span className="text-sm font-medium leading-5 text-foreground/85">Không trừ tiền, không trừ Job</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <BanknoteIcon size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
@@ -344,7 +344,7 @@ export default function CheckoutStatus({
       <div role="status" className="checkout-enter mt-2 rounded-xl border border-border bg-card p-5 sm:p-6">
         <h1 className="text-[15px] font-semibold">Đơn đã được hoàn tiền</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Đơn này đã được hoàn tiền và số credit tương ứng đã được trừ khỏi tài khoản. Nếu bạn có thắc mắc, liên hệ hỗ
+          Đơn này đã được hoàn tiền và số Job tương ứng đã được trừ khỏi tài khoản. Nếu bạn có thắc mắc, liên hệ hỗ
           trợ — tạo đơn mới để mua lại khi cần.
         </p>
         <a

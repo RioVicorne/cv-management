@@ -154,7 +154,7 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
               </button>
 
               {/* Giá — số to tabular + "đ" nhỏ + dòng đơn vị (ChatGPT style,
-                  cộng thêm minh bạch VN: một lần, đã gồm VAT, đơn giá credit).
+                  cộng thêm minh bạch VN: một lần, đã gồm VAT, đơn giá Job).
                   ADR-312: featured kèm NEO GIẢM GIÁ — giá mua-lẻ tương đương
                   gạch ngang + chip −N% đỏ cạnh giá (số mua lẻ THẬT, không bịa
                   "giá gốc" — title giải thích phép so sánh). */}

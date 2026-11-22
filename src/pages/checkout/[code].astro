@@ -21,7 +21,7 @@ if (!order) {
   return Astro.redirect('/upgrade', 302);
 }
 
-const packTitle = listPacks(env).find((p) => p.id === order.packId)?.title ?? 'Gói credit';
+const packTitle = listPacks(env).find((p) => p.id === order.packId)?.title ?? 'Gói Job';
 const amountLabel = formatBudget(order.amountVnd, order.amountVnd, 'VND') ?? `${order.amountVnd}đ`;
 
 const bankName = env.SEPAY_BANK_NAME ?? 'BIDV';

@@ -25,8 +25,8 @@ import { appendLedger } from '@/lib/billing/ledger';
 export const MATCH_CREDITS_DEFAULT = 3;
 
 export const CREDITS_EXHAUSTED_MESSAGE =
-  `Bạn đã dùng hết ${MATCH_CREDITS_DEFAULT} credit AI của tài khoản này. ` +
-  'Nạp thêm credit để tiếp tục dùng các tính năng AI — xem trang Nâng cấp (/upgrade).';
+  `Bạn đã dùng hết ${MATCH_CREDITS_DEFAULT} Job AI của tài khoản này. ` +
+  'Nạp thêm Job để tiếp tục dùng các tính năng AI — xem trang Nâng cấp (/upgrade).';
 
 /** Kết quả tiêu credit: txId = id dòng debit ledger (cho refund liên kết). */
 export interface CreditSpend {

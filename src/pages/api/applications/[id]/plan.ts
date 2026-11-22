@@ -99,7 +99,7 @@ export const POST: APIRoute = async ({ params, request, locals, url }) => {
       console.error('[plan] LLM thất bại:', err.attempts);
       await recordUsage(env.DB, user.id, toUsageAttempts('plan', err.attempts));
       await refundCredit(env.DB, user.id, { task: 'plan', relatedTxId: spend.txId }); // ADR-285: sinh không thành công → hoàn credit
-      return apiError(502, 'llm_failed', 'Không tạo được lộ trình lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
+      return apiError(502, 'llm_failed', 'Không tạo được lộ trình lúc này — AI provider gặp lỗi (Job đã hoàn lại). Vui lòng thử lại.', {
         detail: err.message,
       });
     }

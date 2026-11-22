@@ -104,7 +104,7 @@ export default function LogoutConfirmDialog({ open, onOpenChange, action = '/api
         <p className="mx-5 mt-3 flex items-start gap-2.5 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground sm:mx-6">
           <ShieldCheckIcon className="mt-px size-4 shrink-0 text-emerald-600" aria-hidden="true" />
           <span>
-            Tài khoản, credit và mọi dữ liệu được <strong className="font-semibold text-foreground">giữ nguyên</strong> — bạn có thể đăng nhập lại bất
+            Tài khoản, Job và mọi dữ liệu được <strong className="font-semibold text-foreground">giữ nguyên</strong> — bạn có thể đăng nhập lại bất
             cứ lúc nào.
           </span>
         </p>

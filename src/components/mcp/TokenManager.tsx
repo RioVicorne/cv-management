@@ -594,7 +594,7 @@ export default function TokenManager() {
                           Cho chạy đối chiếu mới
                           <code className="rounded bg-muted px-1 font-mono text-[10px] font-normal text-muted-foreground">match:run</code>
                         </span>
-                        <span className="text-[12px] leading-4 text-muted-foreground">Mỗi lần chạy thành công trừ 1 lượt AI tìm việc (3 lượt/tài khoản, lượt đầu miễn phí).</span>
+                        <span className="text-[12px] leading-4 text-muted-foreground">Mỗi lần chạy thành công trừ 1 Job (3 Job/tài khoản, lần đầu miễn phí).</span>
                       </span>
                     </label>
                     <label className="flex cursor-pointer items-start gap-2.5 text-[13px]">

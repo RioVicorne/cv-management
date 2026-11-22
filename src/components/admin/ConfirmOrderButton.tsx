@@ -41,7 +41,7 @@ export default function ConfirmOrderButton({ orderId, code, credits }: ConfirmOr
         toast.error(body.message ?? `Không thực hiện được (HTTP ${res.status}).`);
         return;
       }
-      toast.success(body.credited ? `Đã duyệt đơn ${code} — +${credits} việc.` : 'Đơn đã được xử lý trước đó.');
+      toast.success(body.credited ? `Đã duyệt đơn ${code} — +${credits} Job.` : 'Đơn đã được xử lý trước đó.');
       setTimeout(() => window.location.reload(), 650);
     } catch {
       toast.error('Lỗi mạng — không kết nối được máy chủ.');
@@ -63,7 +63,7 @@ export default function ConfirmOrderButton({ orderId, code, credits }: ConfirmOr
             <AlertDialogTitle className="text-lg tracking-tight">Duyệt đơn {code}?</AlertDialogTitle>
             <AlertDialogDescription className="max-w-[42ch] text-sm leading-relaxed">
               Đơn chuyển sang <span className="font-medium text-foreground">đã thanh toán</span> và cộng
-              <span className="font-medium text-foreground"> +{credits} việc</span> vào tài khoản người mua. Chỉ duyệt khi
+              <span className="font-medium text-foreground"> +{credits} Job</span> vào tài khoản người mua. Chỉ duyệt khi
               đã xác nhận tiền về đủ — thao tác ghi nhật ký quản trị.
             </AlertDialogDescription>
           </AlertDialogHeader>

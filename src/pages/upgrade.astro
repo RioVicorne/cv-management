@@ -65,9 +65,9 @@ function packFeaturesOf(packId: string): TopupPackFeature[] {
   if (!p) return [];
   if (packId === basePack.id && packs.length > 1) {
     return [
-      { icon: 'scan', text: 'Mỗi credit = 1 lần chạy AI: quét việc hoặc tạo kết quả mới' },
+      { icon: 'scan', text: 'Mỗi Job = 1 lần chạy AI: quét việc hoặc tạo kết quả mới' },
       { icon: 'shapes', text: 'Dùng cho mọi tính năng AI: CV riêng, lộ trình, kế hoạch, coach phỏng vấn, chấm điểm' },
-      { icon: 'infinity', text: 'Credit không hết hạn — dùng khi nào tuỳ bạn' },
+      { icon: 'infinity', text: 'Job không hết hạn — dùng khi nào tuỳ bạn' },
     ];
   }
   const savedPerCredit = perCreditOf(basePack.id) - perCreditOf(packId);
@@ -75,9 +75,9 @@ function packFeaturesOf(packId: string): TopupPackFeature[] {
     { icon: 'layers', text: `Mọi tính năng của ${basePack.title}` },
     {
       icon: 'piggy',
-      text: `Giá chỉ ${vndFmt.format(perCreditOf(packId))}đ/credit — tiết kiệm ${vndFmt.format(Math.max(0, savedPerCredit))}đ mỗi credit so với ${basePack.title}`,
+      text: `Giá chỉ ${vndFmt.format(perCreditOf(packId))}đ/Job — tiết kiệm ${vndFmt.format(Math.max(0, savedPerCredit))}đ mỗi Job so với ${basePack.title}`,
     },
-    { icon: 'infinity', text: 'Credit không hết hạn — dùng khi nào tuỳ bạn' },
+    { icon: 'infinity', text: 'Job không hết hạn — dùng khi nào tuỳ bạn' },
   ];
 }
 const packViews: TopupPackCard[] = packs.map((p) => {
@@ -96,7 +96,7 @@ const packViews: TopupPackCard[] = packs.map((p) => {
     priceNumber: vndFmt.format(p.amountVnd),
     strikePriceNumber: strikeVnd !== null ? vndFmt.format(strikeVnd) : undefined,
     discountPct: featured ? savingsPct : undefined,
-    perJobLabel: `${vndFmt.format(perCreditVnd(p))}đ/credit`,
+    perJobLabel: `${vndFmt.format(perCreditVnd(p))}đ/Job`,
     // ADR-315: badge chỉ còn chữ "Tiết kiệm" (bỏ số tiền — owner); con số
     // giảm giá đã có đủ ở strike + chip −20% cạnh giá.
     badge: featured ? 'Tiết kiệm' : 'Mua lẻ',
@@ -139,11 +139,11 @@ const TRUST_ITEMS = [
         ctxHasStats && (
           <a
             href="/credits"
-            title={`Mỗi lần chạy AI tốn 1 credit — bạn còn ${ctxCredits} credit. Bấm xem lịch sử credit.`}
+            title={`Mỗi lần chạy AI tốn 1 Job — bạn còn ${ctxCredits} Job. Bấm xem lịch sử Job.`}
             class="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2 text-[13px] font-semibold text-foreground transition-colors hover:border-foreground/20"
           >
             <TicketIcon size={15} strokeWidth={1.9} class="size-4 text-primary" aria-hidden="true" />
-            Số dư: {ctxCredits} credit
+            Số dư: {ctxCredits} Job
           </a>
         )
       }
@@ -166,7 +166,7 @@ const TRUST_ITEMS = [
         </Fragment>
       ) : (
         <p class="text-sm leading-6 text-muted-foreground">
-          Mua gói đang được hoàn tất — số credit miễn phí hiện có vẫn dùng được bình thường.
+          Mua gói đang được hoàn tất — số Job miễn phí hiện có vẫn dùng được bình thường.
         </p>
       )
     }

@@ -150,7 +150,7 @@ export default function Roadmap({ matchId }: { matchId: string }) {
                 <span>Tạo lộ trình học với AI</span>
               )}
             </Button>
-            <span className="text-[11px] text-muted-foreground">1 credit / lần tạo</span>
+            <span className="text-[11px] text-muted-foreground">1 Job / lần tạo</span>
           </Fragment>
         )}
       </div>

@@ -217,7 +217,7 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
                 <div>
                   <AlertDialogTitle className="text-lg tracking-tight">Hủy đơn thanh toán?</AlertDialogTitle>
                   <AlertDialogDescription className="mt-2 text-sm leading-relaxed">
-                    Đơn đang chờ sẽ được đóng và không ghi nợ credit. Nếu bạn đã chuyển tiền, giao dịch vẫn được đối soát và đội ngũ sẽ xử lý.
+                    Đơn đang chờ sẽ được đóng và không ghi nợ Job. Nếu bạn đã chuyển tiền, giao dịch vẫn được đối soát và đội ngũ sẽ xử lý.
                   </AlertDialogDescription>
                 </div>
               </AlertDialogHeader>

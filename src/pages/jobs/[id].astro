@@ -637,8 +637,8 @@ const tailorButtonVariant = existingApp ? 'default' : 'outline';
           <CoinsIcon className="size-4" aria-hidden="true" />
         </span>
         <div class="min-w-0">
-          <p class="text-[13px] font-semibold leading-5 text-foreground" id="tailor-credits-label">Dùng 1 credit</p>
-          <p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">AI lỗi không tạo được CV thì credit được hoàn lại.</p>
+          <p class="text-[13px] font-semibold leading-5 text-foreground" id="tailor-credits-label">Dùng 1 Job</p>
+          <p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">AI lỗi không tạo được CV thì Job được hoàn lại.</p>
         </div>
       </li>
       <li class="flex items-start gap-3 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-3">
@@ -743,14 +743,14 @@ const tailorButtonVariant = existingApp ? 'default' : 'outline';
       void runTailor();
       return;
     }
-    // Kéo số credit còn lại cho label (null/tải lỗi = giữ "Dùng 1 credit").
-    if (tailorCreditsLabel) tailorCreditsLabel.textContent = 'Dùng 1 credit';
+    // Kéo số Job còn lại cho label (null/tải lỗi = giữ "Dùng 1 Job").
+    if (tailorCreditsLabel) tailorCreditsLabel.textContent = 'Dùng 1 Job';
     fetch('/api/credits/overview')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         const credits = (d as { balances?: { credits?: number } } | null)?.balances?.credits;
         if (typeof credits === 'number' && tailorCreditsLabel) {
-          tailorCreditsLabel.textContent = `Dùng 1 credit · còn ${credits} credit`;
+          tailorCreditsLabel.textContent = `Dùng 1 Job · còn ${credits} Job`;
         }
       })
       .catch(() => undefined);

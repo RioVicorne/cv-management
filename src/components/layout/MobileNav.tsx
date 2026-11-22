@@ -74,7 +74,7 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
     // ADR-257: nhóm thương mại đứng cuối — đồng bộ desktop Base.astro
     label: 'GÓI & THANH TOÁN',
     items: [
-      { href: '/credits', label: 'Credits', icon: TicketIcon },
+      { href: '/credits', label: 'Số dư Job', icon: TicketIcon },
       { href: '/upgrade', label: 'Nâng cấp', icon: ZapIcon },
     ],
   },

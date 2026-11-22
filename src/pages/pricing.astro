@@ -37,8 +37,8 @@ const pack10 = packs[0];
 const pack25 = packs[1];
 const price10 = formatBudget(pack10.amountVnd, pack10.amountVnd, 'VND') ?? `${pack10.amountVnd}đ`;
 const price25 = formatBudget(pack25.amountVnd, pack25.amountVnd, 'VND') ?? `${pack25.amountVnd}đ`;
-const per10 = `${new Intl.NumberFormat('vi-VN').format(perCreditVnd(pack10))}đ/credit`;
-const per25 = `${new Intl.NumberFormat('vi-VN').format(perCreditVnd(pack25))}đ/credit`;
+const per10 = `${new Intl.NumberFormat('vi-VN').format(perCreditVnd(pack10))}đ/Job`;
+const per25 = `${new Intl.NumberFormat('vi-VN').format(perCreditVnd(pack25))}đ/Job`;
 
 // ---- 3 pricing cards (HC#13: precompute class + dữ liệu, template thuần) ----
 interface PlanCard {
@@ -67,7 +67,7 @@ const planCards: PlanCard[] = [
     perLabel: null,
     perTail: null,
     freeTail: 'Không cần thẻ — dùng thử thật',
-    features: ['3 credit AI miễn phí', 'Mỗi lần chạy AI tốn 1 credit', 'Không cần thẻ — dùng thử thật'],
+    features: ['3 Job AI miễn phí', 'Mỗi lần chạy AI tốn 1 Job', 'Không cần thẻ — dùng thử thật'],
     popular: false,
     buyPackId: null,
     buyNowHref: null,
@@ -82,7 +82,7 @@ const planCards: PlanCard[] = [
     perLabel: per10,
     perTail: 'dùng dần, không tự gia hạn',
     freeTail: null,
-    features: ['+10 credit AI', 'Dùng cho mọi tính năng AI', 'Không thời hạn sử dụng', 'Thanh toán chuyển khoản QR'],
+    features: ['+10 Job AI', 'Dùng cho mọi tính năng AI', 'Không thời hạn sử dụng', 'Thanh toán chuyển khoản QR'],
     popular: true,
     buyPackId: pack10.id,
     buyNowHref: `/upgrade?pack=${pack10.id}`,
@@ -97,7 +97,7 @@ const planCards: PlanCard[] = [
     perLabel: per25,
     perTail: 'dùng dần, không tự gia hạn',
     freeTail: null,
-    features: ['+25 credit AI', 'Dùng cho mọi tính năng AI', 'Không thời hạn sử dụng', 'Thanh toán chuyển khoản QR'],
+    features: ['+25 Job AI', 'Dùng cho mọi tính năng AI', 'Không thời hạn sử dụng', 'Thanh toán chuyển khoản QR'],
     popular: false,
     buyPackId: pack25.id,
     buyNowHref: `/upgrade?pack=${pack25.id}`,
@@ -139,12 +139,12 @@ const trustItems = [
 
 const faqs = [
   {
-    q: 'Credit dùng được cho những gì?',
-    a: 'Mọi tính năng AI: quét việc phù hợp, CV riêng cho từng vị trí, lộ trình học, kế hoạch + chiến lược phỏng vấn, chấm lại điểm. Mỗi lần chạy tốn 1 credit.',
+    q: 'Job dùng được cho những gì?',
+    a: 'Mọi tính năng AI: quét việc phù hợp, CV riêng cho từng vị trí, lộ trình học, kế hoạch + chiến lược phỏng vấn, chấm lại điểm. Mỗi lần chạy tốn 1 Job.',
   },
   {
     q: 'Tạo lại nội dung được không?',
-    a: 'Được — mỗi lần tạo mới tính 1 credit (lỗi hệ thống được hoàn credit, kết quả trùng nội dung không đổi không tính).',
+    a: 'Được — mỗi lần tạo mới tính 1 Job (lỗi hệ thống được hoàn Job, kết quả trùng nội dung không đổi không tính).',
   },
   {
     q: 'Thanh toán thế nào?',
@@ -311,8 +311,8 @@ const ctaHref = '/login?redirect=/pricing';
       <!-- Final CTA — free, luôn hoạt động cả khi ẩn bán -->
       <section class="mt-14 flex flex-col gap-4 border-t border-border pt-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p class="text-[16px] font-semibold">Bắt đầu với 3 credit AI miễn phí</p>
-          <p class="mt-1 text-[13.5px] text-foreground/70">Không cần thẻ, không cam kết — 3 credit dùng thử mọi tính năng AI.</p>
+          <p class="text-[16px] font-semibold">Bắt đầu với 3 Job AI miễn phí</p>
+          <p class="mt-1 text-[13.5px] text-foreground/70">Không cần thẻ, không cam kết — 3 Job dùng thử mọi tính năng AI.</p>
         </div>
         <a
           href={ctaHref}

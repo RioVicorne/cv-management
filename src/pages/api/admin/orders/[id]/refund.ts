@@ -54,7 +54,7 @@ export const POST: APIRoute = async ({ params, request, locals, cookies, url }) 
     action: 'order_refund',
     targetUserId: r.order.userId,
     result: 'ok',
-    reason: `Đơn ${r.order.code} → refunded, trừ ${r.deducted}/${r.requested} credit. Lý do: ${reason}`,
+    reason: `Đơn ${r.order.code} → refunded, trừ ${r.deducted}/${r.requested} Job. Lý do: ${reason}`,
   }).catch((err) => console.error('[admin] audit order_refund failed:', err));
 
   if (r.deductFailed) {

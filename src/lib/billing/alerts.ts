@@ -59,7 +59,7 @@ export function paymentAlertReasonText(info: PaymentAlertInfo): string {
 
 export function paymentAlertText(info: PaymentAlertInfo, baseUrl?: string): string {
   const lines = [
-    'Tiền đã vào STK nhận nhưng KHÔNG tự động cộng credit — cần admin xử lý:',
+    'Tiền đã vào STK nhận nhưng KHÔNG tự động cộng Job — cần admin xử lý:',
     '',
     `- Lý do: ${paymentAlertReasonText(info)}`,
     `- Số tiền: ${fmtVnd(info.amountVnd)}đ`,

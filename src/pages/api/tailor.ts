@@ -102,7 +102,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       console.error('[tailor] LLM thất bại:', err.attempts);
       await recordUsage(env.DB, user.id, toUsageAttempts('tailor', err.attempts)); // fail vẫn tốn tiền thật
       await refundCredit(env.DB, user.id, { task: 'tailor', relatedTxId: spend.txId }); // ADR-285: sinh không thành công → hoàn credit
-      return apiError(502, 'llm_failed', 'Không tạo được CV tối ưu lúc này — AI provider gặp lỗi (credit đã hoàn lại). Vui lòng thử lại.', {
+      return apiError(502, 'llm_failed', 'Không tạo được CV tối ưu lúc này — AI provider gặp lỗi (Job đã hoàn lại). Vui lòng thử lại.', {
         detail: err.message,
       });
     }

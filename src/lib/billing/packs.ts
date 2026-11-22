@@ -38,14 +38,14 @@ export function listPacks(env: { SEPAY_PACK_10_VND?: string; SEPAY_PACK_25_VND?:
     {
       id: 'pack_10',
       credits: 10,
-      title: 'Gói 10 credit',
+      title: 'Gói 10 Job',
       tagline: 'Đúng cho đợt săn việc chủ lực',
       amountVnd: pack10,
     },
     {
       id: 'pack_25',
       credits: 25,
-      title: 'Gói 25 credit',
+      title: 'Gói 25 Job',
       tagline: 'Tiết kiệm hơn cho hành trình dài',
       amountVnd: pack25,
     },
