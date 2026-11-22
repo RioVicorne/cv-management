@@ -3965,3 +3965,11 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Quyết định:** (1) Service `deleteWalletTailoredCv(db, userId, id)` trong wallet.ts — DELETE tailored_cvs theo ownership (profile_id IN profiles của user), trả meta.changes>0; (2) API `DELETE /api/wallet/cv/:id` — route RIÊNG theo convention đặt tên (/api/cv/* là bảng profiles — AGENTS.md naming trap), requireUser + assertSameOrigin (ADR-037) + 404 khi không thuộc user; (3) UI dòng CV tách `<div>` bọc `<a>` flex-1 + nút icon thùng r destructive (aria-label, size-10), click mở NATIVE DIALOG `.astro thuần` (family ADR-280/317, m-auto chống Tailwind preflight, mobile flush HC#12): title CV + dòng trung thực "xóa vĩnh viễn — lộ trình/Job giữ nguyên; tạo lại tốn 1 Job AI"; [Hủy] [Xóa CV] destructive. Module script (không is:inline) import toast sonner: DELETE ok → toast + reload; lỗi → toast error. Không cascade đụng jobs/matches/application.
 
 **Hệ quả:** User tự dọn ví CV; dữ liệu đếm cho đối soát (score/created_at) mất theo row — chấp nhận (CV đã xóa không cần stats). E2E: B xóa CV A → 404; origin sai → 403; A xóa CV mình → 200 + idempotent 404; jobs còn nguyên. Unit suite 725 pass. FDD 8.5/ví cập nhật. Đánh số nguyên tử ADR-340 kế tiếp theo rule AGENTS.md.
+
+## ADR-342 — 2026-11-22 — accepted — Empty state tab CV tối ưu: minh họa nhiều màu "CV trước/sau tailor" có animation
+
+**Bối cảnh:** Owner pick empty state "Chưa có CV tối ưu nào" trên /wallet?tab=cv — icon xám FileText trơn + 2 dòng text, yêu cầu thêm visual màu mè.
+
+**Quyết định:** Thay icon badge bằng minh họa thuần CSS/SVG-free (span stack, size-28) kể đúng nghĩa "CV thô → CV tối ưu": nền blob gradient violet→sky→amber + ring violet (cùng ngôn ngữ emptyCalendarArt ADR-282), CV xám nghiêng sau (trước khi tailor), CV trắng TRƯỚC trôi match-float với header gradient violet→sky + chip điểm "72/100" emerald, 2 chip kỹ năng nổi (React sky / Go violet), sparkle amber pulse + check emerald, vòng orbit nét đứt animate-spin 12s; toàn bộ motion-safe. Text + CTA "Mở đối chiếu việc làm" giữ nguyên vị trí dưới minh họa (prose căn trái HC#12b).
+
+**Hệ quả:** Empty state có sự sống đồng bộ với các empty-state minh họa khác của app; không JS mới, không island, không keyframe mới (dùng match-float/pulse + spin có sẵn). tsc + build pass. Đánh số nguyên tử (341 kế tiếp).
