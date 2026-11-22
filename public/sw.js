@@ -6,7 +6,7 @@
 // không bao giờ bị phục vụ cho session kế tiếp.
 // Đổi file này hay manifest → PHẢI bump VERSION (cache đặt tên theo VERSION,
 // activate dọn cache bản cũ — kể cả micro-cache prefetch của VERSION cũ).
-const VERSION = 'cvm-v4';
+const VERSION = 'cvm-v5';
 // Workers static assets html_handling: /offline.html redirect 307 → /offline
 // (clean URL serve trực tiếp 200) — precache bằng /offline để khỏi đi qua redirect.
 // Tương tự /boot.html serve tại /boot (ADR-329).
