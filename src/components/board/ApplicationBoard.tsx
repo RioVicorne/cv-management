@@ -3,8 +3,17 @@ import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'motion/react';
 import { TOPUP_EXHAUSTED_CODE, apiErrorWithCode, topupToastAction } from '@/lib/topup';
 import {
+  ArchiveIcon,
+  ArrowRightIcon,
+  BriefcaseBusinessIcon,
+  CalendarDaysIcon,
   CalendarPlusIcon,
+  CircleDotIcon,
+  CheckIcon,
   FileTextIcon,
+  ListTodoIcon,
+  SparklesIcon,
+  TrophyIcon,
   Loader2Icon,
   MoreVerticalIcon,
   PencilIcon,
@@ -133,19 +142,42 @@ async function api(path: string, method: string, body?: unknown): Promise<Record
     Trả về cặp {bg, ink} để dùng cả làm class lẫn inline style cho dot màu
     (dot màu dialog Chuyển — ADR-122/132). */
 const COLUMN_ACCENTS = [
-  { bg: '#F7DE5A', ink: '#57430A' },
-  { bg: '#8CE7BE', ink: '#0A4A32' },
-  { bg: '#FBD3A2', ink: '#5F3710' },
-  { bg: '#D9D6FE', ink: '#34289F' },
-  { bg: '#BEE3F8', ink: '#0E3C5A' },
-  { bg: '#FBCFE0', ink: '#7C2148' },
+  { bg: '#F7DE5A', ink: '#57430A', tint: '#FFF9DB' },
+  { bg: '#8CE7BE', ink: '#0A4A32', tint: '#E8FAF2' },
+  { bg: '#FBD3A2', ink: '#5F3710', tint: '#FFF3E2' },
+  { bg: '#D9D6FE', ink: '#34289F', tint: '#F1F0FF' },
+  { bg: '#BEE3F8', ink: '#0E3C5A', tint: '#EAF7FF' },
+  { bg: '#FBCFE0', ink: '#7C2148', tint: '#FFF0F6' },
 ] as const;
 
 /** Màu accent cố định theo id cột — không nhảy khi kéo sắp xếp hay đổi tên. */
-function columnAccent(id: string): { bg: string; ink: string } {
+function columnAccent(id: string): { bg: string; ink: string; tint: string } {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return COLUMN_ACCENTS[h % COLUMN_ACCENTS.length];
+}
+
+function emptyColumnIcon(label: string, index: number) {
+  const normalized = label.toLocaleLowerCase('vi');
+  if (/quan tâm|mới/.test(normalized)) return BriefcaseBusinessIcon;
+  if (/lịch/.test(normalized)) return CalendarDaysIcon;
+  if (/nộp/.test(normalized)) return FileTextIcon;
+  if (/phỏng vấn/.test(normalized)) return SparklesIcon;
+  if (/thư mời|offer/.test(normalized)) return TrophyIcon;
+  if (/đóng|kết thúc/.test(normalized)) return ArchiveIcon;
+  return index === 0 ? BriefcaseBusinessIcon : CircleDotIcon;
+}
+
+/** Nhãn ngắn cho cột trống — nói đúng bước đang chờ (không phải "Trống" chung chung). */
+function emptyColumnTitle(label: string, index: number): string {
+  const normalized = label.toLocaleLowerCase('vi');
+  if (/quan tâm|mới/.test(normalized)) return 'Chưa có vị trí quan tâm';
+  if (/lịch/.test(normalized)) return 'Chưa lên lịch';
+  if (/nộp/.test(normalized)) return 'Chưa nộp hồ sơ';
+  if (/phỏng vấn/.test(normalized)) return 'Chưa có phỏng vấn';
+  if (/thư mời|offer/.test(normalized)) return 'Chưa có thư mời';
+  if (/đóng|kết thúc/.test(normalized)) return 'Chưa đóng vị trí nào';
+  return index === 0 ? 'Chưa có vị trí nào' : 'Chưa có thẻ nào';
 }
 
 function scorePillClass(score: number | null): string {
@@ -759,10 +791,54 @@ export default function ApplicationBoard({ columns, applications, className }: A
 
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
                 {cards.length === 0 && (
-                  <div className="rounded-lg border border-dashed border-[#091E421F] bg-[#F7F8FA] p-4 text-center text-xs text-[#6E6E73]">
-                    {/* ADR-122→157: mobile không kéo được — chỉ đường qua overlay thẻ */}
-                    <span className="md:hidden">Trống</span>
-                    <span className="hidden md:inline">Kéo thẻ vào đây</span>
+                  <div
+                    className={cn(
+                      'flex flex-col items-center rounded-xl border border-dashed p-3 text-center',
+                      columnIndex === 0 ? 'gap-3' : 'gap-2 py-5'
+                    )}
+                    style={{ backgroundColor: accent.tint, borderColor: `${accent.bg}` }}
+                  >
+                    {/* ADR-343: mọi cột trống đều có minh họa theo đúng nghĩa cột —
+                        icon nằm trong badge tint trùng màu header, không còn cột nào
+                        là "Trống" trơn. Cột đầu khi board trống giữ thêm CTA đi tới
+                        Việc làm. */}
+                    <span
+                      className="grid size-11 shrink-0 place-items-center rounded-xl motion-safe:animate-[match-float_3.6s_ease-in-out_infinite] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7),0_1px_2px_rgba(0,0,0,0.05)]"
+                      // Icon các cột lệch pha nhau (keyframe match-float có sẵn ADR-342)
+                      style={{ backgroundColor: accent.bg, color: accent.ink, animationDelay: `${columnIndex * -0.45}s` }}
+                    >
+                      {(() => {
+                        const Icon = emptyColumnIcon(column.label, columnIndex);
+                        return <Icon className="size-5" />;
+                      })()}
+                    </span>
+                    {columnIndex === 0 && appState.length === 0 ? (
+                      <>
+                        <div>
+                          <h3 className="text-[13px] font-semibold leading-snug text-[#1D1D1F]">Chưa có vị trí nào</h3>
+                          <p className="mt-1 text-[11.5px] leading-relaxed text-[#6E6E73]">
+                            Chọn “Sẽ ứng tuyển” ở trang Việc làm — vị trí sẽ nằm ở đây để bạn kéo qua từng bước.
+                          </p>
+                        </div>
+                        <Button href="/dashboard" size="sm" className="h-9 w-full gap-2">
+                          <ListTodoIcon className="size-4" />
+                          <span>Vào Việc làm</span>
+                          <ArrowRightIcon className="size-4" />
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <p className="text-[12px] font-semibold leading-snug text-[#1D1D1F]">
+                            {emptyColumnTitle(column.label, columnIndex)}
+                          </p>
+                          {/* ADR-122→157: mobile không kéo thả được — không gợi ý "kéo" trên cột trống */}
+                          <p className="mt-0.5 hidden text-[11.5px] leading-relaxed text-[#6E6E73] md:block">
+                            Kéo thẻ vào đây
+                          </p>
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
                 {cards.map((app, i) => {

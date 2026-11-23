@@ -3,8 +3,7 @@ import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { getBoardColumns, listApplications } from '@/lib/applications';
 import ApplicationBoard from '@/components/board/ApplicationBoard';
-import { Button } from '@/components/ui/button';
-import { ArrowRightIcon, ListTodoIcon, SquareKanbanIcon } from 'lucide-react';
+import { SquareKanbanIcon } from 'lucide-react';
 
 // Trang Tiến độ (ADR-080): kanban hành trình ứng tuyển — cột tự định nghĩa kiểu
 // Trello, kéo thẻ giữa các bước. Một trang trong bộ 3 Ứng tuyển:
@@ -66,23 +65,6 @@ const boardApplicationsProp = boardApps.map((a) => ({
         {boardApps.length} vị trí
       </span>
     </section>
-
-    {boardApps.length === 0 && (
-      <section class="rounded-2xl border border-dashed border-[var(--mac-hairline)] bg-[var(--mac-panel)] p-6 text-center sm:p-10">
-        <span class="mx-auto grid size-11 place-items-center rounded-xl bg-[var(--mac-fill)] text-[var(--mac-ink-2)]">
-          <SquareKanbanIcon className="size-5" />
-        </span>
-        <h2 class="mt-3 text-base font-semibold text-[var(--mac-ink)]">Chưa có vị trí nào trên bảng</h2>
-        <p class="mx-auto mt-1 max-w-md text-sm text-[var(--mac-ink-2)]">
-          Vào Việc làm và bấm "Sẽ ứng tuyển" — vị trí sẽ xuất hiện ở cột đầu tiên để bạn kéo qua các bước tiến độ.
-        </p>
-        <Button href="/dashboard" className="mt-4 gap-2">
-          <ListTodoIcon className="size-4" />
-          <span>Vào Việc làm</span>
-          <ArrowRightIcon className="size-4" />
-        </Button>
-      </section>
-    )}
 
     <div class="flex min-h-0 flex-1 flex-col" data-reveal>
       <ApplicationBoard client:load columns={boardColumnsProp} applications={boardApplicationsProp} />

@@ -3974,6 +3974,20 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 
 **Hệ quả:** Empty state có sự sống đồng bộ với các empty-state minh họa khác của app; không JS mới, không island, không keyframe mới (dùng match-float/pulse + spin có sẵn). tsc + build pass. Đánh số nguyên tử (341 kế tiếp).
 
+## ADR-343 — 2026-11-23 — accepted — Bảng Theo dõi trống: Kanban giữ nguyên vị trí, MỌI cột trống có empty state minh họa theo màu cột
+
+**Bối cảnh:** `/dashboard/board` chèn một panel empty-state riêng phía trên island Kanban (`board.astro`) nên khi chưa có vị trí cả bảng bị đẩy xuống. Chủ project yêu cầu giữ khung Kanban ở đúng chỗ và làm trạng thái trống đẹp, hiện đại hơn; bản đầu mới minh họa ở cột đầu đã bị gạt ("sao mấy cột kia không có").
+
+**Quyết định:**
+1. Bỏ panel empty-state đứng riêng ở `board.astro`: header và Kanban luôn bắt đầu ở cùng vị trí bất kể board có dữ liệu hay không.
+2. MỌI cột trống trong `ApplicationBoard.tsx` có empty state riêng thay cho placeholder "Trống / Kéo thẻ vào đây": khung nền tint + viền nét đứt theo màu accent cột (`COLUMN_ACCENTS` thêm trường `tint`), badge icon màu header cột, icon chọn theo nghĩa tên cột (`emptyColumnIcon`: quan tâm → cặp hồ sơ, lịch → lịch, nộp → hồ sơ, phỏng vấn → sparkle, thư mời → cúp, đóng → lưu trữ; cột tự đặt không khớp → icon chấm), nhãn ngắn nói đúng bước đang chờ (`emptyColumnTitle`: "Chưa nộp hồ sơ", "Chưa có phỏng vấn"…). Icon nổi nhẹ bằng keyframe `match-float` có sẵn (ADR-342), lệch pha theo cột, motion-safe.
+3. Cột đầu, khi cả bảng trống, có thêm dòng hướng dẫn và CTA "Vào Việc làm" → `/dashboard`. Mobile không hiện gợi ý "kéo thẻ" (ADR-122/157: touch không kéo thả).
+4. Không đổi logic cột/thẻ/DnD; không thêm asset hay dependency.
+
+**Phương án đã loại:** minh họa SVG pipeline chỉ ở cột đầu (các cột kia trông bỏ hoang, không đồng bộ); min-height cho cột trống (ADR-092 đã loại).
+
+**Hệ quả:** Cột trống cao hơn bản placeholder chữ (đo desktop 1440: cột đầu 279px, các cột khác 203px) — chấp nhận vì đây là trạng thái cần dẫn đường; cột có thẻ vẫn co theo nội dung như ADR-092. Xác minh: `tsc` 0 lỗi, ảnh desktop 1440 + mobile 390 tại `~/audits/cv-match/board-empty-2026-11-23/`. FDD 3.6 và US-32 cập nhật cùng commit.
+
 ## ADR-344 — 2026-11-23 — accepted — Nội dung công khai đúng sự thật sau audit pháp lý 23/11 (phần 1): /pricing khớp mô hình 1 Job = 1 lần chạy AI; /terms §10 bỏ coi "tiếp tục sử dụng" là đồng ý (điều chỉnh ADR-316, ADR-207)
 
 **Bối cảnh:** Audit pháp lý theo `.vn-law-check` ngày 23/11/2026 (owner duyệt "làm đi" cho 5 mục 🔴 của báo cáo) bắt 2 chỗ nội dung công khai không khớp code/luật. (1) `/pricing` viết "Quét và gợi ý việc phù hợp luôn miễn phí" (FAQ + đầu trang) và "Mỗi việc là một trọn bộ…" — mô hình vé việc ADR-197/224 đã bị ADR-285 thay: `consumeMatchCreditOrFirstRun` (`src/lib/credits.ts`) trừ 1 Job mỗi lần quét thành công, chỉ lần đầu miễn phí, hết Job thì `/api/match` trả 429 `credits_exhausted`; cùng trang còn dòng "Mỗi lần chạy AI tốn 1 Job" nên tự mâu thuẫn (Điều 21 Luật BVNTĐ 19/2023 — cung cấp thông tin trung thực về dịch vụ, giá; `/pricing` là trang ads đổ traffic về). (2) `/terms` §10 viết "Việc bạn tiếp tục sử dụng dịch vụ sau thời điểm áp dụng đồng nghĩa với việc chấp nhận bản mới" — mẫu "coi im lặng là đồng ý" (Điều 9 khoản 4 điểm d Luật 91/2025); `/privacy` §10 thì đã viết đúng (xin lại đồng ý khi đổi mục đích dữ liệu).
