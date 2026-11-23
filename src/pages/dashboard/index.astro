@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import BatchApplyBar from '@/components/matching/BatchApplyBar';
 import ShortlistConfirmIsland from '@/components/matching/ShortlistConfirmDialog';
 import SelectCheckbox from '@/components/matching/SelectCheckbox';
+import JobSkillChips from '@/components/matching/JobSkillChips.astro';
 import {
   ArrowRightIcon,
   AwardIcon,
@@ -153,24 +154,31 @@ type ScoreTier = 'ready' | 'mid' | 'low';
 
 // Dải điểm của một kết quả đối chiếu. Pill giữ idiom folio ADR-061 (≥ 70 nền đen,
 // 60–69 zinc, < 60 viền dashed); nhãn kết luận + màu nhãn theo cùng ngưỡng, chữ
-// trùng với trạng thái ở /jobs/[id] (ADR-349).
-const SCORE_TIERS: Record<ScoreTier, { pill: string; hint: string; label: string; labelClass: string }> = {
+// trùng với trạng thái ở /jobs/[id] (ADR-349). `short` là nhãn gọn cho hàng nút
+// trên điện thoại (ADR-352).
+const SCORE_TIERS: Record<
+  ScoreTier,
+  { pill: string; hint: string; label: string; short: string; labelClass: string }
+> = {
   ready: {
     pill: 'bg-foreground text-background',
     hint: 'nên ứng tuyển ngay',
     label: 'Đủ điều kiện ứng tuyển',
+    short: 'Đủ điều kiện',
     labelClass: 'border-emerald-600/20 bg-emerald-50 text-emerald-700',
   },
   mid: {
     pill: 'bg-muted text-muted-foreground',
     hint: 'khớp khá',
     label: 'Khớp khá',
+    short: 'Khớp khá',
     labelClass: 'border-border bg-card text-foreground',
   },
   low: {
     pill: 'border border-dashed border-border text-muted-foreground',
     hint: 'khớp thấp — xem kỹ năng cần bù',
     label: 'Cần bổ sung kỹ năng',
+    short: 'Cần bổ sung',
     labelClass: 'border-amber-600/25 bg-amber-50 text-amber-800',
   },
 };
@@ -193,6 +201,7 @@ function fmtMatchDate(s: string): string {
 // ---- Khối Quyết định: matches chưa quyết, precompute view thuần template (#13) ----
 // Thứ tự đọc của một hàng (ADR-349): điểm có thang → tên việc + nhãn → công ty/lương/địa điểm
 // (có icon) → bằng chứng khớp (thước n/N + kết luận theo dải + chip kỹ năng) → hành động.
+// Trên điện thoại hàng gọn lại còn 2 dòng + hàng nút, phần chi tiết thu gọn (ADR-352).
 interface PendingView {
   jobId: string;
   title: string;
@@ -207,6 +216,14 @@ interface PendingView {
   tier: ScoreTier;
   scoreLabel: string;
   scoreLabelClass: string;
+  /** Nhãn gọn của nhãn kết luận — chỉ dùng trong hàng nút trên điện thoại. */
+  scoreLabelShort: string;
+  /** Hàng ≥ 70 có thêm ô chọn nên nhãn gọn chỉ hiện chữ từ 390px trở lên. */
+  verdictTextClass: string;
+  /** id khối chi tiết thu gọn — gắn với aria-controls của nút phủ tiêu đề. */
+  panelId: string;
+  /** aria-label nút "Bỏ qua" khi chữ bị ẩn trên điện thoại. */
+  dismissLabel: string;
   ready: boolean;
   /** Thước khớp 10 vạch (idiom /jobs/[id]); null/[] khi match không có dữ liệu kỹ năng. */
   fitAria: string | null;
@@ -253,6 +270,10 @@ const pendingRaw = allMatches
       tier,
       scoreLabel: SCORE_TIERS[tier].label,
       scoreLabelClass: SCORE_TIERS[tier].labelClass,
+      scoreLabelShort: SCORE_TIERS[tier].short,
+      verdictTextClass: tier === 'ready' ? 'hidden min-[390px]:inline' : '',
+      panelId: `job-more-${m.jobId}`,
+      dismissLabel: `Bỏ qua việc ${m.title}`,
       ready: tier === 'ready',
       fitAria: fit === null ? null : `Đáp ứng ${fit}% yêu cầu kỹ năng (${m.matched.length}/${totalSkills})`,
       ticks: fit === null ? [] : Array.from({ length: 10 }, (_, i) => i < Math.round(fit / 10)),
@@ -833,12 +854,55 @@ const dismissedViews = dismissedApps.map((a) => ({
                     {...(item.ready
                       ? { 'data-batch-row': '', 'data-ready': '1', 'data-job-id': item.jobId, 'data-title': item.title, 'data-apply-url': item.url }
                       : {})}
-                    class="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/20 xl:flex-row xl:items-center xl:gap-4 xl:px-5 xl:py-4"
+                    class="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-muted/20 sm:gap-3 sm:p-4 xl:flex-row xl:items-center xl:gap-4 xl:px-5 xl:py-4"
                   >
-                    <div class="flex min-w-0 flex-1 items-start gap-3 xl:items-center">
+                    {/* ĐIỆN THOẠI: hàng gọn — tiêu đề là nút phủ mở/thu khối chi tiết ở dưới (ADR-352) */}
+                    <div class="relative min-w-0 sm:hidden">
+                      <button
+                        type="button"
+                        data-job-toggle
+                        aria-expanded="false"
+                        aria-controls={item.panelId}
+                        class="peer absolute inset-0 z-10 rounded-lg active:bg-muted/60"
+                      >
+                        <span class="sr-only">Xem thêm chi tiết việc {item.title}</span>
+                      </button>
+                      <div class="flex min-w-0 items-center gap-2 pr-6">
+                        <span
+                          class:list={['grid size-7 shrink-0 place-items-center rounded-md text-[13px] font-bold leading-none tabular-nums', item.scoreClass]}
+                          title={item.scoreTitle}
+                        >
+                          <span class="sr-only">Điểm phù hợp </span>{item.score}<span class="sr-only"> trên 100</span>
+                        </span>
+                        {index === 0 && pendingViews.length > 1 && <span class="sr-only">Phù hợp nhất: </span>}
+                        <a
+                          href={`/jobs/${item.jobId}`}
+                          class="relative z-20 line-clamp-2 min-w-0 text-[14px] font-semibold leading-5 text-foreground transition-colors hover:text-primary"
+                        >
+                          {index === 0 && pendingViews.length > 1 && (
+                            <AwardIcon className="mr-1 inline-block size-3 align-[-1px] text-primary" aria-hidden="true" />
+                          )}
+                          {item.title}
+                        </a>
+                      </div>
+                      {/* Một dòng khi đủ chỗ; hẹp quá thì lương tự xuống dòng dưới — không cắt công ty hay lương */}
+                      {(item.company || item.budget) && (
+                        <div class="job-meta-line mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 text-[12px] leading-4">
+                          {item.company && <span class="min-w-0 max-w-full truncate font-medium text-muted-foreground">{item.company}</span>}
+                          {item.budget && <span class="shrink-0 font-semibold tabular-nums text-foreground">{item.budget}</span>}
+                        </div>
+                      )}
+                      <ChevronDownIcon
+                        className="pointer-events-none absolute right-0 top-1 size-4 text-muted-foreground transition-transform motion-reduce:transition-none peer-aria-expanded:rotate-180"
+                        aria-hidden="true"
+                      />
+                    </div>
+
+                    {/* MÁY TÍNH BẢNG + DESKTOP: khối đầy đủ (ADR-349) */}
+                    <div class="hidden min-w-0 flex-1 items-start gap-3 sm:flex xl:items-center">
                       <!-- Ô điểm: pill idiom ADR-061 + thang /100 (sr-only đọc thành câu) -->
                       <span
-                        class:list={['flex size-10 shrink-0 flex-col items-center justify-center gap-1 rounded-lg sm:size-12', item.scoreClass]}
+                        class:list={['flex size-12 shrink-0 flex-col items-center justify-center gap-1 rounded-lg', item.scoreClass]}
                         title={item.scoreTitle}
                       >
                         <span class="text-[15px] font-bold leading-none tabular-nums"><span class="sr-only">Điểm phù hợp </span>{item.score}<span class="sr-only"> trên 100</span></span>
@@ -849,7 +913,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                         <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                           <a
                             href={`/jobs/${item.jobId}`}
-                            class="min-w-0 max-w-full text-[14px] font-semibold leading-snug text-foreground line-clamp-2 transition-colors hover:text-primary sm:text-[15px] sm:line-clamp-1"
+                            class="min-w-0 max-w-full text-[15px] font-semibold leading-snug text-foreground line-clamp-1 transition-colors hover:text-primary"
                           >
                             {item.title}
                           </a>
@@ -901,7 +965,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                         <div class="job-evidence mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
                           {item.fitAria && (
                             <span class="inline-flex items-center gap-2">
-                              <span class="hidden h-2 w-[76px] shrink-0 grid-cols-10 gap-[3px] sm:grid" role="img" aria-label={item.fitAria}>
+                              <span class="grid h-2 w-[76px] shrink-0 grid-cols-10 gap-[3px]" role="img" aria-label={item.fitAria}>
                                 {item.ticks.map((on) => (
                                   <span class:list={['h-full rounded-full', on ? item.tickColor : 'bg-border/70']}></span>
                                 ))}
@@ -915,28 +979,16 @@ const dismissedViews = dismissedApps.map((a) => ({
                             {item.tier === 'low' && <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" />}
                             {item.scoreLabel}
                           </span>
-                          {item.matchedTop.length > 0 && (
-                            <span class="inline-flex flex-wrap items-center gap-1">
-                              <span class="text-[11px] font-medium leading-4 text-emerald-700">Khớp</span>
-                              {item.matchedTop.map((skill) => (
-                                <span class="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] leading-4 text-emerald-800">{skill}</span>
-                              ))}
-                              {item.matchedMore > 0 && <span class="text-[11px] leading-4 tabular-nums text-muted-foreground">+{item.matchedMore}</span>}
-                            </span>
-                          )}
-                          {item.missingTop.length > 0 && (
-                            <span class="inline-flex flex-wrap items-center gap-1">
-                              <span class="text-[11px] font-medium leading-4 text-muted-foreground">Thiếu</span>
-                              {item.missingTop.map((skill) => (
-                                <span class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-foreground">{skill}</span>
-                              ))}
-                              {item.missingMore > 0 && <span class="text-[11px] leading-4 tabular-nums text-muted-foreground">+{item.missingMore}</span>}
-                            </span>
-                          )}
+                          <JobSkillChips
+                            matchedTop={item.matchedTop}
+                            matchedMore={item.matchedMore}
+                            missingTop={item.missingTop}
+                            missingMore={item.missingMore}
+                          />
                           {!item.ready && (
                             <a
                               href={`/jobs/${item.jobId}#lo-trinh`}
-                              class="group -mr-1 ml-auto inline-flex min-h-6 items-center gap-1 rounded-md px-1 text-[11px] font-semibold leading-4 text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary sm:mr-0"
+                              class="group ml-auto inline-flex min-h-6 items-center gap-1 rounded-md px-1 text-[11px] font-semibold leading-4 text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
                             >
                               <RouteIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                               Xem lộ trình
@@ -946,11 +998,19 @@ const dismissedViews = dismissedApps.map((a) => ({
                         </div>
                       </div>
                     </div>
-                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+
+                    {/* HÀNG NÚT (dùng chung mọi cỡ màn hình) */}
+                    <div class="job-actions flex shrink-0 flex-wrap items-center gap-2">
+                      {/* Điện thoại: nhãn kết luận dạng gọn đứng cạnh nút (tablet/desktop đã có trong dòng bằng chứng) */}
+                      <span class:list={['inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold leading-4 sm:hidden max-[349px]:border-0 max-[349px]:bg-transparent max-[349px]:px-0', item.scoreLabelClass]}>
+                        {item.tier === 'ready' && <CheckCircle2Icon className="size-3.5 shrink-0" aria-hidden="true" />}
+                        {item.tier === 'low' && <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" />}
+                        <span class={item.verdictTextClass}>{item.scoreLabelShort}</span>
+                      </span>
                       {item.ready && (
                         <SelectCheckbox client:visible jobId={item.jobId} title={item.title} applyUrl={item.url} ready />
                       )}
-                      {/* Owner: "Design lại button cho đẹp" (polish ADR-350) — cùng ngôn ngữ
+                                            {/* Owner: "Design lại button cho đẹp" (polish ADR-350) — cùng ngôn ngữ
                           với CTA bảng trống (ADR-348) thu gọn cho hàng việc: pill gradient
                           tím→chàm, mũi tên trong chấm tròn trắng trượt khi hover, vệt sáng quét.
                           Chữ trắng 13px semibold trên violet-600→indigo-700 ≥ 4.8:1. */}
@@ -970,7 +1030,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                         data-matched-top={JSON.stringify(item.matchedTop)}
                       >
                         <span class="relative z-10">Ứng tuyển</span>
-                        <span class="relative z-10 grid size-7 shrink-0 place-items-center rounded-full bg-white text-indigo-700 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5 xl:size-6">
+                        <span class="relative z-10 max-[349px]:hidden grid size-7 shrink-0 place-items-center rounded-full bg-white text-indigo-700 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5 xl:size-6">
                           <ArrowRightIcon className="size-3.5 xl:size-3" aria-hidden="true" />
                         </span>
                         <span
@@ -982,12 +1042,13 @@ const dismissedViews = dismissedApps.map((a) => ({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="decide-btn h-11 gap-1.5 px-4 text-muted-foreground hover:text-foreground sm:px-3 xl:h-8.5"
+                        className="decide-btn h-11 w-11 gap-1.5 px-0 text-muted-foreground hover:text-foreground sm:w-auto sm:px-3 xl:h-8.5"
+                        aria-label={item.dismissLabel}
                         data-job-id={item.jobId}
                         data-action="dismiss"
                       >
                         <XIcon className="size-3.5" aria-hidden="true" />
-                        Bỏ qua
+                        <span class="hidden sm:inline">Bỏ qua</span>
                       </Button>
                       {item.ready && (
                         <Button
@@ -999,6 +1060,67 @@ const dismissedViews = dismissedApps.map((a) => ({
                         >
                           Tạo CV
                         </Button>
+                      )}
+                    </div>
+
+                    {/* ĐIỆN THOẠI: khối chi tiết thu gọn — mở bằng nút phủ tiêu đề ở trên */}
+                    <div id={item.panelId} class="job-more hidden border-t border-border pt-3 sm:hidden">
+                      <div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                        {index === 0 && pendingViews.length > 1 && (
+                          <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                            <AwardIcon className="size-3" aria-hidden="true" />
+                            Phù hợp nhất
+                          </span>
+                        )}
+                        {item.employmentText && (
+                          <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+                            <BriefcaseIcon className="size-3 text-muted-foreground" aria-hidden="true" />
+                            {item.employmentText}
+                          </span>
+                        )}
+                        {item.location && (
+                          <span class="inline-flex min-w-0 max-w-full items-center gap-1.5 text-[11px] leading-4 text-muted-foreground">
+                            <MapPinIcon className="size-3 shrink-0" aria-hidden="true" />
+                            <span class="truncate">{item.location}</span>
+                          </span>
+                        )}
+                      </div>
+                      {item.fitAria && (
+                        <div class="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <span class="grid h-2 w-[76px] shrink-0 grid-cols-10 gap-[3px]" role="img" aria-label={item.fitAria}>
+                            {item.ticks.map((on) => (
+                              <span class:list={['h-full rounded-full', on ? item.tickColor : 'bg-border/70']}></span>
+                            ))}
+                          </span>
+                          <span class="text-[11px] font-semibold leading-4 tabular-nums text-foreground">{item.skillText}</span>
+                          <span class="text-[11px] leading-4 text-muted-foreground">kỹ năng khớp</span>
+                        </div>
+                      )}
+                      <p class="mt-1.5 text-[11px] leading-4 text-muted-foreground">{item.scoreTitle}</p>
+                      {(item.matchedTop.length > 0 || item.missingTop.length > 0) && (
+                        <div class="mt-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                          <JobSkillChips
+                            matchedTop={item.matchedTop}
+                            matchedMore={item.matchedMore}
+                            missingTop={item.missingTop}
+                            missingMore={item.missingMore}
+                          />
+                        </div>
+                      )}
+                      {item.dupCount > 1 && (
+                        <p class="mt-1.5 text-[11px] font-medium leading-4 text-muted-foreground">
+                          {item.dupCount} tin trùng tên từ nhiều nguồn — đã gộp, giữ bản điểm cao
+                        </p>
+                      )}
+                      {!item.ready && (
+                        <a
+                          href={`/jobs/${item.jobId}#lo-trinh`}
+                          class="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-[12px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                        >
+                          <RouteIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                          Xem lộ trình
+                          <ArrowRightIcon className="size-3 shrink-0" aria-hidden="true" />
+                        </a>
                       )}
                     </div>
                   </li>
@@ -1326,6 +1448,20 @@ const dismissedViews = dismissedApps.map((a) => ({
       if (todoCount) {
         todoCount.textContent = q ? `${visible}/${todoTotal} kết quả` : '';
       }
+    });
+  </script>
+  <script>
+    // Hàng việc trên điện thoại (ADR-352): tiêu đề là nút phủ mở/thu khối chi tiết
+    // (.job-more). Mỗi hàng độc lập; tablet/desktop luôn hiện khối đầy đủ nên nút
+    // phủ và khối chi tiết bị ẩn theo breakpoint, script này không có gì để bấm.
+    document.querySelectorAll<HTMLButtonElement>('[data-job-toggle]').forEach((btn) => {
+      const panel = document.getElementById(btn.getAttribute('aria-controls') ?? '');
+      if (!panel) return;
+      btn.addEventListener('click', () => {
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        btn.setAttribute('aria-expanded', String(open));
+        panel.classList.toggle('hidden', !open);
+      });
     });
   </script>
 </Base>

@@ -1,0 +1,34 @@
+---
+// Chip kỹ năng khớp / thiếu của một hàng việc — dùng chung ở hai chỗ: dòng bằng
+// chứng của khối đầy đủ (máy tính bảng + desktop) và khối chi tiết mở rộng trên
+// điện thoại (ADR-352). Tối đa 2 kỹ năng mỗi nhóm, "+N" là số còn lại.
+interface Props {
+  matchedTop: string[];
+  matchedMore: number;
+  missingTop: string[];
+  missingMore: number;
+}
+
+const { matchedTop, matchedMore, missingTop, missingMore } = Astro.props;
+---
+
+<Fragment>
+  {matchedTop.length > 0 && (
+    <span class="inline-flex flex-wrap items-center gap-1">
+      <span class="text-[11px] font-medium leading-4 text-emerald-700">Khớp</span>
+      {matchedTop.map((skill) => (
+        <span class="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] leading-4 text-emerald-800">{skill}</span>
+      ))}
+      {matchedMore > 0 && <span class="text-[11px] leading-4 tabular-nums text-muted-foreground">+{matchedMore}</span>}
+    </span>
+  )}
+  {missingTop.length > 0 && (
+    <span class="inline-flex flex-wrap items-center gap-1">
+      <span class="text-[11px] font-medium leading-4 text-muted-foreground">Thiếu</span>
+      {missingTop.map((skill) => (
+        <span class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-foreground">{skill}</span>
+      ))}
+      {missingMore > 0 && <span class="text-[11px] leading-4 tabular-nums text-muted-foreground">+{missingMore}</span>}
+    </span>
+  )}
+</Fragment>
