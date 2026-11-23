@@ -3997,3 +3997,17 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 - Tiện thể (dòng liền kề): "+N credit" → "+N Job" theo ADR-328.
 
 **Hệ quả:** Supersedes phần "neo gạch ngang + chip −20%" của ADR-312 và mệnh đề "số liệu giảm giá … neo + chip" trong hệ quả ADR-315. Gói featured bớt một tín hiệu "sale" trực quan — đổi lại không còn rủi ro bị đọc là giá gốc giả. `featured` (savingsPct ≥ 5) vẫn tính từ đơn giá để quyết định badge/ring. Tách commit riêng so với ADR-344 để revert được nếu owner muốn thử lại tín hiệu giảm giá khác.
+
+## ADR-346 — 2026-11-23 — accepted — Xoá tài khoản: khử nhận dạng `orders.meta_json` ngay trong batch xoá (supersedes mệnh đề "orders giữ nguyên, không PII" của ADR-206)
+
+**Bối cảnh:** ADR-206 giữ bảng `orders` sau khi user tự xoá tài khoản với giả định "chỉ UUID + số tiền + trạng thái, không PII". Từ migration 0028 có cột `meta_json`, và `markPaid` (`src/lib/billing/orders.ts`) ghi vào đó NGUYÊN BẢN TIN webhook SePay của đơn được đối soát tự động — nội dung chuyển khoản + tên người chuyển theo ngân hàng ghi, đúng nhóm `/privacy` mục 2 gọi là dữ liệu cá nhân. Audit pháp lý 23/11/2026 xếp 🔴: `/terms` §9 và `/privacy` mục 8 hứa "chứng từ kế toán không kèm thông tin định danh" / "xoá vĩnh viễn" nhưng code để lại bản ghi đó vô thời hạn (Điều 14 khoản 1 điểm b Luật 91/2025 — xoá/khử nhận dạng khi hết mục đích). `admin_audit_logs` không cần đụng: chỉ action + actor + target UUID + reason (ADR-153, không ghi email/tên user).
+
+**Quyết định:**
+- `DELETE /api/account`: thêm vào CÙNG `db.batch` một statement `UPDATE orders SET meta_json = <marker> WHERE user_id = ?`, đặt TRƯỚC `DELETE FROM users` để cùng transaction. Marker: `{"scrubbed":"account_deleted","scrubbedAt":<ISO>}`. Các cột chứng từ (code, pack_id, credits, amount_vnd, status, sepay_txn_id, paid_amount_vnd, paid_at) giữ nguyên phục vụ kế toán/đối soát; đơn của user khác không bị đụng (`WHERE user_id`).
+- Marker thay vì NULL để người đọc sổ hiểu vì sao thiếu meta; duyệt tay/hoàn tiền sau đó vẫn ghi đè meta riêng của thao tác đó như cũ.
+- Không đổi gì với `sepay_transactions` (sổ biến động số dư — `/privacy` mục 6 đã nêu giữ phục vụ kế toán, giao dịch không khớp tự xoá sau 90 ngày) và `admin_audit_logs`.
+- Chọn sửa code thay vì sửa câu cam kết: chứng từ tối thiểu vẫn đủ kế toán, và đúng lời đã hứa với người dùng.
+
+**Hệ quả:** Câu "chứng từ kế toán không kèm thông tin định danh" ở `/terms` §9 giờ khớp code. Không có UI nào đọc `orders.meta_json` (admin xem payload ở sổ `sepay_transactions`, ADR-242) nên không đổi giao diện. Còn mở — card backlog `[Verify]` bảng cũ `sepay_events` (migration 0023, không còn code dùng, không nằm trong lịch dọn).
+
+**Kiểm chứng:** `src/pages/api/account.test.ts` thêm case ADR-346: 2 user mỗi người 1 đơn `paid` có `meta_json` = payload SePay → xoá user 1 → đơn của user 1 còn đủ cột chứng từ, `meta_json` = marker, không còn tên/SĐT/mã memo; đơn user 2 nguyên vẹn. 3/3 pass.
