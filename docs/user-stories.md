@@ -778,7 +778,7 @@ AC:
 - [ ] Không bao giờ lưu/phục vụ HTML redirect (302 login) làm nội dung trang; logout thành công xóa sạch micro-cache.
 - [ ] Tab Settings popup: đang tải chunk lazy / đang fetch data hiển thị skeleton hàng (icon tròn + nhãn + mô tả) thay vì chữ "Đang tải…".
 
-## US-62 — Vào trang nào cũng thấy khung ngay, dữ liệu tự điền vào đúng chỗ (FDD 6.19, ADR-345)
+## US-62 — Vào trang nào cũng thấy khung ngay, dữ liệu tự điền vào đúng chỗ (FDD 6.19, ADR-351)
 
 Là người dùng đã đăng nhập, tôi muốn bấm vào bất kỳ trang nào (Tổng quan, Việc làm, Kho việc, chi tiết việc, CV đã lưu, Số dư Job, Lịch, Bảo mật, Kết nối AI…) là thấy ngay khung trang và vùng dữ liệu đang tải — thay vì nhìn màn hình đứng im chờ server query xong mới trả trang.
 

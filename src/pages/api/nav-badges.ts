@@ -3,7 +3,7 @@ import { getEnv } from '@/lib/env';
 import { apiUnauthorized } from '@/lib/api';
 import { requireUser } from '@/lib/auth/session';
 
-// GET /api/nav-badges (ADR-080 → shell-first ADR-345): số badge sidebar —
+// GET /api/nav-badges (ADR-080 → shell-first ADR-351): số badge sidebar —
 // việc chờ quyết định + sự kiện 7 ngày tới. Trước đây query này chạy trong
 // frontmatter Base.astro và chặn TTFB của MỌI trang authed; dời sang endpoint
 // để shell trả ngay, nav tự fetch (span [data-nav-badge] + island MobileNav).

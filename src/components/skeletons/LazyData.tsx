@@ -1,4 +1,4 @@
-// LazyData (ADR-345 — shell-first lazy data): vùng dữ liệu của trang tự fetch
+// LazyData (ADR-351 — shell-first lazy data): vùng dữ liệu của trang tự fetch
 // GET JSON sau khi hydrate. Pattern chuẩn cho trang shell-first: .astro chỉ còn
 // auth + chrome (TTFB = auth check), island SSR-render skeleton ngay trong shell
 // (chưa cần JS), hydration xong mới fetch.

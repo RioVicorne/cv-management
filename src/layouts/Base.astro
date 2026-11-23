@@ -53,7 +53,7 @@ const {
 const user = Astro.locals.user;
 const currentPath = Astro.url.pathname;
 
-// Badge hành trình ứng tuyển (ADR-080) — shell-first (ADR-345): badge KHÔNG còn
+// Badge hành trình ứng tuyển (ADR-080) — shell-first (ADR-351): badge KHÔNG còn
 // đếm SSR trong layout (query này từng chặn TTFB mọi trang authed). Sidebar
 // render span [data-nav-badge] ẩn + script fetch GET /api/nav-badges điền số;
 // island MobileNav đọc chung kết quả qua window.__cvmNavBadges / sự kiện
@@ -348,7 +348,7 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
         })();
       </script>
 
-      <!-- Nav badges (ADR-080 → ADR-345 shell-first): fetch duy nhất cho sidebar
+      <!-- Nav badges (ADR-080 → ADR-351 shell-first): fetch duy nhất cho sidebar
            span [data-nav-badge] + island MobileNav (đọc window.__cvmNavBadges /
            sự kiện 'cvm:nav-badges'). Badge chỉ hiện khi có số > 0 → trước khi
            fetch về nav giữ nguyên, không nháy không CLS. -->

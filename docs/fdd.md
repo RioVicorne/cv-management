@@ -65,7 +65,7 @@ graph TD
     F6 --> F610[6.10 Studio Velocity redesign toàn diện<br/>sidebar + dashboard 3 trang (ADR-080/241)]
     F6 --> F612[6.12 Marketing pixels GA4/Meta/OpenAI<br/>consent-gated (ADR-203)]
     F6 --> F616[6.16 PWA installable + SW offline<br/>manifest + icons + apple-touch (ADR-320)]
-    F6 --> F619[6.19 Shell-first lazy data + skeleton<br/>kit LazyData/Bone (ADR-345)]
+    F6 --> F619[6.19 Shell-first lazy data + skeleton<br/>kit LazyData/Bone (ADR-351)]
 
     ROOT --> F7[7. Quản trị]
     ROOT --> F8[8. Gói việc & Thanh toán]
@@ -150,7 +150,7 @@ CV-Match
     ├── 6.16 PWA installable mọi product surface + offline (ADR-320): manifest.webmanifest (start_url /boot — ADR-329, theme #f5f7fb) + PNG icons sinh từ favicon.svg qua sharp (192/512 any + 512 maskable mark 62% + apple-touch 180) + PwaHead.astro inject 7 head Base/Auth/index/pricing/terms/privacy/404 (admin bỏ như MarketingPixels); service worker保守 KHÔNG cache HTML navigation & /api/* (SSR có session) — chỉ /_astro/* + /fonts/* + /icons/* cache-first, offline fallback /offline.html precache; _headers Service-Worker-Allowed + no-cache sw.js; đăng ký SW bỏ localhost; đổi SW/manifest phải bump VERSION (US-57); boot splash graphic khi mở app đã cài (ADR-325): BootSplash.astro (style is:inline tự chứa) chèn sau `<body>` cùng 7 surface — nền trắng app #f5f7fb + quầng indigo nhẹ + ring hairline + katana bolt navy scale-in (nudge quang học) + wordmark, gate display-mode standalone + 1 lần/session (sessionStorage), fade out sau load +500ms (fail-safe 2,5s); boot page tĩnh /boot làm start_url (ADR-329): lấp khoảng trắng cold launch giữa splash OS và HTML SSR — static assets serve tức thì, cùng visual trắng, sessionStorage chặn splash kép rồi location.replace /overview, SW precache /boot + navigation /boot CACHE-FIRST (miss mới ra mạng) + VERSION cvm-v3
     ├── 6.17 Skeleton primitive port motion.dev (ADR-334): `<Skeleton>` children tàng hình đo đúng hình học content, SkeletonReveal (wipe), SkeletonResolveList/Row (stagger), shimmer compositor-only
     ├── 6.18 Chuyển trang PWA phản hồi tức thì (ADR-338): idle-prefetch HTML nav → SW micro-cache TTL 45s (không lưu redirect, xóa khi logout) + thanh progress + skeleton tab Settings
-    └── 6.19 Shell-first lazy data + skeleton toàn app (ADR-345): trang private trả shell + skeleton NGAY (TTFB = auth), data fetch client sau hydrate — kit `src/components/skeletons/` (`LazyData`/`useLazyJson`, `Bone`/`BoneList` = view thật + placeholder, `PreloadData`), `GET /api/nav-badges` thay query badge trong layout; đã áp /credits, đang áp các trang private còn lại
+    └── 6.19 Shell-first lazy data + skeleton toàn app (ADR-351): trang private trả shell + skeleton NGAY (TTFB = auth), data fetch client sau hydrate — kit `src/components/skeletons/` (`LazyData`/`useLazyJson`, `Bone`/`BoneList` = view thật + placeholder, `PreloadData`), `GET /api/nav-badges` thay query badge trong layout; đã áp /credits, đang áp các trang private còn lại
 └── 7. Quản trị
     ├── 7.1 Console quản trị /admin — stat nền tảng, charts ingest, nguồn job, provider LLM, sync_runs + block AI/ngân sách + thao tác quản trị gần đây + feature flags read-only; đăng nhập quản trị riêng /admin/login; layout riêng AdminLayout (nav nhóm AI + Nhật ký, mobile drawer Sheet) không dùng chung Base, không hiển thị tài khoản user (US-18/US-39, ADR-045/046/047/057/153)
     ├── 7.2 /admin/users — danh sách (trạng thái active/locked + filter + tìm cả user_emails) + chi tiết /admin/users/[id]: METADATA ví (counts 7 loại + % hoàn thiện, không nội dung — privacy-by-default), matches, CV đã tạo, block Thao tác khóa/mở + thu hồi phiên (island UserActions, API guard + audit) (US-18/US-39, ADR-153)
@@ -227,7 +227,7 @@ CV-Match
 | 6.16 | US-57 | F6 — Nền tảng: PWA installable + service worker offline保守, không cache HTML/API (ADR-320) + boot splash graphic standalone (ADR-325) |
 | 6.17 | US-60 | F6 — Nền tảng UI: Skeleton primitive port motion.dev (ADR-334) — bone khớp hình học content (children tàng hình), shimmer sweep compositor-only, handoff SkeletonReveal (wipe) / SkeletonResolveList+Row (stagger, zero CLS) |
 | 6.18 | US-61 | F6 — Nền tảng: chuyển trang PWA mobile phản hồi tức thì (ADR-338) — idle-prefetch HTML nav vào micro-cache SW (TTL 45s, guard redirect, xóa khi logout, VERSION cvm-v4) + thanh progress 3px khi bấm link + Skeleton áp vào tab Settings (thay 4 chỗ "Đang tải…") |
-| 6.19 | US-62 | F6 — Nền tảng UI: shell-first lazy data toàn app (ADR-345) — trang private trả shell + skeleton tức thì (TTFB = auth check), data fetch client sau hydrate; kit dùng chung LazyData/Bone (skeleton = view thật + placeholder → khớp exact layout), PreloadData fetch ngay lúc parse, nav badges qua API thay query chặn layout |
+| 6.19 | US-62 | F6 — Nền tảng UI: shell-first lazy data toàn app (ADR-351) — trang private trả shell + skeleton tức thì (TTFB = auth check), data fetch client sau hydrate; kit dùng chung LazyData/Bone (skeleton = view thật + placeholder → khớp exact layout), PreloadData fetch ngay lúc parse, nav badges qua API thay query chặn layout |
 
 ## F9 — Career Intelligence & Compensation (ADR-134→148)
 > *(CODE-006, audit run-4: đánh lại số từ F8/8.x — tránh trùng nhánh 8 "Gói việc & Thanh toán" trong tree và mermaid)*

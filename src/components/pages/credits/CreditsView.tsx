@@ -1,5 +1,5 @@
 // View /credits (ADR-296 business redesign) — port y nguyên template .astro
-// sang React cho shell-first (ADR-345). MỘT đường code cho cả hai trạng thái:
+// sang React cho shell-first (ADR-351). MỘT đường code cho cả hai trạng thái:
 // nhận `overview` là data thật hoặc CREDITS_PLACEHOLDER (khi chưa fetch xong);
 // mỗi vùng phụ thuộc data bọc <Bone> — khung card, tiêu đề, chú thích tĩnh hiện
 // ngay từ shell. Mọi chuỗi hiển thị/class precompute trong thân component.

@@ -1,4 +1,4 @@
-// Render smoke cho island shell-first (ADR-345): view render được với cả
+// Render smoke cho island shell-first (ADR-351): view render được với cả
 // placeholder (trạng thái skeleton) lẫn data thật, không throw, đủ khung tĩnh
 // và đúng số bone. Chạy node (không DOM) → chỉ kiểm tra SSR; geometry do
 // harness browser đo riêng.
@@ -27,7 +27,7 @@ const FIXTURE: CreditsOverview = {
   monthUsage: [{ task: 'match', runs: 5 }],
 };
 
-describe('/credits — view shell-first (ADR-345)', () => {
+describe('/credits — view shell-first (ADR-351)', () => {
   it('LazyData lúc chưa có data: SSR ra skeleton (placeholder) với mọi bone đang loading', () => {
     const html = renderToString(
       createElement(LazyData<CreditsOverview>, {

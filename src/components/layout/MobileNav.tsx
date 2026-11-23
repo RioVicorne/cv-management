@@ -38,7 +38,7 @@ export interface NavUser {
 // Menu mobile user-space (ADR-057: console admin có AdminLayout riêng). Drawer
 // trượt từ TRÁI (2026-10-24, theo yêu cầu chủ project) — cùng cấu trúc sidebar
 // desktop: Tổng quan riêng + hai nhóm chức năng, icon outline đồng nhất.
-// ADR-080: nhóm Ứng tuyển 3 trang con; badge cần chú ý — từ ADR-345 shell-first
+// ADR-080: nhóm Ứng tuyển 3 trang con; badge cần chú ý — từ ADR-351 shell-first
 // không còn prop từ Base: script layout fetch GET /api/nav-badges một lần rồi
 // phát sự kiện 'cvm:nav-badges' (kèm window.__cvmNavBadges cho island mount
 // muộn hơn script).
@@ -88,7 +88,7 @@ export default function MobileNav({ user }: MobileNavProps) {
   useEffect(() => {
     setPath(window.location.pathname);
   }, []);
-  // Badge nav (ADR-345): script layout fetch rồi phát 'cvm:nav-badges'; nếu
+  // Badge nav (ADR-351): script layout fetch rồi phát 'cvm:nav-badges'; nếu
   // island mount sau script thì đọc thẳng kết quả đã lưu trên window.
   const [badges, setBadges] = useState<{ pending?: number; upcoming?: number } | null>(null);
   useEffect(() => {

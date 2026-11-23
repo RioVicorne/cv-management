@@ -1,4 +1,4 @@
-// Skeleton kit (ADR-345 — shell-first lazy data) dựng trên primitive ADR-334
+// Skeleton kit (ADR-351 — shell-first lazy data) dựng trên primitive ADR-334
 // (src/components/ui/skeleton.tsx, port motion.dev).
 //
 // NGUYÊN TẮC "EXACT MATCH LAYOUT" cho data CHƯA có lúc SSR: skeleton KHÔNG phải

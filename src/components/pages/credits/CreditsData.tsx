@@ -1,4 +1,4 @@
-// Island /credits (ADR-345 shell-first): fetch GET /api/credits/overview sau
+// Island /credits (ADR-351 shell-first): fetch GET /api/credits/overview sau
 // khi hydrate (endpoint có sẵn từ ADR-224; shell .astro đã PreloadData cùng
 // endpoint nên không fetch đôi), view render với placeholder lúc chưa có data.
 import { LazyData } from '@/components/skeletons/LazyData'
