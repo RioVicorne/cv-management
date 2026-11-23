@@ -1,0 +1,160 @@
+---
+// Màn đồng ý cho người dùng CHƯA có tài khoản vừa đăng nhập Google/GitHub lần đầu
+// (ADR-347 — mở rộng ADR-201 [consent đăng ký email] sang nhánh OAuth; audit pháp lý
+// 23/11/2026). Callback OAuth KHÔNG tạo user nữa: hồ sơ giữ tạm trong cookie ký
+// `cvm_oauth_pending` (10 phút) → trang này → POST /api/auth/consent mới tạo tài
+// khoản + phiên. Người đã có tài khoản không bao giờ thấy trang này.
+// Standalone (không dùng AuthLayout vì canonical/og của layout trỏ cứng /login); không
+// gắn pixel đo lường — đây là bước xác thực trung gian. Standalone mobile FLUSH,
+// không Card (HC#12); mọi chuỗi tính sẵn ở frontmatter (HC#13).
+import '../styles/global.css';
+import PwaHead from '@/components/PwaHead.astro';
+import BootSplash from '@/components/BootSplash.astro';
+import { LogoMarkIcon } from '@/components/LogoMarkIcon';
+import { getEnv } from '@/lib/env';
+import { OAUTH_PENDING_COOKIE, verifyPendingOAuthToken } from '@/lib/auth/oauth-consent';
+
+const env = getEnv(Astro.locals);
+const raw = Astro.cookies.get(OAUTH_PENDING_COOKIE)?.value;
+const held = raw ? await verifyPendingOAuthToken(env.AUTH_SECRET ?? '', raw) : null;
+// Không có cookie tạm hợp lệ (gõ thẳng URL, hết hạn 10 phút, đã dùng một lần, bị sửa)
+// → không có gì để đồng ý, đưa về đăng nhập.
+if (!held) return Astro.redirect('/login?error=state_invalid', 302);
+
+const providerLabel = held.identity.provider === 'google' ? 'Google' : 'GitHub';
+const email = held.identity.email;
+---
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#f5f7fb" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <PwaHead />
+    <title>Tạo tài khoản · Việc Nhanh AI</title>
+  </head>
+  <body class="min-h-svh bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+    <BootSplash />
+    <main class="relative mx-auto flex min-h-svh w-full max-w-[440px] flex-col px-5 pb-10 pt-[calc(max(env(safe-area-inset-top),1rem)+4.5rem)] md:px-8">
+      {/* Logo ghim đầu trang (mobile) — cùng vị trí với màn đăng nhập (ADR-154) */}
+      <a href="/" class="absolute left-5 top-[max(env(safe-area-inset-top),1rem)] z-10 flex items-center gap-2.5" aria-label="Việc Nhanh AI — Trang chủ">
+        <LogoMarkIcon className="size-8 shrink-0" />
+        <span class="flex flex-col leading-none">
+          <span class="block text-[17px] font-semibold tracking-tight">Việc Nhanh<span class="ml-[0.12em] text-[1.25em] font-extrabold leading-none text-primary">AI</span></span>
+          <span class="mt-0.5 block text-[11px] font-medium text-muted-foreground">Ví hồ sơ nghề nghiệp</span>
+        </span>
+      </a>
+
+      <h1 class="text-[26px] font-bold leading-8 tracking-[-0.025em]">Tạo tài khoản bằng {providerLabel}</h1>
+      <p class="mt-2 text-[14px] leading-6 text-muted-foreground">
+        Đây là lần đầu bạn đăng nhập vào Việc Nhanh AI bằng {providerLabel} với email
+        <strong class="font-semibold text-foreground">{email}</strong>. Trước khi tạo tài khoản, bạn cần đọc và
+        đồng ý với hai văn bản sau — chúng nêu cách chúng tôi dùng và bảo vệ dữ liệu của bạn.
+      </p>
+
+      {/* Opt-in chủ động (ADR-201): ô KHÔNG tích sẵn, chưa tick thì nút đồng ý bị khóa */}
+      <form id="consent-form" class="mt-7 flex flex-col gap-4">
+        <label for="consent-check" class="flex cursor-pointer items-start gap-2.5 py-0.5">
+          <span class="relative mt-px grid size-5 shrink-0 place-items-center">
+            <input
+              id="consent-check"
+              type="checkbox"
+              class="peer size-5 cursor-pointer appearance-none rounded-full border-2 border-input bg-card transition-colors checked:border-indigo-600 checked:bg-indigo-600"
+            />
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute size-3.5 text-white opacity-0 transition-opacity peer-checked:opacity-100">
+              <path d="M20 6 9 17l-5-5"></path>
+            </svg>
+          </span>
+          <span class="text-[12.5px] leading-5 text-muted-foreground">
+            Tôi đồng ý với
+            <a href="/terms" target="_blank" rel="noopener" class="font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-500">Điều khoản sử dụng</a>
+            và
+            <a href="/privacy" target="_blank" rel="noopener" class="font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-500">Chính sách bảo vệ dữ liệu cá nhân</a>
+            của Việc Nhanh AI.
+          </span>
+        </label>
+
+        <p id="consent-error" role="alert" hidden class="text-[13px] leading-5 text-destructive"></p>
+
+        <button
+          type="submit"
+          id="consent-accept"
+          disabled
+          class="h-12 w-full rounded-full bg-foreground text-[14px] font-semibold text-card shadow-md transition-all hover:opacity-85 active:scale-[0.99] disabled:opacity-60"
+        >
+          Đồng ý và tiếp tục
+        </button>
+        <button
+          type="button"
+          id="consent-decline"
+          class="h-11 w-full rounded-full border border-input bg-card text-[13px] font-medium text-foreground transition-all hover:border-foreground/40 hover:bg-muted/50 active:scale-[0.98]"
+        >
+          Không đồng ý, quay về trang chủ
+        </button>
+      </form>
+
+      <p class="mt-9 text-center text-[12px] text-muted-foreground">© 2026 Việc Nhanh AI · Bảo mật hồ sơ tại chỗ</p>
+    </main>
+
+    <script>
+      // Màn không có island React: checkbox chỉ bật/tắt nút; gửi lựa chọn bằng fetch
+      // (same-origin + JSON — route /api/auth/consent kiểm tra Origin).
+      const check = document.getElementById('consent-check') as HTMLInputElement | null;
+      const acceptBtn = document.getElementById('consent-accept') as HTMLButtonElement | null;
+      const declineBtn = document.getElementById('consent-decline') as HTMLButtonElement | null;
+      const errorEl = document.getElementById('consent-error');
+      const form = document.getElementById('consent-form');
+
+      function setBusy(busy: boolean): void {
+        if (acceptBtn) acceptBtn.disabled = busy || !check?.checked;
+        if (declineBtn) declineBtn.disabled = busy;
+      }
+
+      async function send(accept: boolean): Promise<void> {
+        setBusy(true);
+        if (errorEl) errorEl.setAttribute('hidden', '');
+        try {
+          const res = await fetch('/api/auth/consent', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accept }),
+          });
+          const data = (await res.json().catch(() => ({}))) as { redirect?: string; message?: string };
+          if (!res.ok || !data.redirect) {
+            throw new Error(data.message ?? 'Không thể hoàn tất yêu cầu. Hãy thử đăng nhập lại.');
+          }
+          window.location.assign(data.redirect);
+        } catch (err) {
+          // Từ chối mà gọi API lỗi: vẫn rời trang — cookie tạm tự hết hạn sau 10 phút.
+          if (!accept) {
+            window.location.assign('/');
+            return;
+          }
+          if (errorEl) {
+            errorEl.textContent = `${(err as Error).message} `;
+            const back = document.createElement('a');
+            back.href = '/login';
+            back.className = 'font-medium text-foreground underline underline-offset-2';
+            back.textContent = 'Về trang đăng nhập';
+            errorEl.appendChild(back);
+            errorEl.removeAttribute('hidden');
+          }
+          setBusy(false);
+        }
+      }
+
+      check?.addEventListener('change', () => {
+        if (acceptBtn) acceptBtn.disabled = !check.checked;
+      });
+      form?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (check?.checked) void send(true);
+      });
+      declineBtn?.addEventListener('click', () => void send(false));
+    </script>
+  </body>
+</html>

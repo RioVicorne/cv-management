@@ -4,8 +4,8 @@ import { exchangeCode } from '@/lib/auth/google';
 import { requireGoogleConfig, sanitizeRedirect, STATE_COOKIE } from '@/lib/auth/index';
 import { timingSafeEqualString } from '@/lib/auth/codec';
 import { verifyStateToken } from '@/lib/auth/state';
-import { resolveOAuthUser } from '@/lib/auth/identity';
-import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
+import { signInOAuth, type OAuthIdentity, type OAuthSignIn } from '@/lib/auth/identity';
+import { createPendingOAuthToken, establishSession, OAUTH_PENDING_COOKIE, pendingOAuthCookieOptions } from '@/lib/auth/oauth-consent';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 import { effectiveOrigin } from '@/lib/api';
 
@@ -60,38 +60,43 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect, request })
     return redirect('/login?error=exchange_failed');
   }
 
-  let row;
+  const identity: OAuthIdentity = {
+    provider: 'google',
+    subject: profile.sub,
+    email: profile.email,
+    name: profile.name,
+    avatarUrl: profile.picture,
+  };
+  let outcome: OAuthSignIn;
   try {
-    row = await resolveOAuthUser(env.DB, {
-      provider: 'google',
-      subject: profile.sub,
-      email: profile.email,
-      name: profile.name,
-      avatarUrl: profile.picture,
-    });
+    // ADR-347: callback KHÔNG tạo tài khoản mới. consentGranted=false → hồ sơ của
+    // người chưa có tài khoản trả 'needs_consent' và được giữ tạm trong cookie ký,
+    // chờ họ đồng ý ở /consent; user cũ (identity đã gắn) đăng nhập thẳng như cũ.
+    outcome = await signInOAuth(env.DB, identity, false);
   } catch (err) {
     console.error('[auth] Google identity resolution failed:', err);
     cookies.delete(STATE_COOKIE, { path: '/' });
     return redirect('/login?error=account_conflict');
   }
-  if (!row) {
+  if (outcome.kind === 'conflict') {
     cookies.delete(STATE_COOKIE, { path: '/' });
     return redirect('/login?error=account_conflict');
   }
-
-  const sessionId = await createSession(env.DB, row.id);
-  if (!sessionId) {
-    // ADR-153: tài khoản bị khóa — không bao giờ đặt cookie phiên
+  if (outcome.kind === 'needs_consent') {
+    try {
+      const pending = await createPendingOAuthToken(config.authSecret, {
+        identity,
+        redirect: sanitizeRedirect(verified.redirect),
+      });
+      cookies.set(OAUTH_PENDING_COOKIE, pending, pendingOAuthCookieOptions(env));
+    } catch (err) {
+      // Không giữ được hồ sơ tạm → /consent không có cookie hợp lệ sẽ đưa về /login
+      console.error('[auth] Google pending-consent token failed:', err);
+    }
     cookies.delete(STATE_COOKIE, { path: '/' });
-    return redirect('/login?error=account_locked');
+    return redirect('/consent');
   }
-  cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
   cookies.delete(STATE_COOKIE, { path: '/' });
-
-  // User chưa onboarding (ADR-041, wallet-first) → về /wallet điền Hồ sơ cơ bản, giữ target gốc trong ?next
-  const target = sanitizeRedirect(verified.redirect);
-  if (!row.onboarded) {
-    return redirect(`/wallet?next=${encodeURIComponent(target)}`);
-  }
-  return redirect(target);
+  // User chưa onboarding (ADR-041, wallet-first) → establishSession về /wallet, giữ target gốc trong ?next
+  return redirect(await establishSession(env, cookies, outcome, sanitizeRedirect(verified.redirect)));
 };

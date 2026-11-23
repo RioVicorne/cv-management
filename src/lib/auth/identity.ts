@@ -13,19 +13,42 @@ export interface OAuthIdentity {
   profileJson?: string | null;
 }
 
-export async function resolveOAuthUser(
-  db: D1Database,
-  identity: OAuthIdentity
-): Promise<{ id: string; onboarded: number } | null> {
-  const email = identity.email.trim().toLowerCase();
-  const existing = await db
+type Account = { id: string; onboarded: number };
+
+export type OAuthSignIn =
+  /** Đã có (hoặc vừa được tạo) tài khoản → tạo phiên cho user này. */
+  | { kind: 'session'; id: string; onboarded: number }
+  /** Hồ sơ thuộc người CHƯA có tài khoản và chưa đồng ý (ADR-347) — KHÔNG ghi gì vào DB. */
+  | { kind: 'needs_consent' }
+  /** Email trùng tài khoản legacy không có user_emails — không nhận hộ (ADR-016/208). */
+  | { kind: 'conflict' };
+
+async function findByIdentity(db: D1Database, identity: OAuthIdentity): Promise<Account | null> {
+  return db
     .prepare(
-      `SELECT u.id, u.onboarded, u.email
-       FROM auth_identities i JOIN users u ON u.id = i.user_id
+      `SELECT u.id, u.onboarded FROM auth_identities i JOIN users u ON u.id = i.user_id
        WHERE i.provider = ? AND i.subject = ?`
     )
     .bind(identity.provider, identity.subject)
-    .first<{ id: string; onboarded: number; email: string }>();
+    .first<Account>();
+}
+
+/**
+ * Đăng nhập bằng hồ sơ OAuth — điểm vào duy nhất của cả callback lẫn màn đồng ý
+ * (/consent). Thứ tự quyết định:
+ * 1. identity đã gắn tài khoản → đăng nhập luôn (user cũ không bao giờ thấy màn đồng ý);
+ * 2. email trùng tài khoản đã có (email-OTP hoặc OAuth khác) → gắn identity vào đó;
+ * 3. email trùng users.email legacy (không có user_emails) → 'conflict';
+ * 4. hoàn toàn mới → CHỈ tạo user khi `consentGranted` (ADR-347); callback gọi với
+ *    false nên nhận 'needs_consent' và đưa người dùng sang /consent.
+ */
+export async function signInOAuth(
+  db: D1Database,
+  identity: OAuthIdentity,
+  consentGranted: boolean
+): Promise<OAuthSignIn> {
+  const email = identity.email.trim().toLowerCase();
+  const existing = await findByIdentity(db, identity);
 
   if (existing) {
     await db.batch([
@@ -36,7 +59,7 @@ export async function resolveOAuthUser(
       db.prepare('UPDATE auth_identities SET profile_json = COALESCE(?, profile_json) WHERE provider = ? AND subject = ?')
         .bind(identity.profileJson ?? null, identity.provider, identity.subject),
     ]);
-    return existing;
+    return { kind: 'session', ...existing };
   }
 
   // A verified provider email safely links to an email-OTP account or another OAuth account.
@@ -58,14 +81,32 @@ export async function resolveOAuthUser(
         .bind(identity.name, identity.avatarUrl, emailOwner.user_id),
     ]);
     const linked = await db.prepare('SELECT id, onboarded FROM users WHERE id = ?').bind(emailOwner.user_id)
-      .first<{ id: string; onboarded: number }>();
-    return linked;
+      .first<Account>();
+    return linked ? { kind: 'session', ...linked } : { kind: 'conflict' };
   }
 
   // Do not claim a legacy account just because its unverified email matches.
   const legacy = await db.prepare('SELECT id FROM users WHERE lower(email) = ? LIMIT 1').bind(email).first();
-  if (legacy) return null;
+  if (legacy) return { kind: 'conflict' };
 
+  // ADR-347: người dùng CHƯA có tài khoản phải đồng ý Điều khoản + Chính sách trước
+  // khi tài khoản được tạo (Điều 9 Luật 91/2025). Chưa đồng ý → không ghi gì vào DB;
+  // dòng users chỉ xuất hiện sau khi họ bấm đồng ý ở /consent — đó cũng là bằng chứng
+  // đồng ý phía server (thời điểm = users.created_at của tài khoản OAuth).
+  if (!consentGranted) return { kind: 'needs_consent' };
+
+  try {
+    return { kind: 'session', ...(await createOAuthUser(db, identity, email)) };
+  } catch (err) {
+    // Hai lần chấp nhận cùng lúc, hoặc identity vừa được gắn ở request khác: batch
+    // INSERT chạm UNIQUE(provider, subject) → đọc lại, đã có tài khoản thì đăng nhập luôn.
+    const raced = await findByIdentity(db, identity);
+    if (raced) return { kind: 'session', ...raced };
+    throw err;
+  }
+}
+
+async function createOAuthUser(db: D1Database, identity: OAuthIdentity, email: string): Promise<Account> {
   const id = crypto.randomUUID();
   await db.batch([
     db.prepare(

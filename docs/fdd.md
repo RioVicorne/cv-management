@@ -139,7 +139,7 @@ CV-Match
     ├── 6.2 D1 migrations + R2 bindings
     ├── 6.3 Secrets & cấu hình LLM
     ├── 6.4 CI/CD deploy
-    ├── 6.5 Google, GitHub, email auth & session management (US-12, ADR-016/017; passwordless email OTP — ADR-293 supersedes ADR-030/034/200/208 + phần forgot/reset của ADR-186: đăng nhập & đăng ký đều nhập email → nhận mã OTP 6 số → verify-otp tạo session, DROP users.password_hash ở migration 0027, XOÁ forgot/check-otp/reset + đổi mật khẩu, thêm POST /api/auth/logout-others thay năng lực thu hồi phiên; rate limit IP mọi luồng + khóa email 5 lần sai mã + OAuth start/callback — ADR-058; passkey WebAuthn usernameless + quản lý ở Bảo mật — ADR-059)
+    ├── 6.5 Google, GitHub, email auth & session management (US-12, ADR-016/017; passwordless email OTP — ADR-293 supersedes ADR-030/034/200/208 + phần forgot/reset của ADR-186: đăng nhập & đăng ký đều nhập email → nhận mã OTP 6 số → verify-otp tạo session, DROP users.password_hash ở migration 0027, XOÁ forgot/check-otp/reset + đổi mật khẩu, thêm POST /api/auth/logout-others thay năng lực thu hồi phiên; rate limit IP mọi luồng + khóa email 5 lần sai mã + OAuth start/callback — ADR-058; passkey WebAuthn usernameless + quản lý ở Bảo mật — ADR-059; đăng nhập Google/GitHub LẦN ĐẦU với người chưa có tài khoản: callback KHÔNG tạo user, hồ sơ giữ trong cookie ký tạm 10 phút → màn đồng ý /consent → POST /api/auth/consent mới tạo tài khoản + phiên — ADR-347)
     ├── 6.6 Design System — Studio Velocity indigo/emerald sáng (Tailwind v4 + shadcn/ui; Be Vietnam Pro + JetBrains Mono; supersedes Zinc ADR-043 & folio-stamp ADR-061 — ADR-066)
     ├── 6.7 Feature flag env-level qua wrangler vars — src/lib/flags.ts, wallet bật mặc định, 4 phase sau tắt (ADR-053)
     ├── 6.8 Trang Bảo mật riêng /security — tab SSR, vỏ minimal security-settings: 1 header mọi viewport + segmented tabs + panels showHeader=false, phụ chú details (US-27, ADR-062→130; panel chi tiết = component dùng chung src/components/security/* với modal Cài đặt + dữ liệu client qua GET /api/security — ADR-115, US-37; Passkey redesign Modern Minimal SaaS — ADR-117, US-38; menu user bỏ mục Bảo mật — ADR-125; bỏ tab Mật khẩu còn Passkey + Phiên, nút "Đăng xuất mọi thiết bị khác" — ADR-293)
@@ -208,7 +208,7 @@ CV-Match
 | 8.5 | US-55 | F8b — Gói việc & Thanh toán: /credits thống kê lượt dùng (ADR-224; trình bày business ADR-296) |
 | 9.5 | US-56 | F9 — Credit ledger + hoàn tiền đơn + alert đối soát (ADR-299) |
 | 6.1, 6.2, 6.3 | US-00 (nền tảng, không phải story user cuối) | Bước 1 — Scaffold |
-| 6.5 | US-12 | Auth đa provider — ADR-016; passwordless email OTP — ADR-293 |
+| 6.5 | US-12 | Auth đa provider — ADR-016; passwordless email OTP — ADR-293; màn đồng ý cho OAuth lần đầu /consent + POST /api/auth/consent (ADR-347) |
 | 6.4 | US-13 (ops) | Bước 8 — CI/CD |
 | 6.6 | US-14 | Bước 9 — Redesign UI/UX |
 | 6.7 | US-26 | F6 — Nền tảng UI: restyle Stitch design system (ADR-061) |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveOAuthUser, type OAuthIdentity } from '@/lib/auth/identity';
+import { signInOAuth, type OAuthIdentity } from '@/lib/auth/identity';
 import { createAuthDb } from '@/testing/d1';
 
 const GOOGLE: OAuthIdentity = {
@@ -9,9 +9,21 @@ const GOOGLE: OAuthIdentity = {
   name: 'Google User',
   avatarUrl: 'https://img.example.com/g.png',
 };
+const GITHUB: OAuthIdentity = { ...GOOGLE, provider: 'github', subject: 'gh-42' };
 
-describe('resolveOAuthUser (account linking ADR-016/017)', () => {
-  it('identity đã tồn tại → cùng user, refresh name/avatar và verify email', async () => {
+async function count(db: D1Database, table: string): Promise<number> {
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+/** Thu hẹp union về nhánh session (tsc không tự thu hẹp qua expect). */
+function accountOf(outcome: Awaited<ReturnType<typeof signInOAuth>>): { id: string; onboarded: number } {
+  if (outcome.kind !== 'session') throw new Error(`kỳ vọng 'session', nhận '${outcome.kind}'`);
+  return outcome;
+}
+
+describe('signInOAuth (account linking ADR-016/017 + cổng đồng ý ADR-347)', () => {
+  it('identity đã tồn tại → session (không cần đồng ý), refresh name/avatar và verify email', async () => {
     const db = createAuthDb();
     const id = crypto.randomUUID();
     await db.batch([
@@ -20,8 +32,8 @@ describe('resolveOAuthUser (account linking ADR-016/017)', () => {
       db.prepare("INSERT INTO user_emails (email, user_id) VALUES ('shared@example.com', ?)").bind(id),
     ]);
 
-    const row = await resolveOAuthUser(db, GOOGLE);
-    expect(row?.id).toBe(id);
+    // consentGranted=false đúng như callback gọi — user cũ đăng nhập thẳng
+    expect(await signInOAuth(db, GOOGLE, false)).toEqual({ kind: 'session', id, onboarded: 1 });
 
     const user = await db.prepare('SELECT name, avatar_url FROM users WHERE id = ?').bind(id).first<{ name: string | null; avatar_url: string | null }>();
     expect(user).toMatchObject({ name: 'Google User', avatar_url: GOOGLE.avatarUrl });
@@ -37,9 +49,7 @@ describe('resolveOAuthUser (account linking ADR-016/017)', () => {
       db.prepare("INSERT INTO user_emails (email, user_id, verified_at) VALUES ('shared@example.com', ?, datetime('now'))").bind(emailUserId),
     ]);
 
-    const row = await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42' });
-    expect(row?.id).toBe(emailUserId);
-    expect(row?.onboarded).toBe(1);
+    expect(await signInOAuth(db, GITHUB, false)).toEqual({ kind: 'session', id: emailUserId, onboarded: 1 });
 
     const identity = await db.prepare("SELECT user_id FROM auth_identities WHERE provider = 'github' AND subject = 'gh-42'").first<{ user_id: string }>();
     expect(identity?.user_id).toBe(emailUserId);
@@ -57,41 +67,75 @@ describe('resolveOAuthUser (account linking ADR-016/017)', () => {
       db.prepare("INSERT INTO user_emails (email, user_id) VALUES ('shared@example.com', ?)").bind(preRegId),
     ]);
 
-    const row = await resolveOAuthUser(db, GOOGLE);
-    expect(row?.id).toBe(preRegId); // link vào đúng tài khoản của email — chủ thật giờ là người dùng OAuth
+    expect(await signInOAuth(db, GOOGLE, false)).toEqual({ kind: 'session', id: preRegId, onboarded: 1 });
 
     const email = await db.prepare('SELECT verified_at FROM user_emails WHERE email = ?').bind('shared@example.com').first<{ verified_at: string | null }>();
     expect(email?.verified_at).not.toBeNull();
   });
 
-  it('email trùng users.email nhưng không có user_emails (legacy) → từ chối, không nhận hộ', async () => {
+  it('email trùng users.email nhưng không có user_emails (legacy) → conflict, không nhận hộ', async () => {
     const db = createAuthDb();
     const legacyId = crypto.randomUUID();
     await db.prepare("INSERT INTO users (id, primary_auth_key, email, name, onboarded) VALUES (?, 'google:legacy', 'shared@example.com', 'Legacy', 1)").bind(legacyId).run();
 
-    const row = await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42' });
-    expect(row).toBeNull();
-    const count = await db.prepare('SELECT COUNT(*) AS n FROM auth_identities WHERE provider = ?').bind('github').first<{ n: number }>();
-    expect(count?.n).toBe(0);
+    expect(await signInOAuth(db, GITHUB, false)).toEqual({ kind: 'conflict' });
+    expect(await count(db, 'auth_identities')).toBe(0);
   });
 
-  it('hoàn toàn mới → tạo user primary_auth_key "provider:subject", onboarded = 0 (ADR-017)', async () => {
+  // ADR-347: callback gọi với consentGranted=false — người chưa có tài khoản KHÔNG
+  // được tạo user trước khi đồng ý (Điều 9 Luật 91/2025).
+  it('hoàn toàn mới + CHƯA đồng ý → needs_consent và KHÔNG ghi gì vào DB', async () => {
     const db = createAuthDb();
-    const row = await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42' });
+    expect(await signInOAuth(db, GITHUB, false)).toEqual({ kind: 'needs_consent' });
+    for (const table of ['users', 'auth_identities', 'user_emails', 'credit_transactions']) {
+      expect(await count(db, table), table).toBe(0);
+    }
+  });
 
-    expect(row).toEqual({ id: expect.any(String), onboarded: 0 });
-    const user = await db.prepare('SELECT primary_auth_key, email FROM users WHERE id = ?').bind(row!.id).first<{ primary_auth_key: string; email: string }>();
+  it('hoàn toàn mới + đã đồng ý → tạo user primary_auth_key "provider:subject", onboarded = 0 (ADR-017)', async () => {
+    const db = createAuthDb();
+    const outcome = await signInOAuth(db, GITHUB, true);
+
+    expect(outcome).toEqual({ kind: 'session', id: expect.any(String), onboarded: 0 });
+    const created = accountOf(outcome);
+    const user = await db.prepare('SELECT primary_auth_key, email FROM users WHERE id = ?').bind(created.id).first<{ primary_auth_key: string; email: string }>();
     expect(user).toEqual({ primary_auth_key: 'github:gh-42', email: 'shared@example.com' });
     // user mới: email xem như đã xác minh bởi provider
     const email = await db.prepare('SELECT user_id, verified_at FROM user_emails WHERE email = ?').bind('shared@example.com').first<{ user_id: string; verified_at: string | null }>();
-    expect(email?.user_id).toBe(row!.id);
+    expect(email?.user_id).toBe(created.id);
     expect(email?.verified_at).not.toBeNull();
+    // ADR-299: dòng ledger grant_signup cùng transaction
+    expect(await count(db, 'credit_transactions')).toBe(1);
+  });
+
+  it('chấp nhận 2 lần với cùng hồ sơ → lần 2 đăng nhập tiếp, không tạo user thứ 2', async () => {
+    const db = createAuthDb();
+    const first = await signInOAuth(db, GITHUB, true);
+    const second = await signInOAuth(db, GITHUB, true);
+    expect(second).toEqual({ kind: 'session', id: accountOf(first).id, onboarded: 0 });
+    expect(await count(db, 'users')).toBe(1);
+  });
+
+  it('trong lúc chờ đồng ý email đã được đăng ký bằng OTP → chấp nhận chỉ gắn identity, không tạo user mới', async () => {
+    const db = createAuthDb();
+    expect(await signInOAuth(db, GITHUB, false)).toEqual({ kind: 'needs_consent' });
+
+    const otpUserId = crypto.randomUUID();
+    await db.batch([
+      db.prepare("INSERT INTO users (id, primary_auth_key, email, onboarded) VALUES (?, 'email:shared@example.com', 'shared@example.com', 0)").bind(otpUserId),
+      db.prepare("INSERT INTO user_emails (email, user_id) VALUES ('shared@example.com', ?)").bind(otpUserId),
+    ]);
+
+    expect(await signInOAuth(db, GITHUB, true)).toEqual({ kind: 'session', id: otpUserId, onboarded: 0 });
+    expect(await count(db, 'users')).toBe(1);
+    const linked = await db.prepare("SELECT user_id FROM auth_identities WHERE provider = 'github' AND subject = 'gh-42'").first<{ user_id: string }>();
+    expect(linked?.user_id).toBe(otpUserId);
   });
 
   it('profileJson (ADR-040): user mới lưu vào identity, login lại → refresh khi có giá trị mới, giữ khi NULL', async () => {
     const db = createAuthDb();
     const meta = JSON.stringify({ login: 'anhnv', profileUrl: 'https://github.com/anhnv' });
-    const row = await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42', profileJson: meta });
+    const row = await signInOAuth(db, { ...GITHUB, profileJson: meta }, true);
     const stored = await db
       .prepare(`SELECT profile_json FROM auth_identities WHERE provider = 'github' AND subject = 'gh-42'`)
       .first<{ profile_json: string | null }>();
@@ -99,18 +143,18 @@ describe('resolveOAuthUser (account linking ADR-016/017)', () => {
 
     // Login lại: profileJson mới đè giá trị cũ...
     const newer = JSON.stringify({ login: 'anhnv', profileUrl: 'https://github.com/anhnv', location: 'Hà Nội' });
-    await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42', profileJson: newer });
+    await signInOAuth(db, { ...GITHUB, profileJson: newer }, false);
     const refreshed = await db
       .prepare(`SELECT profile_json FROM auth_identities WHERE provider = 'github' AND subject = 'gh-42'`)
       .first<{ profile_json: string | null }>();
     expect(refreshed?.profile_json).toBe(newer);
 
     // ...còn NULL thì giữ nguyên metadata cũ (COALESCE)
-    await resolveOAuthUser(db, { ...GOOGLE, provider: 'github', subject: 'gh-42', profileJson: null });
+    await signInOAuth(db, { ...GITHUB, profileJson: null }, false);
     const kept = await db
       .prepare(`SELECT profile_json FROM auth_identities WHERE provider = 'github' AND subject = 'gh-42'`)
       .first<{ profile_json: string | null }>();
     expect(kept?.profile_json).toBe(newer);
-    expect(row?.id).toBeDefined();
+    expect(row.kind).toBe('session');
   });
 });

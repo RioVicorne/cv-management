@@ -4,8 +4,8 @@ import { exchangeGithubCode } from '@/lib/auth/github';
 import { requireGithubConfig, sanitizeRedirect } from '@/lib/auth/index';
 import { verifyStateToken } from '@/lib/auth/state';
 import { timingSafeEqualString } from '@/lib/auth/codec';
-import { resolveOAuthUser } from '@/lib/auth/identity';
-import { createSession, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth/session';
+import { signInOAuth, type OAuthSignIn } from '@/lib/auth/identity';
+import { createPendingOAuthToken, establishSession, OAUTH_PENDING_COOKIE, pendingOAuthCookieOptions } from '@/lib/auth/oauth-consent';
 import { allowAuthAttempt } from '@/lib/auth/rate-limit';
 import { effectiveOrigin } from '@/lib/api';
 
@@ -47,18 +47,25 @@ export const GET: APIRoute = async ({ cookies, url, locals, redirect, request })
       code,
       redirectUri: `${effectiveOrigin(request, url)}/api/auth/github/callback`,
     });
-    const user = await resolveOAuthUser(env.DB, {
-      provider: 'github',
-      ...profile,
-    });
-    if (!user) return redirect('/login?error=account_conflict');
-
-    const sessionId = await createSession(env.DB, user.id);
-    if (!sessionId) return redirect('/login?error=account_locked'); // ADR-153: tài khoản bị khóa
-    cookies.set(SESSION_COOKIE, sessionId, sessionCookieOptions(env));
-    const target = sanitizeRedirect(statePayload.redirect);
-    if (!user.onboarded) return redirect(`/wallet?next=${encodeURIComponent(target)}`);
-    return redirect(target);
+    const identity = { provider: 'github' as const, ...profile };
+    // ADR-347: callback KHÔNG tạo tài khoản mới — hồ sơ của người chưa có tài khoản
+    // trả 'needs_consent', giữ tạm trong cookie ký, chờ đồng ý ở /consent.
+    const outcome: OAuthSignIn = await signInOAuth(env.DB, identity, false);
+    if (outcome.kind === 'conflict') return redirect('/login?error=account_conflict');
+    if (outcome.kind === 'needs_consent') {
+      try {
+        const pending = await createPendingOAuthToken(config.authSecret, {
+          identity,
+          redirect: sanitizeRedirect(statePayload.redirect),
+        });
+        cookies.set(OAUTH_PENDING_COOKIE, pending, pendingOAuthCookieOptions(env));
+      } catch (error) {
+        // Không giữ được hồ sơ tạm → /consent không có cookie hợp lệ sẽ đưa về /login
+        console.error('[auth] GitHub pending-consent token failed:', error);
+      }
+      return redirect('/consent');
+    }
+    return redirect(await establishSession(env, cookies, outcome, sanitizeRedirect(statePayload.redirect)));
   } catch (error) {
     console.error('[auth] GitHub sign-in failed:', error);
     return redirect('/login?error=github_failed');
