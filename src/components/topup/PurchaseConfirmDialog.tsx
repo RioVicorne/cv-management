@@ -133,8 +133,8 @@ export default function PurchaseConfirmDialog({ open, onOpenChange, pack, busy, 
         </div>
 
         {/* Bảng chi phí — hairline divide, KHÔNG card lồng (RESUFORGE); số liệu
-            mono tabular. Giá kèm neo mua-lẻ + chip −N% cho gói featured
-            (ADR-312, số thật từ packs). */}
+            mono tabular. ADR-345: chỉ hiện giá bán thật của gói — bỏ cặp giá gạch
+            "mua lẻ tương đương" + chip −N% của ADR-312. */}
         <dl className="mx-5 mt-3 divide-y divide-border/70 rounded-xl border border-border/70 sm:mx-6">
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
             <dt className="text-[13px] text-muted-foreground">Số Job thêm</dt>
@@ -144,21 +144,9 @@ export default function PurchaseConfirmDialog({ open, onOpenChange, pack, busy, 
           </div>
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
             <dt className="text-[13px] text-muted-foreground">Thanh toán</dt>
-            <dd className="flex flex-wrap items-end justify-end gap-x-2">
-              <span className="text-[20px] leading-none font-bold tracking-tight tabular-nums text-foreground">
-                {pack?.priceNumber ?? '—'}
-                <span className="text-[14px] leading-none">đ</span>
-              </span>
-              {pack?.strikePriceNumber && typeof pack.discountPct === 'number' ? (
-                <span className="mb-px flex items-center gap-1.5" title={`So với mua ${pack.credits} Job theo đơn giá gói mua lẻ`}>
-                  <span className="text-[12px] leading-none text-muted-foreground line-through decoration-foreground/35 tabular-nums">
-                    {pack.strikePriceNumber}đ
-                  </span>
-                  <span className="inline-flex items-center rounded-full bg-red-600 px-1.5 py-[2px] text-[10.5px] leading-none font-bold text-white tabular-nums">
-                    −{pack.discountPct}%
-                  </span>
-                </span>
-              ) : null}
+            <dd className="text-[20px] leading-none font-bold tracking-tight tabular-nums text-foreground">
+              {pack?.priceNumber ?? '—'}
+              <span className="text-[14px] leading-none">đ</span>
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">

@@ -3985,3 +3985,15 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Hệ quả:** Thông tin giá trên `/pricing` một nguồn với `/terms` §3 và `/upgrade`; người đọc trang Giá không còn kỳ vọng quét việc miễn phí vô thời hạn. Điều khoản mới áp dụng cho cả user cũ, không cần đồng ý lại (chỉ đổi cách thông báo thay đổi). Còn mở — đã có card backlog: lưu bằng chứng đồng ý phía server (hệ quả ADR-201), nêu nhóm dữ liệu nhạy cảm ở `/privacy`, rà câu "cam kết 100% dữ liệu thật" trên landing, link /privacy + /terms trong app.
 
 **Kiểm chứng:** `curl` dev server: `/pricing` 200 — không còn "luôn miễn phí"/"trọn bộ", hiện "Mỗi Job dùng được cho mọi tính năng AI"; `/terms` 200 — "Phiên bản 1.2 · 23/11/2026", §10 có câu "không được coi là đồng ý".
+
+## ADR-345 — 2026-11-23 — accepted — /upgrade + dialog mua gói: bỏ giá gạch "mua lẻ tương đương" và chip −N% cạnh giá (supersedes phần giá gạch/chip của ADR-312, điều chỉnh ADR-315)
+
+**Bối cảnh:** ADR-312 cho Gói 25 Job một số gạch 247.500đ (= 25 × đơn giá Gói 10) + chip đỏ "−20%" cạnh giá, giải thích phép so sánh bằng thuộc tính `title`. Audit pháp lý 23/11/2026 xếp 🔴: số gạch là giá quy đổi, CHƯA TỪNG là giá bán thật của gói (checklist TMĐT mục H: giá gạch phải là giá thật đã từng bán; Điều 10 khoản 1 điểm a Luật BVNTĐ 19/2023 — gây nhầm lẫn bằng thông tin sai lệch); tooltip không hiện trên mobile nên người mua chỉ thấy "giá cũ gạch − giá mới". Owner duyệt hướng "bỏ số gạch + chip %, giữ câu so sánh đơn giá đã có trong checklist thẻ".
+
+**Quyết định:**
+- Bỏ `strikePriceNumber` + `discountPct` khỏi `TopupPackCard` (`src/components/topup/PackCards.tsx`) và phần render tương ứng; `/upgrade` (`src/pages/upgrade.astro`) không còn tính `strikeVnd`. Card gói chỉ hiện MỘT số tiền: giá bán thật + "một lần · đã gồm VAT".
+- Số liệu so sánh không mất: dòng "Giá chỉ Xđ/Job — tiết kiệm Yđ mỗi Job so với Gói 10 Job" trong checklist thẻ là câu so sánh đơn giá thật, nhìn thấy được trên mobile; badge "Tiết kiệm"/"Mua lẻ" và ring gói featured giữ nguyên (ADR-311/315).
+- Dialog xác nhận mua (`PurchaseConfirmDialog`, ADR-331) cũng bỏ cặp giá gạch + chip — bảng chi phí chỉ còn giá bán thật.
+- Tiện thể (dòng liền kề): "+N credit" → "+N Job" theo ADR-328.
+
+**Hệ quả:** Supersedes phần "neo gạch ngang + chip −20%" của ADR-312 và mệnh đề "số liệu giảm giá … neo + chip" trong hệ quả ADR-315. Gói featured bớt một tín hiệu "sale" trực quan — đổi lại không còn rủi ro bị đọc là giá gốc giả. `featured` (savingsPct ≥ 5) vẫn tính từ đơn giá để quyết định badge/ring. Tách commit riêng so với ADR-344 để revert được nếu owner muốn thử lại tín hiệu giảm giá khác.

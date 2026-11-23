@@ -616,7 +616,7 @@ AC:
 - [ ] Migration 0026: user cũ được cộng dồn số dư vé việc cũ vào credit; bảng followup_tickets bị drop; không còn code nào đọc followup_credits.
 - [ ] (ADR-308) Bất biến "một lần sinh hoặc cho kết quả hoặc được hoàn credit": lần sinh dang dở (tải lại trang/xoá vị trí giữa chừng/Lỗi ngoài LLM) đều được hoàn đúng MỘT lần (liên kết debit gốc qua related_tx_id, dấu refunded_at chống hoàn lặp); trừ credit + ghi sổ cái của đường có job nằm trong cùng một transaction.
 
-- [ ] (ADR-311) Trang /upgrade dạng card action-first theo pricing ChatGPT và đẹp hơn: CTA nằm TRÊN giá, giá số to kèm "một lần · đã gồm VAT" + đơn giá/credit, lợi ích per-feature icon màu tím, badge "TIẾT KIỆM X%" là số thật, chỉ MỘT nguồn số dư ở header — chip "Số dư: N credit" (ADR-313 bỏ dòng ngữ cảnh trùng); nhấn Mua vẫn tạo đơn → /checkout/:code như cũ; gói tiết kiệm cho CẢM GIÁC deal quanh giá: giá mua-lẻ tương đương gạch ngang + chip −N% đỏ + badge tổng tiền tiết kiệm (ADR-312 — neo là số mua lẻ thật, không bịa giá gốc).
+- [ ] (ADR-311) Trang /upgrade dạng card action-first theo pricing ChatGPT và đẹp hơn: CTA nằm TRÊN giá, giá số to kèm "một lần · đã gồm VAT" + đơn giá/credit, lợi ích per-feature icon màu tím, badge "TIẾT KIỆM X%" là số thật, chỉ MỘT nguồn số dư ở header — chip "Số dư: N credit" (ADR-313 bỏ dòng ngữ cảnh trùng); nhấn Mua vẫn tạo đơn → /checkout/:code như cũ; gói tiết kiệm: badge "Tiết kiệm" + dòng "rẻ hơn … mỗi Job so với gói base" trong checklist thẻ (ADR-312 → ADR-345: ĐÃ BỎ giá gạch mua-lẻ + chip −N% cạnh giá vì chưa từng là giá bán thật của gói).
 - [ ] (ADR-344) Trang /pricing mô tả đúng mô hình Job: tạo tài khoản được 3 Job miễn phí, mỗi lần chạy AI (kể cả quét việc sau lần đầu) tốn 1 Job; KHÔNG có câu "quét việc luôn miễn phí" hay "mỗi việc là một trọn bộ" (mô hình vé việc cũ) ở bất kỳ đâu trên trang, kể cả meta/og description.
 
 ## US-50 — Mua gói việc bằng chuyển khoản QR, tự động xác nhận trong ~1 phút (ADR-198)
@@ -749,7 +749,7 @@ Là người mua gói Job, tôi muốn thấy dialog tóm tắt gói + giá trư
 AC:
 - [ ] Bấm "Mua …" trên card gói chỉ mở dialog xác nhận; KHÔNG gọi API tạo đơn ở bước này.
 - [ ] Dialog theo confirmation family (hero minh họa vé +N Job → khung QR + pill 05:00, animation tôn trọng prefers-reduced-motion), eyebrow chip "Xác nhận mua gói", tiêu đề "Mua gói N Job?".
-- [ ] Bảng chi phí 3 dòng: +N Job không hết hạn · giá đã gồm VAT (kèm giá mua-lẻ gạch ngang + chip −N% nếu gói featured) · đơn giá đ/Job — số liệu mono tabular, tính động từ packs.
+- [ ] Bảng chi phí 3 dòng: +N Job không hết hạn · giá đã gồm VAT (chỉ giá bán thật của gói — không giá gạch hay chip giảm giá, ADR-345) · đơn giá đ/Job — số liệu mono tabular, tính động từ packs.
 - [ ] Meta an toàn nêu rõ: chưa trừ tiền lúc này, chuyển khoản QR tự xác nhận khoảng 1 phút, đơn được giữ 5 phút.
 - [ ] "Tiếp tục thanh toán" mới POST /api/orders (spinner "Đang tạo đơn…", khóa cả hai nút khi đang chạy); lỗi hiển thị trong dialog; thành công redirect /checkout/:code như cũ; "Quay lại"/Esc đóng dialog không tạo đơn.
 - [ ] Mobile: hai nút full-width, tap ≥44px, không Card lồng.
