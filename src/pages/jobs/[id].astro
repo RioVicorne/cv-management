@@ -489,7 +489,7 @@ const tailorButtonVariant = existingApp ? 'default' : 'outline';
         className="h-11 flex-1 gap-2 text-sm font-semibold"
       >
         <PlusIcon className="size-4" aria-hidden="true" />
-        <span>Sẽ ứng tuyển</span>
+        <span>Ứng tuyển</span>
       </Button>
     )}
     {safeUrl && (
@@ -671,9 +671,10 @@ const tailorButtonVariant = existingApp ? 'default' : 'outline';
   import { toast } from 'sonner';
   import { TOPUP_EXHAUSTED_CODE, apiErrorWithCode, topupToastAction } from '@/lib/topup';
 
-  // ADR-180: "Sẽ ứng tuyển" ngay trên trang chi tiết — cùng contract với nút
-  // quyết định ở /dashboard (POST /api/applications action=shortlist), xong
-  // sang board kèm ?new để highlight thẻ vừa thêm.
+  // ADR-180: "Ứng tuyển" (tên cũ "Sẽ ứng tuyển", đổi theo ADR-350) ngay trên
+  // trang chi tiết — cùng contract với nút quyết định ở /dashboard (POST
+  // /api/applications action=shortlist), xong sang board kèm ?new để highlight
+  // thẻ vừa thêm. Trang này KHÔNG qua dialog xác nhận (chỉ /dashboard có — ADR-350).
   // ADR-259: có 2 nút cùng lúc (in-flow desktop + sticky bar mobile) → bind
   // theo [data-shortlist], bấm nút nào spin nút đó.
   document.querySelectorAll<HTMLButtonElement>('[data-shortlist]').forEach((shortlistBtn) => {
