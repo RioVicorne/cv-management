@@ -7,6 +7,9 @@
 // (ADR-005 chống bịa), xoá tài khoản tự phục vụ (ADR-206).
 // Bản NHÁP theo kit vn-law-check — nên nhờ người làm luật xem lại trước khi
 // coi là văn bản chính thức.
+// Bản 1.2 (ADR-344, audit pháp lý 23/11/2026): mục 10 bỏ câu "tiếp tục sử dụng = chấp nhận
+// bản mới" — im lặng không được coi là đồng ý (Điều 9 khoản 4 điểm d Luật 91/2025); bản mới
+// áp dụng từ ngày nêu ở đầu trang + quyền chấm dứt, đồng ý dữ liệu cá nhân xin lại riêng.
 import '../styles/global.css';
 import BrandChip from '@/components/BrandChip.astro';
 import LogoMark from '@/components/LogoMark.astro';
@@ -14,8 +17,8 @@ import MarketingPixels from '@/components/MarketingPixels.astro';
 import PwaHead from '@/components/PwaHead.astro';
 import BootSplash from '@/components/BootSplash.astro';
 
-const TERMS_VERSION = '1.1';
-const TERMS_DATE = '13/11/2026';
+const TERMS_VERSION = '1.2';
+const TERMS_DATE = '23/11/2026';
 const CONTACT_EMAIL = 'support@viecnhanhai.com';
 ---
 
@@ -151,8 +154,10 @@ const CONTACT_EMAIL = 'support@viecnhanhai.com';
         <h2 class="text-[18px] font-semibold tracking-[-.01em]">10. Thay đổi điều khoản</h2>
         <p class="mt-3 text-[14px] leading-7">
           Khi cần thay đổi điều khoản, chúng tôi công bố bản mới trên trang này và ghi rõ phiên bản, ngày cập nhật ở
-          đầu trang. Thay đổi lớn ảnh hưởng đến quyền của bạn sẽ được thông báo trước ít nhất 07 ngày. Việc bạn tiếp
-          tục sử dụng dịch vụ sau thời điểm áp dụng đồng nghĩa với việc chấp nhận bản mới.
+          đầu trang. Thay đổi lớn ảnh hưởng đến quyền của bạn sẽ được thông báo trước ít nhất 07 ngày. Bản mới áp
+          dụng từ thời điểm nêu ở đầu trang; nếu bạn không đồng ý, bạn có thể chấm dứt sử dụng và xoá tài khoản theo
+          mục 9. Riêng dữ liệu cá nhân: khi thay đổi mục đích hoặc loại dữ liệu xử lý, chúng tôi xin lại sự đồng ý
+          của bạn theo Chính sách bảo vệ dữ liệu cá nhân — việc bạn tiếp tục sử dụng dịch vụ không được coi là đồng ý.
         </p>
       </section>
     </main>

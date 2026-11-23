@@ -9,6 +9,9 @@
 // "Dùng thử miễn phí" = primary tím; "Sắp mở bán" = disabled outline mờ;
 // check tím đồng nhất; hover/border/shadow tinh tế; mô tả gói viết tự nhiên hơn
 // (không đổi ý nghĩa). Giữ NGUYÊN giá/số việc/giới hạn/trạng thái/logic. HC#13.
+// Bản copy 1.1 (ADR-344, audit pháp lý 23/11/2026): mô tả giá khớp mô hình 1 Job = 1 lần
+// chạy AI (ADR-285) — bỏ câu "quét việc luôn miễn phí" và "mỗi việc là một trọn bộ" (mô
+// hình vé việc cũ): quét việc cũng trừ Job sau lần đầu (src/lib/credits.ts). H1 giữ (ADR-316).
 import '../styles/global.css';
 import BrandChip from '@/components/BrandChip.astro';
 import LogoMark from '@/components/LogoMark.astro';
@@ -121,7 +124,8 @@ const btnOutlineCls =
 const btnDisabledCls =
   'inline-flex h-11 w-full cursor-not-allowed items-center justify-center rounded-lg border border-border/70 bg-muted/30 px-5 text-sm font-semibold text-muted-foreground';
 
-// Quyền lợi chung của MỌI gói
+// Tính năng dùng được bằng Job — của mọi gói (ADR-344: đổi tiêu đề cho đúng — Job miễn phí
+// của gói "Bắt đầu miễn phí" cũng dùng được, không phải chỉ gói trả phí)
 const includedFeatures = [
   'Quét và gợi ý việc làm phù hợp',
   'CV viết riêng cho từng tin tuyển dụng',
@@ -152,7 +156,7 @@ const faqs = [
   },
   {
     q: 'Có đóng hàng tháng không?',
-    a: 'Không. Bạn chỉ trả cho từng gói việc, không tự gia hạn, không cam kết. Quét và gợi ý việc phù hợp luôn miễn phí.',
+    a: 'Không. Bạn chỉ trả cho từng gói Job, không tự gia hạn, không cam kết. Tạo tài khoản được 3 Job miễn phí; mỗi lần chạy AI — quét việc hoặc tạo kết quả mới — tốn 1 Job, dùng hết thì mua gói thêm.',
   },
   {
     q: 'Nếu gặp lỗi kỹ thuật thì sao?',
@@ -169,14 +173,14 @@ const ctaHref = '/login?redirect=/pricing';
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Giá cả · Việc Nhanh AI</title>
-    <meta name="description" content="Trả cho từng việc bạn thật sự muốn: mỗi việc là trọn bộ CV viết riêng, lộ trình học, chuẩn bị phỏng vấn. Không đóng hàng tháng." />
+    <meta name="description" content="Mỗi lần chạy AI tốn 1 Job: quét việc, CV viết riêng, lộ trình học, chuẩn bị phỏng vấn. Tạo tài khoản được 3 Job miễn phí; muốn dùng tiếp thì mua gói, trả một lần, không đóng hàng tháng." />
     <link rel="canonical" href="https://viecnhanhai.com/pricing" />
     <PwaHead />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Việc Nhanh AI" />
     <meta property="og:url" content="https://viecnhanhai.com/pricing" />
     <meta property="og:title" content="Giá cả · Việc Nhanh AI" />
-    <meta property="og:description" content="CV viết riêng cho từng tin việc, lộ trình học, chuẩn bị phỏng vấn — trả một lần, không đóng hàng tháng." />
+    <meta property="og:description" content="Tạo tài khoản được 3 Job miễn phí; mỗi lần chạy AI tốn 1 Job. Mua thêm gói trả một lần, không đóng hàng tháng." />
     <meta property="og:image" content="https://viecnhanhai.com/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -205,8 +209,8 @@ const ctaHref = '/login?redirect=/pricing';
           Trả cho từng việc bạn thật sự muốn
         </h1>
         <p class="mt-3 max-w-lg text-balance text-[14.5px] leading-6 text-foreground/75">
-          Quét và gợi ý việc phù hợp luôn miễn phí. Mỗi việc là một trọn bộ đưa bạn tới gần lời mời phỏng vấn —
-          trả một lần, không đóng hàng tháng.
+          Tạo tài khoản được 3 Job miễn phí. Mỗi lần chạy AI — quét việc, CV riêng, lộ trình hay kế hoạch phỏng vấn —
+          tốn 1 Job; muốn dùng tiếp thì mua gói, trả một lần, không đóng hàng tháng.
         </p>
         <ul class="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2">
           {
@@ -289,7 +293,7 @@ const ctaHref = '/login?redirect=/pricing';
 
       <!-- ============ Quyền lợi chung — checklist dễ quét ============ -->
       <section class="mt-12 rounded-2xl border border-border/90 bg-card px-6 py-8 shadow-sm">
-        <h2 class="text-[16px] font-semibold tracking-[-.01em]">Tất cả gói đều bao gồm</h2>
+        <h2 class="text-[16px] font-semibold tracking-[-.01em]">Mỗi Job dùng được cho mọi tính năng AI</h2>
         <ul class="mt-4 grid gap-x-10 gap-y-3.5 sm:grid-cols-2">
           {
             includedFeatures.map((f) => (

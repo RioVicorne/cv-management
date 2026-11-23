@@ -617,6 +617,7 @@ AC:
 - [ ] (ADR-308) Bất biến "một lần sinh hoặc cho kết quả hoặc được hoàn credit": lần sinh dang dở (tải lại trang/xoá vị trí giữa chừng/Lỗi ngoài LLM) đều được hoàn đúng MỘT lần (liên kết debit gốc qua related_tx_id, dấu refunded_at chống hoàn lặp); trừ credit + ghi sổ cái của đường có job nằm trong cùng một transaction.
 
 - [ ] (ADR-311) Trang /upgrade dạng card action-first theo pricing ChatGPT và đẹp hơn: CTA nằm TRÊN giá, giá số to kèm "một lần · đã gồm VAT" + đơn giá/credit, lợi ích per-feature icon màu tím, badge "TIẾT KIỆM X%" là số thật, chỉ MỘT nguồn số dư ở header — chip "Số dư: N credit" (ADR-313 bỏ dòng ngữ cảnh trùng); nhấn Mua vẫn tạo đơn → /checkout/:code như cũ; gói tiết kiệm cho CẢM GIÁC deal quanh giá: giá mua-lẻ tương đương gạch ngang + chip −N% đỏ + badge tổng tiền tiết kiệm (ADR-312 — neo là số mua lẻ thật, không bịa giá gốc).
+- [ ] (ADR-344) Trang /pricing mô tả đúng mô hình Job: tạo tài khoản được 3 Job miễn phí, mỗi lần chạy AI (kể cả quét việc sau lần đầu) tốn 1 Job; KHÔNG có câu "quét việc luôn miễn phí" hay "mỗi việc là một trọn bộ" (mô hình vé việc cũ) ở bất kỳ đâu trên trang, kể cả meta/og description.
 
 ## US-50 — Mua gói việc bằng chuyển khoản QR, tự động xác nhận trong ~1 phút (ADR-198)
 
@@ -687,6 +688,7 @@ AC:
 - [ ] Checkbox đăng ký đồng ý cả Điều khoản sử dụng lẫn Chính sách bảo vệ dữ liệu (2 link riêng, target _blank); nút vẫn disabled khi chưa tick (ADR-201 giữ nguyên).
 - [ ] Footer index/pricing/privacy/terms đều dẫn tới /terms; sitemap.xml + robots.txt có /terms.
 - [ ] /terms nêu: hoàn tiền 7 ngày làm việc khi lỗi kỹ thuật, khiếu nại support@ xác nhận trong 3 ngày làm việc, nội dung AI chỉ tham khảo, trần bồi thường = tiền gói 30 ngày.
+- [ ] (ADR-344) Mục 10: bản mới áp dụng từ ngày nêu ở đầu trang + thông báo trước ít nhất 07 ngày cho thay đổi lớn + quyền chấm dứt và xoá tài khoản; đồng ý xử lý dữ liệu cá nhân được xin lại riêng theo /privacy. KHÔNG có câu nào coi việc tiếp tục sử dụng là đồng ý (Điều 9 khoản 4 điểm d Luật 91/2025). Phiên bản điều khoản 1.2 · 23/11/2026.
 
 ## US-55 — Người dùng xem thống kê lượt dùng & credit của mình (ADR-224)
 
