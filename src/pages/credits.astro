@@ -5,134 +5,25 @@
 // tabular-nums, bảng dày hairline + hover, màu chỉ dành cho data & cảnh báo.
 // Bỏ ring gauge + card tint lavender (ADR-227/236) và disclosure <details>
 // lịch sử giao dịch — bảng luôn hiển thị. Dữ liệu đọc qua composition layer
-// credits-stats.ts, KHÔNG đổi DB/API. Mọi chuỗi hiển thị/class/width
-// precompute ở frontmatter — template thuần (Hard constraint #13).
+// credits-stats.ts, KHÔNG đổi DB/API.
+//
+// ADR-345 shell-first: frontmatter KHÔNG còn query D1 — server trả shell tức
+// thì (header + nút Nạp Job); toàn bộ vùng dữ liệu là island CreditsData fetch
+// GET /api/credits/overview sau hydrate, skeleton khớp đúng layout (Bone).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { billingEnabled } from '@/lib/billing/packs';
-import { getCreditsOverview } from '@/lib/credits-stats';
-import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
-import type { LlmTask } from '@/lib/llm/usage';
-import { formatBudget } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
-import { CheckIcon, PlusIcon, SparklesIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
+import PreloadData from '@/components/skeletons/PreloadData.astro';
+import CreditsData from '@/components/pages/credits/CreditsData';
 
 const env = getEnv(Astro.locals);
-const user = Astro.locals.user!;
 const canBuy = billingEnabled(env);
 
-const overview = await getCreditsOverview(env.DB, user.id, {
-  credits: user.matchCredits,
-});
-
-// ---- Số dư (ADR-296): trình bày "X / 20" chính xác + bar phần CÒN, thay
-// ring gauge. Nạp thêm có thể vượt 20 → bar cap 100%, con số hiển thị thật. ----
-const credits = overview.balances.credits;
-const freeRemaining = Math.min(credits, MATCH_CREDITS_DEFAULT);
-const creditsLow = credits <= 3; // cảnh báo sớm — còn ≤3 credit
-const creditsLeftPct = Math.min(100, Math.round((credits / MATCH_CREDITS_DEFAULT) * 100));
-const creditsLeftWidthStyle = `width: ${creditsLeftPct}%;`;
-const creditsBarFillCls = creditsLow ? 'bg-amber-500' : 'bg-primary';
-const creditsPctCls = creditsLow ? 'text-amber-700' : 'text-primary';
-const freeLeftText = `Còn ${freeRemaining}/${MATCH_CREDITS_DEFAULT} · ${creditsLeftPct}%`;
-const toppedUp = Math.max(0, credits - MATCH_CREDITS_DEFAULT);
-const toppedUpNote: string | null = toppedUp > 0 ? `Đã nạp thêm ${toppedUp} Job ngoài mức miễn phí.` : null;
-
-// ---- Chỉ số phụ trong card số dư: metric strip hairline ----
-const monthTotal = overview.monthUsage.reduce((sum, u) => sum + u.runs, 0);
-const pendingCount = overview.orders.filter((o) => o.status === 'pending').length;
 const now = new Date();
 const monthLabel = `Tháng ${now.getMonth() + 1}/${now.getFullYear()}`;
-const balanceMetrics = [
-  { key: 'm', label: 'Đã dùng tháng này', value: String(monthTotal), unit: 'lượt' },
-  { key: 'o', label: 'Giao dịch', value: String(overview.orders.length), unit: 'đơn' },
-  { key: 'p', label: 'Đơn chờ thanh toán', value: String(pendingCount), unit: 'đơn' },
-];
-
-// ---- Cách tính credit: 3 quy tắc, card phụ gọn cột phải ----
-const CREDIT_RULES = [
-  'Mỗi lần chạy AI — quét việc hoặc tạo mới kết quả — tốn đúng 1 Job.',
-  'Không tính khi: kết quả trùng chưa đổi (cache), hoặc hệ thống lỗi (Job được hoàn lại).',
-  'Dùng chung cho mọi công cụ: tìm việc, CV riêng, lộ trình học, kế hoạch, chiến lược phỏng vấn, chấm lại điểm.',
-];
-
-// ---- Lượt dùng theo tính năng: bảng bar ngang (label | bar | lượt | % tổng) ----
-const TASK_LABELS: Record<LlmTask, string> = {
-  match: 'Tìm việc',
-  extract: 'Đọc hồ sơ CV',
-  roadmap: 'Lộ trình học',
-  plan: 'Kế hoạch phỏng vấn',
-  tailor: 'CV tối ưu',
-  coach: 'Coach phỏng vấn',
-};
-const maxRuns = Math.max(1, ...overview.monthUsage.map((u) => u.runs));
-const usageRows = [...overview.monthUsage]
-  .sort((a, b) => b.runs - a.runs)
-  .map((u) => ({
-    key: u.task,
-    label: TASK_LABELS[u.task] ?? u.task,
-    runsText: `${u.runs} lượt`,
-    barWidthStyle: `width: ${Math.round((u.runs / maxRuns) * 100)}%;`,
-    shareText: `${monthTotal > 0 ? Math.round((u.runs / monthTotal) * 100) : 0}%`,
-  }));
-const usageEmptyText =
-  'Chưa có lượt chạy AI thành công nào trong tháng này. Lượt chạy sẽ xuất hiện ở đây sau lần chạy đầu tiên.';
-
-// ---- Lịch sử giao dịch: bảng luôn hiển thị (ADR-296, bỏ disclosure) ----
-const ORDER_STATUS_VIEWS: Record<string, { label: string; cls: string }> = {
-  pending: { label: 'Đang chờ thanh toán', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-  paid: { label: 'Đã thanh toán', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  mismatch: { label: 'Sai số tiền', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-  cancelled: { label: 'Đã huỷ', cls: 'bg-muted text-muted-foreground border-border' },
-  expired: { label: 'Đã hết hạn', cls: 'bg-muted text-muted-foreground border-border' },
-  refunded: { label: 'Đã hoàn tiền', cls: 'bg-red-50 text-red-700 border-red-200' },
-};
-
-function fmtDate(s: string): string {
-  return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
-}
-
-const PACK_TITLES: Record<string, string> = { pack_10: 'Gói 10 Job', pack_25: 'Gói 25 Job' };
-
-interface OrderView {
-  code: string;
-  packTitle: string;
-  creditsText: string;
-  amountText: string;
-  statusLabel: string;
-  statusCls: string;
-  dateText: string;
-  href: string | null;
-}
-
-const orderViews: OrderView[] = overview.orders.map((o) => {
-  const status = ORDER_STATUS_VIEWS[o.status] ?? { label: o.status, cls: 'bg-muted text-muted-foreground border-border' };
-  const dateSource = o.paidAt ?? o.createdAt;
-  return {
-    code: o.code,
-    packTitle: PACK_TITLES[o.packId] ?? 'Gói Job',
-    creditsText: `+${o.credits} Job`,
-    amountText: formatBudget(o.amountVnd, o.amountVnd, 'VND') ?? `${o.amountVnd}đ`,
-    statusLabel: status.label,
-    statusCls: status.cls,
-    dateText: fmtDate(dateSource),
-    href: o.status === 'pending' ? `/upgrade?code=${o.code}` : null,
-  };
-});
-const ordersEmptyText = canBuy
-  ? 'Chưa có giao dịch nào. Mở trang Nạp Job để chọn gói.'
-  : 'Chưa có giao dịch nào.';
-// Footer đếm chính xác thay label tĩnh "20 gần nhất" (đủ/số thật đang có)
-const ordersShownText = `Hiển thị ${orderViews.length}/20 giao dịch gần nhất`;
-
-// ---- Class dùng chung (precompute, HC#13) ----
-const cardCls = 'overflow-hidden rounded-xl border border-border/80 bg-card';
-const microLabelCls = 'text-[11px] font-semibold uppercase tracking-[0.13em] text-muted-foreground';
-const thCls = 'text-[10.5px] font-semibold uppercase tracking-[0.09em] text-muted-foreground';
-// Grid cột bảng giao dịch: mã đơn | gói | số tiền | trạng thái | thời gian | hành động
-const orderGridColsCls = 'sm:grid-cols-[104px_minmax(0,1fr)_118px_150px_104px_auto]';
 ---
-
 <Base title="Số dư Job — Việc Nhanh AI">
   <div class="mx-auto flex w-full max-w-[1600px] flex-col gap-6 pt-5 pb-12 sm:gap-8 sm:pt-8">
     <header class="flex flex-col gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-end sm:justify-between sm:pb-6">
@@ -152,146 +43,7 @@ const orderGridColsCls = 'sm:grid-cols-[104px_minmax(0,1fr)_118px_150px_104px_au
       )}
     </header>
 
-    <!-- Hàng A: card số dư (7/12) + cách tính credit (5/12) -->
-    <section aria-labelledby="balance-title" class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-      <article class:list={[cardCls, 'flex flex-col p-5 sm:p-6 lg:col-span-7 lg:p-7']}>
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex min-w-0 items-center gap-2.5">
-            <SparklesIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            <h2 id="balance-title" class={microLabelCls}>Số dư Job AI</h2>
-          </div>
-          {creditsLow && (
-            <span class="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
-              Sắp hết — nên nạp thêm
-            </span>
-          )}
-        </div>
-
-        <p class="mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <span class="text-[46px] leading-none font-semibold tracking-[-0.045em] tabular-nums text-foreground sm:text-[56px]">{credits}</span>
-          <span class="text-base font-medium text-muted-foreground">Job còn lại</span>
-        </p>
-
-        <div class="mt-5">
-          <div class="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Tỷ lệ mức miễn phí còn lại" aria-valuemin="0" aria-valuemax="100" aria-valuenow={creditsLeftPct}>
-            <div class:list={['h-full rounded-full transition-[width]', creditsBarFillCls]} style={creditsLeftWidthStyle}></div>
-          </div>
-          <div class="mt-2.5 flex items-center justify-between gap-3 text-xs">
-            <span class="text-muted-foreground">Mức miễn phí: <span class="font-semibold tabular-nums text-foreground">{MATCH_CREDITS_DEFAULT}</span> Job</span>
-            <span class:list={['font-semibold tabular-nums', creditsPctCls]}>{freeLeftText}</span>
-          </div>
-          {toppedUpNote && <p class="mt-1.5 text-xs text-muted-foreground">{toppedUpNote}</p>}
-        </div>
-
-        <div class="mt-6 grid grid-cols-1 divide-y divide-border/70 border-t border-border/70 sm:mt-auto sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          {balanceMetrics.map((m) => (
-            <div class="flex items-baseline justify-between gap-3 py-2.5 sm:flex-col sm:items-start sm:justify-center sm:gap-1 sm:py-4 sm:pl-5 sm:first:pl-0">
-              <span class="text-xs text-muted-foreground">{m.label}</span>
-              <p class="text-lg font-semibold leading-none tabular-nums text-foreground">
-                {m.value}<span class="ml-1 text-[11px] font-normal text-muted-foreground">{m.unit}</span>
-              </p>
-            </div>
-          ))}
-        </div>
-      </article>
-
-      <article class:list={[cardCls, 'flex flex-col p-5 sm:p-6 lg:col-span-5 lg:p-7']}>
-        <h2 class={microLabelCls}>Cách tính Job</h2>
-        <ul class="mt-3 flex flex-1 flex-col divide-y divide-border/60">
-          {CREDIT_RULES.map((rule) => (
-            <li class="flex items-start gap-3 py-3.5 first:pt-4 last:pb-0">
-              <span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary/[0.08] text-primary">
-                <CheckIcon className="size-3" aria-hidden="true" />
-              </span>
-              <p class="text-[13px] leading-5 text-muted-foreground">{rule}</p>
-            </li>
-          ))}
-        </ul>
-      </article>
-    </section>
-
-    <!-- Hàng B: lượt dùng theo tính năng — bảng bar dày -->
-    <section aria-labelledby="usage-title" class={cardCls}>
-      <div class="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5 sm:px-6">
-        <h2 id="usage-title" class={microLabelCls}>Lượt dùng theo tính năng</h2>
-        <div class="flex shrink-0 items-center gap-2.5">
-          <span class="hidden text-[11px] font-medium text-muted-foreground sm:inline">{monthLabel}</span>
-          <span class="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold tabular-nums text-foreground">{monthTotal} lượt</span>
-        </div>
-      </div>
-      {usageRows.length === 0 ? (
-        <p class="px-5 py-8 text-sm leading-6 text-muted-foreground sm:px-6">{usageEmptyText}</p>
-      ) : (
-        <ul class="divide-y divide-border/70">
-          {usageRows.map((r) => (
-            <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors hover:bg-muted/30 sm:grid-cols-[172px_minmax(0,1fr)_92px_52px] sm:gap-4 sm:px-6 sm:py-3.5">
-              <span class="min-w-0 truncate text-sm font-medium text-foreground">{r.label}</span>
-              <span class="text-sm font-semibold tabular-nums text-foreground sm:hidden">{r.runsText}</span>
-              <div class="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted/80 sm:col-span-1" aria-hidden="true">
-                <div class="h-full rounded-full bg-primary/85" style={r.barWidthStyle}></div>
-              </div>
-              <span class="hidden text-sm font-semibold tabular-nums text-foreground sm:text-right">{r.runsText}</span>
-              <span class="hidden text-xs tabular-nums text-muted-foreground sm:text-right">{r.shareText}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div class="border-t border-border/70 bg-muted/25 px-5 py-3 sm:px-6">
-        <p class="max-w-[100ch] text-xs leading-5 text-muted-foreground">
-          Tổng lượt chạy thành công trong tháng, không phải số Job bị trừ — có thể gồm lượt miễn phí hoặc lượt được hoàn. Chưa lưu lịch sử từng lần chạy.
-        </p>
-      </div>
-    </section>
-
-    <!-- Hàng C: lịch sử giao dịch — bảng luôn hiển thị (ADR-296) -->
-    <section aria-labelledby="orders-title" class={cardCls}>
-      <div class="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5 sm:px-6">
-        <h2 id="orders-title" class={microLabelCls}>Lịch sử giao dịch</h2>
-      </div>
-      {orderViews.length === 0 ? (
-        <div class="px-5 py-8 sm:px-6">
-          <p class="text-sm leading-6 text-muted-foreground">{ordersEmptyText}</p>
-          {canBuy && (
-            <a href="/upgrade" class="mt-2 inline-block text-sm font-semibold text-primary underline decoration-primary/30 underline-offset-2">Mở trang Nạp Job</a>
-          )}
-        </div>
-      ) : (
-        <>
-          <div class:list={['hidden gap-4 bg-muted/25 px-5 py-2.5 sm:grid sm:px-6', orderGridColsCls]}>
-            <span class={thCls}>Mã đơn</span>
-            <span class={thCls}>Gói Job</span>
-            <span class:list={[thCls, 'text-right']}>Số tiền</span>
-            <span class={thCls}>Trạng thái</span>
-            <span class:list={[thCls, 'text-right']}>Thời gian</span>
-            <span></span>
-          </div>
-          <ul class="divide-y divide-border/70">
-            {orderViews.map((o) => (
-              <li class:list={['flex flex-col gap-1.5 px-5 py-3.5 transition-colors hover:bg-muted/30 sm:items-center sm:gap-4 sm:px-6 sm:py-3', orderGridColsCls, 'sm:grid']}>
-                <div class="flex items-baseline justify-between gap-3 sm:contents">
-                  <span class="min-w-0 truncate text-sm font-medium text-foreground sm:order-2">{o.packTitle}<span class="font-normal text-muted-foreground"> · {o.creditsText}</span></span>
-                  <span class="shrink-0 text-sm font-semibold tabular-nums text-foreground sm:order-3 sm:text-right">{o.amountText}</span>
-                </div>
-                <div class="flex items-center justify-between gap-3 sm:contents">
-                  <span class="font-mono text-[11px] tracking-wide text-muted-foreground sm:order-1">{o.code}</span>
-                  <span class="text-xs tabular-nums text-muted-foreground sm:order-5 sm:text-right">{o.dateText}</span>
-                </div>
-                <div class="flex items-center gap-3 sm:contents">
-                  <span class:list={['w-fit rounded-full border px-2.5 py-1 text-[11px] font-semibold', o.statusCls, 'sm:order-4']}>{o.statusLabel}</span>
-                  {o.href ? (
-                    <a href={o.href} class="ml-auto text-xs font-semibold text-primary underline decoration-primary/30 underline-offset-2 sm:order-6 sm:ml-0 sm:justify-self-end">Tiếp tục</a>
-                  ) : (
-                    <span class="hidden sm:order-6 sm:block"></span>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div class="border-t border-border/70 bg-muted/25 px-5 py-2.5 sm:px-6">
-            <p class="text-xs text-muted-foreground">{ordersShownText}</p>
-          </div>
-        </>
-      )}
-    </section>
+    <PreloadData endpoint="/api/credits/overview" />
+    <CreditsData client:load canBuy={canBuy} monthLabel={monthLabel} />
   </div>
 </Base>
