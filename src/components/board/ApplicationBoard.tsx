@@ -280,16 +280,11 @@ function EmptyBoardHero() {
       >
         Chọn việc và bắt đầu theo dõi
       </p>
-      <p
-        className="mt-1 max-w-[280px] text-[13px] leading-5 text-[#6E6E73] motion-safe:animate-[match-pop_520ms_cubic-bezier(0.16,1,0.3,1)_backwards]"
-        style={{ animationDelay: '150ms' }}
-      >
-        Chọn “Sẽ ứng tuyển” ở trang Việc làm, việc sẽ vào cột Quan tâm.
-      </p>
+      {/* Owner bỏ dòng dẫn 13px ("bỏ đi") — minh họa + nút tự nói đủ ý. */}
       <Button
         href="/dashboard"
-        className="mt-3 w-full gap-2 motion-safe:animate-[match-pop_520ms_cubic-bezier(0.16,1,0.3,1)_backwards] sm:w-auto"
-        style={{ animationDelay: '210ms' }}
+        className="mt-4 w-full gap-2 motion-safe:animate-[match-pop_520ms_cubic-bezier(0.16,1,0.3,1)_backwards] sm:w-auto"
+        style={{ animationDelay: '150ms' }}
       >
         <span>Vào Việc làm</span>
         <ArrowRightIcon className="size-4" aria-hidden="true" />
