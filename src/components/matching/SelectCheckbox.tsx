@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Checkbox } from '@/components/ui/checkbox';
+import { CheckIcon } from 'lucide-react';
+import { Checkbox } from 'radix-ui';
 
 // Checkbox chọn 1 vị trí cho batch tailor (ADR-044). Mỗi dòng match một island;
 // lựa chọn được phát qua CustomEvent 'batch-select' cho BatchApplyBar gom lại.
@@ -23,17 +24,28 @@ export default function SelectCheckbox({ jobId, title, applyUrl, ready }: Select
   }, []);
 
   return (
-    <Checkbox
-      aria-checked={checked}
-      checked={checked}
-      onCheckedChange={(value) => {
-        const next = value === true;
-        setChecked(next);
-        window.dispatchEvent(
-          new CustomEvent('batch-select', { detail: { jobId, title, applyUrl, checked: next } })
-        );
-      }}
-      aria-label={`Chọn ${title} vào bộ CV`}
-    />
+    // Ô vuông 16px + vùng chạm 44px trong suốt (chính button). Không dùng
+    // ui/checkbox: CSS toàn cục ép mọi <button> ≥ 44px trên mobile nên viền/nền
+    // nằm trên button sẽ kéo ô vuông thành 44px trống cạnh nút chính (ADR-349).
+    <span className="relative grid size-4 shrink-0 place-items-center">
+      <span aria-hidden="true" className="pointer-events-none absolute size-4 rounded-[4px] border border-input" />
+      <Checkbox.Root
+        aria-checked={checked}
+        checked={checked}
+        onCheckedChange={(value) => {
+          const next = value === true;
+          setChecked(next);
+          window.dispatchEvent(
+            new CustomEvent('batch-select', { detail: { jobId, title, applyUrl, checked: next } })
+          );
+        }}
+        aria-label={`Chọn ${title} vào bộ CV`}
+        className="absolute -inset-3.5 grid cursor-pointer place-items-center rounded-full outline-none"
+      >
+        <Checkbox.Indicator className="grid size-4 place-content-center rounded-[4px] border border-primary bg-primary text-primary-foreground">
+          <CheckIcon className="size-3.5" />
+        </Checkbox.Indicator>
+      </Checkbox.Root>
+    </span>
   );
 }

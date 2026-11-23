@@ -14,6 +14,10 @@ import BatchApplyBar from '@/components/matching/BatchApplyBar';
 import SelectCheckbox from '@/components/matching/SelectCheckbox';
 import {
   ArrowRightIcon,
+  AwardIcon,
+  BanknoteIcon,
+  BriefcaseIcon,
+  Building2Icon,
   CheckCircle2Icon,
   SquareCheckIcon,
   SquareIcon,
@@ -22,12 +26,17 @@ import {
   Clock3Icon,
   CoinsIcon,
   ListTodoIcon,
+  MapPinIcon,
+  PlusIcon,
   RotateCcwIcon,
+  RouteIcon,
   SearchIcon,
   LayersIcon,
   SparklesIcon,
   TargetIcon,
+  TriangleAlertIcon,
   UserRoundIcon,
+  XIcon,
 } from 'lucide-react';
 
 // Trang Quyết định (ADR-080): todo list các kết quả đối chiếu chưa quyết —
@@ -139,11 +148,40 @@ const latestMatchAt = allMatches.reduce((max, m) => (m.createdAt > max ? m.creat
 const latestMatchDateTime = latestMatchAt.replace(' ', 'T');
 const shouldAutoRun = isWalletReady && (allMatches.length === 0 || profileUpdatedAt > latestMatchAt);
 
-// Pill điểm theo dải (idiom folio ADR-061): ≥ 70 nền đen, 60–69 zinc, < 60 viền dashed
+type ScoreTier = 'ready' | 'mid' | 'low';
+
+// Dải điểm của một kết quả đối chiếu. Pill giữ idiom folio ADR-061 (≥ 70 nền đen,
+// 60–69 zinc, < 60 viền dashed); nhãn kết luận + màu nhãn theo cùng ngưỡng, chữ
+// trùng với trạng thái ở /jobs/[id] (ADR-349).
+const SCORE_TIERS: Record<ScoreTier, { pill: string; hint: string; label: string; labelClass: string }> = {
+  ready: {
+    pill: 'bg-foreground text-background',
+    hint: 'nên ứng tuyển ngay',
+    label: 'Đủ điều kiện ứng tuyển',
+    labelClass: 'border-emerald-600/20 bg-emerald-50 text-emerald-700',
+  },
+  mid: {
+    pill: 'bg-muted text-muted-foreground',
+    hint: 'khớp khá',
+    label: 'Khớp khá',
+    labelClass: 'border-border bg-card text-foreground',
+  },
+  low: {
+    pill: 'border border-dashed border-border text-muted-foreground',
+    hint: 'khớp thấp — xem kỹ năng cần bù',
+    label: 'Cần bổ sung kỹ năng',
+    labelClass: 'border-amber-600/25 bg-amber-50 text-amber-800',
+  },
+};
+
+function scoreTier(score: number): ScoreTier {
+  if (score >= APPLY_THRESHOLD) return 'ready';
+  if (score >= 60) return 'mid';
+  return 'low';
+}
+
 function scorePillClass(score: number): string {
-  if (score >= APPLY_THRESHOLD) return 'bg-foreground text-background';
-  if (score >= 60) return 'bg-muted text-muted-foreground';
-  return 'border border-dashed border-border text-muted-foreground';
+  return SCORE_TIERS[scoreTier(score)].pill;
 }
 
 function fmtMatchDate(s: string): string {
@@ -152,16 +190,33 @@ function fmtMatchDate(s: string): string {
 }
 
 // ---- Khối Quyết định: matches chưa quyết, precompute view thuần template (#13) ----
+// Thứ tự đọc của một hàng (ADR-349): điểm có thang → tên việc + nhãn → công ty/lương/địa điểm
+// (có icon) → bằng chứng khớp (thước n/N + kết luận theo dải + chip kỹ năng) → hành động.
 interface PendingView {
   jobId: string;
   title: string;
   company: string | null;
-  meta: string;
+  /** Ngân sách / thù lao đã format — null → không render phân đoạn. */
+  budget: string | null;
+  location: string;
   score: number;
   scoreClass: string;
+  /** Tooltip của ô điểm. */
+  scoreTitle: string;
+  tier: ScoreTier;
+  scoreLabel: string;
+  scoreLabelClass: string;
   ready: boolean;
-  fitText: string | null;
+  /** Thước khớp 10 vạch (idiom /jobs/[id]); null/[] khi match không có dữ liệu kỹ năng. */
+  fitAria: string | null;
+  ticks: boolean[];
+  tickColor: string;
+  /** "matched/total" — đếm thay cho % làm tròn. */
+  skillText: string;
+  matchedTop: string[];
+  matchedMore: number;
   missingTop: string[];
+  missingMore: number;
   searchText: string;
   url: string;
   /** Chip loại hình việc (ADR-181) — NULL → không render. */
@@ -184,17 +239,28 @@ const pendingRaw = allMatches
   .map((m) => {
     const totalSkills = m.matched.length + m.missing.length;
     const fit = totalSkills > 0 ? Math.round((m.matched.length / totalSkills) * 100) : null;
-    const meta = [m.company, m.budget, m.location].filter(Boolean).join(' · ');
+    const tier = scoreTier(m.score);
     return {
       jobId: m.jobId,
       title: m.title,
       company: m.company,
-      meta,
+      budget: m.budget,
+      location: m.location,
       score: m.score,
       scoreClass: scorePillClass(m.score),
-      ready: m.score >= APPLY_THRESHOLD,
-      fitText: fit === null ? null : `Khớp ${fit}% kỹ năng`,
-      missingTop: m.missing.slice(0, 2),
+      scoreTitle: `Điểm phù hợp ${m.score}/100 — ${SCORE_TIERS[tier].hint}`,
+      tier,
+      scoreLabel: SCORE_TIERS[tier].label,
+      scoreLabelClass: SCORE_TIERS[tier].labelClass,
+      ready: tier === 'ready',
+      fitAria: fit === null ? null : `Đáp ứng ${fit}% yêu cầu kỹ năng (${m.matched.length}/${totalSkills})`,
+      ticks: fit === null ? [] : Array.from({ length: 10 }, (_, i) => i < Math.round(fit / 10)),
+      tickColor: tier === 'ready' ? 'bg-emerald-600' : 'bg-amber-500',
+      skillText: fit === null ? '' : `${m.matched.length}/${totalSkills}`,
+      matchedTop: m.matched.slice(0, 2).map(formatSkillLabel),
+      matchedMore: Math.max(0, m.matched.length - 2),
+      missingTop: m.missing.slice(0, 2).map(formatSkillLabel),
+      missingMore: Math.max(0, m.missing.length - 2),
       searchText: `${m.title} ${m.company ?? ''}`.toLowerCase(),
       url: m.url,
       employmentText: m.employmentText ?? null,
@@ -766,50 +832,114 @@ const dismissedViews = dismissedApps.map((a) => ({
                     {...(item.ready
                       ? { 'data-batch-row': '', 'data-ready': '1', 'data-job-id': item.jobId, 'data-title': item.title, 'data-apply-url': item.url }
                       : {})}
-                    class="flex flex-col gap-3 p-4 sm:p-5 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center"
+                    class="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/20 xl:flex-row xl:items-center xl:gap-4 xl:px-5 xl:py-4"
                   >
-                    <div class="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                    <div class="flex min-w-0 flex-1 items-start gap-3 xl:items-center">
+                      <!-- Ô điểm: pill idiom ADR-061 + thang /100 (sr-only đọc thành câu) -->
                       <span
-                        class:list={[
-                          'grid size-10 shrink-0 place-items-center rounded-lg font-mono text-[13px] font-bold tabular-nums',
-                          item.scoreClass,
-                        ]}
-                        title={`Điểm phù hợp ${item.score}/100 — ${item.score >= 70 ? 'nên ứng tuyển ngay' : item.score >= 60 ? 'khớp khá' : 'khớp thấp — xem kỹ năng cần bù'}`}
+                        class:list={['flex size-10 shrink-0 flex-col items-center justify-center gap-1 rounded-lg sm:size-12', item.scoreClass]}
+                        title={item.scoreTitle}
                       >
-                        {item.score}
+                        <span class="text-[15px] font-bold leading-none tabular-nums"><span class="sr-only">Điểm phù hợp </span>{item.score}<span class="sr-only"> trên 100</span></span>
+                        <span aria-hidden="true" class:list={['text-[11px] font-medium leading-none', item.tier === 'ready' && 'opacity-70']}>/100</span>
                       </span>
                       <div class="min-w-0 flex-1">
-                        <a
-                          href={`/jobs/${item.jobId}`}
-                          class="text-[14px] font-semibold leading-snug text-foreground transition-colors hover:text-primary"
-                        >
-                          {item.title}
-                        </a>
-                        {index === 0 && pendingViews.length > 1 && (
-                          <span class="ml-1.5 inline-flex shrink-0 items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10.5px] font-semibold text-primary">Phù hợp nhất</span>
-                        )}
-                        {item.employmentText && (
-                          <span class="ml-1.5 inline-block rounded border border-border px-1 py-px align-middle text-[10px] font-medium text-muted-foreground">{item.employmentText}</span>
-                        )}
-                        {item.meta && <p class="mt-0.5 truncate text-xs text-muted-foreground">{item.meta}</p>}
-                        {item.dupCount > 1 && (
-                          <p class="mt-0.5 text-[11px] font-medium text-muted-foreground/80">
-                            {String(item.dupCount)} tin trùng tên từ nhiều nguồn — đã gộp, giữ bản điểm cao
-                          </p>
-                        )}
-                        <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {item.fitText && <span class="text-[11px] font-medium text-muted-foreground">{item.fitText}</span>}
-                          {item.missingTop.map((skill) => (
-                            <span class="rounded-md border border-dashed border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                              Thiếu: {formatSkillLabel(skill)}
+                        <!-- Dòng 1: tên việc + nhãn -->
+                        <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <a
+                            href={`/jobs/${item.jobId}`}
+                            class="min-w-0 max-w-full text-[14px] font-semibold leading-snug text-foreground line-clamp-2 transition-colors hover:text-primary sm:text-[15px] sm:line-clamp-1"
+                          >
+                            {item.title}
+                          </a>
+                          {index === 0 && pendingViews.length > 1 && (
+                            <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                              <AwardIcon className="size-3" aria-hidden="true" />
+                              Phù hợp nhất
                             </span>
-                          ))}
+                          )}
+                          {item.employmentText && (
+                            <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+                              <BriefcaseIcon className="size-3 text-muted-foreground" aria-hidden="true" />
+                              {item.employmentText}
+                            </span>
+                          )}
+                        </div>
+
+                        <!-- Dòng 2: công ty · thù lao · địa điểm — mỗi phân đoạn tự ngắt dòng nên lương không bị cắt theo địa điểm dài -->
+                        {(item.company || item.budget || item.location) && (
+                          <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] leading-4">
+                            {item.company && (
+                              <span class="inline-flex min-w-0 max-w-full items-center gap-1.5 font-medium text-foreground">
+                                <Building2Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                <span class="truncate">{item.company}</span>
+                              </span>
+                            )}
+                            {item.budget && (
+                              <span class="inline-flex items-center gap-1.5 font-semibold tabular-nums text-foreground">
+                                <BanknoteIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                                {item.budget}
+                              </span>
+                            )}
+                            {item.location && (
+                              <span class="inline-flex min-w-0 max-w-full items-center gap-1.5 text-muted-foreground">
+                                <MapPinIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                <span class="truncate">{item.location}</span>
+                              </span>
+                            )}
+                            {item.dupCount > 1 && (
+                              <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                                <LayersIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                {item.dupCount} tin trùng tên từ nhiều nguồn — đã gộp, giữ bản điểm cao
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <!-- Dòng 3: bằng chứng khớp — thước 10 vạch + n/N, kết luận theo dải điểm, chip kỹ năng, lộ trình -->
+                        <div class="job-evidence mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                          {item.fitAria && (
+                            <span class="inline-flex items-center gap-2">
+                              <span class="hidden h-2 w-[76px] shrink-0 grid-cols-10 gap-[3px] sm:grid" role="img" aria-label={item.fitAria}>
+                                {item.ticks.map((on) => (
+                                  <span class:list={['h-full rounded-full', on ? item.tickColor : 'bg-border/70']}></span>
+                                ))}
+                              </span>
+                              <span class="text-[11px] font-semibold leading-4 tabular-nums text-foreground">{item.skillText}</span>
+                              <span class="text-[11px] leading-4 text-muted-foreground">kỹ năng khớp</span>
+                            </span>
+                          )}
+                          <span class:list={['inline-flex items-center gap-1 rounded-full border px-2 py-px text-[11px] font-semibold leading-4', item.scoreLabelClass]}>
+                            {item.tier === 'ready' && <CheckCircle2Icon className="size-3.5 shrink-0" aria-hidden="true" />}
+                            {item.tier === 'low' && <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" />}
+                            {item.scoreLabel}
+                          </span>
+                          {item.matchedTop.length > 0 && (
+                            <span class="inline-flex flex-wrap items-center gap-1">
+                              <span class="text-[11px] font-medium leading-4 text-emerald-700">Khớp</span>
+                              {item.matchedTop.map((skill) => (
+                                <span class="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] leading-4 text-emerald-800">{skill}</span>
+                              ))}
+                              {item.matchedMore > 0 && <span class="text-[11px] leading-4 tabular-nums text-muted-foreground">+{item.matchedMore}</span>}
+                            </span>
+                          )}
+                          {item.missingTop.length > 0 && (
+                            <span class="inline-flex flex-wrap items-center gap-1">
+                              <span class="text-[11px] font-medium leading-4 text-muted-foreground">Thiếu</span>
+                              {item.missingTop.map((skill) => (
+                                <span class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-foreground">{skill}</span>
+                              ))}
+                              {item.missingMore > 0 && <span class="text-[11px] leading-4 tabular-nums text-muted-foreground">+{item.missingMore}</span>}
+                            </span>
+                          )}
                           {!item.ready && (
                             <a
                               href={`/jobs/${item.jobId}#lo-trinh`}
-                              class="text-[11px] font-medium text-foreground underline decoration-border underline-offset-2 transition-colors hover:text-primary"
+                              class="group -mr-1 ml-auto inline-flex min-h-6 items-center gap-1 rounded-md px-1 text-[11px] font-semibold leading-4 text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary sm:mr-0"
                             >
+                              <RouteIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                               Xem lộ trình
+                              <ArrowRightIcon className="size-3 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                             </a>
                           )}
                         </div>
@@ -822,20 +952,22 @@ const dismissedViews = dismissedApps.map((a) => ({
                       <Button
                         type="button"
                         size="sm"
-                        className="decide-btn h-8.5 gap-1.5 px-3.5 font-semibold"
+                        className="decide-btn h-11 flex-1 gap-1.5 px-3.5 font-semibold sm:flex-none xl:h-8.5"
                         data-job-id={item.jobId}
                         data-action="shortlist"
                       >
+                        <PlusIcon className="size-3.5" aria-hidden="true" />
                         Sẽ ứng tuyển
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="decide-btn h-8.5 px-3 text-muted-foreground hover:text-foreground"
+                        className="decide-btn h-11 gap-1.5 px-4 text-muted-foreground hover:text-foreground sm:px-3 xl:h-8.5"
                         data-job-id={item.jobId}
                         data-action="dismiss"
                       >
+                        <XIcon className="size-3.5" aria-hidden="true" />
                         Bỏ qua
                       </Button>
                       {item.ready && (
@@ -843,7 +975,7 @@ const dismissedViews = dismissedApps.map((a) => ({
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="tailor-btn h-8.5 px-3"
+                          className="tailor-btn h-11 w-full gap-1.5 px-3 sm:w-auto xl:h-8.5"
                           data-job-id={item.jobId}
                         >
                           Tạo CV

@@ -83,6 +83,51 @@ export function formatBudget(
   return tryFormat(lo ?? hi!);
 }
 
+/** Từ viết tắt giữ nguyên CHỮ HOA/toán tử khi nhãn kỹ năng từ JD chỉ là chữ thường
+ *  (ADR-349: "api" → "API", "ios" → "iOS", ".net"/".Net" → ".NET"). Từ thường chỉ
+ *  tra bảng khi thuần lowercase — từ đã có chữ hoa ("iOS", "Api") giữ nguyên theo
+ *  quy tắc bên dưới; từ có dấu chấm đầu tra không phân biệt hoa/thường vì ".NET"
+ *  là cách viết duy nhất. */
+const SKILL_ACRONYMS: Record<string, string> = {
+  api: 'API',
+  apis: 'APIs',
+  aws: 'AWS',
+  b2b: 'B2B',
+  b2c: 'B2C',
+  bi: 'BI',
+  ci: 'CI',
+  crm: 'CRM',
+  css: 'CSS',
+  erp: 'ERP',
+  etl: 'ETL',
+  gcp: 'GCP',
+  gdpr: 'GDPR',
+  html: 'HTML',
+  http: 'HTTP',
+  https: 'HTTPS',
+  ios: 'iOS',
+  js: 'JS',
+  json: 'JSON',
+  kpi: 'KPI',
+  mvc: 'MVC',
+  net: 'NET',
+  nosql: 'NoSQL',
+  oauth: 'OAuth',
+  orm: 'ORM',
+  pwa: 'PWA',
+  qa: 'QA',
+  rest: 'REST',
+  saas: 'SaaS',
+  seo: 'SEO',
+  sql: 'SQL',
+  ts: 'TS',
+  ui: 'UI',
+  url: 'URL',
+  ux: 'UX',
+  xml: 'XML',
+  yaml: 'YAML',
+};
+
 /** Viết hoa chữ đầu MỖI từ lowercase trong nhãn kỹ năng từ JD (ADR-180) —
  *  "react native" → "React Native", nhưng giữ nguyên từ đã có hoa/thường lẫn
  *  ("iOS", "AWS", "node.js" → "Node.js" chỉ vì từ đó thuần lowercase).
@@ -90,6 +135,13 @@ export function formatBudget(
 export function formatSkillLabel(skill: string): string {
   return skill
     .split(' ')
-    .map((word) => (word.length > 0 && word === word.toLowerCase() ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .map((word) => {
+      const dotted = word.startsWith('.');
+      const core = dotted ? word.slice(1) : word;
+      if (core.length === 0) return word;
+      if (!dotted && core !== core.toLowerCase()) return word;
+      const acronym = SKILL_ACRONYMS[core.toLowerCase()];
+      return `${dotted ? '.' : ''}${acronym ?? core.charAt(0).toUpperCase() + core.slice(1)}`;
+    })
     .join(' ');
 }
