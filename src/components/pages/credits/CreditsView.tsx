@@ -163,7 +163,7 @@ function UsagePanel({ overview, monthLabel }: { overview: CreditsOverview; month
         <h2 id="usage-title" className={MICRO_LABEL_CLS}>Lượt dùng theo tính năng</h2>
         <div className="flex shrink-0 items-center gap-2.5">
           <span className="hidden text-[11px] font-medium text-muted-foreground sm:inline">{monthLabel}</span>
-          <Bone className="w-fit rounded-full">
+          <Bone id="usage-total" className="w-fit rounded-full">
             <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold tabular-nums text-foreground">{monthTotal} lượt</span>
           </Bone>
         </div>
@@ -242,7 +242,7 @@ function OrdersPanel({ overview, canBuy }: { overview: CreditsOverview; canBuy: 
           </div>
           <ul className="divide-y divide-border/70">
             {orderViews.map((o, i) => (
-              <Bone key={i} as="li" index={i}>
+              <Bone key={i} as="li" index={i} id={`orders-row-${i}`}>
                 <div className={ORDER_ROW_CLS}>
                   <div className="flex items-baseline justify-between gap-3 sm:contents">
                     <span className="min-w-0 truncate text-sm font-medium text-foreground sm:order-2">{o.packTitle}<span className="font-normal text-muted-foreground"> · {o.creditsText}</span></span>
@@ -265,7 +265,7 @@ function OrdersPanel({ overview, canBuy }: { overview: CreditsOverview; canBuy: 
             ))}
           </ul>
           <div className="border-t border-border/70 bg-muted/25 px-5 py-2.5 sm:px-6">
-            <Bone className="w-fit">
+            <Bone id="orders-footer" className="w-fit">
               <p className="text-xs text-muted-foreground">{ordersShownText}</p>
             </Bone>
           </div>
