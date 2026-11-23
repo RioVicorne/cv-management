@@ -9,9 +9,7 @@ import {
   CalendarDaysIcon,
   CalendarPlusIcon,
   CircleDotIcon,
-  CheckIcon,
   FileTextIcon,
-  ListTodoIcon,
   SparklesIcon,
   TrophyIcon,
   Loader2Icon,
@@ -195,6 +193,109 @@ function defaultDeadlineValue(): string {
   d.setHours(9, 0, 0, 0);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** ADR-348: hero khi CẢ bảng trống — minh họa "thẻ việc đi dọc pipeline tới thư
+ *  mời" + CTA căn giữa, đặt DƯỚI hàng cột để Kanban giữ nguyên vị trí. Cùng ngôn
+ *  ngữ minh họa emptyCalendarArt/ADR-342 (blob violet→sky→amber + match-*
+ *  keyframes, motion-safe, CSS-only). Sân khấu cố định 300×118 — vùng chứa luôn
+ *  ≥ 304px (320px màn hình nhỏ nhất trừ padding board). Xoay nằm ở lớp ngoài,
+ *  match-float (ghi đè transform) nằm ở lớp trong để không nuốt góc nghiêng. */
+function EmptyBoardHero() {
+  return (
+    <div className="flex w-full max-w-[340px] flex-col items-center px-2 pb-6 pt-2 text-center">
+      {/* Màn hình hẹp (<340px): co cả sân khấu bằng CSS zoom để không bị cắt bên
+          phải — cùng kỹ thuật zoom rail board (ADR-133). */}
+      <div
+        className="relative mb-3 h-[118px] w-full max-w-[300px] motion-safe:animate-[match-pop_520ms_cubic-bezier(0.16,1,0.3,1)_backwards] max-[339px]:zoom-[0.92]"
+        aria-hidden="true"
+      >
+        <span className="absolute inset-x-0 bottom-0 top-5 rounded-[2rem] bg-gradient-to-br from-violet-100 via-sky-50 to-amber-100/80 ring-1 ring-inset ring-violet-200/70" />
+
+        {/* Đường pipeline "chạy" về phía thư mời */}
+        <svg className="absolute left-0 top-[70px] h-4 w-full" viewBox="0 0 300 16" fill="none">
+          <path
+            d="M28 8H272"
+            stroke="#6366F1"
+            strokeOpacity="0.35"
+            strokeWidth="2"
+            strokeDasharray="3 8"
+            strokeLinecap="round"
+            className="motion-safe:animate-[match-dash_1.1s_linear_infinite]"
+          />
+        </svg>
+
+        {/* Ba vòng — hai vòng đầu đúng màu cột Quan tâm / Đã nộp, kết thúc = thư mời */}
+        <span
+          className="absolute left-[16px] top-[62px] grid size-8 place-items-center rounded-lg ring-2 ring-white"
+          style={{ backgroundColor: '#F7DE5A', color: '#57430A' }}
+        >
+          <BriefcaseBusinessIcon className="size-4" />
+        </span>
+        <span
+          className="absolute left-[134px] top-[62px] grid size-8 place-items-center rounded-lg ring-2 ring-white"
+          style={{ backgroundColor: '#FBD3A2', color: '#5F3710' }}
+        >
+          <FileTextIcon className="size-4" />
+        </span>
+        <span className="absolute left-[246px] top-[58px] grid size-10 place-items-center rounded-xl bg-emerald-500 text-white shadow-md shadow-emerald-900/15 ring-2 ring-white">
+          <TrophyIcon className="size-5" />
+        </span>
+        {/* Nhãn đích để minh họa tự đọc được: thẻ việc → các vòng → thư mời */}
+        <span className="absolute left-[240px] top-[100px] whitespace-nowrap rounded-full bg-white px-1.5 py-0.5 text-[9px] leading-none font-bold text-emerald-700 shadow-sm">
+          Thư mời
+        </span>
+
+        {/* Thẻ việc đang di chuyển */}
+        <span className="absolute left-[74px] top-[2px] block h-14 w-24 -rotate-3">
+          <span className="flex h-full w-full flex-col gap-1.5 rounded-xl border border-white bg-white p-2 text-left shadow-lg shadow-violet-900/10 motion-safe:animate-[match-float_3.4s_ease-in-out_infinite]">
+            <span className="flex items-center gap-1.5">
+              <span className="size-4 shrink-0 rounded-md bg-gradient-to-br from-violet-500 to-sky-500" />
+              <span className="flex-1">
+                <span className="block h-1.5 w-full rounded-full bg-slate-300" />
+                <span className="mt-1 block h-1 w-3/4 rounded-full bg-slate-200" />
+              </span>
+            </span>
+            <span className="mt-auto flex items-center gap-1">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              <span className="block h-1 w-8 rounded-full bg-violet-200" />
+            </span>
+          </span>
+        </span>
+
+        <span className="absolute right-[36px] top-0 grid size-7 place-items-center rounded-xl bg-amber-100 text-amber-600 shadow-sm ring-2 ring-white motion-safe:animate-[match-pulse_2.4s_ease-in-out_infinite]">
+          <SparklesIcon className="size-3.5" />
+        </span>
+        <span
+          className="absolute left-[40px] top-[8px] grid size-5 place-items-center rounded-lg bg-sky-100 text-sky-600 shadow-sm ring-2 ring-white motion-safe:animate-[match-pulse_3s_ease-in-out_infinite]"
+          style={{ animationDelay: '1.2s' }}
+        >
+          <SparklesIcon className="size-3" />
+        </span>
+      </div>
+
+      <p
+        className="text-[15px] font-semibold leading-snug text-[#1D1D1F] motion-safe:animate-[match-pop_520ms_cubic-bezier(0.16,1,0.3,1)_backwards]"
+        style={{ animationDelay: '90ms' }}
+      >
+        Chọn việc và bắt đầu theo dõi
+      </p>
+      <p
+        className="mt-1 max-w-[280px] text-[13px] leading-5 text-[#6E6E73] motion-safe:animate-[match-pop_520ms_cubic-bezier(0.16,1,0.3,1)_backwards]"
+        style={{ animationDelay: '150ms' }}
+      >
+        Chọn “Sẽ ứng tuyển” ở trang Việc làm, việc sẽ vào cột Quan tâm.
+      </p>
+      <Button
+        href="/dashboard"
+        className="mt-3 w-full gap-2 motion-safe:animate-[match-pop_520ms_cubic-bezier(0.16,1,0.3,1)_backwards] sm:w-auto"
+        style={{ animationDelay: '210ms' }}
+      >
+        <span>Vào Việc làm</span>
+        <ArrowRightIcon className="size-4" aria-hidden="true" />
+      </Button>
+    </div>
+  );
 }
 
 export default function ApplicationBoard({ columns, applications, className }: ApplicationBoardProps) {
@@ -663,6 +764,10 @@ export default function ApplicationBoard({ columns, applications, className }: A
     </div>
   );
 
+  // ADR-348: CẢ bảng trống → rail co theo nội dung, hero minh họa + CTA căn giữa
+  // nằm ở khoảng trống bên dưới (Kanban không bị đẩy xuống).
+  const boardEmpty = appState.length === 0;
+
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col gap-3', className)}>
       {/* ADR-310 (supersedes phần mobile-dọc của ADR-254): board là kanban
@@ -670,12 +775,19 @@ export default function ApplicationBoard({ columns, applications, className }: A
           peek cột kế. Dòng hướng dẫn mobile-only nói rõ cơ chế vuốt; không đặt
           nút chuyển cột trên thân thẻ (ADR-165 giữ nguyên) — chạm thẻ mở trang
           chi tiết /dashboard/board/[id] nơi có chip "Chuyển cột" (ADR-159). */}
-      <p className="text-center text-[11.5px] leading-relaxed text-[#6E6E73] md:hidden">
-        Vuốt ngang để đổi cột — chạm thẻ để mở chi tiết, chuyển cột, thêm lịch.
-      </p>
+      {/* ADR-348: bảng trống không có thẻ để chạm — ẩn dòng hướng dẫn này cho
+          gọn; lời dẫn + CTA "Vào Việc làm" nằm ở hero dưới hàng cột. */}
+      {appState.length > 0 && (
+        <p className="text-center text-[11.5px] leading-relaxed text-[#6E6E73] md:hidden">
+          Vuốt ngang để đổi cột — chạm thẻ để mở chi tiết, chuyển cột, thêm lịch.
+        </p>
+      )}
       <div
         ref={railRef}
-        className="flex min-h-0 flex-1 flex-row gap-3 overflow-x-auto pb-2 touch-pan-x touch-pan-y"
+        className={cn(
+          'flex flex-row gap-3 overflow-x-auto pb-2 touch-pan-x touch-pan-y',
+          boardEmpty ? 'shrink-0' : 'min-h-0 flex-1'
+        )}
         role="list"
         aria-label="Bảng tiến độ ứng tuyển"
       >
@@ -685,6 +797,10 @@ export default function ApplicationBoard({ columns, applications, className }: A
           const cards = cardsByColumn.get(column.id) ?? [];
           const isDropTarget = drag?.type === 'card' && dragOverColumnId === column.id;
           const accent = COLUMN_ACCENTS[columnIndex % COLUMN_ACCENTS.length]; // ADR-260: màu theo vị trí — hết trùng màu giữa các cột
+          // ADR-348: cột trống tự mang màu tint của mình (không khung lồng trong
+          // cột); sáu cột hoàn toàn đồng nhất — lời dẫn + CTA nằm ở hero dưới hàng cột.
+          const isEmpty = cards.length === 0;
+          const EmptyIcon = emptyColumnIcon(column.label, columnIndex);
           return (
             <section
               key={column.id}
@@ -698,8 +814,10 @@ export default function ApplicationBoard({ columns, applications, className }: A
                 // ADR-095: cột LUÔN trắng (cả dark mode) đồng bộ với thẻ —
                 // trước cột theo theme nên ở dark trùng nền, không phân tầng.
                 'flex max-h-full w-[280px] shrink-0 flex-col self-start rounded-xl border border-[#091E421F] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors',
+                isEmpty ? 'border-dashed' : undefined,
                 isDropTarget ? 'ring-2 ring-[#0071E3]' : undefined
               )}
+              style={isEmpty ? { backgroundColor: accent.tint } : undefined}
               onDragOver={(e) => {
                 if (drag?.type !== 'card') return;
                 e.preventDefault();
@@ -790,55 +908,25 @@ export default function ApplicationBoard({ columns, applications, className }: A
               </div>
 
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
-                {cards.length === 0 && (
-                  <div
-                    className={cn(
-                      'flex flex-col items-center rounded-xl border border-dashed p-3 text-center',
-                      columnIndex === 0 ? 'gap-3' : 'gap-2 py-5'
-                    )}
-                    style={{ backgroundColor: accent.tint, borderColor: `${accent.bg}` }}
-                  >
-                    {/* ADR-343: mọi cột trống đều có minh họa theo đúng nghĩa cột —
-                        icon nằm trong badge tint trùng màu header, không còn cột nào
-                        là "Trống" trơn. Cột đầu khi board trống giữ thêm CTA đi tới
-                        Việc làm. */}
+                {isEmpty && (
+                  <div className="flex flex-1 flex-col items-center justify-center gap-2 px-3 py-4 text-center">
+                    {/* ADR-348: MỘT icon nhỏ + MỘT dòng, sáu cột đồng nhất (không nút,
+                        không khung lồng — .impeccable.md: calm/precise, chống card
+                        lồng card). Vào một lần theo thứ tự cột (match-pop có sẵn),
+                        lệch pha 60ms/cột, CSS-only nên không phụ thuộc hydrate. */}
                     <span
-                      className="grid size-11 shrink-0 place-items-center rounded-xl motion-safe:animate-[match-float_3.6s_ease-in-out_infinite] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7),0_1px_2px_rgba(0,0,0,0.05)]"
-                      // Icon các cột lệch pha nhau (keyframe match-float có sẵn ADR-342)
-                      style={{ backgroundColor: accent.bg, color: accent.ink, animationDelay: `${columnIndex * -0.45}s` }}
+                      className="grid size-9 shrink-0 place-items-center rounded-lg motion-safe:animate-[match-pop_480ms_cubic-bezier(0.16,1,0.3,1)_backwards] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7),0_1px_2px_rgba(0,0,0,0.05)]"
+                      style={{ backgroundColor: accent.bg, color: accent.ink, animationDelay: `${columnIndex * 60}ms` }}
                     >
-                      {(() => {
-                        const Icon = emptyColumnIcon(column.label, columnIndex);
-                        return <Icon className="size-5" />;
-                      })()}
+                      <EmptyIcon className="size-4" aria-hidden="true" />
                     </span>
-                    {columnIndex === 0 && appState.length === 0 ? (
-                      <>
-                        <div>
-                          <h3 className="text-[13px] font-semibold leading-snug text-[#1D1D1F]">Chưa có vị trí nào</h3>
-                          <p className="mt-1 text-[11.5px] leading-relaxed text-[#6E6E73]">
-                            Chọn “Sẽ ứng tuyển” ở trang Việc làm — vị trí sẽ nằm ở đây để bạn kéo qua từng bước.
-                          </p>
-                        </div>
-                        <Button href="/dashboard" size="sm" className="h-9 w-full gap-2">
-                          <ListTodoIcon className="size-4" />
-                          <span>Vào Việc làm</span>
-                          <ArrowRightIcon className="size-4" />
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <div>
-                          <p className="text-[12px] font-semibold leading-snug text-[#1D1D1F]">
-                            {emptyColumnTitle(column.label, columnIndex)}
-                          </p>
-                          {/* ADR-122→157: mobile không kéo thả được — không gợi ý "kéo" trên cột trống */}
-                          <p className="mt-0.5 hidden text-[11.5px] leading-relaxed text-[#6E6E73] md:block">
-                            Kéo thẻ vào đây
-                          </p>
-                        </div>
-                      </>
-                    )}
+                    <p className="text-[13px] font-semibold leading-snug text-[#1D1D1F]">
+                      {emptyColumnTitle(column.label, columnIndex)}
+                    </p>
+                    {/* ADR-122→157: mobile không kéo thả được — không gợi ý "kéo" trên cột trống */}
+                    <p className="hidden text-[11px] leading-relaxed md:block" style={{ color: `color-mix(in srgb, ${accent.ink} 82%, ${accent.tint})` }}>
+                      Kéo thẻ vào đây
+                    </p>
                   </div>
                 )}
                 {cards.map((app, i) => {
@@ -1030,6 +1118,13 @@ export default function ApplicationBoard({ columns, applications, className }: A
         </div>
         </div>
       </div>
+
+      {/* ADR-348: hero căn giữa theo cả hai chiều trong phần thân còn lại. */}
+      {boardEmpty && (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center pb-6">
+          <EmptyBoardHero />
+        </div>
+      )}
 
       {/* Dialog: Thêm hạn vào lịch */}
       <Dialog open={deadlineApp !== null} onOpenChange={(open) => !open && setDeadlineApp(null)}>
