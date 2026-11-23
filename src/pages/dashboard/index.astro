@@ -11,6 +11,7 @@ import { listApplications } from '@/lib/applications';
 import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
 import { Button } from '@/components/ui/button';
 import BatchApplyBar from '@/components/matching/BatchApplyBar';
+import ShortlistConfirmIsland from '@/components/matching/ShortlistConfirmDialog';
 import SelectCheckbox from '@/components/matching/SelectCheckbox';
 import {
   ArrowRightIcon,
@@ -27,7 +28,6 @@ import {
   CoinsIcon,
   ListTodoIcon,
   MapPinIcon,
-  PlusIcon,
   RotateCcwIcon,
   RouteIcon,
   SearchIcon,
@@ -40,7 +40,8 @@ import {
 } from 'lucide-react';
 
 // Trang Quyết định (ADR-080): todo list các kết quả đối chiếu chưa quyết —
-// "Sẽ ứng tuyển" (lên bảng Tiến độ) / "Bỏ qua". Một trang trong bộ 3 Ứng tuyển:
+// "Ứng tuyển" (lên bảng Tiến độ — có dialog xác nhận, ADR-350) / "Bỏ qua".
+// Một trang trong bộ 3 Ứng tuyển:
 // /dashboard (Quyết định) · /dashboard/board (Tiến độ) · /dashboard/calendar (Lịch).
 
 const user = Astro.locals.user!;
@@ -949,15 +950,33 @@ const dismissedViews = dismissedApps.map((a) => ({
                       {item.ready && (
                         <SelectCheckbox client:visible jobId={item.jobId} title={item.title} applyUrl={item.url} ready />
                       )}
+                      {/* Owner: "Design lại button cho đẹp" (polish ADR-350) — cùng ngôn ngữ
+                          với CTA bảng trống (ADR-348) thu gọn cho hàng việc: pill gradient
+                          tím→chàm, mũi tên trong chấm tròn trắng trượt khi hover, vệt sáng quét.
+                          Chữ trắng 13px semibold trên violet-600→indigo-700 ≥ 4.8:1. */}
                       <Button
                         type="button"
                         size="sm"
-                        className="decide-btn h-11 flex-1 gap-1.5 px-3.5 font-semibold sm:flex-none xl:h-8.5"
+                        className="decide-btn group relative h-11 flex-1 overflow-hidden rounded-full bg-gradient-to-br from-violet-600 to-indigo-700 pl-4 pr-2 text-[13px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(79,70,229,0.6),inset_0_1px_0_rgba(255,255,255,0.25)] hover:-translate-y-px hover:shadow-[0_12px_22px_-8px_rgba(79,70,229,0.75),inset_0_1px_0_rgba(255,255,255,0.25)] sm:flex-none xl:h-8.5 xl:pl-3.5 xl:pr-[5px]"
                         data-job-id={item.jobId}
                         data-action="shortlist"
+                        data-confirm="1"
+                        data-title={item.title}
+                        data-company={item.company ?? ''}
+                        data-score={String(item.score)}
+                        data-skill-text={item.skillText}
+                        data-score-label={item.scoreLabel}
+                        data-score-label-class={item.scoreLabelClass}
+                        data-matched-top={JSON.stringify(item.matchedTop)}
                       >
-                        <PlusIcon className="size-3.5" aria-hidden="true" />
-                        Sẽ ứng tuyển
+                        <span class="relative z-10">Ứng tuyển</span>
+                        <span class="relative z-10 grid size-7 shrink-0 place-items-center rounded-full bg-white text-indigo-700 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5 xl:size-6">
+                          <ArrowRightIcon className="size-3.5 xl:size-3" aria-hidden="true" />
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute inset-y-0 -left-10 w-10 -skew-x-12 bg-white/20 motion-safe:translate-x-0 motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out group-hover:translate-x-[22rem]"
+                        />
                       </Button>
                       <Button
                         type="button"
@@ -1030,6 +1049,8 @@ const dismissedViews = dismissedApps.map((a) => ({
           </section>
 
           {isWalletReady && readyCount > 0 && <BatchApplyBar client:load />}
+          {/* Dialog xác nhận "Ứng tuyển" (ADR-350) — một instance, mở qua sự kiện cvm:shortlist-confirm */}
+          {pendingViews.length > 0 && <ShortlistConfirmIsland client:load />}
         </>
       )
     }
@@ -1224,13 +1245,39 @@ const dismissedViews = dismissedApps.map((a) => ({
       runMatch(); // ADR-280: auto-run không qua dialog xác nhận
     }
 
-    // Quyết định ở khối Quyết định (ADR-080): Sẽ ứng tuyển / Bỏ qua / Hoàn tác
+    // Quyết định ở khối Quyết định (ADR-080): Ứng tuyển / Bỏ qua / Hoàn tác
     // → POST /api/applications → reload để SSR render lại cả 3 khối.
     document.querySelectorAll<HTMLButtonElement>('.decide-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const jobId = btn.dataset.jobId;
         const action = btn.dataset.action;
         if (!jobId || (action !== 'shortlist' && action !== 'dismiss')) return;
+        // "Ứng tuyển" ở hàng việc (ADR-350): không POST ngay — mở dialog xác nhận;
+        // island ShortlistConfirmIsland tự POST rồi sang board. Dữ liệu việc đi
+        // theo data-* của nút (điểm/kỹ năng thật để dialog hiển thị). Request phát
+        // trước khi island hydrate được giữ ở window.__cvmShortlistPending.
+        // "Hoàn tác" (nhóm Đã bỏ qua) KHÔNG có data-confirm → chạy thẳng như cũ.
+        if (action === 'shortlist' && btn.dataset.confirm === '1') {
+          let matchedTop: string[] = [];
+          try {
+            matchedTop = JSON.parse(btn.dataset.matchedTop ?? '[]') as string[];
+          } catch {
+            matchedTop = [];
+          }
+          const detail = {
+            jobId,
+            title: btn.dataset.title ?? '',
+            company: btn.dataset.company || null,
+            score: Number(btn.dataset.score ?? '0'),
+            skillText: btn.dataset.skillText ?? '',
+            scoreLabel: btn.dataset.scoreLabel ?? '',
+            scoreLabelClass: btn.dataset.scoreLabelClass ?? '',
+            matchedTop,
+          };
+          (window as unknown as { __cvmShortlistPending?: typeof detail }).__cvmShortlistPending = detail;
+          window.dispatchEvent(new CustomEvent('cvm:shortlist-confirm', { detail }));
+          return;
+        }
         btn.disabled = true;
         const originalHtml = btn.innerHTML;
         btn.innerHTML = `<span class="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent inline-block"></span>`;
@@ -1244,8 +1291,8 @@ const dismissedViews = dismissedApps.map((a) => ({
           if (!res.ok || !body.ok) {
             throw new Error(body.message ?? body.error ?? 'Không lưu được quyết định.');
           }
-          // "Sẽ ứng tuyển" → sang board luôn, kèm ?new=<jobId> để highlight
-          // thẻ vừa thêm; "Bỏ qua" giữ reload danh sách như trước.
+          // "Hoàn tác" (shortlist không qua dialog — ADR-350) → sang board luôn,
+          // kèm ?new=<jobId> để highlight thẻ vừa thêm; "Bỏ qua" giữ reload.
           if (action === 'shortlist') {
             location.href = `/dashboard/board?new=${encodeURIComponent(jobId)}`;
           } else {

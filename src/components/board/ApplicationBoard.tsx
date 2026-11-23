@@ -347,7 +347,7 @@ export default function ApplicationBoard({ columns, applications, className }: A
   useEffect(() => {
     window.localStorage.setItem('board-zoom', String(zoom));
   }, [zoom]);
-  // ?new=<jobId> — đến từ "Sẽ ứng tuyển" ở /dashboard: thẻ vừa thêm vào board
+  // ?new=<jobId> — đến từ "Ứng tuyển" ở /dashboard (ADR-350, tên cũ "Sẽ ứng tuyển"): thẻ vừa thêm vào board
   // được ring xanh + chip "Vừa thêm" ~5s rồi mờ dần, kèm cuộn tới cho dễ thấy.
   const [newJobId, setNewJobId] = useState<string | null>(null);
   useEffect(() => {
