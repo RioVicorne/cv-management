@@ -281,13 +281,23 @@ function EmptyBoardHero() {
         Chọn việc và bắt đầu theo dõi
       </p>
       {/* Owner bỏ dòng dẫn 13px ("bỏ đi") — minh họa + nút tự nói đủ ý. */}
+      {/* Owner: "Design button đẹp hơn" — pill bo tròn hợp khối blob của minh họa,
+          gradient tím→chàm cùng tông với thumbnail thẻ việc, bóng đổ nhuộm màu,
+          mũi tên trong chấm tròn trắng trượt nhẹ khi hover + vệt sáng quét qua.
+          Chữ trắng 15px semibold trên violet-600→indigo-700 ≥ 4.8:1. */}
       <Button
         href="/dashboard"
-        className="mt-4 w-full gap-2 motion-safe:animate-[match-pop_520ms_cubic-bezier(0.16,1,0.3,1)_backwards] sm:w-auto"
+        className="group relative mt-4 h-11 w-full overflow-hidden rounded-full bg-gradient-to-br from-violet-600 to-indigo-700 pl-6 pr-2 text-[15px] font-semibold shadow-[0_10px_24px_-8px_rgba(79,70,229,0.55),inset_0_1px_0_rgba(255,255,255,0.25)] hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-8px_rgba(79,70,229,0.7),inset_0_1px_0_rgba(255,255,255,0.25)] motion-safe:animate-[match-pop_520ms_cubic-bezier(0.16,1,0.3,1)_backwards] sm:w-auto"
         style={{ animationDelay: '150ms' }}
       >
-        <span>Vào Việc làm</span>
-        <ArrowRightIcon className="size-4" aria-hidden="true" />
+        <span className="relative z-10">Vào Việc làm</span>
+        <span className="relative z-10 grid size-8 shrink-0 place-items-center rounded-full bg-white text-indigo-700 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5">
+          <ArrowRightIcon className="size-4" aria-hidden="true" />
+        </span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 -left-10 w-10 -skew-x-12 bg-white/20 motion-safe:translate-x-0 motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out group-hover:translate-x-[22rem]"
+        />
       </Button>
     </div>
   );
