@@ -165,6 +165,52 @@ export async function monthUsageByTask(db: D1Database, userId: string): Promise<
   return (results ?? []).map((r) => ({ task: r.task, runs: r.runs }));
 }
 
+// ---- Lượt chạy theo ngày / theo tính năng trong một khoảng ngày (ADR-353) ----
+// Ngày tính theo GIỜ VIỆT NAM (UTC+7): created_at đang lưu UTC (datetime('now')),
+// cắt theo UTC sẽ đẩy lượt chạy 00:00–07:00 sang cột của hôm trước.
+
+/** Khoảng ngày [since, until] dạng YYYY-MM-DD theo giờ Việt Nam, bao gồm hai đầu. */
+export interface DayWindow {
+  since: string;
+  until: string;
+}
+
+/** Số lần chạy thật của 1 user theo ngày trong khoảng — cùng điều kiện đếm với monthUsageByTask. */
+export async function usageByDay(
+  db: D1Database,
+  userId: string,
+  window: DayWindow
+): Promise<Array<{ day: string; runs: number }>> {
+  const { results } = await db
+    .prepare(
+      `SELECT date(created_at, '+7 hours') AS day, COUNT(*) AS runs FROM llm_usage
+       WHERE user_id = ? AND cache_hit = 0 AND status = 'ok'
+         AND date(created_at, '+7 hours') BETWEEN ? AND ?
+       GROUP BY day`
+    )
+    .bind(userId, window.since, window.until)
+    .all<{ day: string; runs: number }>();
+  return results ?? [];
+}
+
+/** Số lần chạy thật của 1 user nhóm theo tính năng trong khoảng (chỉ tính năng có lượt chạy). */
+export async function usageByTaskInWindow(
+  db: D1Database,
+  userId: string,
+  window: DayWindow
+): Promise<MonthTaskUsage[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT task, COUNT(*) AS runs FROM llm_usage
+       WHERE user_id = ? AND cache_hit = 0 AND status = 'ok'
+         AND date(created_at, '+7 hours') BETWEEN ? AND ?
+       GROUP BY task`
+    )
+    .bind(userId, window.since, window.until)
+    .all<{ task: LlmTask; runs: number }>();
+  return (results ?? []).map((r) => ({ task: r.task, runs: r.runs }));
+}
+
 /** Chuyển attempts của client.ts (AttemptInfo) sang UsageAttempt ghi DB. */
 export function toUsageAttempts(
   task: LlmTask,

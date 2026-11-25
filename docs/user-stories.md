@@ -706,7 +706,14 @@ AC:
 - [ ] (ADR-238/239) Menu tài khoản (sidebar desktop và drawer mobile) hiển thị nhãn `Credits usage`, số lượt AI còn lại dạng `x/20` kèm progress bar và số vé việc; không điều hướng khi xem số dư.
 - [ ] GET /api/credits/overview trả cùng payload (composition layer credits-stats.ts) cho tái dùng sau này (MCP/widget).
 - [ ] Mobile flush (HC#12), desktop dùng rộng (HC#12b), mọi giá trị hiển thị precompute ở frontmatter (HC#13).
-- [ ] (ADR-244) Mobile chỉ hiển thị một quota visualization cho AI, balance vé không lặp status chip/counter rỗng, Activity list full-width dễ scan. (ADR-296) Trình bày business dashboard: card trắng trung tính + micro-label uppercase, số dư "N credit còn lại" + bar phần còn "Còn X/20 · Y%" (bỏ ring gauge + card tint), badge amber "Sắp hết" khi ≤3, note nạp vượt mức miễn phí, metric strip (đã dùng tháng / giao dịch / đơn chờ) trong card số dư, card "Cách tính credit" 5/12 cột phải.
+- [ ] (ADR-244) Mobile chỉ hiển thị một quota visualization cho AI, balance vé không lặp status chip/counter rỗng, Activity list full-width dễ scan. (ADR-296) Trình bày business dashboard: card trắng trung tính + micro-label uppercase, số dư "N credit còn lại" + bar phần còn "Còn X/20 · Y%" (bỏ ring gauge + card tint), badge amber "Sắp hết" khi ≤3, note nạp vượt mức miễn phí, metric strip (đã dùng tháng / giao dịch / đơn chờ) trong card số dư, card "Cách tính credit" 5/12 cột phải. → Phần trình bày ADR-296 được ADR-353 thay thế, xem AC bên dưới.
+- [ ] (ADR-353) Trang `/credits` theo phong cách business SaaS: card trắng viền 1px bo 8px, không gradient nền, không bóng đổ, một màu nhấn; H1 "Số dư Job" + một câu mô tả + đúng một nút chính "Nạp Job" (pill gradient theo ADR-348/350), ẩn khi bán hàng tắt.
+- [ ] (ADR-353) Card Tổng quan: số dư + meter mỗi Job một vạch (miễn phí nhạt, đã nạp đậm; trên 50 Job là thanh tỉ lệ) + ba ô: đã dùng tháng này (kèm nhịp ≈ x Job mỗi ngày), dự kiến còn đủ (~N ngày · đến khoảng dd/mm; "—" khi chưa có dữ liệu), đơn chờ thanh toán (link "Tiếp tục thanh toán →").
+- [ ] (ADR-353) Dải cảnh báo nguyên chiều ngang phía trên card khi còn ≤ 3 Job (amber) hoặc 0 Job (đỏ), kèm nút viền "Nạp Job ngay"; không báo với tài khoản chưa từng dùng.
+- [ ] (ADR-353) Lượt dùng theo ngày có chọn kỳ (7 ngày / 30 ngày / Tháng này) bằng link `?ky=`, không client JS; ngày cắt theo giờ Việt Nam; tooltip hover bằng CSS; dữ liệu từng ngày có bản chữ cho trình đọc màn hình; kỳ chưa có lượt chạy hiện empty state + nút "Tìm việc ngay".
+- [ ] (ADR-353) Bảng theo tính năng chỉ liệt kê tính năng có lượt chạy; card "Gói nạp Job / Thanh toán / Cách tính Job" lấy giá từ `listPacks` (không ghi cứng).
+- [ ] (ADR-353) Bảng giao dịch: cột Nội dung | Ngày (giờ Việt Nam) | Số tiền | Trạng thái | Thao tác; đơn chờ có link "Thanh toán"; badge đạt tương phản ≥ 4,5:1.
+- [ ] (ADR-353) Mobile 390/320 không tràn ngang (HC#12), desktop dùng rộng (HC#12b), mọi giá trị hiển thị precompute ở frontmatter (HC#13).
 
 ## US-56 — Admin hoàn tiền & sổ cái credit; hệ thống không im lặng khi tiền vào chưa đối soát (ADR-299)
 
