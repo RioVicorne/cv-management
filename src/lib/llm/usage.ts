@@ -193,6 +193,18 @@ export async function usageByDay(
   return results ?? [];
 }
 
+/** User đã từng chạy AI thành công (lượt chạy thật, bất kỳ tháng nào) hay chưa. */
+export async function hasSuccessfulUsage(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT EXISTS(SELECT 1 FROM llm_usage
+                    WHERE user_id = ? AND cache_hit = 0 AND status = 'ok') AS ok`
+    )
+    .bind(userId)
+    .first<{ ok: number }>();
+  return (row?.ok ?? 0) > 0;
+}
+
 /** Số lần chạy thật của 1 user nhóm theo tính năng trong khoảng (chỉ tính năng có lượt chạy). */
 export async function usageByTaskInWindow(
   db: D1Database,

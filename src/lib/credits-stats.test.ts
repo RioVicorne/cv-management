@@ -4,6 +4,7 @@ import {
   estimateDaysLeft,
   getCreditsOverview,
   getUsagePeriodStats,
+  hasAccountActivity,
   resolveUsagePeriod,
 } from './credits-stats';
 
@@ -154,5 +155,30 @@ describe('credits-stats usage period (ADR-353)', () => {
     expect(estimateDaysLeft(-2, 33, 25)).toBe(0);
     expect(estimateDaysLeft(19, 0, 25)).toBeNull();
     expect(estimateDaysLeft(19, 33, 0)).toBeNull();
+  });
+
+  it('hasAccountActivity: chỉ true khi đã chạy AI thành công hoặc đã có đơn mua', async () => {
+    const db = createAuthDb();
+    await db.prepare("INSERT INTO users (id, primary_auth_key, email, name, onboarded, match_credits) VALUES (?, 'google:cs2', ?, 'Binh', 1, 3)").bind(USER, `${USER}@example.com`).run();
+    const insert = (id: string, cacheHit: number, status: string) =>
+      db
+        .prepare("INSERT INTO llm_usage (id, user_id, task, provider, status, cache_hit, created_at) VALUES (?, ?, 'match', 'gemini', ?, ?, datetime('now', '-40 days'))")
+        .bind(id, USER, status, cacheHit)
+        .run();
+
+    expect(await hasAccountActivity(db, USER)).toBe(false); // tài khoản mới
+    await insert('a-1', 1, 'ok'); // cache — không tính
+    await insert('a-2', 0, 'timeout'); // lỗi — không tính
+    expect(await hasAccountActivity(db, USER)).toBe(false);
+    await insert('a-3', 0, 'ok'); // tháng trước vẫn tính
+    expect(await hasAccountActivity(db, USER)).toBe(true);
+  });
+
+  it('hasAccountActivity: chỉ có đơn mua (chưa chạy AI) cũng là đã bắt đầu dùng', async () => {
+    const db = createAuthDb();
+    await db.prepare("INSERT INTO users (id, primary_auth_key, email, name, onboarded, match_credits) VALUES (?, 'google:cs3', ?, 'Chi', 1, 10)").bind(USER, `${USER}@example.com`).run();
+    expect(await hasAccountActivity(db, USER)).toBe(false);
+    await db.prepare("INSERT INTO orders (id, code, user_id, pack_id, credits, amount_vnd, status) VALUES ('o-act', 'VNA3', ?, 'pack_10', 10, 99000, 'paid')").bind(USER).run();
+    expect(await hasAccountActivity(db, USER)).toBe(true);
   });
 });

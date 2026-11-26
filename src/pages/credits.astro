@@ -11,12 +11,13 @@ import { billingEnabled, listPacks, perCreditVnd } from '@/lib/billing/packs';
 import { ORDER_TTL_MINUTES } from '@/lib/billing/orders';
 import {
   USAGE_PERIODS,
-  estimateDaysLeft,
   getCreditsOverview,
   getUsagePeriodStats,
+  hasAccountActivity,
   resolveUsagePeriod,
 } from '@/lib/credits-stats';
 import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
+import { estimateJobs, formatCount, vnDate } from '@/lib/credit-pace';
 import type { LlmTask } from '@/lib/llm/usage';
 import { formatBudget } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
@@ -63,7 +64,7 @@ const freeRemaining = Math.min(credits, MATCH_CREDITS_DEFAULT);
 const toppedUp = credits - freeRemaining;
 const noBalance = credits === 0;
 // Chỉ báo "sắp hết" với tài khoản ĐÃ bắt đầu dùng: tài khoản mới có đúng 3 Job miễn phí.
-const started = monthStats.total > 0 || overview.orders.length > 0;
+const started = await hasAccountActivity(env.DB, user.id);
 const lowBalance = !noBalance && started && credits <= MATCH_CREDITS_DEFAULT;
 const MAX_METER_SEGMENTS = 50;
 const segmented = credits <= MAX_METER_SEGMENTS;
@@ -90,30 +91,11 @@ const legend = noBalance
 
 // ---- 3 ô chỉ số: đã dùng tháng này · ước tính còn đủ · đơn chờ thanh toán ----
 const vnd = (n: number) => formatBudget(n, n, 'VND') ?? `${n}đ`;
-const fmtNum = (n: number, digits = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: digits });
-const VN_MS = 7 * 3_600_000;
-const addDays = (days: number) => new Date(now.getTime() + VN_MS + days * 86_400_000).toISOString();
-const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-/** dd/mm/yyyy theo giờ Việt Nam; chuỗi không đọc được thì cắt thô. */
-function fmtDate(s: string): string {
-  const t = Date.parse(`${s.slice(0, 19).replace(' ', 'T')}Z`);
-  if (Number.isNaN(t)) return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
-  return new Date(t + VN_MS).toISOString().slice(0, 10).split('-').reverse().join('/');
-}
 const elapsedDays = monthStats.days.length;
 const avgPerDay = elapsedDays > 0 ? monthStats.total / elapsedDays : 0;
-const usedFoot = monthStats.total > 0 ? `≈ ${fmtNum(avgPerDay, 1)} Job mỗi ngày` : 'Chưa chạy AI trong kỳ này';
-const daysLeft = estimateDaysLeft(credits, monthStats.total, elapsedDays);
-let estimate = { value: '—', unit: '', foot: 'Chưa đủ dữ liệu để ước tính' };
-if (daysLeft === 0) {
-  estimate = { value: '0', unit: 'ngày', foot: 'Đã dùng hết' };
-} else if (daysLeft != null) {
-  const rounded = Math.round(daysLeft);
-  estimate =
-    rounded < 1
-      ? { value: 'dưới 1', unit: 'ngày', foot: 'theo nhịp dùng của tháng này' }
-      : { value: `~${fmtNum(rounded)}`, unit: 'ngày', foot: `đến khoảng ${ddmm(addDays(rounded))}` };
-}
+const usedFoot = monthStats.total > 0 ? `≈ ${formatCount(avgPerDay, 1)} Job mỗi ngày` : 'Chưa chạy AI trong kỳ này';
+// Ước tính "còn đủ bao lâu" — module chung với /upgrade (credit-pace.ts).
+const estimate = estimateJobs(credits, monthStats.total, elapsedDays, now.getTime());
 const pendingOrders = overview.orders.filter((o) => o.status === 'pending');
 const pendingHref = pendingOrders[0] ? `/upgrade?code=${encodeURIComponent(pendingOrders[0].code)}` : null;
 
@@ -214,7 +196,7 @@ const orderViews = overview.orders.map((o) => {
     amountText: vnd(o.amountVnd),
     statusLabel: status.label,
     badgeCls: `${BADGE} ${status.badgeCls}`,
-    dateText: fmtDate(o.paidAt ?? o.createdAt),
+    dateText: vnDate(o.paidAt ?? o.createdAt),
     href: o.status === 'pending' ? `/upgrade?code=${encodeURIComponent(o.code)}` : null,
   };
 });

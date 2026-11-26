@@ -11,6 +11,7 @@
 // module đó.
 
 import {
+  hasSuccessfulUsage,
   monthUsageByTask,
   usageByDay,
   usageByTaskInWindow,
@@ -194,6 +195,19 @@ export async function getUsagePeriodStats(
     max: days.reduce((m, d) => Math.max(m, d.runs), 0),
     byTask: [...byTask].sort((a, b) => b.runs - a.runs),
   };
+}
+
+/**
+ * Tài khoản đã "bắt đầu dùng": đã từng chạy AI thành công hoặc đã có đơn mua
+ * gói. Cảnh báo "sắp hết Job" trên /credits và /upgrade chỉ hiện với tài khoản
+ * này — tài khoản mới có đúng mức miễn phí (3 Job) không bị báo (ADR-353/354).
+ */
+export async function hasAccountActivity(db: D1Database, userId: string): Promise<boolean> {
+  const [used, bought] = await Promise.all([
+    hasSuccessfulUsage(db, userId),
+    db.prepare('SELECT EXISTS(SELECT 1 FROM orders WHERE user_id = ?) AS ok').bind(userId).first<{ ok: number }>(),
+  ]);
+  return used || (bought?.ok ?? 0) > 0;
 }
 
 /**
