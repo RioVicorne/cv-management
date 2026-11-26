@@ -1,35 +1,24 @@
 ---
 // Trang "Nâng cấp" /upgrade (ADR-235 đổi tên từ /nap-viec — ADR-225 → ADR-229).
-// ADR-354: trình bày lại theo phong cách business SaaS, cùng ngôn ngữ /credits v2
-// (ADR-353): header gọn (H1 + một câu + link sang /credits) → DẢI TÌNH HÌNH (Job
-// còn lại · ≈ còn đủ bao nhiêu ngày · nhịp dùng; cảnh báo sắp hết/đã hết ở dải
-// phía trên, cùng quy tắc với /credits) → hai card gói tự chứa (PackCards: mỗi
-// gói có nút riêng, nút TRƯỚC giá ADR-311, cạnh giá "≈ đủ thêm N ngày") → 3 cam
-// kết thanh toán. Giữ các quyết định cũ: ADR-229/230 (flow 2 bước, đơn giữ 5
-// phút), ADR-314 (copy), ADR-315 (badge), ADR-331 (dialog xác nhận), ADR-345
-// (không giá gạch). Layout dùng rộng (HC#12b); mobile flush (HC#12); mọi
-// chuỗi/class precompute ở frontmatter — template thuần (HC#13).
+// ADR-355: trang CHỈ hiển thị thông tin gói — chủ project gỡ dải tình hình, link
+// sang /credits, chú thích ước tính và "≈ đủ thêm N ngày" của ADR-354 vì rối.
+// Còn lại: header gọn (H1 + một câu) → hai card gói tự chứa (PackCards: mỗi gói
+// có nút riêng, nút TRƯỚC giá ADR-311, hàng "trả | nhận": giá bán thật bên
+// trái, số Job + đơn giá bên phải) → 3 cam kết thanh toán (ADR-258). Trang không
+// còn query lượt dùng. Giữ: ADR-229/230 (flow 2 bước, đơn giữ 5 phút), ADR-314
+// (copy), ADR-315 (badge), ADR-331 (dialog xác nhận), ADR-345 (không giá gạch).
+// Layout dùng rộng (HC#12b); mobile flush (HC#12); mọi chuỗi/class precompute ở
+// frontmatter — template thuần (HC#13).
 // ?pack= từ CTA /pricing highlight card (intent sống qua login); ?code= deep-link
 // redirect thẳng sang checkout. Private, KHÔNG ép onboarding (như /checkout).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { billingEnabled, listPacks, perCreditVnd } from '@/lib/billing/packs';
 import { expireStaleOrders } from '@/lib/billing/orders';
-import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
-import { estimateJobs, formatCount } from '@/lib/credit-pace';
-import { getUsagePeriodStats, hasAccountActivity, resolveUsagePeriod } from '@/lib/credits-stats';
-import {
-  ArrowRightIcon,
-  CircleOffIcon,
-  QrCodeIcon,
-  RefreshCwIcon,
-  ShieldCheckIcon,
-  TriangleAlertIcon,
-} from 'lucide-react';
+import { QrCodeIcon, RefreshCwIcon, ShieldCheckIcon } from 'lucide-react';
 import PackCards, { type TopupPackCard, type TopupPackFeature } from '@/components/topup/PackCards';
 
 const env = getEnv(Astro.locals);
-const user = Astro.locals.user!;
 
 await expireStaleOrders(env.DB);
 const enabled = billingEnabled(env);
@@ -42,48 +31,7 @@ if (codeParam) {
 
 const packs = listPacks(env);
 
-// ---- Tình hình: số dư từ session + nhịp dùng tháng này (ngày cắt theo giờ Việt Nam). ----
-const now = new Date();
-const monthStats = await getUsagePeriodStats(env.DB, user.id, resolveUsagePeriod('month', now));
-const elapsedDays = monthStats.days.length;
-const avgPerDay = elapsedDays > 0 ? monthStats.total / elapsedDays : 0;
-const ctxCredits = typeof user.matchCredits === 'number' ? Math.max(0, user.matchCredits) : null;
-const hasStats = ctxCredits !== null;
-// Cảnh báo sắp hết/đã hết chỉ với tài khoản ĐÃ bắt đầu dùng (ADR-353): tài khoản
-// mới có đúng 3 Job miễn phí nên không bị báo ngay lúc đăng ký.
-const started = hasStats ? await hasAccountActivity(env.DB, user.id) : false;
-const noBalance = hasStats && ctxCredits === 0;
-const lowBalance = hasStats && !noBalance && started && ctxCredits <= MATCH_CREDITS_DEFAULT;
-const toppedUp = hasStats ? Math.max(0, ctxCredits - MATCH_CREDITS_DEFAULT) : 0;
-const freeRemaining = hasStats ? Math.min(ctxCredits, MATCH_CREDITS_DEFAULT) : 0;
-const balanceFoot = !hasStats
-  ? ''
-  : noBalance
-    ? 'Nạp Job để dùng tiếp các công cụ AI'
-    : `${freeRemaining} Job miễn phí${toppedUp > 0 ? ` · ${toppedUp} đã nạp` : ''}`;
-// "≈ còn đủ bao lâu" — module chung với /credits (credit-pace.ts); chưa có lượt chạy → "—".
-const estimate = hasStats ? estimateJobs(ctxCredits, monthStats.total, elapsedDays, now.getTime()) : null;
-const paceValue = monthStats.total > 0 ? `≈ ${formatCount(avgPerDay, 1)}` : '—';
-const paceFoot = monthStats.total > 0 ? `${monthStats.total} lượt trong ${elapsedDays} ngày` : 'Chưa chạy AI trong kỳ này';
-
-// Dải cảnh báo: màu nguyên dải ngang phía trên card (không sọc viền trái).
-const alertText = noBalance
-  ? 'Đã hết Job. Các công cụ AI tạm dừng đến khi bạn nạp thêm.'
-  : lowBalance && hasStats
-    ? `Sắp hết Job: còn ${ctxCredits} Job, đủ cho khoảng ${ctxCredits} lần chạy AI.`
-    : null;
-const ALERT_BAND = 'flex items-center gap-3 border-b px-4 py-3 sm:px-6';
-const ALERT_ICON = 'size-4 shrink-0';
-const alertView = alertText
-  ? {
-      text: alertText,
-      tone: noBalance ? 'red' : 'amber',
-      bandCls: noBalance ? `${ALERT_BAND} border-red-200 bg-red-50` : `${ALERT_BAND} border-amber-200 bg-amber-50`,
-      iconCls: noBalance ? `${ALERT_ICON} text-red-600` : `${ALERT_ICON} text-amber-600`,
-    }
-  : null;
-
-// ---- Hai gói (ADR-229 → 311 → 314 → 315 → 345 → 354) ----
+// ---- Hai gói (ADR-229 → 311 → 314 → 315 → 345 → 354 → 355) ----
 // Headline CẤU TRÚC SONG SONG "Dành cho…" (ADR-314), subtitle tả giá trị cụ thể.
 const vndFmt = new Intl.NumberFormat('vi-VN');
 const priciestPerCredit = Math.max(...packs.map((p) => p.amountVnd / p.credits));
@@ -143,17 +91,15 @@ const packViews: TopupPackCard[] = packs.map((p) => {
     badge: featured ? 'Tiết kiệm' : 'Mua lẻ',
     featured,
     features: packFeaturesOf(p.id),
-    estimateShort: estimateJobs(p.credits, monthStats.total, elapsedDays, now.getTime()).short,
   };
 });
-const hasEstimate = packViews.some((p) => p.estimateShort !== null);
 
 // ?pack= chọn sẵn gói (từ CTA /pricing) — highlight card
 const packParam = Astro.url.searchParams.get('pack');
 const preselectPackId = packs.some((p) => p.id === packParam) ? packParam : null;
 
 // 3 cam kết thanh toán (UX-07/ADR-258) — SSR, không cần JS.
-const TRUST_ITEM = 'grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2.5 text-sm leading-5 text-slate-600';
+const TRUST_ITEM = 'grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2.5 text-pretty text-sm leading-5 text-slate-600';
 const TRUST_ITEMS = [
   { Icon: RefreshCwIcon, text: 'Không thuê bao, không tự gia hạn.', cls: `${TRUST_ITEM} sm:pr-6` },
   {
@@ -167,96 +113,19 @@ const TRUST_ITEMS = [
     cls: `${TRUST_ITEM} sm:border-l sm:border-border sm:pl-6`,
   },
 ];
-
-// ---- Class dùng chung (precompute — HC#13) ----
-const STRIP_CELL = 'flex flex-col justify-between gap-2 py-3.5 sm:gap-3 sm:py-5';
-const CELL_BALANCE = `${STRIP_CELL} px-4`;
-const CELL_DAYS = `${STRIP_CELL} border-l border-border px-3 sm:px-6`;
-const CELL_PACE = `${STRIP_CELL} border-l border-border px-3 pr-4 sm:px-6 sm:pr-6`;
-const STAT_LABEL = 'text-xs leading-4 font-medium text-slate-500';
-const STAT_VALUE = 'text-base leading-tight font-semibold tracking-[-0.01em] tabular-nums text-foreground';
-const STAT_UNIT = 'text-xs leading-4 text-slate-600';
-// Mobile: dải tình hình gọn một hàng 3 ô — bỏ dòng phụ, đơn vị rút gọn.
-const STAT_UNIT_LONG = 'hidden text-xs leading-4 text-slate-600 sm:inline';
-const STAT_UNIT_SHORT = 'text-xs leading-4 text-slate-600 sm:hidden';
-const STAT_FOOT = 'hidden text-xs leading-5 text-slate-500 sm:block';
-const STAT_ROW = 'flex flex-wrap items-end gap-1';
 ---
 
 <Base title="Nâng cấp — Việc Nhanh AI">
   <div class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 lg:gap-5">
-    <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <div>
-        <h1 class="text-xl leading-tight font-semibold tracking-tight text-foreground">Nâng cấp gói</h1>
-        <p class="mt-1 text-sm leading-relaxed text-slate-600">Chọn số Job muốn nạp thêm. Mỗi Job dùng cho một lần chạy AI.</p>
-      </div>
-      <a
-        href="/credits"
-        class="inline-flex items-center gap-1.5 pt-0.5 text-sm font-medium text-primary hover:underline hover:underline-offset-[3px]"
-      >
-        Xem số dư &amp; lượt dùng
-        <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-      </a>
+    <header>
+      <h1 class="text-xl leading-tight font-semibold tracking-tight text-foreground">Nâng cấp gói</h1>
+      <p class="mt-1 text-sm leading-relaxed text-slate-600">Chọn số Job muốn nạp thêm. Mỗi Job dùng cho một lần chạy AI.</p>
     </header>
-
-    <!-- Dải tình hình: cảnh báo (nếu có) + 3 ô chỉ số -->
-    {hasStats && (
-      <section aria-label="Tình hình Job của bạn" class="overflow-hidden rounded-lg border border-border bg-card">
-        {alertView && (
-          <div class={alertView.bandCls} role="status">
-            {alertView.tone === 'red' && <CircleOffIcon className={alertView.iconCls} aria-hidden="true" />}
-            {alertView.tone === 'amber' && <TriangleAlertIcon className={alertView.iconCls} aria-hidden="true" />}
-            <p class="min-w-0 flex-1 text-sm leading-relaxed text-slate-700">{alertView.text}</p>
-          </div>
-        )}
-        <dl class="grid grid-cols-3">
-          <div class={CELL_BALANCE}>
-            <dt class={STAT_LABEL}>
-              <span class="sm:hidden">Còn lại</span>
-              <span class="hidden sm:inline">Job còn lại</span>
-            </dt>
-            <dd>
-              <p class={STAT_ROW}>
-                <span class={STAT_VALUE}>{ctxCredits}</span>
-                <span class={STAT_UNIT}>Job</span>
-              </p>
-              <p class={STAT_FOOT}>{balanceFoot}</p>
-            </dd>
-          </div>
-          <div class={CELL_DAYS}>
-            <dt class={STAT_LABEL}>≈ còn đủ</dt>
-            <dd>
-              <p class={STAT_ROW}>
-                <span class={STAT_VALUE}>{estimate.value}</span>
-                <span class={STAT_UNIT}>{estimate.unit}</span>
-              </p>
-              <p class={STAT_FOOT}>{estimate.foot}</p>
-            </dd>
-          </div>
-          <div class={CELL_PACE}>
-            <dt class={STAT_LABEL}>Nhịp dùng</dt>
-            <dd>
-              <p class={STAT_ROW}>
-                <span class={STAT_VALUE}>{paceValue}</span>
-                <span class={STAT_UNIT_LONG}>Job mỗi ngày</span>
-                <span class={STAT_UNIT_SHORT}>Job/ngày</span>
-              </p>
-              <p class={STAT_FOOT}>{paceFoot}</p>
-            </dd>
-          </div>
-        </dl>
-      </section>
-    )}
 
     {
       enabled ? (
         <Fragment>
           <PackCards client:load packs={packViews} preselectPackId={preselectPackId} />
-          {hasEstimate && (
-            <p class="-mt-2 text-xs leading-relaxed text-slate-600">
-              “≈ ngày” là ước tính theo nhịp dùng trung bình mỗi ngày của tháng này.
-            </p>
-          )}
           <ul class="grid gap-3 border-t border-border pt-5 sm:grid-cols-3 sm:gap-0" aria-label="Cam kết thanh toán">
             {TRUST_ITEMS.map(({ Icon, text, cls }) => (
               <li class={cls}>

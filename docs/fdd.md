@@ -82,7 +82,7 @@ graph TD
     F8 --> F81[8.1 Vé việc followup_tickets<br/>xe theo job (ADR-197)]
     F8 --> F82[8.2 Thanh toán SePay webhook<br/>+ QR VietQR (ADR-198/242)]
     F8 --> F83[8.3 /pricing public outcome-first<br/>CTA = link /upgrade (ADR-225)]
-    F8 --> F84[8.4 /upgrade v2 business SaaS: dải tình hình + 2 gói<br/>+ /checkout/:code riêng (ADR-229/256 → ADR-354)]
+    F8 --> F84[8.4 /upgrade v2: thông tin gói + 2 gói phẳng<br/>+ /checkout/:code riêng (ADR-229/256 → ADR-354/355)]
     F8 --> F85[8.5 /credits v2: số dư Job + lượt dùng theo ngày<br/>+ giao dịch (ADR-224 → ADR-353)]
 ```
 

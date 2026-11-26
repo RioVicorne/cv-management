@@ -1,12 +1,13 @@
-// Island chọn gói /upgrade (ADR-229 → 311 → 354): HAI card tự chứa, mỗi gói có
-// nút riêng, nút ĐỨNG TRƯỚC giá (action-first, ADR-311). ADR-354: trình bày
-// business SaaS phẳng — card viền 1px bo 8px (bỏ bóng tím + bo 24px), nút gói
+// Island chọn gói /upgrade (ADR-229 → 311 → 354 → 355): HAI card tự chứa, mỗi
+// gói có nút riêng, nút ĐỨNG TRƯỚC giá (action-first, ADR-311). ADR-354: trình
+// bày business SaaS phẳng — card viền 1px bo 8px (bỏ bóng tím + bo 24px), nút gói
 // tiết kiệm là pill gradient (cùng ngôn ngữ ADR-348/350), gói cơ bản là nút
-// viền; cạnh giá có dòng "≈ đủ thêm N ngày" (ước tính theo nhịp dùng —
-// credit-pace.ts; không có dữ liệu thì không hiện). ADR-345: chỉ MỘT số tiền
-// là giá bán thật — không giá gạch, không chip −N%. Bấm nút KHÔNG tạo đơn: mở
-// dialog xác nhận (ADR-331); POST /api/orders chỉ chạy khi xác nhận xong rồi
-// sang /checkout/:code (ADR-229/230).
+// viền. ADR-355: card CHỈ chứa thông tin gói — bỏ "≈ đủ thêm N ngày" (ước tính
+// theo nhịp dùng); khối giá là hàng "trả | nhận": giá bán thật bên trái, số Job
+// + đơn giá bên phải. ADR-345: chỉ MỘT số tiền là giá bán thật — không giá
+// gạch, không chip −N%. Bấm nút KHÔNG tạo đơn: mở dialog xác nhận (ADR-331);
+// POST /api/orders chỉ chạy khi xác nhận xong rồi sang /checkout/:code
+// (ADR-229/230).
 // Chỉ react + lucide-react (optimizeDeps — HC#15).
 
 import { useRef, useState, type MouseEvent } from 'react';
@@ -48,14 +49,12 @@ export interface TopupPackCard {
   credits: number;
   /** Giá dạng số đã format KHÔNG unit ("99.000") — vẽ "đ" nhỏ hơn. */
   priceNumber: string;
-  /** Đơn giá "9.900đ mỗi Job" cho dòng dưới giá. */
+  /** Đơn giá "9.900đ mỗi Job" cạnh số Job. */
   perJobLabel: string;
   /** Badge phải tên gói: "Tiết kiệm" (gói featured) hoặc "Mua lẻ". */
   badge?: string;
   featured?: boolean;
   features: TopupPackFeature[];
-  /** ADR-354: "~9 ngày" cạnh giá; null khi chưa có lượt chạy để ước. */
-  estimateShort: string | null;
 }
 
 interface PackCardsProps {
@@ -74,6 +73,11 @@ const PILL_SHINE =
   'pointer-events-none absolute inset-y-0 -left-10 w-10 -skew-x-12 bg-white/20 transition-transform duration-700 ease-out group-hover:translate-x-[22rem] motion-reduce:hidden';
 const QUIET =
   'mt-5 inline-flex h-11 w-full items-center justify-center rounded-full border border-slate-300 bg-card px-4 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60';
+// Hàng "trả | nhận" (ADR-355): dưới 1280px xếp dọc; từ 1280px giá và dòng "Số
+// Job · đơn giá" chung đường chân — card lúc này đủ rộng cho cả hai.
+const PRICE_ROW =
+  'mt-5 flex flex-col gap-1 min-[1280px]:flex-row min-[1280px]:items-baseline min-[1280px]:justify-between min-[1280px]:gap-4';
+const PRICE_JOBS = 'text-sm leading-5 whitespace-nowrap min-[1280px]:text-right';
 
 export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
   const [busyPackId, setBusyPackId] = useState<string | null>(null);
@@ -146,8 +150,9 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
 
               <p className="mt-4 text-base leading-snug font-semibold text-foreground">{p.headline}</p>
               {/* Dưới 1440 một trong hai câu xuống 2 dòng — chừa 2 dòng để nút và giá
-                  của hai gói thẳng hàng với nhau. */}
-              <p className="mt-1 text-sm leading-normal text-slate-600 md:min-h-[42px] min-[1440px]:min-h-0">{p.subtitle}</p>
+                  của hai gói thẳng hàng với nhau; text-pretty cân dòng, không để một
+                  từ lạc dòng cuối. */}
+              <p className="mt-1 text-pretty text-sm leading-normal text-slate-600 md:min-h-[42px] min-[1440px]:min-h-0">{p.subtitle}</p>
 
               {/* CTA NGAY sau mô tả — action-first (ADR-311). */}
               {featured ? (
@@ -179,25 +184,21 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
                 </button>
               )}
 
-              {/* Giá — MỘT số tiền là giá bán thật (ADR-345) + đơn giá Job; cạnh giá là
-                  ước tính "đủ thêm bao lâu" (ADR-354). */}
-              <div className="mt-5 flex items-end justify-between gap-4">
+              {/* Giá — "trả | nhận": MỘT số tiền là giá bán thật (ADR-345) + "đã gồm
+                  VAT"; bên cạnh là số Job và đơn giá. Không ước tính theo nhịp dùng
+                  (ADR-355). */}
+              <div className={PRICE_ROW}>
                 <div>
                   <p className="text-[32px] leading-none font-semibold tracking-[-0.025em] tabular-nums text-foreground">
                     {p.priceNumber}
                     <span className="text-lg leading-none">đ</span>
                   </p>
                   <p className="mt-1 text-xs leading-4 text-slate-500">một lần · đã gồm VAT</p>
-                  <p className="mt-1 text-xs leading-4 tabular-nums text-slate-600">
-                    +{p.credits} Job · {p.perJobLabel}
-                  </p>
                 </div>
-                {p.estimateShort ? (
-                  <p className="flex shrink-0 flex-col items-end gap-0.5 text-right whitespace-nowrap">
-                    <span className="text-xs leading-4 text-slate-500">≈ đủ thêm</span>
-                    <span className="text-base leading-tight font-semibold tabular-nums text-foreground">{p.estimateShort}</span>
-                  </p>
-                ) : null}
+                <p className={PRICE_JOBS}>
+                  <span className="font-semibold tabular-nums text-foreground">+{p.credits} Job</span>
+                  <span className="text-slate-600"> · {p.perJobLabel}</span>
+                </p>
               </div>
 
               {/* Lợi ích — icon theo đúng việc AI làm (ADR-311). */}

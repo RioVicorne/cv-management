@@ -31,8 +31,9 @@ interface PurchaseConfirmDialogProps {
 // cơ chế thanh toán: CHƯA trừ tiền, QR tự xác nhận ~1 phút, đơn giữ 5 phút.
 // ADR-354: trình bày lại cho đồng bộ với /upgrade v2 — bỏ hero gradient + eyebrow
 // chip, giữ minh họa PHẲNG "vé +N Job → khung QR + pill 05:00" (vẫn kể đúng cơ
-// chế: xác nhận xong mới sang bước chuyển khoản — ADR-230); thêm dòng "Dự kiến
-// đủ thêm" theo nhịp dùng; nút xác nhận là pill gradient (ADR-348/350).
+// chế: xác nhận xong mới sang bước chuyển khoản — ADR-230); nút xác nhận là pill
+// gradient (ADR-348/350). ADR-355: dialog chỉ chứa thông tin gói — bỏ dòng "Dự
+// kiến đủ thêm" (ước tính theo nhịp dùng) cho đồng bộ với card gói.
 // ADR-345: chỉ hiện giá bán thật của gói — không giá gạch, không chip −N%.
 export default function PurchaseConfirmDialog({ open, onOpenChange, pack, busy, onConfirm, error, returnFocusTo }: PurchaseConfirmDialogProps) {
   return (
@@ -127,12 +128,6 @@ export default function PurchaseConfirmDialog({ open, onOpenChange, pack, busy, 
               {pack?.perJobLabel ?? '—'} <span className="font-normal text-slate-500">· đã gồm VAT</span>
             </dd>
           </div>
-          {pack?.estimateShort ? (
-            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-              <dt className="text-sm text-slate-500">Dự kiến đủ thêm</dt>
-              <dd className="text-sm font-semibold tabular-nums text-foreground">{pack.estimateShort}</dd>
-            </div>
-          ) : null}
         </dl>
 
         <p className="mx-5 mt-3 flex items-start gap-2.5 rounded-lg border border-border bg-muted/30 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground sm:mx-6">

@@ -1,6 +1,7 @@
-// Nhịp dùng Job + ước tính "còn đủ bao nhiêu ngày" — dùng chung cho /credits
-// (ADR-353) và /upgrade (ADR-354). Thời gian tính theo GIỜ VIỆT NAM (UTC+7)
-// như credits-stats. Hàm thuần, `now` là mili-giây để test deterministically.
+// Nhịp dùng Job + ước tính "còn đủ bao nhiêu ngày" cho /credits (ADR-353). ADR-354
+// từng dùng chung cho /upgrade; ADR-355 /upgrade chỉ hiển thị thông tin gói nên
+// không còn ước tính ở đó. Thời gian tính theo GIỜ VIỆT NAM (UTC+7) như
+// credits-stats. Hàm thuần, `now` là mili-giây để test deterministically.
 
 import { estimateDaysLeft } from '@/lib/credits-stats';
 
@@ -39,8 +40,6 @@ export interface JobEstimate {
   unit: string;
   /** Câu phía dưới: mốc ngày dự kiến hoặc lý do không có số. */
   foot: string;
-  /** Nhãn gọn cho chip cạnh giá gói: "~9 ngày" · "dưới 1 ngày" · null. */
-  short: string | null;
 }
 
 /**
@@ -51,15 +50,15 @@ export interface JobEstimate {
 export function estimateJobs(jobs: number, monthRuns: number, elapsedDays: number, now: number): JobEstimate {
   const days = estimateDaysLeft(jobs, monthRuns, elapsedDays);
   if (days === null) {
-    return { days, value: '—', unit: '', foot: 'Chưa đủ dữ liệu để ước tính', short: null };
+    return { days, value: '—', unit: '', foot: 'Chưa đủ dữ liệu để ước tính' };
   }
   if (days === 0) {
-    return { days, value: '0', unit: 'ngày', foot: 'Đã dùng hết', short: '0 ngày' };
+    return { days, value: '0', unit: 'ngày', foot: 'Đã dùng hết' };
   }
   if (days < 1) {
-    return { days, value: 'dưới 1', unit: 'ngày', foot: 'theo nhịp dùng của tháng này', short: 'dưới 1 ngày' };
+    return { days, value: 'dưới 1', unit: 'ngày', foot: 'theo nhịp dùng của tháng này' };
   }
   const rounded = Math.round(days);
   const count = formatCount(rounded);
-  return { days, value: `~${count}`, unit: 'ngày', foot: `đến khoảng ${dayMonth(now + rounded * DAY_MS)}`, short: `~${count} ngày` };
+  return { days, value: `~${count}`, unit: 'ngày', foot: `đến khoảng ${dayMonth(now + rounded * DAY_MS)}` };
 }
