@@ -1,29 +1,24 @@
-// Island chọn gói kiểu subscription (ADR-229 → 231 → 256 → 258 → REDESIGN
-// ADR-311 theo pricing ChatGPT "action-first" và đẹp hơn): mỗi card tự chứa —
-// tên gói 15 semibold + badge (featured: solid tím "TIẾT KIỆM X%", base: viền
-// "MUA LẺ") → headline 22 semibold + subtitle → CTA NGAY (ChatGPT đặt hành
-// động trước giá — supersedes "giá trước CTA" ADR-256) → GIÁ số to 38 + dòng
-// đơn vị "một lần · đã gồm VAT" (minh bạch hơn ChatGPT) → hairline → checklist
-// PER-FEATURE ICON màu primary (ChatGPT dùng icon theo từng lợi ích —
-// supersedes "một loại check" ADR-258). Gói featured: ring + halo tím thay
-// nền tint. Bấm CTA tạo đơn (POST /api/orders, TTL 5 phút) rồi sang TRANG
-// CHECKOUT RIÊNG /checkout/:code; mua lại tự reuse đơn pending (ADR-230).
+// Island chọn gói /upgrade (ADR-229 → 311 → 354 → 355): HAI card tự chứa, mỗi
+// gói có nút riêng, nút ĐỨNG TRƯỚC giá (action-first, ADR-311). ADR-354: trình
+// bày business SaaS phẳng — card viền 1px bo 8px (bỏ bóng tím + bo 24px), nút gói
+// tiết kiệm là pill gradient (cùng ngôn ngữ ADR-348/350), gói cơ bản là nút
+// viền. ADR-355: card CHỈ chứa thông tin gói — bỏ "≈ đủ thêm N ngày" (ước tính
+// theo nhịp dùng); khối giá là hàng "trả | nhận": giá bán thật bên trái, số Job
+// + đơn giá bên phải. ADR-345: chỉ MỘT số tiền là giá bán thật — không giá
+// gạch, không chip −N%. Bấm nút KHÔNG tạo đơn: mở dialog xác nhận (ADR-331);
+// POST /api/orders chỉ chạy khi xác nhận xong rồi sang /checkout/:code
+// (ADR-229/230).
 // Chỉ react + lucide-react (optimizeDeps — HC#15).
-// ADR-345 (audit pháp lý 23/11/2026): card chỉ hiện MỘT số tiền — giá bán thật. Bỏ giá
-// gạch "mua lẻ tương đương" + chip −N% cạnh giá của ADR-312: giá quy đổi chưa từng là
-// giá bán thật, tooltip giải thích không hiện trên mobile. So sánh đơn giá nằm ở
-// `features` (dòng "rẻ hơn … mỗi Job so với gói base").
 
-import { useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import {
+  ArrowRightIcon,
   InfinityIcon,
   LayersIcon,
   LoaderCircleIcon,
   PiggyBankIcon,
   ScanSearchIcon,
   ShapesIcon,
-  SparklesIcon,
-  TicketIcon,
 } from 'lucide-react';
 import PurchaseConfirmDialog from '@/components/topup/PurchaseConfirmDialog';
 import { cn } from '@/lib/utils';
@@ -47,17 +42,16 @@ export interface TopupPackFeature {
 export interface TopupPackCard {
   id: string;
   title: string;
-  /** Headline 22 semibold dưới tên gói. */
+  /** Câu "Dành cho…" dưới tên gói (ADR-314). */
   headline: string;
-  /** Subtitle xám dưới headline. */
+  /** Câu tả giá trị cụ thể, chữ xám dưới headline. */
   subtitle: string;
   credits: number;
-  /** Giá dạng số đã format KHÔNG unit ("99.000") — vẽ "đ" nhỏ hơn kiểu ChatGPT. */
+  /** Giá dạng số đã format KHÔNG unit ("99.000") — vẽ "đ" nhỏ hơn. */
   priceNumber: string;
-  // ADR-345: KHÔNG còn strikePriceNumber/discountPct (giá gạch + chip −N% của ADR-312).
-  /** Đơn giá "9.900đ/credit" cho dòng đơn vị. */
+  /** Đơn giá "9.900đ mỗi Job" cạnh số Job. */
   perJobLabel: string;
-  /** Badge phải tên gói; tone solid chỉ cho gói featured. */
+  /** Badge phải tên gói: "Tiết kiệm" (gói featured) hoặc "Mua lẻ". */
   badge?: string;
   featured?: boolean;
   features: TopupPackFeature[];
@@ -69,12 +63,30 @@ interface PackCardsProps {
   preselectPackId: string | null;
 }
 
+// Pill gradient — cùng ngôn ngữ với nút "Ứng tuyển" (ADR-350) và CTA bảng
+// Theo dõi (ADR-348): chữ trắng 13px semibold trên violet-600 → indigo-700.
+const PILL =
+  'group relative mt-5 inline-flex h-11 w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-gradient-to-br from-violet-600 to-indigo-700 pl-4 pr-2 text-[13px] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(79,70,229,0.6),inset_0_1px_0_rgba(255,255,255,0.25)] transition-[transform,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[0_12px_22px_-8px_rgba(79,70,229,0.75),inset_0_1px_0_rgba(255,255,255,0.25)] disabled:opacity-60 disabled:hover:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0';
+const PILL_ARROW =
+  'relative z-10 grid size-7 shrink-0 place-items-center rounded-full bg-white text-indigo-700 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none';
+const PILL_SHINE =
+  'pointer-events-none absolute inset-y-0 -left-10 w-10 -skew-x-12 bg-white/20 transition-transform duration-700 ease-out group-hover:translate-x-[22rem] motion-reduce:hidden';
+const QUIET =
+  'mt-5 inline-flex h-11 w-full items-center justify-center rounded-full border border-slate-300 bg-card px-4 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60';
+// Hàng "trả | nhận" (ADR-355): dưới 1280px xếp dọc; từ 1280px giá và dòng "Số
+// Job · đơn giá" chung đường chân — card lúc này đủ rộng cho cả hai.
+const PRICE_ROW =
+  'mt-5 flex flex-col gap-1 min-[1280px]:flex-row min-[1280px]:items-baseline min-[1280px]:justify-between min-[1280px]:gap-4';
+const PRICE_JOBS = 'text-sm leading-5 whitespace-nowrap min-[1280px]:text-right';
+
 export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
   const [busyPackId, setBusyPackId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // ADR-330: bấm "Mua gói" KHÔNG POST ngay — mở dialog xác nhận bộc lộ chi phí
+  // ADR-331: bấm "Mua gói" KHÔNG POST ngay — mở dialog xác nhận bộc lộ chi phí
   // trước; POST chỉ chạy khi user bấm "Tiếp tục thanh toán" trong dialog.
   const [confirming, setConfirming] = useState<TopupPackCard | null>(null);
+  // Nút mở dialog — đóng dialog thì focus quay về đây (ADR-354).
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   const buy = async (packId: string) => {
     if (busyPackId) return;
@@ -99,9 +111,15 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
     }
   };
 
+  const askConfirm = (p: TopupPackCard, event: MouseEvent<HTMLButtonElement>) => {
+    triggerRef.current = event.currentTarget;
+    setError(null);
+    setConfirming(p);
+  };
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid items-stretch gap-5 md:grid-cols-2 lg:gap-6">
+      <div className="grid items-stretch gap-4 md:grid-cols-2 lg:gap-5">
         {packs.map((p) => {
           const featured = p.featured ?? false;
           const busy = busyPackId === p.id;
@@ -109,21 +127,20 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
             <div
               key={p.id}
               className={cn(
-                'flex flex-col rounded-3xl border p-6 sm:p-7',
-                featured
-                  ? 'border-primary/30 bg-card ring-1 ring-primary/20 shadow-[0_18px_50px_-24px_rgba(67,24,224,0.35)]'
-                  : 'border-border bg-card hover:border-foreground/15',
+                'flex flex-col rounded-lg border bg-card p-5 sm:p-6',
+                featured ? 'border-indigo-300' : 'border-border',
                 preselectPackId === p.id && 'ring-2 ring-primary/40'
               )}
             >
-              {/* Tên gói + badge — kiểu "Plus / RECOMMENDED" của ChatGPT. */}
-              <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[15px] leading-6 font-semibold tracking-[-0.01em] text-foreground">{p.title}</h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm leading-5 font-semibold text-foreground">{p.title}</h2>
                 {p.badge ? (
                   <span
                     className={cn(
-                      'inline-flex items-center rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-wide uppercase',
-                      featured ? 'bg-primary text-primary-foreground' : 'border border-border text-muted-foreground'
+                      'inline-flex shrink-0 items-center rounded-full px-3 text-xs leading-4 whitespace-nowrap',
+                      // Hai badge cao đúng 24px (gói cơ bản dày thêm 2px viền nên bớt 1px padding dọc)
+                      // — nếu lệch thì nút và giá của hai gói không thẳng hàng.
+                      featured ? 'bg-primary/10 py-1 font-semibold text-primary' : 'border border-border bg-muted py-[3px] font-medium text-slate-600'
                     )}
                   >
                     {p.badge}
@@ -131,58 +148,66 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
                 ) : null}
               </div>
 
-              <p className="mt-3 text-[22px] leading-[1.25] font-semibold tracking-[-0.015em] text-foreground">
-                {p.headline}
-              </p>
-              <p className="mt-1.5 min-h-[40px] text-[13.5px] leading-relaxed text-muted-foreground">{p.subtitle}</p>
+              <p className="mt-4 text-base leading-snug font-semibold text-foreground">{p.headline}</p>
+              {/* Dưới 1440 một trong hai câu xuống 2 dòng — chừa 2 dòng để nút và giá
+                  của hai gói thẳng hàng với nhau; text-pretty cân dòng, không để một
+                  từ lạc dòng cuối. */}
+              <p className="mt-1 text-pretty text-sm leading-normal text-slate-600 md:min-h-[42px] min-[1440px]:min-h-0">{p.subtitle}</p>
 
-              {/* CTA NGAY sau mô tả — action-first như ChatGPT ("Start now" nằm
-                  TRÊN giá); giá là xác nhận, không phải chướng ngại trước nút. */}
-              <button
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setConfirming(p);
-                }}
-                disabled={busyPackId !== null}
-                className={cn(
-                  'mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors disabled:opacity-60',
-                  featured
-                    ? 'bg-primary text-primary-foreground shadow-[0_10px_28px_-12px_rgba(67,24,224,0.55)] hover:opacity-90'
-                    : 'border border-border bg-card text-foreground hover:bg-muted'
-                )}
-              >
-                {busy ? (
-                  <LoaderCircleIcon size={16} className="animate-spin" aria-hidden="true" />
-                ) : featured ? (
-                  <SparklesIcon size={16} aria-hidden="true" />
-                ) : null}
-                {busy ? 'Đang tạo đơn…' : `Mua ${p.title}`}
-              </button>
+              {/* CTA NGAY sau mô tả — action-first (ADR-311). */}
+              {featured ? (
+                <button
+                  type="button"
+                  onClick={(event) => askConfirm(p, event)}
+                  disabled={busyPackId !== null}
+                  className={PILL}
+                >
+                  {busy ? (
+                    <>
+                      <LoaderCircleIcon size={16} className="relative z-10 animate-spin" aria-hidden="true" />
+                      <span className="relative z-10">Đang tạo đơn…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="relative z-10">Mua {p.title}</span>
+                      <span className={PILL_ARROW}>
+                        <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+                      </span>
+                      <span className={PILL_SHINE} aria-hidden="true"></span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button type="button" onClick={(event) => askConfirm(p, event)} disabled={busyPackId !== null} className={QUIET}>
+                  {busy ? <LoaderCircleIcon size={16} className="animate-spin" aria-hidden="true" /> : null}
+                  {busy ? 'Đang tạo đơn…' : `Mua ${p.title}`}
+                </button>
+              )}
 
-              {/* Giá — số to tabular + "đ" nhỏ + dòng đơn vị (ChatGPT style,
-                  cộng thêm minh bạch VN: một lần, đã gồm VAT, đơn giá Job).
-                  ADR-345: chỉ MỘT số tiền là giá bán thật — không giá gạch, không
-                  chip % (bỏ neo mua-lẻ + chip −N% của ADR-312). */}
-              <div className="mt-5 flex flex-wrap items-end gap-x-2.5">
-                <p className="text-[38px] leading-none font-bold tracking-[-0.02em] tabular-nums text-foreground">
-                  {p.priceNumber}
-                  <span className="text-[22px] leading-none">đ</span>
+              {/* Giá — "trả | nhận": MỘT số tiền là giá bán thật (ADR-345) + "đã gồm
+                  VAT"; bên cạnh là số Job và đơn giá. Không ước tính theo nhịp dùng
+                  (ADR-355). */}
+              <div className={PRICE_ROW}>
+                <div>
+                  <p className="text-[32px] leading-none font-semibold tracking-[-0.025em] tabular-nums text-foreground">
+                    {p.priceNumber}
+                    <span className="text-lg leading-none">đ</span>
+                  </p>
+                  <p className="mt-1 text-xs leading-4 text-slate-500">một lần · đã gồm VAT</p>
+                </div>
+                <p className={PRICE_JOBS}>
+                  <span className="font-semibold tabular-nums text-foreground">+{p.credits} Job</span>
+                  <span className="text-slate-600"> · {p.perJobLabel}</span>
                 </p>
-                <p className="pb-0.5 text-[13px] text-muted-foreground">một lần · đã gồm VAT</p>
               </div>
-              <p className="mt-1.5 text-[12.5px] tabular-nums text-muted-foreground">
-                +{p.credits} Job · {p.perJobLabel}
-              </p>
 
-              {/* Lợi ích — PER-FEATURE ICON màu primary (ADR-311 supersedes
-                  "một loại check" của ADR-258): icon theo đúng việc AI làm. */}
-              <ul className="mt-5 flex flex-col gap-3.5 border-t border-border/70 pt-5">
+              {/* Lợi ích — icon theo đúng việc AI làm (ADR-311). */}
+              <ul className="mt-5 flex flex-col gap-2.5 border-t border-border pt-4">
                 {p.features.map((f) => {
                   const Icon = FEATURE_ICONS[f.icon] ?? ScanSearchIcon;
                   return (
-                    <li key={f.text} className="flex items-start gap-3 text-[14px] leading-5 text-foreground/85">
-                      <Icon size={18} strokeWidth={1.9} className="mt-px shrink-0 text-primary" aria-hidden="true" />
+                    <li key={f.text} className="grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2.5 text-sm leading-5 text-foreground">
+                      <Icon size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
                       <span>{f.text}</span>
                     </li>
                   );
@@ -205,6 +230,7 @@ export default function PackCards({ packs, preselectPackId }: PackCardsProps) {
         busy={busyPackId !== null}
         error={error}
         onConfirm={() => confirming && void buy(confirming.id)}
+        returnFocusTo={triggerRef}
       />
     </div>
   );

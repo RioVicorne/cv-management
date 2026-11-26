@@ -1,19 +1,21 @@
 ---
-// Trang "Nâng cấp" /upgrade (ADR-235 đổi tên từ /nap-viec — ADR-225 → ADR-229) —
-// chọn gói kiểu SUBSCRIPTION (2 card
-// lớn tự chứa giá + checklist + CTA riêng, tham chiếu pricing ChatGPT/Claude
-// owner duyệt). Bấm CTA tạo đơn (POST /api/orders — TTL chạy từ ý định thật)
-// rồi chuyển sang TRANG CHECKOUT RIÊNG /checkout/:code (hồi sinh route cũ).
-// ?pack= từ CTA /pricing highlight card (intent sống qua login);
-// ?code= deep-link redirect thẳng sang checkout. Private, KHÔNG ép
-// onboarding (như /checkout ADR-198). Layout dùng rộng max-w-6xl (HC#12b),
-// mobile flush không Card shell quanh phần nói chuyện (HC#12) — card gói là
-// data panel được phép viền. Frontmatter precompute (HC#13).
+// Trang "Nâng cấp" /upgrade (ADR-235 đổi tên từ /nap-viec — ADR-225 → ADR-229).
+// ADR-355: trang CHỈ hiển thị thông tin gói — chủ project gỡ dải tình hình, link
+// sang /credits, chú thích ước tính và "≈ đủ thêm N ngày" của ADR-354 vì rối.
+// Còn lại: header gọn (H1 + một câu) → hai card gói tự chứa (PackCards: mỗi gói
+// có nút riêng, nút TRƯỚC giá ADR-311, hàng "trả | nhận": giá bán thật bên
+// trái, số Job + đơn giá bên phải) → 3 cam kết thanh toán (ADR-258). Trang không
+// còn query lượt dùng. Giữ: ADR-229/230 (flow 2 bước, đơn giữ 5 phút), ADR-314
+// (copy), ADR-315 (badge), ADR-331 (dialog xác nhận), ADR-345 (không giá gạch).
+// Layout dùng rộng (HC#12b); mobile flush (HC#12); mọi chuỗi/class precompute ở
+// frontmatter — template thuần (HC#13).
+// ?pack= từ CTA /pricing highlight card (intent sống qua login); ?code= deep-link
+// redirect thẳng sang checkout. Private, KHÔNG ép onboarding (như /checkout).
 import Base from '@/layouts/Base.astro';
 import { getEnv } from '@/lib/env';
 import { billingEnabled, listPacks, perCreditVnd } from '@/lib/billing/packs';
 import { expireStaleOrders } from '@/lib/billing/orders';
-import { QrCodeIcon, RefreshCwIcon, ShieldCheckIcon, TicketIcon } from 'lucide-react';
+import { QrCodeIcon, RefreshCwIcon, ShieldCheckIcon } from 'lucide-react';
 import PackCards, { type TopupPackCard, type TopupPackFeature } from '@/components/topup/PackCards';
 
 const env = getEnv(Astro.locals);
@@ -21,7 +23,7 @@ const env = getEnv(Astro.locals);
 await expireStaleOrders(env.DB);
 const enabled = billingEnabled(env);
 
-// ?code= — deep link đơn đã tạo: redirect thẳng trang checkout riêng
+// ?code= — deep-link đơn đã tạo: redirect thẳng trang checkout riêng
 const codeParam = (Astro.url.searchParams.get('code') ?? '').trim().toUpperCase();
 if (codeParam) {
   return Astro.redirect(`/checkout/${encodeURIComponent(codeParam)}`, 302);
@@ -29,22 +31,10 @@ if (codeParam) {
 
 const packs = listPacks(env);
 
-// Card subscription (ADR-229 → 231 → 256 → 258 → REDESIGN ADR-311 theo
-// pricing ChatGPT): tên gói + badge (featured solid tím "TIẾT KIỆM X%", base
-// viền "MUA LẺ") → headline 22 → subtitle → CTA TRÊN giá (action-first,
-// supersedes "giá trước CTA" ADR-256) → giá số to + "một lần · đã gồm VAT"
-// → lợi ích PER-FEATURE ICON (supersedes "một loại check" ADR-258). Copy giữ
-// tinh thần ADR-258: không trùng lặp giữa headline/subtitle/bullet; số liệu
-// tính động từ packs (đổi giá tự cập nhật).
-// ADR-345 (audit pháp lý 23/11/2026): BỎ giá gạch "mua lẻ tương đương" + chip −N% cạnh
-// giá của ADR-312 — giá quy đổi chưa từng là giá bán thật của gói. Con số so sánh vẫn
-// nằm ở dòng "rẻ hơn … mỗi Job" trong checklist thẻ; badge "Tiết kiệm"/"Mua lẻ" (ADR-315)
-// và ring gói featured giữ nguyên.
+// ---- Hai gói (ADR-229 → 311 → 314 → 315 → 345 → 354 → 355) ----
+// Headline CẤU TRÚC SONG SONG "Dành cho…" (ADR-314), subtitle tả giá trị cụ thể.
 const vndFmt = new Intl.NumberFormat('vi-VN');
 const priciestPerCredit = Math.max(...packs.map((p) => p.amountVnd / p.credits));
-// Copy tông sản phẩm chuyên nghiệp (ADR-314): bỏ khẩu ngữ "săn việc/chủ lực/
-// hành trình dài"; hai headline CẤU TRÚC SONG SONG "Dành cho…" như ChatGPT
-// ("For focused…/For multi…"), subtitle tả cụ thể giá trị — không chữ marketing.
 const PACK_HEADLINES: Record<string, { headline: string; subtitle: string }> = {
   pack_10: {
     headline: 'Dành cho đợt ứng tuyển tập trung',
@@ -55,13 +45,13 @@ const PACK_HEADLINES: Record<string, { headline: string; subtitle: string }> = {
     subtitle: 'Theo đuổi nhiều vị trí song song, không cần nạp lại giữa chừng.',
   },
 };
-// Danh sách lợi ích KHÁC NHAU mỗi gói (owner: 2 list giống hệt thì user không
-// có lý do mua gói lớn) — gói lớn mở bằng "Mọi tính năng của gói nhỏ"
-// (pattern Go/Plus) rồi nêu đúng delta giá trị + lợi chỉ gói lớn có.
+// Danh sách lợi ích KHÁC NHAU mỗi gói (owner: 2 list giống hệt thì user không có
+// lý do mua gói lớn) — gói lớn mở bằng "Mọi tính năng của gói nhỏ" rồi nêu delta
+// giá trị + lợi chỉ gói lớn có.
 const perCreditOf = (packId: string) => perCreditVnd(packs.find((p) => p.id === packId) ?? packs[0]);
-const byPerCreditAsc = [...packs].sort((a, b) => a.amountVnd / a.credits - b.amountVnd / b.credits);
 // Gói NỀN = per-credit đắt nhất (pack_10 — kiểu "mua lẻ"); gói KHÁC (per-credit
 // rẻ hơn) là gói nâng cấp nhận pattern "Mọi tính năng của…, cộng thêm".
+const byPerCreditAsc = [...packs].sort((a, b) => a.amountVnd / a.credits - b.amountVnd / b.credits);
 const basePack = byPerCreditAsc[byPerCreditAsc.length - 1];
 
 function packFeaturesOf(packId: string): TopupPackFeature[] {
@@ -79,7 +69,8 @@ function packFeaturesOf(packId: string): TopupPackFeature[] {
     { icon: 'layers', text: `Mọi tính năng của ${basePack.title}` },
     {
       icon: 'piggy',
-      text: `Giá chỉ ${vndFmt.format(perCreditOf(packId))}đ/Job — tiết kiệm ${vndFmt.format(Math.max(0, savedPerCredit))}đ mỗi Job so với ${basePack.title}`,
+      // Câu so sánh đơn giá THẬT (ADR-345) — thay cho giá gạch + chip −N% đã bỏ.
+      text: `Giá chỉ ${vndFmt.format(perCreditOf(packId))}đ mỗi Job — tiết kiệm ${vndFmt.format(Math.max(0, savedPerCredit))}đ mỗi Job so với ${basePack.title}`,
     },
     { icon: 'infinity', text: 'Job không hết hạn — dùng khi nào tuỳ bạn' },
   ];
@@ -95,9 +86,8 @@ const packViews: TopupPackCard[] = packs.map((p) => {
     subtitle: meta.subtitle,
     credits: p.credits,
     priceNumber: vndFmt.format(p.amountVnd),
-    perJobLabel: `${vndFmt.format(perCreditVnd(p))}đ/Job`,
-    // ADR-315: badge chỉ còn chữ "Tiết kiệm" (bỏ số tiền — owner); con số so sánh
-    // nằm ở dòng "rẻ hơn … mỗi Job" trong checklist thẻ.
+    perJobLabel: `${vndFmt.format(perCreditVnd(p))}đ mỗi Job`,
+    // Badge "Tiết kiệm"/"Mua lẻ" (ADR-315); con số so sánh nằm ở dòng "tiết kiệm … mỗi Job".
     badge: featured ? 'Tiết kiệm' : 'Mua lẻ',
     featured,
     features: packFeaturesOf(p.id),
@@ -108,60 +98,42 @@ const packViews: TopupPackCard[] = packs.map((p) => {
 const packParam = Astro.url.searchParams.get('pack');
 const preselectPackId = packs.some((p) => p.id === packParam) ? packParam : null;
 
-// Số dư credit (ADR-285 pool chung) từ session user — hiển thị bằng chip ở
-// header; ADR-313 bỏ "dòng ngữ cảnh" (chip + dòng trùng nhau, owner chê).
-const ctxUser = Astro.locals.user;
-const ctxCredits = typeof ctxUser?.matchCredits === 'number' ? ctxUser.matchCredits : null;
-const ctxHasStats = ctxCredits !== null;
-
-// 3 cam kết thanh toán (UX-07/ADR-258, chuyển về SSR ở ADR-311) — precompute
-// để template map thuần (HC#13).
+// 3 cam kết thanh toán (UX-07/ADR-258) — SSR, không cần JS.
+const TRUST_ITEM = 'grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2.5 text-pretty text-sm leading-5 text-slate-600';
 const TRUST_ITEMS = [
-  { Icon: RefreshCwIcon, text: 'Không thuê bao, không tự gia hạn.' },
-  { Icon: QrCodeIcon, text: 'Chuyển khoản QR ngân hàng — tự xác nhận trong khoảng 1 phút, không cần thẻ.' },
-  { Icon: ShieldCheckIcon, text: 'Lỗi kỹ thuật hoàn tiền trong 7 ngày làm việc.' },
+  { Icon: RefreshCwIcon, text: 'Không thuê bao, không tự gia hạn.', cls: `${TRUST_ITEM} sm:pr-6` },
+  {
+    Icon: QrCodeIcon,
+    text: 'Chuyển khoản QR ngân hàng — tự xác nhận trong khoảng 1 phút, không cần thẻ.',
+    cls: `${TRUST_ITEM} sm:border-l sm:border-border sm:pl-6`,
+  },
+  {
+    Icon: ShieldCheckIcon,
+    text: 'Lỗi kỹ thuật hoàn tiền trong 7 ngày làm việc.',
+    cls: `${TRUST_ITEM} sm:border-l sm:border-border sm:pl-6`,
+  },
 ];
 ---
 
 <Base title="Nâng cấp — Việc Nhanh AI">
-  <div class="mx-auto flex w-full max-w-6xl flex-col gap-7 pt-4 pb-12 sm:gap-8 sm:pt-6">
-    <!-- Header tối giản kiểu "Upgrade plan" (owner 13-11) + dòng ngữ cảnh số
-         dư hiện tại (ADR-258) — user biết mình còn bao nhiêu trước khi chọn gói. -->
-    <header class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <h1 class="text-[32px] leading-[1.12] font-bold tracking-[-0.02em] text-foreground">Nâng cấp gói</h1>
-      {
-        /* Chip số dư kiểu "Your current plan" của ChatGPT — nhưng là số thật
-           (SSR từ session), click sang /credits. ADR-313: THAY hàm "dòng ngữ
-           cảnh" của ADR-258 (chip + dòng nói cùng một điều — bỏ dòng); giải
-           thích "1 credit = 1 lần chạy AI" sống trong title chip + dòng đầu
-           checklist gói base. */
-        ctxHasStats && (
-          <a
-            href="/credits"
-            title={`Mỗi lần chạy AI tốn 1 Job — bạn còn ${ctxCredits} Job. Bấm xem lịch sử Job.`}
-            class="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2 text-[13px] font-semibold text-foreground transition-colors hover:border-foreground/20"
-          >
-            <TicketIcon size={15} strokeWidth={1.9} class="size-4 text-primary" aria-hidden="true" />
-            Số dư: {ctxCredits} Job
-          </a>
-        )
-      }
+  <div class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 lg:gap-5">
+    <header>
+      <h1 class="text-xl leading-tight font-semibold tracking-tight text-foreground">Nâng cấp gói</h1>
+      <p class="mt-1 text-sm leading-relaxed text-slate-600">Chọn số Job muốn nạp thêm. Mỗi Job dùng cho một lần chạy AI.</p>
     </header>
 
     {
       enabled ? (
         <Fragment>
           <PackCards client:load packs={packViews} preselectPackId={preselectPackId} />
-          {/* UX-07 gộp copy thanh toán 1 chỗ; ADR-258 tách 3 cam kết ngắn có
-              icon — chuyển từ island về SSR (ADR-311, không cần JS). */}
-          <div class="grid gap-3 border-t border-border/70 pt-5 sm:grid-cols-3 sm:gap-5">
-            {TRUST_ITEMS.map(({ Icon, text }) => (
-              <div class="flex items-start gap-2.5 text-[13px] leading-5 text-muted-foreground">
-                <Icon size={16} strokeWidth={1.75} class="mt-[2px] size-4 shrink-0 text-primary" aria-hidden="true" />
+          <ul class="grid gap-3 border-t border-border pt-5 sm:grid-cols-3 sm:gap-0" aria-label="Cam kết thanh toán">
+            {TRUST_ITEMS.map(({ Icon, text, cls }) => (
+              <li class={cls}>
+                <Icon size={16} strokeWidth={1.75} className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
                 <span>{text}</span>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </Fragment>
       ) : (
         <p class="text-sm leading-6 text-muted-foreground">
