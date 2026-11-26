@@ -4097,6 +4097,16 @@ Webhook SePay không có trường tên người chuyển riêng; `description` 
 **Kiểm chứng:** playwright trên dev server với `POST /api/applications` bị chặn trả kết quả giả (không đổi dữ liệu): 1440×900 / 390×844 / 320×568 — nhãn "Ứng tuyển", không còn "Sẽ ứng tuyển"; dialog mở đúng tiêu đề "Ứng tuyển vào việc này?" và nằm gọn trong viewport; 0 POST trước khi xác nhận, đúng 1 POST `{jobId, action:"shortlist"}` sau; trạng thái bận "Đang lưu…" có spinner; điều hướng `/dashboard/board?new=<id>`; server 500 → dialog giữ nguyên + câu lỗi; 0 lỗi console. Nút: pill (`border-radius` ≥ nửa chiều cao), `linear-gradient`, cao 34/44px cân đúng cạnh nút "Bỏ qua", chấm trắng cách mép 5px/8px, không tràn ngang, bấm vẫn mở dialog. Unit test `submitShortlist` (`tests/matching/shortlist-confirm.test.ts`). Ảnh: `~/audits/cv-match/shortlist-confirm-2026-11-23/`.
 
 
+## ADR-351 — 2026-11-23 — accepted — Shell-first lazy data + skeleton cho trang private: kit LazyData/Bone và nav badges qua API
+
+**Bối cảnh:** Trang private chờ nhiều truy vấn D1 trước khi trả HTML; `Base.astro` còn truy vấn badge làm chậm mọi trang đã đăng nhập. Cần hiện shell và skeleton ngay, sau đó tải dữ liệu.
+
+**Quyết định:** Thêm bộ dùng chung `src/components/skeletons/` gồm `LazyData`/`useLazyJson`, `Bone`/`BoneList` và `PreloadData`. Áp dụng theo từng trang private nặng dữ liệu; endpoint JSON GET dùng session + ownership theo ADR-037. Chuyển truy vấn badge khỏi `Base.astro` sang `GET /api/nav-badges`, fetch một lần phía client. Trang `/credits` giữ SSR theo ADR-353 để bảo toàn biểu đồ theo kỳ và trình bày mới; các trang private khác áp dụng riêng theo backlog.
+
+**Phương án đã loại:** tải lại danh sách private hoàn toàn bằng client như đề xuất cũ ADR-035; skeleton viết riêng song song với view (dễ lệch layout). Trang public và `/admin` ngoài phạm vi.
+
+**Hệ quả:** Shell các trang áp dụng chỉ chờ auth; nội dung phụ thuộc JavaScript và thêm một GET sau hydrate. Skeleton dùng cùng view thật với placeholder để giữ layout; `Base.astro` không còn query badge. `/credits` chưa shell-first; không áp dụng kết quả đo TTFB của nhánh gốc lên trang SSR sau merge.
+
 ## ADR-352 — 2026-11-23 — accepted — Hàng việc làm trên điện thoại: hàng gọn 2 dòng + hàng nút, chi tiết thu gọn mở bằng nút phủ tiêu đề (điều chỉnh phần bố cục điện thoại của ADR-349)
 
 **Bối cảnh:** Sau ADR-349, chủ project pick một hàng việc ở viewport điện thoại (hàng rộng 305px, cao 292px): "không gian ở mobile khá hạn chế nên design sao cho gọn nhất có thể, muốn hiển thị thêm thì có thể dùng drop list hay gì đó". Nguyên nhân: hàng ADR-349 dồn trọn khối đầy đủ (ô điểm, 3 dòng chữ, chip) vào 254–326px bề ngang — mỗi hàng cao 204–248px, 8–9 việc kéo dài ~1.900px, phải cuộn mới tới nút; "Xem lộ trình" rơi xuống dòng riêng. Máy tính bảng (xếp dọc, 160–186px) và desktop (hàng ngang, 104px) không có vấn đề chỗ.

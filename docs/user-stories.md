@@ -786,3 +786,17 @@ AC:
 - [ ] Navigation vào trang vừa prefetch (< 45s) được phục vụ NGAY từ SW micro-cache kèm revalidate nền; entry quá TTL thì đi mạng như cũ.
 - [ ] Không bao giờ lưu/phục vụ HTML redirect (302 login) làm nội dung trang; logout thành công xóa sạch micro-cache.
 - [ ] Tab Settings popup: đang tải chunk lazy / đang fetch data hiển thị skeleton hàng (icon tròn + nhãn + mô tả) thay vì chữ "Đang tải…".
+
+## US-62 — Vào trang nào cũng thấy khung ngay, dữ liệu tự điền vào đúng chỗ (FDD 6.19, ADR-351)
+
+Là người dùng đã đăng nhập, tôi muốn bấm vào bất kỳ trang nào (Tổng quan, Việc làm, Kho việc, chi tiết việc, CV đã lưu, Số dư Job, Lịch, Bảo mật, Kết nối AI…) là thấy ngay khung trang và vùng dữ liệu đang tải — thay vì nhìn màn hình đứng im chờ server query xong mới trả trang.
+
+AC:
+- [ ] Server trả shell trang ngay (TTFB chỉ còn bước xác thực phiên): khung trang, tiêu đề, phần tĩnh hiện lập tức; không còn query dữ liệu trang trong frontmatter `.astro`.
+- [ ] Vùng dữ liệu chưa về hiển thị skeleton NGAY trong HTML (không cần chờ JS); khi dữ liệu về, content thay vào ĐÚNG vị trí bone — không giật khung (0 CLS tại chỗ handoff), hiệu ứng fade theo stagger hoặc wipe trái→phải.
+- [ ] Skeleton là chính view thật render với dữ liệu mẫu (Bone): cùng grid, cùng số cột, cùng kích thước khung như content cuối; chỉ phần phụ thuộc dữ liệu là bone, chữ tĩnh (tiêu đề card, header bảng, chú thích) hiện ngay.
+- [ ] Dữ liệu được bắt đầu fetch ngay lúc tải shell (PreloadData), không fetch trùng giữa các vùng cùng endpoint.
+- [ ] Lỗi tải dữ liệu: vùng đó hiện câu lỗi tiếng Việt + nút "Thử lại"; thử lại thành công thì hiện content; phiên hết hạn (401) thì về trang đăng nhập giữ đường dẫn.
+- [ ] Badge sidebar (việc chờ quyết định, lịch 7 ngày tới) vẫn đúng số, tải riêng không làm chậm shell, không làm nháy nav.
+- [ ] Người dùng bật reduced-motion: đổi từ skeleton sang content tức thì, không animation.
+- [ ] Bản đã tải giống hệt bản trước khi port: mọi dòng chữ và khung card cùng tọa độ (đo tự động trên desktop 1440 + mobile 390).

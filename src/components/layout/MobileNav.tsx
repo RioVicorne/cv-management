@@ -38,10 +38,12 @@ export interface NavUser {
 // Menu mobile user-space (ADR-057: console admin có AdminLayout riêng). Drawer
 // trượt từ TRÁI (2026-10-24, theo yêu cầu chủ project) — cùng cấu trúc sidebar
 // desktop: Tổng quan riêng + hai nhóm chức năng, icon outline đồng nhất.
-// ADR-080: nhóm Ứng tuyển 3 trang con; badge cần chú ý truyền từ Base (SSR).
+// ADR-080: nhóm Ứng tuyển 3 trang con; badge cần chú ý — từ ADR-351 shell-first
+// không còn prop từ Base: script layout fetch GET /api/nav-badges một lần rồi
+// phát sự kiện 'cvm:nav-badges' (kèm window.__cvmNavBadges cho island mount
+// muộn hơn script).
 interface MobileNavProps {
   user: NavUser | null;
-  badges?: { pending?: number; upcoming?: number };
 }
 
 type MobileNavItem = {
@@ -80,11 +82,24 @@ const NAV_SECTIONS: Array<{ label?: string; items: MobileNavItem[] }> = [
   },
 ];
 
-export default function MobileNav({ user, badges }: MobileNavProps) {
+export default function MobileNav({ user }: MobileNavProps) {
   // Path lấy sau mount để tránh hydration mismatch (island được SSR trước)
   const [path, setPath] = useState('');
   useEffect(() => {
     setPath(window.location.pathname);
+  }, []);
+  // Badge nav (ADR-351): script layout fetch rồi phát 'cvm:nav-badges'; nếu
+  // island mount sau script thì đọc thẳng kết quả đã lưu trên window.
+  const [badges, setBadges] = useState<{ pending?: number; upcoming?: number } | null>(null);
+  useEffect(() => {
+    const cached = (window as unknown as { __cvmNavBadges?: { pending?: number; upcoming?: number } }).__cvmNavBadges;
+    if (cached) {
+      setBadges(cached);
+      return;
+    }
+    const onBadges = (e: Event) => setBadges((e as CustomEvent<{ pending?: number; upcoming?: number }>).detail);
+    window.addEventListener('cvm:nav-badges', onBadges);
+    return () => window.removeEventListener('cvm:nav-badges', onBadges);
   }, []);
   // Active: mục dài nhất thắng — /dashboard và /dashboard/board không cùng sáng.
   const allHrefs = NAV_SECTIONS.flatMap((s) => s.items.map((i) => i.href));

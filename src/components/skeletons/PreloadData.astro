@@ -1,0 +1,33 @@
+---
+// PreloadData (ADR-351 — shell-first lazy data): bật fetch endpoint NGAY lúc
+// trình duyệt parse shell (trước khi JS island tải/xong hydrate) để data về
+// song song với việc tải JS — island hydrate xong là có data, skeleton chỉ hiện
+// trong tích tắc. LazyData/useLazyJson tự nhận promise này theo endpoint
+// (window.__cvmPreload) nên KHÔNG fetch đôi.
+//
+// Dùng ĐÚP CẶP với LazyData cùng endpoint trong .astro:
+//   <PreloadData endpoint="/api/overview" />
+//   <OverviewData client:load />
+interface Props {
+  endpoint: string
+}
+
+const { endpoint } = Astro.props;
+---
+
+<script is:inline data-endpoint={endpoint}>
+  (function () {
+    var s = document.currentScript;
+    if (!s || !window.fetch) return;
+    var u = s.getAttribute('data-endpoint');
+    (window.__cvmPreload = window.__cvmPreload || {})[u] = fetch(u, {
+      headers: { accept: 'application/json' },
+      credentials: 'same-origin',
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+    // Đánh dấu đã xử lý để lỗi không đăng ký gì thêm (island không mount) không thành unhandled rejection.
+    window.__cvmPreload[u].catch(function () {});
+  })();
+</script>

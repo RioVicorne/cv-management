@@ -5,7 +5,6 @@
 // sidebar 240px toàn chiều cao + topbar h-12 + tab bar đáy mobile.
 // Console quản trị từ ADR-057 dùng AdminLayout riêng.
 import '../styles/global.css';
-import { getEnv } from '@/lib/env';
 import { MATCH_CREDITS_DEFAULT } from '@/lib/credits';
 import BrandChip from '@/components/BrandChip.astro';
 import { Toaster } from '@/components/ui/sonner';
@@ -39,8 +38,6 @@ type NavItem = {
   /** Label riêng cho tab bar mobile (vd '/dashboard' đại diện nhóm Ứng tuyển). */
   mobileLabel?: string;
   icon: LucideIcon;
-  badge?: string;
-  badgeClass?: string;
 };
 
 interface Props {
@@ -56,33 +53,11 @@ const {
 const user = Astro.locals.user;
 const currentPath = Astro.url.pathname;
 
-// Badge hành trình ứng tuyển (ADR-080): đếm SSR ngay trong layout để sidebar +
-// mobile nav hiện số liệu thông báo (chờ quyết định / đang theo dõi / sự kiện
-// 7 ngày tới) mà không cần island. Try/catch — layout không bao giờ 500 vì
-// badge (ví dụ DB chưa migrate).
-let appBadges: { pending: number; upcoming: number } | null = null;
-if (user) {
-  try {
-    const env = getEnv(Astro.locals);
-    const now = new Date();
-    const todayKey = now.toISOString().slice(0, 10);
-    const next7Key = new Date(now.getTime() + 7 * 86400000).toISOString().slice(0, 10);
-    const row = await env.DB
-      .prepare(
-        `SELECT
-           (SELECT COUNT(*) FROM matches m JOIN users u ON u.active_profile_id = m.profile_id
-            WHERE u.id = ? AND NOT EXISTS (SELECT 1 FROM job_applications a WHERE a.user_id = ? AND a.job_id = m.job_id)) AS pending,
-           (SELECT COUNT(*) FROM application_events WHERE user_id = ? AND done = 0 AND starts_at >= ? AND starts_at <= ?) AS upcoming`
-      )
-      .bind(user.id, user.id, user.id, todayKey, next7Key)
-      .first<{ pending: number; upcoming: number }>();
-    if (row) appBadges = { pending: row.pending, upcoming: row.upcoming };
-  } catch {
-    /* badge không khả dụng — nav vẫn render bình thường */
-  }
-}
-const pendingBadge = appBadges && appBadges.pending > 0 ? String(appBadges.pending) : undefined;
-const upcomingBadge = appBadges && appBadges.upcoming > 0 ? String(appBadges.upcoming) : undefined;
+// Badge hành trình ứng tuyển (ADR-080) — shell-first (ADR-351): badge KHÔNG còn
+// đếm SSR trong layout (query này từng chặn TTFB mọi trang authed). Sidebar
+// render span [data-nav-badge] ẩn + script fetch GET /api/nav-badges điền số;
+// island MobileNav đọc chung kết quả qua window.__cvmNavBadges / sự kiện
+// 'cvm:nav-badges' (script là nơi fetch duy nhất, không đoài request).
 
 // ADR-044: menu chính 3 mục — /jobs rời UI người dùng, việc làm là database ngầm.
 // Tab bar đáy mobile giữ 1 mục đại diện nhóm Ứng tuyển (kéo dài quá nếu bung 3).
@@ -103,9 +78,9 @@ const NAV_SECTIONS: { id: string; label?: string; items: NavItem[] }[] = [
     id: 'match',
     label: 'ỨNG TUYỂN',
     items: [
-      { href: '/dashboard', label: 'Việc làm', mobileLabel: 'Ứng tuyển', icon: BriefcaseIcon, badge: pendingBadge, badgeClass: 'stamp-warning' },
+      { href: '/dashboard', label: 'Việc làm', mobileLabel: 'Ứng tuyển', icon: BriefcaseIcon },
       { href: '/dashboard/board', label: 'Theo dõi', icon: ListChecksIcon },
-      { href: '/dashboard/calendar', label: 'Lịch', icon: CalendarDaysIcon, badge: upcomingBadge, badgeClass: 'stamp-warning' },
+      { href: '/dashboard/calendar', label: 'Lịch', icon: CalendarDaysIcon },
     ],
   },
   {
@@ -271,8 +246,12 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
                   <a href={item.href} data-requires-auth={requiresAuth(item.href) ? '' : null} aria-current={active ? 'page' : undefined} title={item.label} class:list={['nav-link relative flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none', active ? 'bg-primary/[0.085] text-primary' : 'text-muted-foreground hover:bg-muted/65 hover:text-foreground']}>
                     <Icon className="nav-ico size-[17px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
                     <span class="sidebar-hide truncate">{item.label}</span>
-                    {item.badge && (
-                      <span class:list={['sidebar-hide folio-stamp ml-auto', item.badgeClass ?? 'stamp-outline']}>{item.badge}</span>
+                    {(item.href === '/dashboard' || item.href === '/dashboard/calendar') && (
+                      <span
+                        data-nav-badge={item.href === '/dashboard' ? 'pending' : 'upcoming'}
+                        class="sidebar-hide folio-stamp ml-auto stamp-warning"
+                        hidden
+                      ></span>
                     )}
                   </a>
                   );
@@ -369,10 +348,36 @@ const crumbCurrent = activeNavEntry?.item.label ?? 'Việc Nhanh AI';
         })();
       </script>
 
+      <!-- Nav badges (ADR-080 → ADR-351 shell-first): fetch duy nhất cho sidebar
+           span [data-nav-badge] + island MobileNav (đọc window.__cvmNavBadges /
+           sự kiện 'cvm:nav-badges'). Badge chỉ hiện khi có số > 0 → trước khi
+           fetch về nav giữ nguyên, không nháy không CLS. -->
+      <script is:inline>
+        (function () {
+          var els = document.querySelectorAll('[data-nav-badge]');
+          if (!els.length || !window.fetch) return;
+          fetch('/api/nav-badges', { headers: { accept: 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (b) {
+              if (!b) return;
+              window.__cvmNavBadges = b;
+              window.dispatchEvent(new CustomEvent('cvm:nav-badges', { detail: b }));
+              els.forEach(function (el) {
+                var v = b[el.getAttribute('data-nav-badge')];
+                if (typeof v === 'number' && v > 0) {
+                  el.textContent = String(v);
+                  el.hidden = false;
+                }
+              });
+            })
+            .catch(function () {});
+        })();
+      </script>
+
       <div class="flex min-h-svh flex-col">
         <header class="app-mobile-header sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-md pt-[env(safe-area-inset-top)] lg:hidden">
           <div class="flex items-center gap-2.5">
-            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, matchCreditsMax: MATCH_CREDITS_DEFAULT } : null} badges={appBadges ?? undefined} />
+            <MobileNav client:load user={user ? { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, matchCredits: user.matchCredits, matchCreditsMax: MATCH_CREDITS_DEFAULT } : null} />
             <BrandChip href="/" stamp={null} />
           </div>
           <div class="flex items-center gap-2">

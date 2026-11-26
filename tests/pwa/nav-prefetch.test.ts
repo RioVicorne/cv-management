@@ -14,7 +14,12 @@ describe('PWA navigation prefetch (ADR-336)', () => {
   const base = read('src/layouts/Base.astro');
 
   it('bump VERSION + micro-cache prefetch đặt tên theo VERSION', () => {
-    expect(sw).toMatch(/const VERSION = 'cvm-v4';/);
+    // VERSION đọc động từ sw.js (bump theo rule "đổi file → bump VERSION") —
+    // test chỉ ràng buộc giá trị tăng dần cvm-vN, không ghim số cũ (dính
+    // cvm-v5 của ADR-329 làm test đỏ oan trên main).
+    const m = /const VERSION = 'cvm-v(\d+)';/.exec(sw);
+    expect(m, 'sw.js phải khai báo VERSION dạng cvm-vN').not.toBeNull();
+    expect(Number(m![1])).toBeGreaterThanOrEqual(5);
     // Tên cache ghép VERSION → activate dọn bản cũ khi SW update (ADR-320 rule).
     expect(sw).toContain("const PREFETCH_CACHE = VERSION + '-prefetch-html';");
   });
