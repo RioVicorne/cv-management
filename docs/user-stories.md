@@ -648,6 +648,7 @@ AC:
 - [ ] Chip "việc" trên /dashboard click-được mọi lúc (không chỉ khi về 0) → /upgrade.
 - [ ] Hết vé việc khi tạo CV (jobs/[id], board, apply-brief, batch): toast/dialog lỗi có nút "Nâng cấp" → /upgrade — không còn chỉ câu chữ "xem trang Giá cả".
 - [ ] BILLING_ENABLED=false → /upgrade hiện thông báo chưa mở bán; backend/webhook/đối soát giữ nguyên ADR-198/212.
+- [ ] (ADR-354) Bản v2 business SaaS: header gọn + link "Xem số dư & lượt dùng"; DẢI TÌNH HÌNH ba ô (Job còn lại · ≈ còn đủ N ngày · Nhịp dùng) với dải cảnh báo sắp hết (amber)/đã hết (đỏ) phía trên — chỉ với tài khoản đã bắt đầu dùng (có lượt chạy thành công bất kỳ tháng nào hoặc có đơn); hai card phẳng viền 1px, nút "Mua Gói N Job" đứng trước giá, gói tiết kiệm là pill gradient + badge "Tiết kiệm", gói cơ bản nút viền + badge "Mua lẻ"; cạnh giá "≈ đủ thêm ~N ngày" (chưa chạy AI thì không hiện); nút và giá hai gói thẳng hàng từ 768px; mobile dải một hàng ba ô.
 
 ## US-51 — Admin đối soát thanh toán: xem đơn, duyệt tay giao dịch lệch (ADR-198)
 
@@ -757,10 +758,10 @@ Là người mua gói Job, tôi muốn thấy dialog tóm tắt gói + giá trư
 
 AC:
 - [ ] Bấm "Mua …" trên card gói chỉ mở dialog xác nhận; KHÔNG gọi API tạo đơn ở bước này.
-- [ ] Dialog theo confirmation family (hero minh họa vé +N Job → khung QR + pill 05:00, animation tôn trọng prefers-reduced-motion), eyebrow chip "Xác nhận mua gói", tiêu đề "Mua gói N Job?".
-- [ ] Bảng chi phí 3 dòng: +N Job không hết hạn · giá đã gồm VAT (chỉ giá bán thật của gói — không giá gạch hay chip giảm giá, ADR-345) · đơn giá đ/Job — số liệu mono tabular, tính động từ packs.
+- [ ] (ADR-354) Dialog PHẲNG theo ngôn ngữ business SaaS của /upgrade v2: minh họa phẳng vé +N Job → mũi tên đứt → khung QR + pill 05:00, không eyebrow chip, tiêu đề "Mua gói N Job?" (thay hero gradient + animation của ADR-331).
+- [ ] Bảng chi phí 3–4 dòng: +N Job không hết hạn · giá đã gồm VAT (chỉ giá bán thật của gói — không giá gạch hay chip giảm giá, ADR-345) · đơn giá đ/Job · "Dự kiến đủ thêm ~N ngày" khi tài khoản đã có lượt chạy (ước tính dùng chung credit-pace.ts) — số liệu mono tabular, tính động từ packs.
 - [ ] Meta an toàn nêu rõ: chưa trừ tiền lúc này, chuyển khoản QR tự xác nhận khoảng 1 phút, đơn được giữ 5 phút.
-- [ ] "Tiếp tục thanh toán" mới POST /api/orders (spinner "Đang tạo đơn…", khóa cả hai nút khi đang chạy); lỗi hiển thị trong dialog; thành công redirect /checkout/:code như cũ; "Quay lại"/Esc đóng dialog không tạo đơn.
+- [ ] "Tiếp tục thanh toán" mới POST /api/orders (spinner "Đang tạo đơn…", khóa cả hai nút khi đang chạy); lỗi hiển thị trong dialog; thành công redirect /checkout/:code như cũ; "Quay lại"/Esc đóng dialog không tạo đơn (ADR-354) đóng xong focus trả về nút "Mua…" đã bấm.
 - [ ] Mobile: hai nút full-width, tap ≥44px, không Card lồng.
 
 ## US-60 — Loading state khớp đúng layout nội dung thật, không giật khung khi dữ liệu về (FDD 6.17, ADR-334)
