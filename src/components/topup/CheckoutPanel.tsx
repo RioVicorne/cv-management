@@ -34,6 +34,8 @@ interface CheckoutPanelProps {
   bankName: string;
   bankAccount: string;
   accountName: string;
+  /** Mốc thời gian (ms) của SERVER lúc render HTML — ADR-356. */
+  serverNow: number;
 }
 
 /** D1 datetime('now') là UTC nhưng dạng "YYYY-MM-DD HH:MM:SS" (cách trắng) —
@@ -50,12 +52,17 @@ function formatCountdown(msLeft: number): string {
   return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }
 
-export default function CheckoutPanel({ order, bankName, bankAccount, accountName }: CheckoutPanelProps) {
+export default function CheckoutPanel({ order, bankName, bankAccount, accountName, serverNow }: CheckoutPanelProps) {
   // Trạng thái LIVE: order.status là snapshot SSR đứng yên — poll trong
   // CheckoutStatus báo về đây (onStatusChange) để panel ẩn kịp QR/countdown/
   // nút hủy ngay khi đơn rời pending (paid/mismatch/expired), không chờ reload.
   const [liveStatus, setLiveStatus] = useState<CheckoutOrderStatus>(order.status);
-  const [now, setNow] = useState(() => Date.now());
+  // ADR-356: lần render đầu (server VÀ lúc hydrate ở trình duyệt) dùng ĐÚNG mốc
+  // `serverNow` trong props → ra cùng một chữ đếm ngược, mức thanh, nút hủy. Nếu
+  // trình duyệt tự lấy Date.now() thì lệch với HTML của server (mỗi lần hydrate
+  // chậm hơn render vài trăm ms) → React báo lỗi hydration và vẽ lại cả panel.
+  // Đồng hồ thật chỉ bắt đầu chạy sau khi mount (useEffect bên dưới).
+  const [now, setNow] = useState(serverNow);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -82,9 +89,11 @@ export default function CheckoutPanel({ order, bankName, bankAccount, accountNam
     }
   };
 
-  // Đếm ngược TTL — chỉ tick khi đơn còn pending
+  // Đếm ngược TTL — chỉ tick khi đơn còn pending. Sync với đồng hồ thật ngay sau
+  // mount (mốc server đã cũ một nhịp kể từ lúc render HTML), rồi mỗi giây.
   useEffect(() => {
     if (liveStatus !== 'pending') return;
+    setNow(Date.now());
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [liveStatus]);

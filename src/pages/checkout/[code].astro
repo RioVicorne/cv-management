@@ -27,6 +27,11 @@ const amountLabel = formatBudget(order.amountVnd, order.amountVnd, 'VND') ?? `${
 const bankName = env.SEPAY_BANK_NAME ?? 'BIDV';
 const bankAccount = env.SEPAY_BANK_ACCOUNT ?? '';
 const accountName = env.SEPAY_ACCOUNT_NAME ?? '';
+
+// Mốc thời gian của SERVER lúc render, gửi kèm HTML cho island (ADR-356): lần
+// render đầu ở trình duyệt dùng đúng mốc này nên chữ đếm ngược không lệch với
+// HTML — hết lỗi hydration ở trang thanh toán.
+const serverNow = Date.now();
 ---
 
 <Base title={`Thanh toán ${order.code} — Việc Nhanh AI`}>
@@ -46,6 +51,7 @@ const accountName = env.SEPAY_ACCOUNT_NAME ?? '';
       bankName={bankName}
       bankAccount={bankAccount}
       accountName={accountName}
+      serverNow={serverNow}
     />
   </div>
 </Base>
